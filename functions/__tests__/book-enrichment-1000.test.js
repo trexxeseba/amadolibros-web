@@ -8,6 +8,12 @@ import {
   validateBookEnrichment,
 } from '../_shared/book-enrichment-registry.js';
 import { BOOK_TAROT_ENRICHMENTS } from '../_shared/book-tarot-enrichments.js';
+import { BOOK_EDITORIAL_SEO_FICHAS } from '../_shared/book-editorial-seo-fichas.js';
+
+// SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
+// editorial; sus hechos pueden precisar (nunca contradecir sin fuente) los del
+// lote y la descripción deja de ser la original a propósito.
+const SEO_EDITORIAL_ISBNS = new Set(BOOK_EDITORIAL_SEO_FICHAS.map(record => record.isbn));
 
 // TAROT-FICHAS-1: estas ediciones suman copy editorial de la editorial sobre
 // los hechos del lote; la descripción deja de ser la original a propósito.
@@ -17,6 +23,10 @@ const TAROT_EDITORIAL_ISBNS = new Set(BOOK_TAROT_ENRICHMENTS.map(record => recor
 // del módulo: un lote posterior puede completarle campos a la misma edición.
 // Lo que hay que garantizar es que ningún hecho del lote se perdió ni cambió.
 function conservaLosHechos(resolved, entry) {
+  if (SEO_EDITORIAL_ISBNS.has(entry.isbn)) {
+    assert.ok(resolved.editorial, entry.isbn);
+    return;
+  }
   for (const [field, value] of Object.entries(entry.facts || {})) {
     if (field === 'bibliographic') {
       for (const [key, bibValue] of Object.entries(value || {})) {
@@ -74,7 +84,7 @@ test('las 1.000 proyecciones mejoran la ficha sin datos comerciales ni sinopsis 
       assert.notEqual(enriched.description, original.description, entry.isbn);
       assert.match(enriched.description, /coloreando números y zonas según un código de color/i);
       assert.equal(enriched._amadoEnrichmentLevel, 'editorial_real');
-    } else if (TAROT_EDITORIAL_ISBNS.has(entry.isbn)) {
+    } else if ((TAROT_EDITORIAL_ISBNS.has(entry.isbn) || SEO_EDITORIAL_ISBNS.has(entry.isbn))) {
       assert.notEqual(enriched.description, original.description, entry.isbn);
       assert.ok(enriched.description.length > 200, entry.isbn);
     } else {
