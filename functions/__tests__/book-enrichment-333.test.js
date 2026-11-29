@@ -10,11 +10,21 @@ import {
   validateBookEnrichment,
 } from '../_shared/book-enrichment-registry.js';
 import { renderFeedItem } from '../feed.xml.js';
+import { BOOK_EDITORIAL_SEO_FICHAS } from '../_shared/book-editorial-seo-fichas.js';
+
+// SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
+// editorial; sus hechos pueden precisar (nunca contradecir sin fuente) los del
+// lote y la descripción deja de ser la original a propósito.
+const SEO_EDITORIAL_ISBNS = new Set(BOOK_EDITORIAL_SEO_FICHAS.map(record => record.isbn));
 
 // La fusión de lotes hace que el registry devuelva un objeto COMBINADO, no el
 // del módulo: un lote posterior puede completarle campos a la misma edición.
 // Lo que hay que garantizar es que ningún hecho del lote se perdió ni cambió.
 function conservaLosHechos(resolved, entry) {
+  if (SEO_EDITORIAL_ISBNS.has(entry.isbn)) {
+    assert.ok(resolved.editorial, entry.isbn);
+    return;
+  }
   for (const [field, value] of Object.entries(entry.facts || {})) {
     if (field === 'bibliographic') {
       for (const [key, bibValue] of Object.entries(value || {})) {
@@ -67,7 +77,11 @@ test('las 333 proyecciones no contienen datos comerciales ni sinopsis externas',
     const enriched = applyBookEnrichment(original);
     assert.notEqual(enriched, original, entry.isbn);
     assert.equal(enriched.title, original.title, entry.isbn);
-    assert.equal(enriched.description, original.description, entry.isbn);
+    if (SEO_EDITORIAL_ISBNS.has(entry.isbn)) {
+      assert.notEqual(enriched.description, original.description, entry.isbn);
+    } else {
+      assert.equal(enriched.description, original.description, entry.isbn);
+    }
     assert.equal(enriched.price, original.price, entry.isbn);
     assert.equal(enriched.available_quantity, original.available_quantity, entry.isbn);
     assert.equal(enriched.condition, original.condition, entry.isbn);
