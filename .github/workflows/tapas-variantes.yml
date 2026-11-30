@@ -9,9 +9,6 @@ on:
       dry_run:
         description: 'Solo contar (1) o generar (0)'
         default: '0'
-  push:
-    branches: [agent/tapas-variantes]
-    paths: ['.github/workflows/tapas-variantes.yml']
 permissions:
   contents: read
 concurrency:
