@@ -37,5 +37,5 @@ jobs:
           DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
           # Piloto de 20 masters aprobado (240 variantes, 0 errores): corrida completa.
           MAX_MASTERS: '0'
-          CONCURRENCY: '8'
+          CONCURRENCY: '16'
         run: node scripts/images/r2-variants-backfill.mjs
