@@ -19,6 +19,9 @@ const ITEMS = [
   { id: 'MLU5', title: 'Electrotecnia y máquinas eléctricas', author: 'Autor Técnico', isbn: '9780000000002', price: 2700, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/5.jpg' },
   { id: 'MLU7', title: 'Máquinas eléctricas: Electrotecnia', author: 'Autor Técnico', isbn: '9780000000002', price: 2800, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/7.jpg' },
   { id: 'MLU8', title: 'Manual de psicología clínica y psicodiagnóstico', author: 'Autora Clínica', isbn: '9780000000003', price: 2400, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/8.jpg' },
+  { id: 'MLU9', title: 'Terapia de Aceptación y Compromiso para parejas', author: 'Autor ACT', isbn: '9780000000009', price: 3000, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/9.jpg' },
+  { id: 'MLU10', title: 'Libro - Terapia De Aceptación Y Compromiso Para Parejas', author: 'Autor ACT', isbn: '9780000000009', price: 3100, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/10.jpg' },
+  { id: 'MLU11', title: 'Homestuck, Book 4: Act 5 Act 1', author: 'Hussie', price: 4000, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/11.jpg' },
   { id: 'MLU6', title: 'Cirugía agotada', price: 999, available_quantity: 0, status: 'paused' },
 ];
 
@@ -44,13 +47,13 @@ test.beforeEach(() => {
   };
 });
 
-test('publica seis especialidades fuertes, diferenciadas y sin páginas por país', () => {
-  assert.equal(SEO_SPECIALTIES.length, 6);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.id)).size, 6);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.title)).size, 6);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.h1)).size, 6);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.description)).size, 6);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.intro)).size, 6);
+test('publica siete especialidades fuertes, diferenciadas y sin páginas por país', () => {
+  assert.equal(SEO_SPECIALTIES.length, 7);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.id)).size, 7);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.title)).size, 7);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.h1)).size, 7);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.description)).size, 7);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.intro)).size, 7);
   for (const item of SEO_SPECIALTIES) {
     assert.ok(item.title.length <= 60, item.id);
     assert.ok(item.description.length >= 135, item.id);
@@ -115,7 +118,7 @@ test('preview, parámetros y slugs no autorizados no crean URLs indexables', asy
   assert.match(await unknown.text(), /noindex, nofollow/);
 });
 
-test('sitemap y landing de encargos enlazan las seis especialidades', async () => {
+test('sitemap y landing de encargos enlazan las siete especialidades', async () => {
   const { onRequest: renderPillar } = await import('../libros-agotados-importados-uruguay.js');
   const pillar = await (await renderPillar()).text();
   for (const specialty of SEO_SPECIALTIES) {
@@ -123,4 +126,29 @@ test('sitemap y landing de encargos enlazan las seis especialidades', async () =
     assert.ok(STATIC_SITEMAP_PAGES.includes(`https://www.amadolibros.com${path}`), specialty.id);
     assert.ok(pillar.includes(`href="${path}"`), specialty.id);
   }
+});
+
+test('psicoterapias contextuales: presentación propia, filtro preciso y consulta por WhatsApp', async () => {
+  const specialty = SEO_SPECIALTIES.find(item => item.id === 'psicoterapias-contextuales');
+  assert.ok(specialty);
+  const words = specialty.presentation.join(' ').split(/\s+/).filter(Boolean).length;
+  assert.ok(words >= 150 && words <= 300, `presentación de ${words} palabras`);
+  const copy = [specialty.title, specialty.h1, specialty.description, specialty.intro, ...specialty.presentation, ...specialty.topics].join(' ');
+  assert.doesNotMatch(copy, /únicamente|solo con|sólo|inteligencia artificial|\bIA\b|\$|plazo de entrega/i);
+
+  const matches = ITEMS.filter(item => isSpecialtyMatch(item, specialty));
+  assert.deepEqual(matches.map(item => item.id), ['MLU9', 'MLU10']);
+  assert.equal(dedupeSpecialtyItems(matches).length, 1);
+  assert.equal(isSpecialtyMatch({ title: 'Act Clínica Depresión Ansiedad Hayes' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Terapia Dialéctico Comportamental Dbt Miller- Rathus' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Mindfulness en la vida cotidiana' }, specialty), false);
+  assert.equal(isSpecialtyMatch({ title: 'Homestuck, Book 4: Act 5 Act 1' }, specialty), false);
+
+  const html = await (await onRequest(context(specialty.id))).text();
+  assert.ok(html.includes('Para quién es y qué vas a encontrar'));
+  assert.ok(html.includes('Consultar por WhatsApp'));
+  assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>Consultar por WhatsApp/);
+  assert.equal((html.match(/Terapia de Aceptación y Compromiso para parejas|Terapia De Aceptación Y Compromiso Para Parejas/gi) || []).length >= 1, true);
+  assert.doesNotMatch(html, /Homestuck/);
+  assert.ok(html.includes(`href="https://www.amadolibros.com${specialtyPath(specialty.id)}"`));
 });
