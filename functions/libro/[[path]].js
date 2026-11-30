@@ -745,6 +745,15 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
 
     const trustHtml = inStock ? purchaseTrustHtml({ compact: true }) : '';
 
+    // Cuando el libro se compra acá, el enlace a Mercado Libre va al pie de
+    // la ficha: al lado del botón de compra se leía como mandar al cliente a
+    // otra tienda. Si la web no lo puede cobrar (otra moneda), sigue arriba
+    // porque es la forma de comprarlo.
+    const otherChannelHtml = sellableInCheckout && item.permalink
+        ? `<p class="other-channel">Este libro también está en nuestra tienda de MercadoLibre: <a href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
+        Comprar en MercadoLibre
+      </a></p>`
+        : '';
     const actionHtml = sellableInCheckout
         ? `<button
         type="button"
@@ -758,12 +767,9 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
       >
         <span data-cart-label>Agregar al carrito</span>
       </button>
-      <div class="purchase-alternatives" aria-label="Ayuda y otras formas de comprar">
+      <div class="purchase-alternatives" aria-label="Ayuda con este libro">
       <a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
         Consultar sobre el libro o la entrega
-      </a>
-      <a class="btn btn-ml" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
-        Comprar en MercadoLibre
       </a>
       </div>`
         : inStock
@@ -955,6 +961,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .purchase-alternatives .btn{background:transparent;border:0;padding:.6rem .25rem;min-height:44px;box-sizing:border-box;text-align:left;font-size:.875rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
     .purchase-alternatives .btn-wa{color:#176637}
     .purchase-alternatives .btn-ml{color:#635225}
+    .other-channel{font-size:.8rem;color:#64748b;margin-top:.6rem;padding:0 .25rem}
+    .other-channel a{color:#635225;font-weight:600;text-underline-offset:3px;display:inline-block;padding:.5rem 0}
     .purchase-alternatives .btn:focus-visible{outline:3px solid #b4442a;outline-offset:2px}
     /* Jerarquía de compra: el carrito es la acción principal (sólido, alto
        contraste); WhatsApp acompaña con contorno verde; Mercado Libre queda
@@ -1078,6 +1086,7 @@ ${siteHeaderHtml()}
       ? 'Entrega en el día en Montevideo según zona, horario y confirmación · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
       : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
+    ${otherChannelHtml}
   </div>
   ${relatedBooksHtml}
 </main>

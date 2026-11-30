@@ -289,7 +289,10 @@ test('el catálogo marca con iconos el 12% y el envío gratis sólo desde el umb
   const paidResponse = await catalogRequest(
     context('https://preview.example/catalogo?q=Alpha')
   );
-  const paidHtml = await paidResponse.text();
+  // La barra del encabezado anuncia el umbral en todas las páginas; lo que
+  // se prueba acá es la marca de cada tarjeta.
+  const withoutHeader = html => html.replace(/<header class="site-header">[\s\S]*?<\/header>/, '');
+  const paidHtml = withoutHeader(await paidResponse.text());
   assert.match(paidHtml, /12% menos por transferencia/);
   assert.doesNotMatch(paidHtml, /Envío gratis/);
 
@@ -299,7 +302,7 @@ test('el catálogo marca con iconos el 12% y el envío gratis sólo desde el umb
     const freeResponse = await catalogRequest(
       context('https://preview.example/catalogo?q=Alpha')
     );
-    const freeHtml = await freeResponse.text();
+    const freeHtml = withoutHeader(await freeResponse.text());
     assert.match(freeHtml, /Envío gratis/);
   } finally {
     CATALOG.items[0].price = originalPrice;

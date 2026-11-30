@@ -1,5 +1,7 @@
 // HEADER-FICHA-1: identidad y búsqueda consistentes en la ficha individual.
 import test from 'node:test';
+import { siteHeaderHtml as headerForBarTest, SITE_ANNOUNCEMENT } from '../_shared/site-header.js';
+import { readFileSync as readForBarTest } from 'node:fs';
 import assert from 'node:assert/strict';
 import { renderPage } from '../libro/[[path]].js';
 
@@ -67,4 +69,17 @@ test('6. La ficha usa el encabezado único de la tienda con Libros, Temas, Pedir
         assert.match(header, new RegExp(`href="${href.replace(/[/?]/g, '\\$&')}"[^>]*>${label}<`));
     }
     assert.match(header, /Pedir un libro/);
+});
+
+test('el encabezado SSR lleva la misma barra superior que el encabezado Astro', () => {
+    const header = headerForBarTest();
+    assert.match(header, /<aside class="announcement-bar" aria-label="Beneficio de envío"><span>Envío gratis desde \$1\.500<\/span><\/aside>/);
+    const astroBar = readForBarTest(new URL('../../astro-front/src/components/AnnouncementBar.astro', import.meta.url), 'utf8');
+    assert.ok(astroBar.includes(`<span>${SITE_ANNOUNCEMENT}</span>`), 'el texto debe coincidir con AnnouncementBar.astro');
+});
+
+test('el encabezado Astro ofrece el mismo campo de búsqueda que el SSR', () => {
+    const astroHeader = readForBarTest(new URL('../../astro-front/src/components/Header.astro', import.meta.url), 'utf8');
+    assert.match(astroHeader, /<form class="header-search" action="\/catalogo" method="get" role="search">/);
+    assert.match(headerForBarTest(), /<form class="header-search" action="\/catalogo" method="get" role="search">/);
 });
