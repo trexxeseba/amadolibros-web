@@ -47,11 +47,10 @@ solicita indexación. Google no ofrece una API para pedirla en páginas comunes
 (la Indexing API es solo para ofertas de empleo y transmisiones en vivo), así
 que este paso es manual o por navegador.
 
-## Pendientes de decisión de Seba
+## Decisión de Seba (30/11/2026)
 
-- Sumar un segundo propietario verificado en la propiedad de dominio, para no
-  depender de una sola cuenta.
-- Decidir si se deja o se quita la propiedad de prefijo sin www.
-- Registrar en este archivo la fecha de cada cambio de propietarios.
+Las cuentas y las propiedades se dejan como están: no se unifican, no se quitan
+ni se agregan propietarios. Este archivo solo describe la situación actual.
+Cualquier cambio de propietarios se anota acá con su fecha.
 
 No guardar acá contraseñas, códigos ni direcciones de correo personales.
