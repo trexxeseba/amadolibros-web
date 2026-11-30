@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { plannedVariants, missingWork, signS3, COVER_RECIPES, GALLERY_RECIPES } from '../r2-variants-backfill.mjs';
 import { variantObjectKey, imageVariant } from '../../../shared/image-variants.js';
 
-const H1 = 'a'.repeat(64), H2 = 'b'.repeat(64), H3 = 'c'.repeat(64);
+const H1 = 'a'.repeat(64), H2 = 'b'.repeat(64), H3 = 'c'.repeat(64), H4 = 'd'.repeat(64);
 const entry = (hash, ext = 'jpg') => ({ current: { object_key: `covers/v1/objects/${hash}.${ext}`, sha256: hash, mime: 'image/jpeg' } });
 
 test('todas las recetas planificadas existen en el contrato de lectura', () => {
@@ -22,11 +22,12 @@ test('la tapa principal lleva todas las recetas y la galería sólo las de la fi
   assert.deepEqual([...gallery.recipes].sort(), [...GALLERY_RECIPES].sort());
 });
 
-test('sólo publicaciones activas, con las tapas principales primero', () => {
+test('incluye pausadas: principales antes que galerías y activas antes que el resto', () => {
   const masters = plannedVariants({ entries: {
-    'MLU1:1': entry(H2), 'MLU1:0': entry(H1), 'MLU9:0': entry(H3),
+    'MLU1:1': entry(H2), 'MLU9:0': entry(H3), 'MLU1:0': entry(H1), 'MLU9:1': entry(H4),
   } }, new Set(['MLU1']));
-  assert.deepEqual(masters.map(m => m.hash), [H1, H2]);
+  assert.deepEqual(masters.map(m => m.hash), [H1, H3, H2, H4]);
+  assert.deepEqual([...masters[1].recipes].sort(), [...COVER_RECIPES].sort());
 });
 
 test('sólo quedan como trabajo las variantes ausentes', () => {
