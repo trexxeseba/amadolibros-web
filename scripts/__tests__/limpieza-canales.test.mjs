@@ -16,11 +16,19 @@ test('lee Book ID de la exportación de Biblio', () => {
   assert.throws(() => skusDeExportacion('Otro\nx\n'));
 });
 
-test('baja lo que se mandó antes y ya no está; no toca lo demás', () => {
+test('baja lo que se mandó antes y ya no tiene stock; no toca lo demás', () => {
   const r = calcularBajas({ vivos: new Set(['MLU1']), totalCatalogo: 5000, deberiaTener: new Set(['MLU1']), estadoPrevio: { skus: ['MLU1', 'MLU2'] }, skip: new Set() });
   assert.deepEqual(r.bajas, ['MLU2']);
   assert.deepEqual(r.estadoNuevo.skus, ['MLU1']);
   assert.equal(r.frenado, false);
+});
+
+test('lo que sigue con stock no se saca aunque el exportador no lo mande, y se sigue vigilando', () => {
+  const r = calcularBajas({ vivos: new Set(['MLU1', 'DUP']), totalCatalogo: 5000, deberiaTener: new Set(['MLU1']), estadoPrevio: { skus: ['MLU1', 'DUP'] }, skip: new Set() });
+  assert.deepEqual(r.bajas, []);
+  assert.deepEqual(r.estadoNuevo.skus, ['DUP', 'MLU1']);
+  const r2 = calcularBajas({ vivos: new Set(['MLU1']), totalCatalogo: 5000, deberiaTener: new Set(['MLU1']), estadoPrevio: r.estadoNuevo, skip: new Set() });
+  assert.deepEqual(r2.bajas, ['DUP']);
 });
 
 test('los cargados a mano se bajan solo si ya no hay stock', () => {
