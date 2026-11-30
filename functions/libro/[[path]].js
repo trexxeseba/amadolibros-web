@@ -853,7 +853,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
          de la fila y lo fijo son la tapa y las miniaturas: así frenan al
          terminar la fila y no se montan sobre las secciones de abajo. */
       main>.cover{align-self:stretch}
-      main>.cover>.cover-btn,main>.cover>.thumbs{position:sticky;top:7.5rem;align-self:flex-start}}
+      main>.cover>.cover-btn,main>.cover>.thumbs{position:sticky;top:9.75rem;align-self:flex-start}}
     /* Celular: la tapa ocupaba toda la primera pantalla y el precio quedaba
        dos pantallas abajo. Tapa centrada y contenida, miniaturas en una fila. */
     @media(max-width:639px){
