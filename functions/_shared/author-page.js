@@ -68,7 +68,7 @@ export function renderAuthorPage(author, items, useCloudflareImages = true) {
   const pageTitle = `Libros de ${author.name} en Uruguay`;
   const metaDescription = `Libros de ${author.name} disponibles en Uruguay: ${author.focus}. Comprá online o consultá por encargos en Amado Libros.`;
   const waMessage = buildWhatsAppMessage({
-    greeting: 'Hola, estoy buscando un libro en Amado Libros y quisiera que me ayudaran 😊',
+    greeting: 'Hola, estoy buscando un libro en Amado Libros y quisiera que me ayudaran',
     motive: 'Consultar por otro libro del autor',
     book: `Otro título de ${author.name}`,
     author: author.name,
@@ -127,7 +127,7 @@ export function renderAuthorPage(author, items, useCloudflareImages = true) {
       : '';
     return `<article class="book-card">
       <a class="cover-link" href="${escapeHtml(href)}">
-        ${image.src ? `<img src="${escapeHtml(image.src)}"${responsiveAttrs} alt="Portada de ${escapeHtml(item.title)}" loading="lazy" decoding="async" width="180" height="270">` : '<span class="cover-fallback" aria-hidden="true">📚</span>'}
+        ${image.src ? `<img src="${escapeHtml(image.src)}"${responsiveAttrs} alt="Portada de ${escapeHtml(item.title)}" loading="lazy" decoding="async" width="180" height="270">` : '<span class="cover-fallback" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M8 7h7"/></svg></span>'}
       </a>
       <div class="book-info">
         <h2><a href="${escapeHtml(href)}">${escapeHtml(item.title)}</a></h2>
@@ -156,13 +156,13 @@ export function renderAuthorPage(author, items, useCloudflareImages = true) {
   <meta property="og:locale" content="es_UY">
   ${schemas.map(schema => `<script type="application/ld+json">${safeJson(schema)}</script>`).join('\n  ')}
   <style>
-    *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#faf7f2;color:#1e293b;line-height:1.6}a{color:#1d4ed8}header{background:#18120e;color:#fff;padding:1rem}header a{color:#fff;text-decoration:none;font-weight:800}.breadcrumbs{max-width:1100px;margin:0 auto;padding:.75rem 1rem;color:#64748b;font-size:.85rem}.breadcrumbs a{text-decoration:none}main{max-width:1100px;margin:0 auto;padding:1rem}.intro{background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.5rem;margin-bottom:1.5rem}.intro h1{font-size:clamp(1.55rem,4vw,2.2rem);line-height:1.2;margin:0 0 .75rem}.intro p{margin:.55rem 0;color:#475569}.count{color:#64748b;font-size:.9rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.book-card{background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;overflow:hidden;display:flex;flex-direction:column}.cover-link{display:flex;align-items:center;justify-content:center;aspect-ratio:2/3;background:#f8fafc}.cover-link img{width:100%;height:100%;object-fit:contain}.cover-fallback{font-size:2rem}.book-info{padding:.85rem;display:flex;flex:1;flex-direction:column;gap:.45rem}.book-info h2{font-size:.9rem;line-height:1.35;margin:0}.book-info h2 a{color:#1e293b;text-decoration:none}.book-author{font-size:.78rem;color:#64748b;margin:0}.book-price{font-weight:800;margin:.2rem 0;color:#6d28d9}.book-cta{margin-top:auto;background:#18120e;color:#fff;text-decoration:none;text-align:center;padding:.55rem;border-radius:.4rem;font-weight:700;font-size:.82rem}.wa-cta{display:inline-flex;margin-top:1.5rem;background:#25d366;color:#fff;text-decoration:none;padding:.8rem 1rem;border-radius:.55rem;font-weight:800}@media(min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:900px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+    *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#faf7f2;color:#1e293b;line-height:1.6}a{color:#1d4ed8}header{background:#18120e;color:#fff;padding:1rem}header a{color:#fff;text-decoration:none;font-weight:800}.breadcrumbs{max-width:1100px;margin:0 auto;padding:.75rem 1rem;color:#64748b;font-size:.85rem}.breadcrumbs a{text-decoration:underline;text-underline-offset:.18em}main{max-width:1100px;margin:0 auto;padding:1rem}.intro{background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;padding:1.5rem;margin-bottom:1.5rem}.intro h1{font-size:clamp(1.55rem,4vw,2.2rem);line-height:1.2;margin:0 0 .75rem}.intro p{margin:.55rem 0;color:#475569}.count{color:#64748b;font-size:.9rem}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.book-card{background:#fff;border:1px solid #e2e8f0;border-radius:.75rem;overflow:hidden;display:flex;flex-direction:column}.cover-link{display:flex;align-items:center;justify-content:center;aspect-ratio:2/3;background:#f8fafc}.cover-link img{width:100%;height:100%;object-fit:contain}.cover-fallback{font-size:2rem}.book-info{padding:.85rem;display:flex;flex:1;flex-direction:column;gap:.45rem}.book-info h2{font-size:.9rem;line-height:1.35;margin:0}.book-info h2 a{color:#1e293b;text-decoration:none}.book-author{font-size:.78rem;color:#64748b;margin:0}.book-price{font-weight:800;margin:.2rem 0;color:#6d28d9}.book-cta{margin-top:auto;background:#18120e;color:#fff;text-decoration:none;text-align:center;padding:.55rem;border-radius:.4rem;font-weight:700;font-size:.82rem}.wa-cta{display:inline-flex;margin-top:1.5rem;background:#25d366;color:#fff;text-decoration:none;padding:.8rem 1rem;border-radius:.55rem;font-weight:800}@media(min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:900px){.grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
     ${FOOTER_STYLES}
     ${WA_FLOAT_STYLES}
   </style>
 </head>
 <body>
-<header><a href="/">📚 Amado Libros</a></header>
+<header><a href="/">Amado Libros</a></header>
 <nav class="breadcrumbs"><a href="/">Inicio</a> › <a href="/catalogo">Catálogo</a> › Libros de ${escapeHtml(author.name)}</nav>
 <main>
   <section class="intro">

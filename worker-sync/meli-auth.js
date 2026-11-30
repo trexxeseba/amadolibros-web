@@ -21,7 +21,12 @@
 export const OAUTH_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS ml_oauth (app_id TEXT PRIMARY KEY,access_token TEXT,access_expires_at INTEGER NOT NULL DEFAULT 0,refresh_token TEXT NOT NULL,refresh_updated_at INTEGER NOT NULL DEFAULT 0,lock_token TEXT,lock_until INTEGER NOT NULL DEFAULT 0,last_error TEXT,last_error_at INTEGER NOT NULL DEFAULT 0)`,
 ];
-export const REFRESH_MARGIN_MS = 5 * 60 * 1000;   // renovar cuando falte menos que esto
+// Renovar cuando falte menos que esto. Tiene que ser mayor que el margen que exigen los
+// lectores de GitHub (precio-ganador/src/token.mjs, MARGEN_MS = 10 min) más el tick del cron de
+// 5 min: con 5 min quedaba un hueco de ~10 min cada 6 h en que D1 tenía un token "usable" para el
+// Worker pero no para la poda, que esperaba 8 min y cortaba con token_vencido_sin_renovar (29 y
+// 30/11/2026, auditoría de las 21:30).
+export const REFRESH_MARGIN_MS = 20 * 60 * 1000;
 const LOCK_TTL_MS = 30_000;                        // mayor que el timeout del POST /oauth/token
 const TOKEN_TIMEOUT_MS = 15_000;
 const MAX_ATTEMPTS = 8;

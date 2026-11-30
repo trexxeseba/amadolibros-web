@@ -12,7 +12,7 @@
 // se corta: nunca se usa el token de una cuenta para leer o tocar la otra.
 import { D1_DATABASE_ID, CUENTAS, ML_ORIGIN } from './config.mjs';
 
-const MARGEN_MS = 10 * 60 * 1000;
+export const MARGEN_MS = 10 * 60 * 1000;   // el Worker renueva antes (worker-sync/meli-auth.js, REFRESH_MARGIN_MS)
 const errorToken = code => Object.assign(new Error(code), { code, fatal: true });
 
 export function fuenteTokenD1(cuenta, {
