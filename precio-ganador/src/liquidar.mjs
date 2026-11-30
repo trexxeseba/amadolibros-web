@@ -37,7 +37,7 @@ export function propuesta(it, { creadaMs, ultimaVentaMs, ahora = Date.now() }) {
   const lista = Number(it.original_price) > 0 ? Number(it.original_price) : Number(it.price);
   if (!(lista > PISO)) return null;
   const nuevo = Math.max(PISO, Math.round((lista * (1 - d)) / 10) * 10);
-  return { id: it.id, titulo: it.title, stock: Number(it.available_quantity), precio_lista: lista, precio_hoy: Number(it.price), en_promo: Number(it.price) < lista,
+  return { id: it.id, sku: it.seller_custom_field ?? null, titulo: it.title, stock: Number(it.available_quantity), precio_lista: lista, precio_hoy: Number(it.price), en_promo: Number(it.price) < lista,
     descuento: Math.round((1 - nuevo / lista) * 100), precio_liquidacion: nuevo, caja_si_vende_todo: nuevo * Number(it.available_quantity),
     ultima_venta: ultimaVentaMs ? new Date(ultimaVentaMs).toISOString().slice(0, 10) : null, publicada: new Date(creadaMs).toISOString().slice(0, 10), catalogo: !!it.catalog_listing, permalink: it.permalink };
 }
@@ -71,8 +71,9 @@ async function main() {
   }
   filas.sort((a, b) => b.caja_si_vende_todo - a.caja_si_vende_todo);
   const conStock = [...items.values()].filter(i => i.status === 'active' && !i.demanda && Number(i.available_quantity) >= 1).length;
+  const prefijos = {}; for (const it of items.values()) { const k = String(it.seller_custom_field ?? '').replace(/[-_ ]?\d[\w-]*$/, '').slice(0, 20) || 'sin_sku'; prefijos[k] = (prefijos[k] ?? 0) + 1; }
   const resumen = { fecha: new Date().toISOString().slice(0, 10), activas: items.size, con_stock_propio: conStock, candidatas: filas.length,
-    al_30: filas.filter(f => f.descuento <= 30).length, al_40: filas.filter(f => f.descuento > 30).length, unidades: filas.reduce((a, f) => a + f.stock, 0), en_promo_hoy: filas.filter(f => f.en_promo).length };
+    al_30: filas.filter(f => f.descuento <= 30).length, al_40: filas.filter(f => f.descuento > 30).length, unidades: filas.reduce((a, f) => a + f.stock, 0), en_promo_hoy: filas.filter(f => f.en_promo).length, prefijos_sku: Object.entries(prefijos).sort((a, b) => b[1] - a[1]).slice(0, 15) };
   mkdirSync(salida, { recursive: true });
   writeFileSync(join(salida, `${cuenta.clave}-liquidar.json`), JSON.stringify({ resumen, caja_total: filas.reduce((a, f) => a + f.caja_si_vende_todo, 0), filas }, null, 1));
   console.log(JSON.stringify(resumen)); // sólo conteos: el log es público
