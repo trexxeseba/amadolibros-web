@@ -11,11 +11,12 @@ import {
 } from '../_shared/book-enrichment-registry.js';
 import { renderFeedItem } from '../feed.xml.js';
 import { BOOK_EDITORIAL_SEO_FICHAS } from '../_shared/book-editorial-seo-fichas.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_2 } from '../_shared/book-editorial-seo-fichas-2.js';
 
 // SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
 // editorial; sus hechos pueden precisar (nunca contradecir sin fuente) los del
 // lote y la descripción deja de ser la original a propósito.
-const SEO_EDITORIAL_ISBNS = new Set(BOOK_EDITORIAL_SEO_FICHAS.map(record => record.isbn));
+const SEO_EDITORIAL_ISBNS = new Set([...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2].map(record => record.isbn));
 
 // La fusión de lotes hace que el registry devuelva un objeto COMBINADO, no el
 // del módulo: un lote posterior puede completarle campos a la misma edición.
