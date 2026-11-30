@@ -49,6 +49,7 @@ test('la corrida diaria toma las promos vigentes o que empiezan en 3 días, nunc
     p('NAVIDAD Y REYES', 'DEAL', 'pending', '2026-12-01T03:00:00Z', '2027-01-07T00:00:00Z'),
     p('Seguidores 400', 'SELLER_COUPON_CAMPAIGN', 'started', '2026-10-30T00:00:00', '2026-11-29T00:00:00'),
     p('Amado Liquidación 40', 'SELLER_CAMPAIGN', 'started', '2026-11-01T00:00:00', '2026-12-01T00:00:00'),
+    p('Liquidación diciembre', 'SELLER_CAMPAIGN', 'pending', '2026-11-26T18:00:00', '2026-12-31T23:59:59'),
     p('Potenciá tus ventas', 'SMART', 'started', '2026-08-04T00:00:00', '2027-02-04T00:00:00'),
     p('vieja', 'DEAL', 'started', '2026-11-01T00:00:00Z', '2026-11-20T00:00:00Z'),
   ], ahora);
