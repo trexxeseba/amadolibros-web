@@ -103,6 +103,12 @@ export default {
       const minute = new Date().getUTCMinutes();
       // allSettled: una tarea que falla no tapa el resultado de las demás.
       ctx.waitUntil(Promise.allSettled([
+        // Token de ML siempre fresco en D1 para los lectores de GitHub (poda, Precio Ganador),
+        // aunque las ventas estén en espera: renueva sólo si falta menos de REFRESH_MARGIN_MS.
+        getAccessToken(env).catch(error => {
+          console.error('[auth] No se pudo renovar el token', error?.code || error?.name || 'Error');
+          return null;
+        }),
         runCoverMirror(env, {
           limit: configuredCoverMirrorBatchSize(env),
           maintenanceMinute: minute,
