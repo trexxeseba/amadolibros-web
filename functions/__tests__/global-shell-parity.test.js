@@ -168,7 +168,9 @@ test('15. el logo de la ficha existe, es el webp y no repite el nombre del enlac
     assert.match(FICHA, /siteHeaderHtml\(\)/);
     const img = siteHeaderHtml().match(/<img[^>]*brand-logo[^>]*>/);
     assert.ok(img, 'la ficha debe tener el logo en el header');
-    assert.match(img[0], /logo-amado\.webp/);
+    // Se muestra a 48 px: va la versión de 120 px (4 KB), no la de 480 px (23 KB).
+    assert.ok(existsSync(root('astro-front/public' + BRAND.logoSmall)), 'el webp chico del encabezado debe existir');
+    assert.match(img[0], /logo-amado-120\.webp/);
     // El enlace ya se llama "Amado Libros" (aria-label + texto visible):
     // el logo es decorativo para no leerse dos veces (image-redundant-alt).
     assert.match(img[0], /alt=""/, 'el logo dentro del enlace con texto va con alt vacío');

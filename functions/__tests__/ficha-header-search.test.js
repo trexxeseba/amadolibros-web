@@ -22,7 +22,7 @@ test('1. La ficha muestra el logo gráfico real y la marca enlaza al inicio', ()
     // visible "Amado Libros", asi que la imagen va con alt="" para que no se
     // lea dos veces (Lighthouse/axe: image-redundant-alt).
     assert.match(html, /<a href="\/" class="brand-link" aria-label="Amado Libros[^"]*">/);
-    assert.match(html, /<img src="\/images\/logo-amado\.webp" alt="" class="brand-logo"[^>]*fetchpriority="high">/);
+    assert.match(html, /<img src="\/images\/logo-amado-120\.webp" alt="" class="brand-logo"[^>]*fetchpriority="high">/);
     assert.doesNotMatch(html, /logo-amado\.png/);
     assert.match(html, /<span class="brand-name">Amado Libros<\/span>/);
     assert.doesNotMatch(html, />📚 Amado Libros<\/a>/);
