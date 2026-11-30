@@ -47,10 +47,24 @@ solicita indexación. Google no ofrece una API para pedirla en páginas comunes
 (la Indexing API es solo para ofertas de empleo y transmisiones en vivo), así
 que este paso es manual o por navegador.
 
-## Decisión de Seba (30/11/2026)
+## Unificación (decidida por Seba el 30/11/2026)
 
-Las cuentas y las propiedades se dejan como están: no se unifican, no se quitan
-ni se agregan propietarios. Este archivo solo describe la situación actual.
-Cualquier cambio de propietarios se anota acá con su fecha.
+Estado buscado: una sola propiedad de uso, la de dominio `amadolibros.com`, con
+más de una cuenta propietaria para no depender de una sola.
+
+Pasos, todos dentro de Search Console con la cuenta de la empresa (no se pueden
+hacer desde el repo ni con la API):
+
+1. Entrar a la propiedad de dominio `amadolibros.com` > Configuración >
+   Usuarios y permisos > Añadir usuario, y sumar como propietaria la cuenta
+   personal que hoy es dueña de la propiedad sin www.
+2. Comprobar con esa cuenta personal que ve la propiedad de dominio y puede
+   inspeccionar una URL con www.
+3. Recién después, quitar la propiedad de prefijo `https://amadolibros.com/`
+   (sin www): no tiene datos que la propiedad de dominio no tenga.
+4. No tocar `amadovintage.com` ni los permisos de la cuenta de servicio.
+
+Estado de los pasos: **pendientes** al 30/11/2026. Anotar acá la fecha de cada
+uno cuando se haga.
 
 No guardar acá contraseñas, códigos ni direcciones de correo personales.
