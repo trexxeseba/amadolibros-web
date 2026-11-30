@@ -63,12 +63,14 @@ export function cuponesDeDetalle(detalles) {
 }
 
 // Corrida diaria (PROMOCION=auto): campañas del vendedor y de Mercado Libre (DEAL) que ya empezaron o
-// empiezan en los próximos 3 días y no terminaron. Nunca las de liquidación ni "Amado Week". Función pura.
+// empiezan en los próximos 3 días y no terminaron. Nunca las de liquidación (ninguna campaña con
+// "liquidación" en el nombre: la de diciembre la maneja agentes-ml/src/liquidacion.mjs con su propia lista)
+// ni "Amado Week". Función pura.
 export function promosDelDia(promos, ahora = new Date()) {
   const t = ahora.getTime(), en3 = t + 3 * 86400000;
   return promos.filter(p => ['DEAL', 'SELLER_CAMPAIGN'].includes(p?.type)
     && ['started', 'pending'].includes(String(p.status ?? '').toLowerCase())
-    && !/amado\s*liquidacion|amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, ''))
+    && !/liquidacion|amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, ''))
     && Date.parse(p.start_date) <= en3 && Date.parse(p.finish_date) > t);
 }
 
