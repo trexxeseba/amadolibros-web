@@ -49,10 +49,10 @@ export function calcularBajas({ vivos, totalCatalogo, deberiaTener, estadoPrevio
   }
   const primeraVez = !estadoPrevio;
   const previos = new Set(estadoPrevio?.skus ?? []);
+  // Regla: se saca de Biblio solo lo que ya no tiene stock en Mercado Libre.
+  // Lo que sigue con stock no se toca aunque el exportador hoy no lo mande (cargados a mano, duplicados, etc.).
   const bajas = new Set();
-  for (const sku of previos) if (!deberiaTener.has(sku)) bajas.add(sku);
-  // Los cargados a mano en Biblio no pasan por el exportador: se sacan si ya no hay stock.
-  for (const sku of skip) if (!vivos.has(sku)) bajas.add(sku);
+  for (const sku of [...previos, ...skip]) if (!vivos.has(sku) && !deberiaTener.has(sku)) bajas.add(sku);
 
   const tope = Math.max(MAX_BAJAS_MINIMO, Math.ceil(previos.size * MAX_BAJAS_PORCENTAJE));
   const frenado = !forzar && bajas.size > tope;
@@ -61,7 +61,8 @@ export function calcularBajas({ vivos, totalCatalogo, deberiaTener, estadoPrevio
     bajas: [...bajas].sort(),
     frenado,
     tope,
-    estadoNuevo: { skus: [...deberiaTener].sort(), actualizado: new Date().toISOString() },
+    // Se sigue vigilando lo que se mandó y todavía tiene stock, para sacarlo cuando se agote.
+    estadoNuevo: { skus: [...new Set([...deberiaTener, ...[...previos].filter((s) => vivos.has(s))])].sort(), actualizado: new Date().toISOString() },
   };
 }
 

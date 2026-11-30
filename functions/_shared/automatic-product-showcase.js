@@ -3,6 +3,20 @@
 
 import { isGenericAuthor, normalizeValidIsbn } from './showcase-ranking.js';
 import { authorPathForName } from './seo-authors.js';
+import { cleanBookDescription } from './book-display-cleanup.js';
+import { presentBookTitle, presentAuthorName } from '../../shared/book-title-presentation.js';
+
+// Título de sección escrito en mayúsculas dentro de un texto corrido
+// ("… CARACTERÍSTICAS PRINCIPALES Versión: …"): tres o más palabras en
+// mayúsculas, o dos largas, seguidas de una oración normal.
+const INLINE_HEADING_RE = /(^|[.!?:]\s+)((?:[\p{Lu}\d][\p{Lu}\d-]*[\s–—-]+){1,9}[\p{Lu}\d-]{3,})\s+(?=\p{Lu}\p{Ll})/gu;
+
+function breakInlineHeadings(text) {
+  return text.replace(INLINE_HEADING_RE, (match, before, heading) =>
+    (heading.replace(/[^\p{Lu}]/gu, '').length >= 12
+      ? `${before.trimEnd()}\n${heading}\n`
+      : match));
+}
 
 const JSON_LD_RE = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g;
 const DETAIL_ROW_RE = /<div class="detail-row"><dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd><\/div>/g;
@@ -67,12 +81,15 @@ function sentenceGroups(text, maxChars = 650, maxParagraphs = 4) {
     .trim();
   if (!normalized) return [];
 
-  const existingParagraphs = normalized
-    .split(/\n{2,}/)
-    .map(paragraph => clean(paragraph))
-    .filter(Boolean);
-  const units = existingParagraphs.length > 1
-    ? existingParagraphs
+  // Los renglones de la descripción (títulos de sección, listas de
+  // características) se conservan: unidos en una sola frase quedaban como un
+  // bloque ilegible. Sin saltos de línea, se agrupa por oraciones.
+  const lines = (normalized.includes('\n') ? normalized : breakInlineHeadings(normalized))
+    .split(/\n+/).map(clean).filter(Boolean);
+  const keepLines = lines.length > 1;
+  const joiner = keepLines ? '\n' : ' ';
+  const units = keepLines
+    ? lines
     : normalized.split(/(?<=[.!?])\s+/u).map(clean).filter(Boolean);
 
   const paragraphs = [];
@@ -83,8 +100,12 @@ function sentenceGroups(text, maxChars = 650, maxParagraphs = 4) {
       current = unit;
       continue;
     }
-    if (`${current} ${unit}`.length <= maxChars) {
-      current = `${current} ${unit}`;
+    // Un título de sección abre párrafo: nunca queda colgado al final del
+    // anterior, lejos de lo que anuncia.
+    const opensSection = keepLines && unit.length <= 80 && !/\p{Ll}/u.test(unit)
+      && /\p{Lu}{3}/u.test(unit) && current.includes('\n');
+    if (!opensSection && `${current} ${unit}`.length <= maxChars) {
+      current = `${current}${joiner}${unit}`;
       continue;
     }
     paragraphs.push(current);
@@ -206,8 +227,8 @@ function buildVerticalFacts(classificationTags, tarotMerchTag) {
 }
 
 function buildFactualSummary(item, facts) {
-  const title = clean(item.title);
-  const author = !isGenericAuthor(item.author) ? clean(item.author) : null;
+  const title = presentBookTitle(clean(item.title));
+  const author = !isGenericAuthor(item.author) ? presentAuthorName(clean(item.author)) : null;
   const isbn = normalizeValidIsbn(item.isbn);
   const publisher = realPublisher(item.publisher);
   const pages = positiveInteger(item.pages);
@@ -227,9 +248,12 @@ function buildFactualSummary(item, facts) {
     format,
     language ? `en ${language}` : null,
   ].filter(Boolean);
-  const details = edition.length
-    ? `La edición tiene ${edition.join(', ')}.`
-    : null;
+  // Con el idioma como único dato, "tiene en Español" no es una frase.
+  const details = !edition.length
+    ? null
+    : (pages || format)
+      ? `La edición tiene ${edition.join(', ')}.`
+      : `La edición está en ${language}.`;
   const identifier = isbn
     ? `El ISBN ${isbn} identifica esta versión concreta para compararla con otras presentaciones.`
     : null;
@@ -524,9 +548,10 @@ export function buildAutomaticProductShowcase(item, {
     .filter((fact, index, rows) => rows.findIndex(candidate =>
       normalizedText(candidate.label) === normalizedText(fact.label) &&
       normalizedText(candidate.value) === normalizedText(fact.value)) === index);
-  const description = clean(item.description);
+  const cleanedDescription = cleanBookDescription(item.description);
+  const description = clean(cleanedDescription);
   const descriptionParagraphs = description.length >= 80
-    ? sentenceGroups(item.description)
+    ? sentenceGroups(cleanedDescription)
     : [];
   const summary = descriptionParagraphs.length
     ? descriptionParagraphs
@@ -537,7 +562,7 @@ export function buildAutomaticProductShowcase(item, {
     : {};
   const subtitle = titleWithoutDuplicateSubtitle(item.title, bibliography.subtitle) ||
     (!isGenericAuthor(item.author) ? `De ${clean(item.author)}` : null);
-  const schemaDescription = shortenByWord(summary.join(' '), 500);
+  const schemaDescription = shortenByWord(clean(summary.join(' ')), 500);
 
   const editorial = enrichment?.editorial || null;
   const verifiedSchema = enrichment?.schema || null;
@@ -549,8 +574,8 @@ export function buildAutomaticProductShowcase(item, {
       ? (clean(bibliography.genre) || 'Descripción y datos de la edición')
       : 'Ficha ampliada de esta edición'),
     introHeading: editorial?.heading || (descriptionParagraphs.length
-      ? `¿De qué trata ${clean(item.title)}?`
-      : `Sobre ${clean(item.title)}`),
+      ? `¿De qué trata ${presentBookTitle(clean(item.title))}?`
+      : `Sobre ${presentBookTitle(clean(item.title))}`),
     summary: editorial?.paragraphs || summary,
     highlightsHeading: editorial?.highlights_heading || 'Datos destacados',
     // FICHAS-QUALITY-GUARD-1: sin datos reales de la edición, `highlights`

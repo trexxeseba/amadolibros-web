@@ -1,4 +1,4 @@
-import { presentBookTitle } from '../../shared/book-title-presentation.js';
+import { presentBookTitle, presentAuthorName } from '../../shared/book-title-presentation.js';
 import { cleanBookDescription, cleanBookFormat } from '../_shared/book-display-cleanup.js';
 import { coverSources } from '../book-cover/[[path]].js';
 import { googleReadyImage, googleFutureReadyImage, mlImageIdentity } from '../_shared/image-source-policy.js';
@@ -547,7 +547,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     };
 
     const essentialRows = [
-        displayAuthor ? detailRow('Autor', displayAuthor) : '',
+        displayAuthor ? detailRow('Autor', presentAuthorName(displayAuthor)) : '',
         detailRow('ISBN', item.isbn),
         detailRow('Idioma', bibliographic.language),
         detailRow('Formato', cleanBookFormat(bibliographic.format)),
@@ -853,7 +853,13 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     main{max-width:940px;margin:1.5rem auto;padding:0 1rem;
          display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem}
     .cover,.info{min-width:0}
-    @media(min-width:640px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+    @media(min-width:640px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}
+      /* La columna de datos es mucho más larga que la tapa: la tapa acompaña
+         al bajar en vez de dejar media pantalla vacía. La celda ocupa el alto
+         de la fila y lo fijo son la tapa y las miniaturas: así frenan al
+         terminar la fila y no se montan sobre las secciones de abajo. */
+      main>.cover{align-self:stretch}
+      main>.cover>.cover-btn,main>.cover>.thumbs{position:sticky;top:9.75rem;align-self:flex-start}}
     /* Celular: la tapa ocupaba toda la primera pantalla y el precio quedaba
        dos pantallas abajo. Tapa centrada y contenida, miniaturas en una fila. */
     @media(max-width:639px){

@@ -79,7 +79,7 @@ import {
     onlyDigits,
     relevanceRank,
 } from './_shared/catalog-search.js';
-import { presentBookTitle } from '../shared/book-title-presentation.js';
+import { presentBookTitle, presentAuthorName } from '../shared/book-title-presentation.js';
 
 const MAX_RESULTS = 48;
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
@@ -872,7 +872,7 @@ export async function onRequest(ctx) {
         const title = escapeHtml(display.removedParts.length ? display.title : b.title);
         const visibleTitle = escapeHtml(presentBookTitle(display.removedParts.length ? display.title : b.title));
         const author = b.author
-            ? `<p class="rc-author">${escapeHtml(b.author)}</p>`
+            ? `<p class="rc-author">${escapeHtml(presentAuthorName(b.author))}</p>`
             : '';
         const available = b.status === 'active' && Number(b.available_quantity) > 0;
         // Tratamiento "Disponible por encargo"/"Pedir este libro"

@@ -45,22 +45,25 @@ export function signS3({ account, accessKey, secretKey, key = '', query = {}, me
 }
 
 // Qué variantes necesita cada master según las posiciones en que aparece.
-// Sólo publicaciones activas (activeIds); sin lista, todas las del manifiesto.
-// Las tapas principales van primero: son las que pesan en tarjetas y fichas.
+// Todas las tapas del manifiesto: la web también muestra libros pausados (por
+// encargo) en categorías y búsquedas, y sin variante caen al original pesado.
+// Orden: tapas principales antes que galerías y, dentro de cada grupo, las
+// publicaciones activas (activeIds) antes que el resto.
 export function plannedVariants(manifest, activeIds = null) {
   const masters = new Map();
   for (const [slot, entry] of Object.entries(manifest?.entries || {})) {
     const [productId, rawPosition] = String(slot).split(':');
-    if (activeIds && !activeIds.has(productId)) continue;
     const position = Number(rawPosition);
     const match = OBJECT_KEY_RE.exec(String(entry?.current?.object_key || ''));
     if (!match || entry.current.sha256 !== match[1] || !Number.isInteger(position)) continue;
-    const m = masters.get(match[1]) || { hash: match[1], objectKey: entry.current.object_key, recipes: new Set(), position };
+    const m = masters.get(match[1]) || { hash: match[1], objectKey: entry.current.object_key, recipes: new Set(), position, active: false };
+    if (!activeIds || activeIds.has(productId)) m.active = true;
     m.position = Math.min(m.position, position);
     for (const id of position === 0 ? COVER_RECIPES : GALLERY_RECIPES) m.recipes.add(id);
     masters.set(match[1], m);
   }
-  return [...masters.values()].sort((a, b) => (a.position === 0 ? 0 : 1) - (b.position === 0 ? 0 : 1));
+  const rank = m => (m.position === 0 ? 0 : 2) + (m.active ? 0 : 1);
+  return [...masters.values()].sort((a, b) => rank(a) - rank(b));
 }
 
 export function missingWork(masters, existingKeys) {
