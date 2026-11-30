@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'prueba = no escribe · real = crea la campaña y carga la tanda (sólo desde main)'
+        description: 'prueba = no escribe · real = crea la campaña y carga la tanda (sólo desde main) · verificar = relee el estado en la campaña'
         type: choice
-        options: [prueba, real]
+        options: [prueba, real, verificar]
         default: prueba
       pct:
         description: 'Descuento visible máximo (%)'
