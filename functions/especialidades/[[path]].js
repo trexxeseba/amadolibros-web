@@ -7,6 +7,7 @@ import {
   footerHtml,
   FOOTER_STYLES,
   waFloatHtml,
+  waHref,
   WA_FLOAT_STYLES,
 } from '../_shared/brand.js';
 import {
@@ -100,6 +101,9 @@ export async function onRequest(ctx) {
     page: canonical,
     closing: 'Quisiera contarles qué libro necesito y saber si pueden conseguirlo. Gracias.',
   });
+  const presentationHtml = Array.isArray(specialty.presentation) && specialty.presentation.length
+    ? `<section class="section presentation"><h2>Para quién es y qué vas a encontrar</h2>${specialty.presentation.map(paragraph => `<p class="section-intro">${escapeHtml(paragraph)}</p>`).join('')}<div class="actions"><a class="btn primary" href="${escapeHtml(waHref(waMessage))}" rel="noopener">Consultar por WhatsApp</a></div></section>`
+    : '';
   const related = SEO_SPECIALTIES.filter(item => item.id !== specialty.id);
 
   const collectionSchema = {
@@ -157,7 +161,7 @@ export async function onRequest(ctx) {
 <main><section class="hero"><p class="eyebrow">Ediciones de España, Argentina y otros mercados</p><h1>${escapeHtml(specialty.h1)}</h1><p class="lead">${escapeHtml(specialty.intro)}</p>
 <div class="actions"><a class="btn primary" href="${requestPath}">Pedir una búsqueda</a><a class="btn secondary" href="/catalogo?q=${encodeURIComponent(specialty.name)}">Buscar en el catálogo</a></div>
 <p class="truth"><strong>Información verificable:</strong> confirmamos título, autor, ISBN, editorial, edición, idioma, formato, precio y plazo. No prometemos disponibilidad ni presentamos una reimpresión como edición actualizada.</p></section>
-<section class="section"><h2>Libros de ${escapeHtml(specialty.name)} disponibles</h2><p class="section-intro">Estos resultados provienen del catálogo vigente de Amado Libros. Si no aparece la referencia exacta, podés pedir una búsqueda manual.</p>
+${presentationHtml}<section class="section"><h2>Libros de ${escapeHtml(specialty.name)} disponibles</h2><p class="section-intro">Estos resultados provienen del catálogo vigente de Amado Libros. Si no aparece la referencia exacta, podés pedir una búsqueda manual.</p>
 ${items.length ? `<div class="books-grid">${items.map(item => bookCard(item, isProduction)).join('')}</div>` : `<div class="card"><h3>No hay coincidencias disponibles ahora</h3><p>La página sigue sirviendo para solicitar una edición concreta por encargo. Pasanos autor, ISBN, editorial o una foto de la tapa.</p></div>`}</section>
 <section class="section"><h2>Áreas que podemos buscar</h2><div class="topic-grid">${specialty.topics.map(topic => `<article class="card"><h3>${escapeHtml(topic)}</h3><p>Buscamos por referencia bibliográfica y verificamos la edición antes de cotizar.</p></article>`).join('')}</div></section>
 <section class="international"><h2>¿Consultás desde España o Latinoamérica?</h2><p>Podés enviarnos el país, la ciudad y los datos del libro. La venta, el medio de pago y un eventual envío internacional se confirman caso a caso antes de asumir cualquier compromiso. Los precios visibles en el catálogo están expresados en pesos uruguayos.</p><div class="actions"><a class="btn secondary" href="${requestPath}">Enviar país y libro buscado</a></div></section>
