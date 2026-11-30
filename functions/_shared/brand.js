@@ -37,6 +37,8 @@ export const BRAND = {
     tagline: 'Una librería familiar, atendida por sus dueños. Nos importa ' +
              'recomendarte bien y que disfrutes tu experiencia en Amado Libros.',
     logo: '/images/logo-amado.webp',
+    // Logo de 120 px para encabezados (se muestra a 48-58 px): 4 KB en vez de 23 KB.
+    logoSmall: '/images/logo-amado-120.webp',
     logoAlt: 'Amado Libros',
 };
 

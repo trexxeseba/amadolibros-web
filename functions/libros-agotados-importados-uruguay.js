@@ -279,7 +279,7 @@ export async function onRequest({ request } = {}) {
   <header class="masthead">
     <div class="wrap masthead-inner">
       <a class="brand" href="/">
-        <img src="${BRAND.logo}" alt="" width="48" height="48">
+        <img src="${BRAND.logoSmall}" alt="" width="48" height="48">
         <span><span class="brand-name">${BRAND.name}</span><span class="brand-note">Librería en línea · Uruguay</span></span>
       </a>
       <nav class="top-nav" aria-label="Navegación principal">
