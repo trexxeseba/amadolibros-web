@@ -16,6 +16,7 @@ export function resumir(filas, { cuenta, real, inicio, ids, stats, umbral }) {
     compiten: filas.filter(f => f.comp?.compite).length,
     marcadas: filas.filter(f => f.comp?.marcada).length,
     precio_dinamico: c('saltear_precio_dinamico'),
+    automatizada_ml: c('saltear_automatizada') + c('liberar_automatizada'),
     vendedor_excluido: c('saltear_vendedor_excluido'),
     ganador_inmediato: c('saltear_ganador_inmediato'),
     ganador_sin_dato: c('saltear_ganador_sin_dato'),
@@ -69,7 +70,8 @@ const ACCION = {
   saltear_variaciones: 'Saltear: tiene variaciones', saltear_moneda: 'Saltear: no está en pesos', saltear_sin_precio: 'Saltear: sin precio ganador',
   saltear_vendedor_excluido: 'No tocar: el ganador es un vendedor con el que no se compite', saltear_ganador_inmediato: 'No tocar: el ganador entrega de inmediato', saltear_ganador_sin_dato: 'No tocar: sin dato del plazo del ganador',
   saltear_precio_dinamico: 'No tocar: precio administrado por Mercado Libre', mantener: 'Mantener', mantener_promo: 'Mantener: promoción en curso', saltear_cambio_reciente: 'Saltear: el precio cambió durante la corrida', mantener_umbral: 'Mantener: el ganador bajó más de 360 desde el original', mantener_piso: 'Mantener: piso',
-  liberar_editada: 'Liberar: editada a mano', error_consulta: 'Error de consulta', error_aplicar: 'Error al aplicar', inactiva: 'Inactiva',
+  liberar_editada: 'Liberar: editada a mano', liberar_automatizada: 'Liberar: precio automatizado por Mercado Libre',
+  saltear_automatizada: 'No tocar: precio automatizado por Mercado Libre', saltear_automatizacion_desconocida: 'Saltear: no se pudo confirmar la automatización de ML',error_consulta: 'Error de consulta', error_aplicar: 'Error al aplicar', inactiva: 'Inactiva',
 };
 
 export function tablaMarkdown(filas, { cuenta, real, resumen }) {
