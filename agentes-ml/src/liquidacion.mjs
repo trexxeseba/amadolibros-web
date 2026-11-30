@@ -50,6 +50,7 @@ async function main() {
   const opt = n => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : null; };
   const salida = opt('salida') || '.', real = String(env.MODO ?? 'prueba') === 'real';
   const pct = Number(env.PCT) || 30, tope = Math.min(1000, Number(env.TOPE) || 300);
+  const precioMin = Number(env.PRECIO_MIN) || 0; // tanda 2 (Seba, 30/11): "cargar la mitad", las de mayor precio
   const datos = JSON.parse(readFileSync(opt('lista'), 'utf8'));
   const config = JSON.parse(readFileSync(new URL('../config/exclusiones.json', import.meta.url), 'utf8'));
   const excluidos = new Set((config.items ?? []).map(s => String(s).toUpperCase()));
@@ -72,6 +73,30 @@ async function main() {
     campana = { ...campana, type: 'SELLER_CAMPAIGN' };
   }
 
+  // MODO=verificar: sólo relee en qué estado quedó cada publicación de la tanda en la campaña (Mercado Libre
+  // procesa las altas con demora: la primera carga del 30/11 quedó como "candidate" al releer a los 2,5 s).
+  if (String(env.MODO) === 'verificar') {
+    if (!campana) throw Object.assign(new Error('campana_no_encontrada'), { fatal: true });
+    const filas = [], cuenta = {};
+    const cola = [...ids];
+    await Promise.all(Array.from({ length: 3 }, async () => {
+      while (cola.length) {
+        const id = cola.shift();
+        const [r, sp] = await Promise.all([ml.sonda(`/seller-promotions/items/${id}?${V2}`), ml.sonda(`/items/${id}/sale_price`)]);
+        const e = lista(r.json).find(x => x.id === campana.id);
+        const estado = !r.ok ? `http_${r.status}` : !e ? 'sin_entrada' : String(e.status ?? 'sin_estado');
+        cuenta[estado] = (cuenta[estado] ?? 0) + 1;
+        filas.push({ id, estado, precio_campana: num(e?.price), visible: num(sp.json?.amount), regular: num(sp.json?.regular_amount), promo_visible: sp.json?.metadata?.promotion_id ?? null });
+      }
+    }));
+    const resumen = { fecha: new Date().toISOString(), modo: 'verificar', publicaciones: ids.length, campana_estado: campana.status ?? null, resultado: cuenta,
+      visible_con_liquidacion: filas.filter(f => f.promo_visible === campana.id).length };
+    mkdirSync(salida, { recursive: true });
+    writeFileSync(join(salida, 'liquidacion.json'), JSON.stringify({ resumen, filas }, null, 1));
+    console.log(JSON.stringify(resumen));
+    return;
+  }
+
   const detCup = [];
   for (const p of promos.filter(p => p.type === 'SELLER_COUPON_CAMPAIGN')) {
     const r = await ml.sonda(`/seller-promotions/promotions/${encodeURIComponent(p.id)}?promotion_type=SELLER_COUPON_CAMPAIGN&${V2}`);
@@ -92,6 +117,7 @@ async function main() {
         if (it?.status !== 'active' || !(it?.available_quantity > 0)) { anotar({ id, estado: 'no_activa' }); continue; }
         if (esLibroMedico(it.title, config)) { anotar({ id, estado: 'excluido_medico' }); continue; }
         const regular = num(sp.json?.regular_amount) ?? num(it.price), visible = num(sp.json?.amount) ?? regular;
+        if (visible < precioMin) { anotar({ id, estado: 'bajo_precio_min', regular, visible }); continue; }
         const obj = precioConTopes({ regular, techo: visible, cupones, topes });
         if (obj.error) { anotar({ id, estado: obj.error, regular, visible }); continue; }
         if (obj.precio >= visible) { anotar({ id, estado: 'ya_mas_barata', regular, visible }); continue; }
@@ -112,7 +138,7 @@ async function main() {
     }
   }));
 
-  const resumen = { fecha: new Date().toISOString(), modo: real ? 'real' : 'prueba', pct, libros: tanda.length, publicaciones: ids.length, campana_creada: creada, campana_existe: !!campana, cupones_vigentes: cupones.length, resultado: cuenta };
+  const resumen = { fecha: new Date().toISOString(), modo: real ? 'real' : 'prueba', pct, precio_min: precioMin, libros: tanda.length, publicaciones: ids.length, campana_creada: creada, campana_existe: !!campana, cupones_vigentes: cupones.length, resultado: cuenta };
   mkdirSync(salida, { recursive: true });
   writeFileSync(join(salida, 'liquidacion.json'), JSON.stringify({ resumen, campana: campana ? { id: campana.id, nombre: NOMBRE, inicio: campana.start_date ?? null, fin: campana.finish_date ?? null } : null, filas }, null, 1));
   console.log(JSON.stringify(resumen)); // sólo conteos: el log es público

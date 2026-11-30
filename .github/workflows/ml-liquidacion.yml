@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'prueba = no escribe · real = crea la campaña y carga la tanda (sólo desde main)'
+        description: 'prueba = no escribe · real = crea la campaña y carga la tanda (sólo desde main) · verificar = relee el estado en la campaña'
         type: choice
-        options: [prueba, real]
+        options: [prueba, real, verificar]
         default: prueba
       pct:
         description: 'Descuento visible máximo (%)'
@@ -22,6 +22,9 @@ on:
       tope:
         description: 'Cantidad de libros de la tanda'
         default: '300'
+      precio_min:
+        description: 'Sólo publicaciones con precio visible desde este monto (0 = todas)'
+        default: '0'
       lista_run:
         description: 'Corrida de precio-ganador (acción liquidar) de la que sale la lista'
         default: '46416196516'
@@ -47,6 +50,7 @@ jobs:
       PCT: ${{ inputs.pct }}
       TOPE: ${{ inputs.tope }}
       LISTA_RUN: ${{ inputs.lista_run }}
+      PRECIO_MIN: ${{ inputs.precio_min }}
     steps:
       - name: Modo real sólo desde main
         if: github.ref != 'refs/heads/main' && inputs.modo == 'real'
