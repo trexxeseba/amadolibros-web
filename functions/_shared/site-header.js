@@ -30,9 +30,8 @@ function escapeAttr(value = '') {
         .replace(/>/g, '&gt;');
 }
 
-/** Tipografías de la portada (mismo proveedor y familias que BaseLayout.astro). */
-export const SITE_FONTS_HEAD = `<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=playfair-display:700|inter:400,600,800&display=swap">`;
+/** Tipografías de la portada, alojadas en el propio sitio (mismo bloque que BaseLayout.astro). */
+export { SITE_FONTS_HEAD } from '../../shared/site-fonts.js';
 
 export function siteHeaderHtml({ current = '', query = '', showSearch = true } = {}) {
     const nav = SITE_HEADER_NAV.map(item => {
@@ -44,7 +43,7 @@ export function siteHeaderHtml({ current = '', query = '', showSearch = true } =
     return `<header class="site-header">
   <div class="header-inner">
     <a href="/" class="brand-link" aria-label="Amado Libros — inicio">
-      <img src="${BRAND.logo}" alt="${BRAND.logoAlt}" class="brand-logo" width="48" height="47" fetchpriority="high">
+      <img src="${BRAND.logo}" alt="" class="brand-logo" width="48" height="47" fetchpriority="high">
       <span class="brand-copy">
         <span class="brand-name">Amado Libros</span>
         <span class="brand-tagline">Librería en línea · Uruguay</span>
