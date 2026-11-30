@@ -44,6 +44,14 @@ const nav = [
     </a>
 
     {showSearch && (
+      <form class="header-search" action="/catalogo" method="get" role="search">
+        <input type="search" name="q" placeholder="Buscar por título, autor, temática o ISBN"
+               aria-label="Buscar por título, autor, temática o ISBN" autocomplete="off" />
+        <button type="submit" aria-label="Buscar libros">Buscar</button>
+      </form>
+    )}
+
+    {showSearch && (
       <button
         type="button"
         class="search-pill"
@@ -126,6 +134,47 @@ const nav = [
     text-transform: uppercase;
   }
 
+  /* En computadora, el mismo campo de búsqueda que catálogo y fichas
+     (functions/_shared/site-header.js). En el celular queda el botón, para
+     no sumar una fila arriba del carrito. */
+  .header-search {
+    display: none;
+    flex: 1 1 auto;
+    max-width: 640px;
+    height: 44px;
+    margin: 0 auto;
+    align-items: stretch;
+    background: #fff;
+    border: 1px solid #d7cec2;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .header-search:focus-within { border-color: #b4442a; box-shadow: 0 0 0 3px rgba(180, 68, 42, 0.15); }
+  .header-search input {
+    min-width: 0;
+    flex: 1;
+    border: 0;
+    background: #fff;
+    color: #1b1714;
+    padding: 0 0.25rem 0 1rem;
+    font-family: var(--font-ui);
+    font-size: 0.9rem;
+    outline: 0;
+  }
+  .header-search input::placeholder { color: #8a8078; }
+  .header-search button {
+    min-width: 88px;
+    border: 0;
+    background: #b4442a;
+    color: #fff;
+    padding: 0 1rem;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .header-search button:hover { background: #9a3a23; }
+
   .search-pill {
     display: inline-flex;
     align-items: center;
@@ -194,11 +243,15 @@ const nav = [
   }
 
   @media (min-width: 768px) {
-    .header-inner { padding: 0.6rem 1.5rem 0.35rem; }
+    .header-search { display: flex; }
+    .header-inner:not(.without-search) .brand { margin-right: 0; }
+    .header-inner:not(.without-search) { gap: 1rem; }
+    .search-pill { display: none; }
+    .header-inner { padding: 0.6rem 1rem 0.35rem; }
     .brand-logo { height: 48px; }
     .brand-copy strong { font-size: 1.25rem; }
     .brand-copy small { display: block; }
-    .site-nav { padding: 0 1.5rem 0.5rem; }
+    .site-nav { padding: 0 1rem 0.5rem; }
     .site-nav-link { border-color: transparent; background: transparent; }
   }
 </style>

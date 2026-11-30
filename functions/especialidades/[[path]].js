@@ -23,6 +23,7 @@ import {
   responsiveImage,
 } from '../_shared/cloudflare-images.js';
 import { buildWhatsAppMessage } from '../../shared/whatsapp-messages.js';
+import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_HEADER_SCRIPT, SITE_FONTS_HEAD } from '../_shared/site-header.js';
 import { presentBookTitle } from '../../shared/book-title-presentation.js';
 
 function escapeHtml(value) {
@@ -48,7 +49,54 @@ function isAvailable(item) {
 }
 
 function errorPage() {
-  return new Response('<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>Especialidad no encontrada | Amado Libros</title></head><body><main><h1>Especialidad no encontrada</h1><p><a href="/libros-agotados-importados-uruguay">Ver libros por encargo</a></p></main></body></html>', {
+  // Misma tarjeta que la página 404 general (astro-front/src/pages/404.astro),
+  // con el encabezado y el pie de la tienda.
+  const html = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Especialidad no encontrada | Amado Libros</title>
+  ${faviconHeadHtml()}
+  ${SITE_FONTS_HEAD}
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Inter',system-ui,-apple-system,"Segoe UI",sans-serif;background:#f6f1ea;color:#18120e}
+    ${SITE_HEADER_STYLES}
+    .not-found-page{display:grid;place-items:center;padding:clamp(2.5rem,8vw,6rem) 1rem}
+    .not-found-card{width:min(100%,680px);padding:clamp(1.5rem,5vw,3.5rem);text-align:center;background:#fff;
+                    border:1px solid #e6dccf;border-radius:1rem;box-shadow:0 12px 32px rgba(24,18,14,.06)}
+    .not-found-code{margin-bottom:.5rem;color:#a94e3d;font-size:.875rem;font-weight:800;letter-spacing:.18em}
+    .not-found-card h1{margin-bottom:1rem;font-family:'Playfair Display',Georgia,'Times New Roman',serif;
+                       font-size:clamp(1.9rem,5vw,2.8rem);line-height:1.1}
+    .not-found-card p{color:#4a423b;line-height:1.6}
+    .not-found-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.75rem;margin-top:1.75rem}
+    .not-found-actions a{display:inline-flex;align-items:center;justify-content:center;min-height:48px;
+                         padding:.75rem 1.25rem;border-radius:.6rem;font-weight:800;text-decoration:none}
+    .not-found-primary{background:#18120e;color:#fff8f0}
+    .not-found-secondary{background:#fbf3ea;color:#18120e;border:1px solid #e6dccf}
+    ${FOOTER_STYLES}
+  </style>
+</head>
+<body>
+${siteHeaderHtml({ current: 'temas' })}
+<main class="not-found-page">
+  <section class="not-found-card" aria-labelledby="not-found-title">
+    <p class="not-found-code" aria-hidden="true">404</p>
+    <h1 id="not-found-title">Especialidad no encontrada</h1>
+    <p>Es posible que el enlace haya cambiado. Podés recorrer los temas de la librería o ver los libros que conseguimos por encargo.</p>
+    <div class="not-found-actions">
+      <a class="not-found-primary" href="/temas">Ver todos los temas</a>
+      <a class="not-found-secondary" href="/libros-agotados-importados-uruguay">Ver libros por encargo</a>
+    </div>
+  </section>
+</main>
+${footerHtml()}
+${SITE_HEADER_SCRIPT}
+</body>
+</html>`;
+  return new Response(html, {
     status: 404,
     headers: { 'content-type': 'text/html;charset=UTF-8', 'cache-control': 'public,max-age=300' },
   });
