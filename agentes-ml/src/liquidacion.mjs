@@ -7,7 +7,7 @@
 //   cargadas desde Administrado (SKU con PrMPC), se agrupan por ISBN y se eligen los TOPE libros que más caja
 //   darían. Todas las publicaciones de un libro llevan el mismo descuento.
 // - Campaña del vendedor "Liquidación diciembre" (SELLER_CAMPAIGN): si no existe y el modo es real, se crea
-//   hasta el 31/12. La corrida diaria de promo-masiva no toca campañas con "liquidación" en el nombre.
+//   por 14 días. La corrida diaria de promo-masiva no toca campañas con "liquidación" en el nombre.
 // - Precio: hasta PCT % de descuento visible sobre el regular, pero con el cupón de vendedor más fuerte el
 //   total nunca pasa el 40 % (piso de 60 %, tope de Seba del 26/11). Fuera: libros médicos, lista manual de
 //   exclusiones, publicaciones sin stock o ya más baratas por otra promo.
@@ -65,7 +65,7 @@ async function main() {
   let creada = false;
   if (!campana && real) {
     const ahora = Date.now();
-    const body = { promotion_type: 'SELLER_CAMPAIGN', sub_type: 'FLEXIBLE_PERCENTAGE', name: NOMBRE, start_date: local(ahora + 15 * 60e3), finish_date: '2026-12-31T23:59:59' };
+    const body = { promotion_type: 'SELLER_CAMPAIGN', sub_type: 'FLEXIBLE_PERCENTAGE', name: NOMBRE, start_date: local(ahora + 15 * 60e3), finish_date: local(ahora + 15 * 60e3 + 14 * 86400e3 - 1000) }; // ML rechaza períodos largos (400 "maximum period cannot exceed the allowed" con 31 días)
     campana = await ml.post(`/seller-promotions/promotions?${V2}`, body);
     creada = true;
     if (!campana?.id) throw Object.assign(new Error('campana_sin_id'), { fatal: true });
