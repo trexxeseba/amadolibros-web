@@ -75,6 +75,23 @@ export const SEO_SPECIALTIES = Object.freeze([
     keywords: ['psicologia', 'psicologico', 'psicologica', 'psicoanalisis', 'psicoterapia', 'psicopatologia', 'neuropsicologia', 'psicodiagnostico', 'evaluacion psicologica', 'terapia cognitiva'],
     excludeKeywords: ['psicologia de ventas', 'psicologia del dinero'],
   },
+  {
+    id: 'psicoterapias-contextuales',
+    name: 'Psicoterapias contextuales',
+    title: 'Libros de Terapias Contextuales: ACT y DBT | Amado',
+    h1: 'Libros de psicoterapias contextuales: ACT, DBT y mindfulness clínico',
+    description: 'Libros de Terapia de Aceptación y Compromiso, Terapia Dialéctico Comportamental y mindfulness clínico para profesionales. Títulos en stock en Uruguay y búsqueda por encargo.',
+    audience: 'psicólogos clínicos, psiquiatras, residentes, docentes y estudiantes de posgrado',
+    intro: 'Reunimos bibliografía de terapias contextuales o de tercera ola: Terapia de Aceptación y Compromiso, Terapia Dialéctico Comportamental y programas de mindfulness aplicados a la clínica. Los títulos en stock están al final de esta presentación y, si necesitás otro, lo buscamos por encargo con el autor, el ISBN o una foto de la tapa.',
+    presentation: [
+      'Las psicoterapias contextuales, conocidas también como terapias de tercera ola, trabajan sobre la relación que cada persona tiene con sus pensamientos y emociones, y sobre el contexto en el que esa relación se vuelve un problema. Esta página reúne libros de la Terapia de Aceptación y Compromiso (ACT), la Terapia Dialéctico Comportamental (DBT), los programas basados en mindfulness y las terapias cognitivo conductuales que incorporan esas prácticas.',
+      'La selección está pensada para psicólogas y psicólogos clínicos, psiquiatras, residentes, docentes y estudiantes de posgrado. Vas a encontrar manuales con protocolos de intervención, guías de ejercicios para el consultorio y textos para trabajar con adultos, parejas, adolescentes o en contextos escolares.',
+      'Antes de elegir, conviene mirar a quién va dirigido cada libro: un manual de formación para terapeutas no cumple la misma función que una guía de ejercicios para pacientes. Cada título enlaza con su ficha en Amado Libros, donde podés revisar la edición. Si el libro que necesitás no figura en la lista, escribinos por WhatsApp y lo buscamos por encargo.',
+    ],
+    topics: ['Terapia de Aceptación y Compromiso (ACT)', 'Terapia Dialéctico Comportamental (DBT)', 'mindfulness aplicado a la clínica', 'terapia cognitivo conductual con mindfulness', 'trabajo con adolescentes y parejas', 'depresión y ansiedad desde la flexibilidad psicológica'],
+    keywords: ['aceptacion y compromiso', 'act terapia', 'terapia act', 'act clinica', 'guia act', 'act en la', 'dialectico comportamental', 'dbt', 'mbsr', 'mindfulness integrado', 'cognitivo conductual con mindfulness', 'analitico funcional', 'terapia contextual', 'terapias contextuales'],
+    excludeKeywords: ['homestuck'],
+  },
 ]);
 
 export const SEO_SPECIALTY_IDS = new Set(SEO_SPECIALTIES.map(item => item.id));

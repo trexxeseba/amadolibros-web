@@ -1,6 +1,7 @@
 ---
 import { responsiveBookCover } from '../lib/cloudflare-images.js';
 import { deliveryBadgeHtml } from '../../../shared/delivery-badge.js';
+import { presentBookTitle } from '../../../shared/book-title-presentation.js';
 import {
   buildBookWhatsAppMessage,
   whatsappHref,
@@ -94,7 +95,7 @@ const hasFreeShipping = book.price >= FREE_SHIPPING_THRESHOLD;
   <div class="bc-body">
     <Fragment set:html={deliveryBadgeHtml(book.status === 'active' && Number(book.available_quantity) > 0)} />
     <a href={fichaHref} class="bc-title-link">
-      <p class="bc-title">{book.title}</p>
+      <p class="bc-title">{presentBookTitle(book.title)}</p>
     </a>
 
     {book.author && <p class="bc-author">{book.author}</p>}
@@ -106,8 +107,8 @@ const hasFreeShipping = book.price >= FREE_SHIPPING_THRESHOLD;
           ? `12 cuotas sin recargo de ${installment}`
           : '12 cuotas sin recargo'}
       </span>
-      <span class="bc-price-transfer"><span aria-hidden="true">🏷️</span> 12% menos por transferencia: {transferPrice}</span>
-      {hasFreeShipping && <span class="bc-free-shipping"><span aria-hidden="true">🚚</span> Envío gratis</span>}
+      <span class="bc-price-transfer">12% menos por transferencia: {transferPrice}</span>
+      {hasFreeShipping && <span class="bc-free-shipping">Envío gratis</span>}
     </div>
 
     <div class="bc-actions">
