@@ -19,6 +19,7 @@ import { fuenteTokenD1 } from './token.mjs';
 import { crearCliente } from './ml.mjs';
 import { idsActivos, detalle } from './publicaciones.mjs';
 import { enviarAlarma } from './alarma.mjs';
+import { automatizadaMl } from './automatizada-ml.mjs';
 
 
 const args = process.argv.slice(2);
@@ -38,7 +39,7 @@ const ultima = leer(join(dirSalida, `${cuenta.clave}-filas.json`), []);
 export function reglaEsperada(f, { umbral = UMBRAL, inclusivo = INCLUSIVO, descuento = DESCUENTO, tope = TOPE, minimo = MINIMO } = {}) {
   const g = Math.floor(f.ganador + 1e-9), dif = f.precio - g, objetivo = Math.floor(g * (1 - (descuento || 0)) + 1e-9);
   const piso = Number.isFinite(Number(f.piso)) ? Number(f.piso) : minimo;
-  if (f.bloqueo || f.precio_dinamico) return { esperado: 'saltear', objetivo };
+  if (f.bloqueo || f.precio_dinamico || f.automatizada_ml) return { esperado: 'saltear', objetivo };
   if (f.moneda !== 'UYU' || f.variaciones) return { esperado: 'saltear', objetivo };
   if ((inclusivo ? dif > umbral : dif >= umbral) || (tope !== null && dif / f.precio > tope)) return { esperado: 'no_tocar', objetivo };
   if (piso !== null && objetivo < piso) return { esperado: 'saltear', objetivo };
@@ -124,6 +125,12 @@ async function main() {
     if (!seguir[id] && (INCLUSIVO ? apl < minimoPermitido : apl <= minimoPermitido)) problemas.push(`bajó ${orig - apl} (más de lo que permite el umbral ${UMBRAL})`);
     if (TOPE !== null && (orig - apl) / orig > TOPE + 1e-9) problemas.push(`bajó ${Math.round((orig - apl) / orig * 100)} % (más de ${TOPE * 100})`);
     if (MINIMO !== null && apl < MINIMO) problemas.push(`aplicado ${apl} por debajo del mínimo ${MINIMO}`);
+    // Otro precio en ML con automatización de ML (Seba 30/11/2026, opción 1a): lo maneja ML y el
+    // motor la suelta en la próxima corrida. No es una discrepancia.
+    if (cuenta.clave === 'libros' && real !== apl && await automatizadaMl(ml, id) === true) {
+      controlEstado.push({ id, titulo: e.titulo, original: orig, aplicado: apl, en_ml: real, ok: true, problemas: [], automatizada_ml: true });
+      continue;
+    }
     controlEstado.push({ id, titulo: e.titulo, original: orig, aplicado: apl, en_ml: real, ok: !problemas.length, problemas });
     if (problemas.length) discrepancias.push({ tipo: 'estado', id, detalle: problemas.join('; ') });
   }
@@ -155,7 +162,12 @@ async function main() {
   const motivosFalla = motivosDeFalla({ porTipo, muestraN: muestra.length, erroresAplicar, intentos, estadoN: controlEstado.length });
   console.log(JSON.stringify({ muestra: muestra.length, estado: controlEstado.length, regla: controlRegla.length, discrepancias: discrepancias.length, por_tipo: porTipo, errores_aplicar: erroresAplicar, falla: motivosFalla }));
   // Cualquier discrepancia se avisa por mail con los IDs; el job queda en verde si no es seria.
-  if (discrepancias.length || erroresAplicar) {
+  // Seba 26/11/2026 (menos mails): los avisos que no tumban la corrida salen una vez por día, con la
+  // corrida de las 21 de Montevideo; los problemas serios siguen saliendo al momento.
+  const horaUy = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Montevideo', hour: 'numeric', hour12: false }).format(new Date()));
+  const avisoDelDia = motivosFalla.length > 0 || horaUy >= 21;
+  if (!avisoDelDia && (discrepancias.length || erroresAplicar)) console.log('Aviso de auditoría: sale con la corrida de las 21');
+  if (avisoDelDia && (discrepancias.length || erroresAplicar)) {
     const lineas = discrepancias.map(d => `- ${d.id} (${d.tipo}): ${d.detalle}`).join('\n');
     const errores = ultima.filter(f => f.accion === 'error_aplicar').map(f => `- ${f.id}: ${f.motivo ?? 'error'}${f.detalle ? ' ' + JSON.stringify(f.detalle) : ''} (precio ${f.precio}, ganador ${f.ganador})`).join('\n');
     await enviarAlarma({

@@ -21,9 +21,10 @@ import { detalleError } from './sanear.mjs';
 import { esLibroMedico } from './guardas.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 
-// Seba 26/11 (segundo mensaje): promo hasta 26 % en libros (20 % lo que no es libro); el cupón se puede
-// sumar, pero el total con el cupón más fuerte nunca baja del 60 % del regular (piso de Precio Ganador).
-export const TOPES = Object.freeze({ visibleMaxPct: 26, visibleNoLibroMaxPct: 20, totalConCuponMaxPct: 40, pisoPct: 60 });
+// Seba 26/11: promo hasta 26 % en libros y también en lo que no es libro (decisión del 26/11 a la noche);
+// el cupón se puede sumar, pero el total con el cupón más fuerte nunca baja del 60 % del regular.
+// Las promos no llevan piso de $500 (Seba 26/11: ese piso es de Precio Ganador, no del motor de promos).
+export const TOPES = Object.freeze({ visibleMaxPct: 26, visibleNoLibroMaxPct: 26, totalConCuponMaxPct: 40, pisoPct: 60 });
 const V2 = 'app_version=v2';
 const lista = j => Array.isArray(j) ? j : Array.isArray(j?.results) ? j.results : [];
 const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
@@ -61,13 +62,18 @@ export function cuponesDeDetalle(detalles) {
   })).filter(c => c.fijo !== null || c.pct !== null);
 }
 
-// Corrida diaria (PROMOCION=auto): campañas del vendedor y de Mercado Libre (DEAL) que ya empezaron o
-// empiezan en los próximos 3 días y no terminaron. Nunca las de liquidación ni "Amado Week". Función pura.
+// Corrida diaria (PROMOCION=auto): campañas de Mercado Libre (DEAL) que ya empezaron o empiezan en los
+// próximos 3 días y no terminaron. Las campañas propias del vendedor (SELLER_CAMPAIGN, "Amado 15") no
+// entran desde el 30/11/2026 (Seba, opción 2b): quedan con el descuento que tienen. Además ML no cambia
+// el precio de una ya adherida con un POST (responde bien y deja el anterior): 6.100 por día quedaban
+// sin verificar y la corrida fallaba. Siguen pudiéndose correr a mano por nombre. Nunca las de liquidación (ninguna campaña con
+// "liquidación" en el nombre: la de diciembre la maneja agentes-ml/src/liquidacion.mjs con su propia lista)
+// ni "Amado Week". Función pura.
 export function promosDelDia(promos, ahora = new Date()) {
   const t = ahora.getTime(), en3 = t + 3 * 86400000;
-  return promos.filter(p => ['DEAL', 'SELLER_CAMPAIGN'].includes(p?.type)
+  return promos.filter(p => p?.type === 'DEAL'
     && ['started', 'pending'].includes(String(p.status ?? '').toLowerCase())
-    && !/amado\s*liquidacion|amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, ''))
+    && !/liquidacion|amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[̀-ͯ]/g, ''))
     && Date.parse(p.start_date) <= en3 && Date.parse(p.finish_date) > t);
 }
 
