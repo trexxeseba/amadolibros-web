@@ -10,11 +10,12 @@ import {
 import { BOOK_TAROT_ENRICHMENTS } from '../_shared/book-tarot-enrichments.js';
 import { BOOK_EDITORIAL_SEO_FICHAS } from '../_shared/book-editorial-seo-fichas.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_2 } from '../_shared/book-editorial-seo-fichas-2.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_3 } from '../_shared/book-editorial-seo-fichas-3.js';
 
 // SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
 // editorial; sus hechos pueden precisar (nunca contradecir sin fuente) los del
 // lote y la descripción deja de ser la original a propósito.
-const SEO_EDITORIAL_ISBNS = new Set([...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2].map(record => record.isbn));
+const SEO_EDITORIAL_ISBNS = new Set([...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3].map(record => record.isbn));
 
 // TAROT-FICHAS-1: estas ediciones suman copy editorial de la editorial sobre
 // los hechos del lote; la descripción deja de ser la original a propósito.
