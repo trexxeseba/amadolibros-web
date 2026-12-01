@@ -77,13 +77,13 @@ test('cada landing muestra catálogo real filtrado y SEO regional verificable', 
     assert.match(html, /"@type":"CollectionPage"/);
     assert.match(html, /"@type":"ItemList"/);
     assert.match(html, /"@type":"Service"/);
-    assert.match(html, /<script src="\/analytics-events\.js"><\/script>/);
+    assert.match(html, /<script src="\/analytics-events\.js" defer><\/script>/);
     assert.match(html, /"areaServed":\{"@type":"Country","name":"Uruguay"\}/);
     assert.match(html, /¿Consultás desde España o Latinoamérica\?/);
     assert.match(html, /eventual envío internacional se confirman caso a caso/);
     assert.doesNotMatch(html, /hreflang/);
     assert.ok(html.includes(expectedItem.title), specialty.id);
-    assert.match(html, /\/cdn-cgi\/image\/[^"\s]+\/book-cover\/MLU\d+\/cover\.jpg/);
+    assert.match(html, /\/book-cover\/MLU\d+\/cover\.jpg\?variant=v1-\d+-q85/);
     assert.match(html, /srcset="[^"]+240w,[^"]+360w,[^"]+480w"/);
     assert.doesNotMatch(html, /Cirugía agotada/);
   }

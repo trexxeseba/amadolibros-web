@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { llmsTxt, onRequest } from '../llms.txt.js';
+import { STATIC_SITEMAP_PAGES } from '../sitemap-pages.xml.js';
+import { SEO_SPECIALTIES, specialtyPath } from '../_shared/seo-specialties.js';
+import { SEO_AUTHORS } from '../_shared/seo-authors.js';
+import { CONTACT } from '../_shared/brand.js';
+
+test('llms.txt responde texto plano con el formato de llmstxt.org', async () => {
+    const response = onRequest();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /^text\/plain; charset=utf-8/);
+    const body = await response.text();
+    assert.match(body, /^# Amado Libros\n\n> /);
+    assert.ok(body.includes('\n## Comprar y buscar\n'));
+    assert.doesNotMatch(body, /<[a-z]/i);
+});
+
+test('cada enlace de llms.txt es una página del sitemap', () => {
+    const known = new Set([...STATIC_SITEMAP_PAGES, 'https://www.amadolibros.com/sitemap.xml']);
+    const links = [...llmsTxt().matchAll(/\]\((https:[^)]+)\)/g)].map(match => match[1]);
+    assert.ok(links.length >= 20);
+    for (const href of links) assert.ok(known.has(href), `${href} no está en el sitemap`);
+});
+
+test('llms.txt lista todas las especialidades y autores, y el contacto oficial', () => {
+    const body = llmsTxt();
+    for (const item of SEO_SPECIALTIES) assert.ok(body.includes(specialtyPath(item.id)));
+    for (const author of SEO_AUTHORS) assert.ok(body.includes(author.path));
+    assert.ok(body.includes(CONTACT.whatsappDisplay));
+    assert.equal(CONTACT.whatsappDisplay, '099 841 325');
+});
+
+test('llms.txt no trae precios ni palabras vedadas en el copy', () => {
+    const body = llmsTxt();
+    assert.doesNotMatch(body, /\$\s?\d/);
+    assert.doesNotMatch(body, /únicamente|\bs[oó]lo\b/i);
+});

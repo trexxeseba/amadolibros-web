@@ -4,6 +4,11 @@ export function cleanBookFormat(value) {
     return /^(?:unknown(?: binding)?|desconocid[oa]|no especificad[oa]|n\/a)$/i.test(text) ? '' : text;
 }
 
+// "Amado Libros — Gracias por elegirnos. Esperamos que disfrutes…" y
+// "¡GRACIAS POR ELEGIRNOS!": desde donde empieza esa oración hasta el final
+// del texto. Si después del saludo el texto sigue, no es una firma.
+const STORE_SIGNATURE_RE = /(?:^|(?<=[.!?\n]))[^.!?\n]*gracias por elegirnos[^\n]{0,90}$(?![\s\S]*\S)/im;
+
 export function cleanBookDescription(value) {
     const text = String(value ?? '').trim();
     // Esta plantilla importada es una tabla de atributos, no una sinopsis.
@@ -12,5 +17,10 @@ export function cleanBookDescription(value) {
         /Encuadernaci[oó]n\s+Unknown binding\b/i.test(text) &&
         /Isbn13\s+\d{13}\b/i.test(text)) return '';
     return text.replace(/\b(?:Encuadernaci[oó]n|Binding|Formato)\s*:?\s*Unknown binding\b/gi, '')
-        .replace(/[ \t]{2,}/g, ' ').trim();
+        // Firma y separadores de la publicación: saludo de la tienda, no
+        // descripción del libro.
+        .replace(STORE_SIGNATURE_RE, '')
+        .replace(/^[ \t]*[\/*=_~-]{6,}[ \t]*$/gm, '')
+        .replace(/[ \t]{2,}/g, ' ')
+        .replace(/\n{3,}/g, '\n\n').trim();
 }
