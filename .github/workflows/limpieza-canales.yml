@@ -74,11 +74,13 @@ jobs:
         run: |
           set -euo pipefail
           bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen.json','utf8')).bajas)")
-          if [ "$bajas" = "0" ]; then exit 0; fi
-          if [ -z "${BIBLIO_FTP_USERNAME:-}" ] || [ -z "${BIBLIO_FTP_PASSWORD:-}" ]; then echo "Faltan los secretos de FTP de Biblio."; exit 1; fi
+          if [ "$bajas" = "0" ]; then echo "subido=nada" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Sin las claves de FTP de Biblio no se sube nada, pero la corrida sigue con Todocolección.
+          if [ -z "${BIBLIO_FTP_USERNAME:-}" ] || [ -z "${BIBLIO_FTP_PASSWORD:-}" ]; then echo "subido=sin_clave" >> "$GITHUB_OUTPUT"; exit 0; fi
           # El nombre NO lleva la palabra "purge": eso vaciaría todo el inventario de Biblio.
           remote_file="amado_biblio_bajas_$(date -u +%Y%m%dT%H%M%SZ).txt"
           curl --fail --show-error --silent --ssl-reqd --user "${BIBLIO_FTP_USERNAME}:${BIBLIO_FTP_PASSWORD}" -T out/limpieza/biblio-bajas.txt "ftp://${BIBLIO_FTP_HOST}/${remote_file}"
+          echo "subido=si" >> "$GITHUB_OUTPUT"
 
       - name: Guardar el estado nuevo
         if: ${{ always() && env.MODO == 'aplicar' }}
@@ -89,7 +91,7 @@ jobs:
             git -C estado remote add origin "https://github.com/${{ github.repository }}.git"
           fi
           git -C estado remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          if [ "${{ steps.calcular.outputs.codigo }}" = "0" ] && [ "${{ steps.ftp.outcome }}" != "failure" ]; then
+          if [ "${{ steps.calcular.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp.outputs.subido }}" = "si" ] || [ "${{ steps.ftp.outputs.subido }}" = "nada" ]; }; then
             cp out/limpieza/biblio-estado-nuevo.json estado/biblio.json
             rm -f estado/inventario-inicial.tsv
           fi
@@ -106,6 +108,7 @@ jobs:
 
       - name: Calcular qué se retira de Todocolección
         id: calcular_tc
+        if: ${{ always() }}
         run: |
           set +e
           args=""
@@ -116,7 +119,7 @@ jobs:
 
       - name: Retirar de Todocolección por FTP (Importamatic)
         id: ftp_tc
-        if: ${{ steps.calcular_tc.outputs.codigo == '0' && env.MODO == 'aplicar' }}
+        if: ${{ always() && steps.calcular_tc.outputs.codigo == '0' && env.MODO == 'aplicar' }}
         shell: bash
         env:
           TC_FTP_HOST: ${{ vars.TC_FTP_HOST || 'ftp1.todocoleccion.net' }}
@@ -151,6 +154,7 @@ jobs:
         if: always()
         env:
           CODIGO: ${{ steps.calcular.outputs.codigo }}
+          SUBIDO_BIBLIO: ${{ steps.ftp.outputs.subido }}
           CODIGO_TC: ${{ steps.calcular_tc.outputs.codigo }}
           SUBIDO_TC: ${{ steps.ftp_tc.outputs.subido }}
           FALLO_TC: ${{ steps.ftp_tc.outcome == 'failure' }}
@@ -162,6 +166,8 @@ jobs:
             bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen.json','utf8')).bajas)")
             if [ "$primera" = "true" ]; then estado=base
             elif [ "$bajas" = "0" ]; then estado=sin_bajas
+            elif [ "$MODO" = "aplicar" ] && [ "$SUBIDO_BIBLIO" = "sin_clave" ]; then estado=sin_clave
+            elif [ "$MODO" = "aplicar" ] && [ "$SUBIDO_BIBLIO" != "si" ]; then estado=error_ftp
             elif [ "$MODO" = "aplicar" ]; then estado=aplicado
             else estado=informe; fi
           fi

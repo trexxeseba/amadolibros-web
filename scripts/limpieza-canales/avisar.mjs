@@ -24,6 +24,8 @@ export function armarTexto(resumen, estado, runUrl, tc) {
     sin_bajas: 'No hay libros para sacar de Biblio: todo lo que está publicado sigue con stock.',
     frenado: `Se frenó por seguridad: salían ${n(resumen.bajas)} libros de golpe (tope ${n(resumen.tope_de_bajas)}). No se tocó nada en Biblio. Hay que revisar si es correcto.`,
     error: 'La limpieza falló y no se tocó nada en Biblio. Se reintenta sola en la próxima corrida.',
+    sin_clave: `Biblio: hay ${n(resumen.bajas)} libros agotados para sacar, pero faltan las claves de FTP de Biblio en GitHub (BIBLIO_FTP_USERNAME y BIBLIO_FTP_PASSWORD). No se tocó nada en Biblio.`,
+    error_ftp: `Biblio: había ${n(resumen.bajas)} libros para sacar, pero la subida por FTP falló. No se tocó nada; se reintenta en la próxima corrida.`,
   }[estado] ?? estado;
   return [
     '**APP: AMADO LIBROS (GITHUB ACTIONS) - PROYECTO: LIMPIEZA DE CANALES - COMETIDO: SACAR DE BIBLIO Y DE TODOCOLECCIÓN LO QUE SE AGOTÓ EN MERCADO LIBRE**',
