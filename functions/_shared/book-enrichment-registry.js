@@ -19,6 +19,7 @@ import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B12_LOTE_05 } from './bo
 import { BOOK_EDITORIAL_UPGRADES } from './book-editorial-upgrades.js';
 import { BOOK_TAROT_ENRICHMENTS } from './book-tarot-enrichments.js';
 import { BOOK_EDITORIAL_SEO_FICHAS } from './book-editorial-seo-fichas.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_2 } from './book-editorial-seo-fichas-2.js';
 import { isGenericAuthor, normalizeValidIsbn } from './showcase-ranking.js';
 
 const SOURCE_TYPES = new Set([
@@ -691,7 +692,7 @@ for (const record of BOOK_TAROT_ENRICHMENTS) {
 // conservan salvo los que la editorial confirma de nuevo) o la crea si todavía
 // no estaba en el registro. Nunca pisa un copy editorial existente.
 const seoFichasSeen = new Set();
-for (const record of BOOK_EDITORIAL_SEO_FICHAS) {
+for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2]) {
   if (!validateBookEnrichment(record)) {
     throw new Error(`Ficha editorial SEO inválida para ${record?.isbn || 'ISBN desconocido'}.`);
   }
