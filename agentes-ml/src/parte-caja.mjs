@@ -90,7 +90,7 @@ export function texto(r) {
   for (const [k, v] of Object.entries(r.por_accion)) l.push(`- ${k}: ${v.unidades} libros, ${pesos(v.caja)} de caja.`);
   if (r.ads) l.push(`- Mercado Ads: ${r.ads.unidades} libros vendidos directo desde un anuncio, ${pesos(r.ads.monto)}; gasto del día ${pesos(r.ads.gasto)}${r.ads.gasto > 0 ? ` (vendió ${(r.ads.monto / r.ads.gasto).toFixed(1).replace('.', ',')} veces lo gastado)` : ''}.`);
   else l.push('- Mercado Ads: no se pudo leer hoy.');
-  l.push(`- Cupones: ${r.cupones.compras} compras usaron un cupón, ${pesos(r.cupones.monto)} de descuento.`, '');
+  l.push(`- Cupones: ${r.cupones.compras === 1 ? '1 compra usó' : `${r.cupones.compras} compras usaron`} un cupón, ${pesos(r.cupones.monto)} de descuento.`, '');
   if (r.liquidacion) {
     l.push(`Liquidación diciembre, desde que arrancó (${r.liquidacion.desde})`);
     l.push(`- ${r.liquidacion.unidades} libros vendidos, ${pesos(r.liquidacion.caja)} de caja estimada.`);
@@ -98,7 +98,7 @@ export function texto(r) {
     l.push('');
   }
   if (r.top.length) {
-    l.push('Lo que más caja hizo ayer');
+    l.push('Lo que más caja hizo ese día');
     for (const x of r.top) l.push(`- ${x.titulo}: ${x.unidades} u., ${pesos(x.caja)} (${x.accion})`);
     l.push('');
   }
