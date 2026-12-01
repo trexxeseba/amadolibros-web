@@ -10,11 +10,11 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'informe: calcula y avisa sin subir nada; aplicar: además saca de Biblio por FTP'
+        description: 'informe: calcula y avisa sin subir nada; aplicar: además sube las bajas; diagnostico_tc: solo entra al FTP de Todocolección y lista las carpetas'
         required: true
         default: informe
         type: choice
-        options: [informe, aplicar]
+        options: [informe, aplicar, diagnostico_tc]
       forzar:
         description: 'true solo si el freno de seguridad saltó y las bajas son correctas'
         required: true
@@ -95,22 +95,35 @@ jobs:
 
       - name: Retirar de Todocolección por FTP (Importamatic)
         id: ftp_tc
-        if: ${{ always() && steps.calcular_tc.outputs.codigo == '0' && env.MODO == 'aplicar' }}
+        if: ${{ always() && steps.calcular_tc.outputs.codigo == '0' && (env.MODO == 'aplicar' || env.MODO == 'diagnostico_tc') }}
         shell: bash
         env:
           TC_FTP_HOST: ${{ vars.TC_FTP_HOST || 'ftp1.todocoleccion.net' }}
           TC_FTP_USER: ${{ vars.TC_FTP_USER || 'AmadoVintageUY' }}
+          TC_FTP_DIR: ${{ vars.TC_FTP_DIR || '' }}
           SSHPASS: ${{ secrets.TC_FTP_PASSWORD }}
         run: |
           set -euo pipefail
-          bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen-tc.json','utf8')).bajas)")
-          if [ "$bajas" = "0" ]; then echo "subido=nada" >> "$GITHUB_OUTPUT"; exit 0; fi
+          SFTP_OPTS="-oStrictHostKeyChecking=accept-new -oHostKeyAlgorithms=+ssh-rsa -oPubkeyAcceptedAlgorithms=+ssh-rsa -oBatchMode=no -P 22"
           if [ -z "${SSHPASS:-}" ]; then echo "subido=sin_clave" >> "$GITHUB_OUTPUT"; exit 0; fi
           sudo apt-get install -y -qq sshpass >/dev/null
+          if [ "$MODO" = "diagnostico_tc" ]; then
+            printf 'pwd\nls -la\nls -la */\nbye\n' | sshpass -e sftp $SFTP_OPTS "${TC_FTP_USER}@${TC_FTP_HOST}" || true
+            echo "subido=diagnostico" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen-tc.json','utf8')).bajas)")
+          if [ "$bajas" = "0" ]; then echo "subido=nada" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Sin la palabra "full" en el nombre: Importamatic lo toma como fichero de novedades.
           remote_file="amado_bajas_$(date -u +%Y%m%dT%H%M%SZ).csv"
           cp out/limpieza/tc-bajas.csv "out/limpieza/${remote_file}"
-          printf 'put out/limpieza/%s\nbye\n' "$remote_file" | sshpass -e sftp -oStrictHostKeyChecking=accept-new -oHostKeyAlgorithms=+ssh-rsa -oPubkeyAcceptedAlgorithms=+ssh-rsa -oBatchMode=no -P 22 "${TC_FTP_USER}@${TC_FTP_HOST}"
+          cd_cmd=""
+          if [ -n "${TC_FTP_DIR}" ]; then cd_cmd="cd ${TC_FTP_DIR}\n"; fi
+          # sftp interactivo no corta ante un error: se revisa la salida y se exige ver el archivo subido.
+          printf "${cd_cmd}put out/limpieza/%s\nls -l %s\nbye\n" "$remote_file" "$remote_file" | sshpass -e sftp $SFTP_OPTS "${TC_FTP_USER}@${TC_FTP_HOST}" > out/limpieza/sftp.log 2>&1 || true
+          cat out/limpieza/sftp.log
+          if grep -qiE "denied|not found|no such|couldn't|failure|error" out/limpieza/sftp.log || ! grep -qE "^-.*${remote_file}" out/limpieza/sftp.log; then
+            echo "La subida a Todocolección no se pudo confirmar."; echo "subido=fallo" >> "$GITHUB_OUTPUT"; exit 1
+          fi
           echo "subido=si" >> "$GITHUB_OUTPUT"
 
       - name: Guardar el estado nuevo
