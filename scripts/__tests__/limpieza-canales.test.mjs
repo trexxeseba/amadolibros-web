@@ -63,3 +63,19 @@ test('archivo de bajas: precio 0, mismas 23 columnas, sin la palabra purge', () 
   assert.equal(f[0], 'MLU9');
   assert.equal(f[2], '0');
 });
+
+import { archivoBajasTC, refsDeTexto } from '../limpieza-canales/calcular-bajas-tc.mjs';
+
+test('Todocolección: fichero de bajas con REFERENCIA#OPERACIÓN y BAJA', () => {
+  assert.equal(archivoBajasTC(['MLU1', 'MLU2']), 'REFERENCIA#OPERACIÓN\nMLU1#BAJA\nMLU2#BAJA\n');
+});
+
+test('Todocolección: lee referencias con o sin prefijo y descarta basura', () => {
+  assert.deepEqual(refsDeTexto('123456 MLU7654321\nhola 12'), ['MLU123456', 'MLU7654321']);
+});
+
+test('Todocolección: solo baja lo agotado y sigue vigilando el resto', () => {
+  const r = calcularBajas({ vivos: new Set(['MLU1']), totalCatalogo: 5000, deberiaTener: new Set(), estadoPrevio: { skus: ['MLU1', 'MLU2'] }, skip: new Set() });
+  assert.deepEqual(r.bajas, ['MLU2']);
+  assert.deepEqual(r.estadoNuevo.skus, ['MLU1']);
+});
