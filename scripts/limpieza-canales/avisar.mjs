@@ -3,7 +3,19 @@
 import fs from 'node:fs/promises';
 import { sendMail } from '../vintage-cloud/aviso.mjs';
 
-export function armarTexto(resumen, estado, runUrl) {
+export function textoTC(tc = {}) {
+  const n = (x) => Number(x ?? 0).toLocaleString('es-UY');
+  const r = tc.resumen ?? {};
+  if (tc.codigo === '3') return `Todocolección: se frenó por seguridad (salían ${n(r.bajas)} lotes de golpe). No se tocó nada.`;
+  if (tc.codigo !== '0') return 'Todocolección: el cálculo falló y no se tocó nada.';
+  if (tc.fallo === 'true') return `Todocolección: había ${n(r.bajas)} lotes para retirar, pero la subida por FTP falló. Se reintenta en la próxima corrida.`;
+  if (tc.subido === 'sin_clave') return `Todocolección: hay ${n(r.bajas)} lotes agotados para retirar, pero falta cargar la clave de FTP en GitHub (TC_FTP_PASSWORD). No se tocó nada.`;
+  if (tc.subido === 'si') return `Todocolección: se mandaron a retirar ${n(r.bajas)} lotes agotados. Todocolección los procesa en su cola en unas horas.`;
+  if (tc.subido === 'nada') return 'Todocolección: no hay lotes para retirar.';
+  return `Todocolección (modo informe): hay ${n(r.bajas)} lotes para retirar, no se subió nada.`;
+}
+
+export function armarTexto(resumen, estado, runUrl, tc) {
   const n = (x) => Number(x ?? 0).toLocaleString('es-UY');
   const cuerpo = {
     aplicado: `Se sacaron de Biblio ${n(resumen.bajas)} libros que ya no tienen stock en Mercado Libre.`,
@@ -14,12 +26,12 @@ export function armarTexto(resumen, estado, runUrl) {
     error: 'La limpieza falló y no se tocó nada en Biblio. Se reintenta sola en la próxima corrida.',
   }[estado] ?? estado;
   return [
-    '**APP: AMADO LIBROS (GITHUB ACTIONS) - PROYECTO: LIMPIEZA DE CANALES - COMETIDO: SACAR DE BIBLIO LO QUE SE AGOTÓ EN MERCADO LIBRE**',
+    '**APP: AMADO LIBROS (GITHUB ACTIONS) - PROYECTO: LIMPIEZA DE CANALES - COMETIDO: SACAR DE BIBLIO Y DE TODOCOLECCIÓN LO QUE SE AGOTÓ EN MERCADO LIBRE**',
     '',
     cuerpo,
     '',
     `Libros en el catálogo: ${n(resumen.fichas_en_catalogo)}. Biblio debería tener hoy: ${n(resumen.biblio_deberia_tener)}.`,
-    'Todocolección todavía no está conectada a esta limpieza.',
+    textoTC(tc),
     runUrl ? `Detalle de la corrida: ${runUrl}` : '',
     '',
     'Para desactivarlo o cambiarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, "Limpieza de canales", menú de los tres puntos > Disable workflow. La frecuencia se cambia en la línea "cron" de .github/workflows/limpieza-canales.yml.',
@@ -30,5 +42,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const [, , resumenPath, estado, runUrl] = process.argv;
   let resumen = {};
   try { resumen = JSON.parse(await fs.readFile(resumenPath, 'utf8')); } catch { /* sin resumen: corrida con error */ }
-  console.log('mail:', await sendMail({ asunto: `limpieza de Biblio (${estado})`, texto: armarTexto(resumen, estado, runUrl), prefijo: 'Amado Libros' }));
+  let resumenTC = {};
+  try { resumenTC = JSON.parse(await fs.readFile(resumenPath.replace(/resumen\.json$/, 'resumen-tc.json'), 'utf8')); } catch { /* sin resumen de TC */ }
+  const tc = { codigo: process.env.CODIGO_TC ?? '', subido: process.env.SUBIDO_TC ?? '', fallo: process.env.FALLO_TC ?? '', resumen: resumenTC };
+  console.log('mail:', await sendMail({ asunto: `limpieza de Biblio y Todocolección (${estado})`, texto: armarTexto(resumen, estado, runUrl, tc), prefijo: 'Amado Libros' }));
 }
