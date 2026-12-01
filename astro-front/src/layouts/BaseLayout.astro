@@ -1,6 +1,8 @@
 ---
 import { DELIVERY_BADGE_STYLES } from '../../../shared/delivery-badge.js';
 import { CARD_COVER_FRAMING_STYLES } from '../../../shared/card-cover-framing.js';
+import { ANALYTICS_BOOTSTRAP_JS } from '../../../shared/analytics-bootstrap.js';
+import { SITE_FONTS_HEAD } from '../../../shared/site-fonts.js';
 
 interface Props {
   title?: string;
@@ -48,7 +50,7 @@ import { pruebaSocialHtml } from '../../../shared/prueba-social.js';
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v2">
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v2">
   <link rel="manifest" href="/site.webmanifest?v2">
-  <script is:inline src="/whatsapp-messages.js"></script>
+  <script is:inline src="/whatsapp-messages.js" defer></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content={indexable ? 'index, follow' : 'noindex, nofollow'}>
@@ -73,7 +75,10 @@ import { pruebaSocialHtml } from '../../../shared/prueba-social.js';
   {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>}
   {enableGA4 && (
     <>
-      <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>
+      <!-- gtag.js y /analytics-events.js ya no frenan el primer pintado: el
+           arranque inline deja dataLayer, gtag() y las colas listos, y
+           gtag.js se descarga después (en /carrito y /pedido, enseguida). -->
+      <script is:inline data-analytics-bootstrap set:html={ANALYTICS_BOOTSTRAP_JS}></script>
       <script is:inline define:vars={{ gaId }}>
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
@@ -88,22 +93,22 @@ import { pruebaSocialHtml } from '../../../shared/prueba-social.js';
         measuredUrl.hash = '';
         gtag('js', new Date());
         gtag('config', gaId, { page_location: measuredUrl.toString() });
+        window.AmadoGtag.configured[gaId] = true;
+        window.AmadoGtag.load(gaId);
       </script>
-      <script is:inline src="/analytics-events.js"></script>
+      <script is:inline src="/analytics-events.js" defer></script>
     </>
   )}
   <!-- Astro build OK — lote 2-A -->
-  <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-  <link
-    rel="stylesheet"
-    href="https://fonts.bunny.net/css?family=playfair-display:700|inter:400,600,800&display=swap"
-  >
+  <!-- Fuentes propias (shared/site-fonts.js): sin hoja externa que bloquee el render. -->
+  <Fragment set:html={SITE_FONTS_HEAD} />
   <!-- Pixel de Meta + banner de cookies. No hace nada si /api/tracking/config
        dice que está apagado (META_TRACKING_ENABLED). -->
   <script src="/meta-tracking.js" defer></script>
   <script src="/cart.js" defer></script>
   <script src="/orders-guard.js" defer></script>
   <script src="/search-autocomplete.js" defer></script>
+  <script is:inline src="/wa-ref.js" defer></script>
   <style is:global set:html={DELIVERY_BADGE_STYLES + CARD_COVER_FRAMING_STYLES}></style>
   <style is:global>
     /* ── Custom properties ─────────────────────────────────── */
@@ -143,9 +148,9 @@ import { pruebaSocialHtml } from '../../../shared/prueba-social.js';
       display:          flex;
       flex-direction:   column;
       -webkit-tap-highlight-color: transparent;
-      padding-bottom:   5rem; /* clearance para el botón WA flotante en mobile */
+      /* Sin padding-bottom: el lugar del botón WA flotante lo reserva el pie
+         (Footer.astro), con su mismo fondo oscuro. */
     }
-    @media (min-width: 768px) { body { padding-bottom: 0; } }
     main { flex: 1; }
     img  { max-width: 100%; height: auto; display: block; }
     a    { color: inherit; text-decoration: none; }

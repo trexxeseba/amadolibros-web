@@ -1,3 +1,4 @@
+import { presentBookTitle, presentAuthorName } from '../../shared/book-title-presentation.js';
 import { cleanBookDescription, cleanBookFormat } from '../_shared/book-display-cleanup.js';
 import { coverSources } from '../book-cover/[[path]].js';
 import { googleReadyImage, googleFutureReadyImage, mlImageIdentity } from '../_shared/image-source-policy.js';
@@ -340,6 +341,7 @@ function renderRelatedBooks(relatedBooks, author, useCloudflareImages = true) {
         // «de <autor genérico>» del texto VISIBLE (título de tarjeta y alt).
         // El título comercial almacenado no se modifica.
         const title = escapeHtml(stripGenericAuthorMention(book.title) || book.title);
+        const visibleTitle = escapeHtml(presentBookTitle(stripGenericAuthorMention(book.title) || book.title));
         const href = `/libro/${encodeURIComponent(book.id)}/${slugify(book.title)}`;
         const source = useCloudflareImages
             ? bookCoverUrl(book.id)
@@ -355,7 +357,7 @@ function renderRelatedBooks(relatedBooks, author, useCloudflareImages = true) {
         return `<li class="related-book">
       <a class="related-book-link" href="${escapeHtml(href)}">
         ${image.src ? `<img class="related-book-cover" src="${escapeHtml(image.src)}"${responsiveAttrs} alt="Portada de ${title}" loading="lazy" width="120" height="180" decoding="async">` : ''}
-        <span class="related-book-title">${title}</span>
+        <span class="related-book-title">${visibleTitle}</span>
       </a>
     </li>`;
     }).join('\n');
@@ -447,6 +449,10 @@ function notFound() {
 export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null, permanentSources = null) {
     const canonicalUrl = `${BASE}/libro/${item.id}/${slug}`;
     const safeTitle    = escapeHtml(item.title);
+    // Título para leer en pantalla (h1 y miga): conectores en minúscula.
+    // <title>, meta, JSON-LD y alt siguen con el título fuente.
+    const visibleTitle = presentBookTitle(item.title);
+    const safeVisibleTitle = escapeHtml(visibleTitle);
     // B11: los textos alternativos describen la portada sin arrastrar una
     // autoría genérica del título comercial. El título almacenado, el slug,
     // el canonical y la identidad de carrito permanecen intactos.
@@ -541,7 +547,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     };
 
     const essentialRows = [
-        displayAuthor ? detailRow('Autor', displayAuthor) : '',
+        displayAuthor ? detailRow('Autor', presentAuthorName(displayAuthor)) : '',
         detailRow('ISBN', item.isbn),
         detailRow('Idioma', bibliographic.language),
         detailRow('Formato', cleanBookFormat(bibliographic.format)),
@@ -722,10 +728,10 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
       </div>
       <div class="price-installment">Hasta 12 cuotas de aprox. $${installment} UYU</div>
       ${transferAmount === null ? '' : `<div class="price-transfer">
-        <span class="price-transfer-line"><span aria-hidden="true">🏷️</span> 12% menos por transferencia: <strong>$${transferPrice} UYU</strong></span>
+        <span class="price-transfer-line">12% menos por transferencia: <strong>$${transferPrice} UYU</strong></span>
         <span class="price-saving">Ahorrás $${transferSaving} UYU</span>
       </div>`}
-      ${hasFreeShipping ? '<div class="price-free-shipping"><span aria-hidden="true">🚚</span> Envío gratis</div>' : ''}
+      ${hasFreeShipping ? '<div class="price-free-shipping">Envío gratis</div>' : ''}
     </div>`
         : inStock
           ? `<div class="order-box">
@@ -739,6 +745,15 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
 
     const trustHtml = inStock ? purchaseTrustHtml({ compact: true }) : '';
 
+    // Cuando el libro se compra acá, el enlace a Mercado Libre va al pie de
+    // la ficha: al lado del botón de compra se leía como mandar al cliente a
+    // otra tienda. Si la web no lo puede cobrar (otra moneda), sigue arriba
+    // porque es la forma de comprarlo.
+    const otherChannelHtml = sellableInCheckout && item.permalink
+        ? `<p class="other-channel">Este libro también está en nuestra tienda de MercadoLibre: <a href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
+        Comprar en MercadoLibre
+      </a></p>`
+        : '';
     const actionHtml = sellableInCheckout
         ? `<button
         type="button"
@@ -750,14 +765,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         data-thumbnail="${escapeHtml(cartThumbnail)}"
         data-max-qty="${stockQty}"
       >
-        <span data-cart-label>🛒 Agregar al carrito</span>
+        <span data-cart-label>Agregar al carrito</span>
       </button>
-      <div class="purchase-alternatives" aria-label="Ayuda y otras formas de comprar">
+      <div class="purchase-alternatives" aria-label="Ayuda con este libro">
       <a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
         Consultar sobre el libro o la entrega
-      </a>
-      <a class="btn btn-ml" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
-        Comprar en MercadoLibre
       </a>
       </div>`
         : inStock
@@ -836,10 +848,18 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     nav{background:white;padding:.5rem 1.25rem;font-size:.85rem;
         border-bottom:1px solid #e2e8f0;color:#64748b}
     nav a{color:#a94e3d;text-decoration:none}
+    /* Migas de pan: subrayadas para distinguirse del texto gris (link-in-text-block). */
+    body>nav a{text-decoration:underline;text-underline-offset:.18em}
     main{max-width:940px;margin:1.5rem auto;padding:0 1rem;
          display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem}
     .cover,.info{min-width:0}
-    @media(min-width:640px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+    @media(min-width:640px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}
+      /* La columna de datos es mucho más larga que la tapa: la tapa acompaña
+         al bajar en vez de dejar media pantalla vacía. La celda ocupa el alto
+         de la fila y lo fijo son la tapa y las miniaturas: así frenan al
+         terminar la fila y no se montan sobre las secciones de abajo. */
+      main>.cover{align-self:stretch}
+      main>.cover>.cover-btn,main>.cover>.thumbs{position:sticky;top:9.75rem;align-self:flex-start}}
     /* Celular: la tapa ocupaba toda la primera pantalla y el precio quedaba
        dos pantallas abajo. Tapa centrada y contenida, miniaturas en una fila. */
     @media(max-width:639px){
@@ -941,6 +961,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .purchase-alternatives .btn{background:transparent;border:0;padding:.6rem .25rem;min-height:44px;box-sizing:border-box;text-align:left;font-size:.875rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
     .purchase-alternatives .btn-wa{color:#176637}
     .purchase-alternatives .btn-ml{color:#635225}
+    .other-channel{font-size:.8rem;color:#64748b;margin-top:.6rem;padding:0 .25rem}
+    .other-channel a{color:#635225;font-weight:600;text-underline-offset:3px;display:inline-block;padding:.5rem 0}
     .purchase-alternatives .btn:focus-visible{outline:3px solid #b4442a;outline-offset:2px}
     /* Jerarquía de compra: el carrito es la acción principal (sólido, alto
        contraste); WhatsApp acompaña con contorno verde; Mercado Libre queda
@@ -1040,13 +1062,13 @@ ${siteHeaderHtml()}
 
 <nav>
   <a href="/">Inicio</a> ›
-  <span>${safeTitle.substring(0, 70)}${item.title.length > 70 ? '…' : ''}</span>
+  <span>${safeVisibleTitle.substring(0, 70)}${item.title.length > 70 ? '…' : ''}</span>
 </nav>
 
 <main>
   ${renderGallery(images, safeImageTitle)}
   <div class="info">
-    <h1>${safeTitle}</h1>
+    <h1>${safeVisibleTitle}</h1>
     ${inStock ? `<span class="badge in-stock">✓ En stock</span>` : ''}
     ${deliveryBadgeHtml(inStock)}
     ${priceHtml}
@@ -1061,9 +1083,10 @@ ${siteHeaderHtml()}
     ${!inStock ? moreDetailsHtml : ''}
     ${seoOpportunityHtml}
     <p class="shipping">${inStock
-      ? '🚚 Entrega en el día en Montevideo según zona, horario y confirmación · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
-      : '🌎 Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
+      ? 'Entrega en el día en Montevideo según zona, horario y confirmación · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
+      : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
+    ${otherChannelHtml}
   </div>
   ${relatedBooksHtml}
 </main>
@@ -1076,7 +1099,7 @@ ${siteHeaderHtml()}
 }());<\/script>
 
 ${footerHtml(undefined, canonicalUrl)}
-${sellableInCheckout ? `<div class="buy-bar" id="buy-bar" hidden>
+${sellableInCheckout ? `<div class="buy-bar" id="buy-bar" role="region" aria-label="Compra rápida" hidden>
   <div class="buy-bar-price"><strong>$${priceUY}</strong><small>o $${transferPrice} por transferencia</small></div>
   <button type="button" class="buy-bar-btn" data-buy-bar>Agregar al carrito</button>
 </div>` : ''}
