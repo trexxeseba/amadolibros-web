@@ -25,6 +25,7 @@ import { buildWhatsAppMessage, whatsappHref } from '../shared/whatsapp-messages.
 import { RUEDA_SCRIPT, RUEDA_STYLES, ruedaHtml } from './_shared/rueda-ui.js';
 import { ACERTIJO_SCRIPT, ACERTIJO_STYLES, acertijoHtml } from './_shared/acertijo-ui.js';
 import { PREMIO_LIB_SCRIPT, PREMIO_LIQ_SCRIPT, PREMIO_STYLES, premioBannerHtml } from './_shared/premio-ui.js';
+import { displayBookTitle } from '../shared/book-editorial-identity.js';
 
 export const PAGE_SIZE = 48;
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
@@ -110,6 +111,7 @@ export function cardHtml(book, idx, env, topic = '') {
     const image = responsiveImage(source, { widths: [240, 360, 480], defaultWidth: 360, sizes: CARD_IMAGE_SIZES });
     const display = deriveBookDisplayTitle(book);
     const title = escapeHtml(display.removedParts.length ? display.title : book.title);
+    const visibleTitle = escapeHtml(displayBookTitle(book, display.removedParts.length ? display.title : book.title));
     const price = Number(book.price) || 0;
     const currency = String(book.currency || 'UYU').toUpperCase();
     const canAddToCart = book.status === 'active' && Number(book.available_quantity) > 0
@@ -119,7 +121,7 @@ export function cardHtml(book, idx, env, topic = '') {
     const transfer = transferValue === null ? '' : transferValue.toLocaleString('es-UY');
     const responsive = image.srcset ? ` srcset="${escapeHtml(image.srcset)}" sizes="${escapeHtml(image.sizes)}"` : '';
     const img = image.src
-        ? `<img src="${escapeHtml(image.src)}"${responsive} alt="${title}" loading="${idx < 8 ? 'eager' : 'lazy'}" decoding="async" width="280" height="373">`
+        ? `<img src="${escapeHtml(image.src)}"${responsive} alt="${title}" loading="${idx < 4 ? 'eager' : 'lazy'}" decoding="async" width="280" height="373">`
         : '<div class="rc-no-img" aria-hidden="true"></div>';
     const wa = whatsappHref(liquidationWhatsAppMessage(book, href));
     const habitual = Number(book.original_price) > price ? Math.round(Number(book.original_price)) : price;
@@ -127,7 +129,7 @@ export function cardHtml(book, idx, env, topic = '') {
   <a href="${escapeHtml(href)}" class="rc-img">${img}</a>
   <div class="rc-body">
     <span class="liq-badge">Liquidación</span>
-    <a href="${escapeHtml(href)}" class="rc-title-link"><p class="rc-title">${title}</p></a>
+    <a href="${escapeHtml(href)}" class="rc-title-link"><p class="rc-title">${visibleTitle}</p></a>
     ${book.author ? `<p class="rc-author">${escapeHtml(book.author)}</p>` : ''}
     <div class="rc-prices">
       <span class="rc-base">$${escapeHtml(priceStr)} UYU</span>
@@ -266,7 +268,7 @@ export async function onRequest(ctx) {
     @media(min-width:900px){.topic-chips{flex-wrap:wrap;overflow:visible}}
     .topic-chip{flex:0 0 auto;display:inline-flex;align-items:center;min-height:40px;padding:.45rem .85rem;border:1px solid #d1c8be;border-radius:999px;background:#fff;color:#18120e;font-size:.84rem;font-weight:700;text-decoration:none;white-space:nowrap}
     .topic-chip.is-current{border-color:#18120e;background:#18120e;color:#fff}
-    .sub{color:#64748b;font-size:.875rem;margin-bottom:.75rem}
+    .sub{color:#5f6b7d;font-size:.875rem;margin-bottom:.75rem}
     .grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
     @media(min-width:500px){.grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
     @media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}

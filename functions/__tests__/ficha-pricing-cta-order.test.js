@@ -65,25 +65,31 @@ test('3. Precio web/tarjeta usa la jerarquía visual principal y transferencia l
     assert.match(html, /\.price-main strong\{font-size:1\.55rem;font-weight:850/);
     assert.match(html, /\.price-transfer-line\{font-size:\.88rem;font-weight:700/);
     assert.match(html, /\.price-transfer-line strong\{font-size:1rem;font-weight:850/);
-    assert.match(html, /🏷️/);
+    assert.match(html, /12% menos por transferencia/);
 });
 
 test('3b. La ficha muestra envío gratis sólo cuando el precio llega al umbral', () => {
     const free = renderPage(book({ price: 1500 }), 'un-libro', false, '');
     const paid = renderPage(book({ price: 1490 }), 'un-libro', false, '');
-    assert.match(extractBlock(free, 'price-box'), /🚚<\/span> Envío gratis/);
+    assert.match(extractBlock(free, 'price-box'), /Envío gratis/);
     assert.doesNotMatch(extractBlock(paid, 'price-box'), /Envío gratis/);
 });
 
-test('4. Orden de botones: Agregar al carrito → WhatsApp → Mercado Libre (dentro del bloque .cta, no de la hoja de estilos)', () => {
+test('4. Orden: Agregar al carrito → WhatsApp en el bloque .cta; Mercado Libre al pie de la ficha', () => {
     const html = renderPage(book(), 'un-libro-de-prueba', false, '');
     const cta = extractBlock(html, 'cta');
     const cartIdx = cta.indexOf('data-action="add-to-cart"');
     const waIdx = cta.indexOf('btn-wa');
-    const mlIdx = cta.indexOf('btn-ml');
-    assert.ok(cartIdx > -1 && waIdx > -1 && mlIdx > -1, 'los tres CTA deben estar presentes');
+    assert.ok(cartIdx > -1 && waIdx > -1, 'carrito y WhatsApp deben estar en el bloque de compra');
     assert.ok(cartIdx < waIdx, 'Carrito debe aparecer antes que WhatsApp');
-    assert.ok(waIdx < mlIdx, 'WhatsApp debe aparecer antes que Mercado Libre');
+    // Al lado del botón de compra, el enlace a Mercado Libre se leía como
+    // mandar al cliente a otra tienda: va después de la política de envíos.
+    assert.doesNotMatch(cta, /mercadolibre/i, 'el bloque de compra no enlaza a Mercado Libre');
+    const body = html.slice(html.indexOf('<main>'));
+    const shippingIdx = body.indexOf('class="shipping"');
+    const mlIdx = body.indexOf('class="other-channel"');
+    assert.ok(shippingIdx > -1 && mlIdx > shippingIdx, 'Mercado Libre va al pie, después de envíos');
+    assert.ok(mlIdx < body.indexOf('</main>'), 'y sigue dentro de la ficha');
 });
 
 test('5. Mercado Libre no usa el estilo visual principal (sin relleno amarillo dominante)', () => {
@@ -103,7 +109,7 @@ test('6. El enlace de WhatsApp sigue siendo válido (wa.me + mensaje codificado)
     const match = html.match(/href="https:\/\/wa\.me\/59899841325\?text=([^"]+)"/);
     assert.ok(match, 'la ficha debe incluir un enlace wa.me con mensaje');
     const message = decodeURIComponent(match[1]);
-    assert.match(message, /Hola, me interesa este libro que encontré en Amado Libros 😊/);
+    assert.match(message, /Hola, me interesa este libro que encontré en Amado Libros/);
     assert.match(message, /Motivo: Consulta sobre el libro o la entrega/);
     assert.match(message, /Libro: Un Libro & Su Título/);
     assert.match(message, /Autor: Autor De Prueba/);
@@ -119,11 +125,18 @@ test('7. El enlace de Mercado Libre sigue siendo válido (permalink real, escapa
     assert.match(html, /target="_blank" rel="noopener noreferrer">\s*Comprar en MercadoLibre/);
 });
 
-test('8. Ficha con Mercado Libre: los tres botones están presentes', () => {
+test('8. Ficha con Mercado Libre: carrito, WhatsApp y el enlace a Mercado Libre están presentes', () => {
     const html = renderPage(book({ permalink: 'https://articulo.mercadolibre.com.uy/MLU-1' }), 'un-libro', false, '');
     assert.match(html, /data-action="add-to-cart"/);
     assert.match(html, /class="btn btn-wa"/);
-    assert.match(html, /class="btn btn-ml"/);
+    assert.match(html, /<p class="other-channel">[^<]*<a href="https:\/\/articulo\.mercadolibre\.com\.uy\/MLU-1"/);
+    // Como botón queda sólo donde es la forma de comprar (ver 9b).
+    assert.doesNotMatch(html, /class="btn btn-ml"/);
+});
+
+test('8b. Sin permalink no se muestra el enlace a Mercado Libre', () => {
+    const html = renderPage(book({ permalink: '' }), 'un-libro', false, '');
+    assert.doesNotMatch(html, /class="other-channel"/);
 });
 
 test('9. Ficha sin stock ("por encargo"): no hay precio web/tarjeta ni botón de Mercado Libre, solo WhatsApp/aviso', () => {
@@ -143,6 +156,8 @@ test('9b. Moneda no-UYU se informa sin conversión inventada y queda fuera del c
     assert.doesNotMatch(html, /Precio web\/tarjeta/);
     assert.match(html, /Consultar precio y forma de pago/);
     assert.match(html, /Comprar en MercadoLibre/);
+    // La web no lo cobra: Mercado Libre es la forma de comprarlo y sigue arriba.
+    assert.match(extractBlock(html, 'cta'), /class="btn btn-ml"/);
 });
 
 test('10. No cambia el cálculo de precio, cuotas ni transferencia (solo texto/orden/estilo)', () => {
@@ -216,7 +231,7 @@ test('14. La descripción real de ML aparece en Ver más, preserva párrafos y s
 
 test('10. En celular hay una barra de compra fija que dispara el mismo botón del carrito', () => {
     const html = renderPage(book(), 'un-libro-de-prueba', false, '');
-    assert.match(html, /<div class="buy-bar" id="buy-bar" hidden>/);
+    assert.match(html, /<div class="buy-bar" id="buy-bar" role="region" aria-label="Compra rápida" hidden>/);
     assert.match(html, /<button type="button" class="buy-bar-btn" data-buy-bar>Agregar al carrito<\/button>/);
     assert.match(html, /body\.has-buy-bar \.wa-float\{bottom:/);
     const paused = renderPage(book({ status: 'paused', available_quantity: 0 }), 'un-libro', false, '');

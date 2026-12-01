@@ -1,0 +1,174 @@
+name: Limpieza de canales
+
+# Cada 3 días saca de Biblio y de Todocolección lo que ya no tiene stock en Mercado Libre.
+# No usa la API de Mercado Libre ni toca ninguna cuenta de ML: lee el catálogo público y compara con lo que se le mandó a Biblio la vez anterior.
+# El estado (qué se mandó a Biblio) vive en la rama "estado-limpieza".
+# Mail: necesita la variable del repositorio LIMPIEZA_EMAIL_TO (Settings > Secrets and variables > Actions > Variables).
+on:
+  schedule:
+    - cron: '17 12 */3 * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'informe: calcula y avisa sin subir nada; aplicar: además saca de Biblio por FTP'
+        required: true
+        default: informe
+        type: choice
+        options: [informe, aplicar]
+      forzar:
+        description: 'true solo si el freno de seguridad saltó y las bajas son correctas'
+        required: true
+        default: 'false'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: limpieza-canales
+  cancel-in-progress: false
+
+jobs:
+  limpiar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MODO: ${{ github.event_name == 'schedule' && 'aplicar' || inputs.modo }}
+      FORZAR: ${{ inputs.forzar || 'false' }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      PRECIO_GANADOR_EMAIL_TO: ${{ vars.LIMPIEZA_EMAIL_TO }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Traer el estado anterior
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: estado-limpieza
+          path: estado
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Armar el archivo que Biblio debería tener hoy
+        run: node scripts/biblio/export-full-catalog.mjs
+
+      - name: Calcular qué se saca
+        id: calcular
+        run: |
+          set +e
+          args=""
+          if [ "$FORZAR" = "true" ]; then args="--forzar"; fi
+          node scripts/limpieza-canales/calcular-bajas.mjs --salida out/limpieza $args
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Sacar de Biblio por FTP
+        id: ftp
+        if: ${{ steps.calcular.outputs.codigo == '0' && env.MODO == 'aplicar' }}
+        shell: bash
+        env:
+          BIBLIO_FTP_HOST: ${{ vars.BIBLIO_FTP_HOST || 'ftp.biblio.com' }}
+          BIBLIO_FTP_USERNAME: ${{ secrets.BIBLIO_FTP_USERNAME }}
+          BIBLIO_FTP_PASSWORD: ${{ secrets.BIBLIO_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen.json','utf8')).bajas)")
+          if [ "$bajas" = "0" ]; then echo "subido=nada" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Sin las claves de FTP de Biblio no se sube nada, pero la corrida sigue con Todocolección.
+          if [ -z "${BIBLIO_FTP_USERNAME:-}" ] || [ -z "${BIBLIO_FTP_PASSWORD:-}" ]; then echo "subido=sin_clave" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # El nombre NO lleva la palabra "purge": eso vaciaría todo el inventario de Biblio.
+          remote_file="amado_biblio_bajas_$(date -u +%Y%m%dT%H%M%SZ).txt"
+          curl --fail --show-error --silent --ssl-reqd --user "${BIBLIO_FTP_USERNAME}:${BIBLIO_FTP_PASSWORD}" -T out/limpieza/biblio-bajas.txt "ftp://${BIBLIO_FTP_HOST}/${remote_file}"
+          echo "subido=si" >> "$GITHUB_OUTPUT"
+
+      - name: Calcular qué se retira de Todocolección
+        id: calcular_tc
+        if: ${{ always() }}
+        run: |
+          set +e
+          args=""
+          if [ "$FORZAR" = "true" ]; then args="--forzar"; fi
+          node scripts/limpieza-canales/calcular-bajas-tc.mjs --salida out/limpieza $args
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Retirar de Todocolección por FTP (Importamatic)
+        id: ftp_tc
+        if: ${{ always() && steps.calcular_tc.outputs.codigo == '0' && env.MODO == 'aplicar' }}
+        shell: bash
+        env:
+          TC_FTP_HOST: ${{ vars.TC_FTP_HOST || 'ftp1.todocoleccion.net' }}
+          TC_FTP_USER: ${{ vars.TC_FTP_USER || 'AmadoVintageUY' }}
+          SSHPASS: ${{ secrets.TC_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen-tc.json','utf8')).bajas)")
+          if [ "$bajas" = "0" ]; then echo "subido=nada" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -z "${SSHPASS:-}" ]; then echo "subido=sin_clave" >> "$GITHUB_OUTPUT"; exit 0; fi
+          sudo apt-get install -y -qq sshpass >/dev/null
+          # Sin la palabra "full" en el nombre: Importamatic lo toma como fichero de novedades.
+          remote_file="amado_bajas_$(date -u +%Y%m%dT%H%M%SZ).csv"
+          cp out/limpieza/tc-bajas.csv "out/limpieza/${remote_file}"
+          printf 'put out/limpieza/%s\nbye\n' "$remote_file" | sshpass -e sftp -oStrictHostKeyChecking=accept-new -oHostKeyAlgorithms=+ssh-rsa -oPubkeyAcceptedAlgorithms=+ssh-rsa -oBatchMode=no -P 22 "${TC_FTP_USER}@${TC_FTP_HOST}"
+          echo "subido=si" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar el estado nuevo
+        if: ${{ always() && env.MODO == 'aplicar' }}
+        run: |
+          set -euo pipefail
+          if [ ! -d estado/.git ]; then
+            rm -rf estado && mkdir estado && git -C estado init -q && git -C estado checkout -q -b estado-limpieza
+            git -C estado remote add origin "https://github.com/${{ github.repository }}.git"
+          fi
+          git -C estado remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if [ "${{ steps.calcular.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp.outputs.subido }}" = "si" ] || [ "${{ steps.ftp.outputs.subido }}" = "nada" ]; }; then
+            cp out/limpieza/biblio-estado-nuevo.json estado/biblio.json
+            rm -f estado/inventario-inicial.tsv
+          fi
+          # Todocolección: el estado se actualiza recién cuando el fichero de bajas se subió (o no había nada que bajar).
+          if [ "${{ steps.calcular_tc.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp_tc.outputs.subido }}" = "si" ] || [ "${{ steps.ftp_tc.outputs.subido }}" = "nada" ]; }; then
+            cp out/limpieza/tc-estado-nuevo.json estado/tc.json
+            rm -f estado/tc-inventario-inicial.txt
+          fi
+          git -C estado config user.name "limpieza-canales"
+          git -C estado config user.email "limpieza-canales@users.noreply.github.com"
+          git -C estado add -A
+          git -C estado commit -q -m "Estado de la limpieza de canales" || exit 0
+          git -C estado push -q origin estado-limpieza
+
+      - name: Guardar archivos de la corrida
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: limpieza-canales
+          path: |
+            out/limpieza/biblio-bajas.txt
+            out/limpieza/resumen.json
+            out/limpieza/tc-bajas.csv
+            out/limpieza/resumen-tc.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Avisar por mail
+        if: always()
+        env:
+          CODIGO: ${{ steps.calcular.outputs.codigo }}
+          SUBIDO_BIBLIO: ${{ steps.ftp.outputs.subido }}
+          CODIGO_TC: ${{ steps.calcular_tc.outputs.codigo }}
+          SUBIDO_TC: ${{ steps.ftp_tc.outputs.subido }}
+          FALLO_TC: ${{ steps.ftp_tc.outcome == 'failure' }}
+        run: |
+          estado=error
+          if [ "$CODIGO" = "3" ]; then estado=frenado
+          elif [ "$CODIGO" = "0" ]; then
+            primera=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen.json','utf8')).primera_vez_sin_historial)")
+            bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen.json','utf8')).bajas)")
+            if [ "$primera" = "true" ]; then estado=base
+            elif [ "$bajas" = "0" ]; then estado=sin_bajas
+            elif [ "$MODO" = "aplicar" ] && [ "$SUBIDO_BIBLIO" = "sin_clave" ]; then estado=sin_clave
+            elif [ "$MODO" = "aplicar" ] && [ "$SUBIDO_BIBLIO" != "si" ]; then estado=error_ftp
+            elif [ "$MODO" = "aplicar" ]; then estado=aplicado
+            else estado=informe; fi
+          fi
+          node scripts/limpieza-canales/avisar.mjs out/limpieza/resumen.json "$estado" "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

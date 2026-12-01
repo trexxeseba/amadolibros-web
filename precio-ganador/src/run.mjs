@@ -13,6 +13,7 @@ import { crearCliente } from './ml.mjs';
 import { idsActivos, detalle } from './publicaciones.mjs';
 import { competencia, porQuePierde, promocionActiva, nuevoCacheVendedores, MUESTRAS } from './competencia.mjs';
 import { decidir, CAMBIA } from './decision.mjs';
+import { automatizadaMl, decisionPorAutomatizacion, filasARevisar } from './automatizada-ml.mjs';
 import { resumir, tablaMarkdown, enviarResumen, informeRegla, listaDemanda, enviarListaDemanda } from './reporte.mjs';
 import { cargarPisosVintage } from './costos-vintage.mjs';
 
@@ -146,6 +147,16 @@ async function main() {
     }
     if (tocado) guardarEstado();
   }
+  // Automatización de precios de ML (Seba 30/11/2026, opción 1a): esas las maneja ML.
+  // Sólo en Libros; se consultan las que se iban a cambiar y las del estado.
+  if (cuenta.clave === 'libros') {
+    await Promise.all(filasARevisar(filas, CAMBIA).map(async f => {
+      const a = await automatizadaMl(ml, f.item.id);
+      if (a === true) f.automatizada_ml = true;
+      const nueva = decisionPorAutomatizacion(f, a, CAMBIA);
+      if (nueva) f.d = nueva;
+    }));
+  }
   const cambios = filas.filter(f => CAMBIA.has(f.d.accion));
   const maxCambios = cuenta.maxCambios ?? MAX_CAMBIOS_POR_CORRIDA;
   if (real && cambios.length > maxCambios) throw Object.assign(new Error(`freno: ${cambios.length} cambios planeados (máximo ${maxCambios})`), { fatal: true });
@@ -225,7 +236,8 @@ async function main() {
     }
   }
   // Editadas a mano: salen del estado sin tocarlas.
-  if (real) for (const f of filas) if (f.d.accion === 'liberar_editada') delete estado.publicaciones[f.item.id];
+  // Automatizadas por ML: salen del estado sin restaurar (el precio lo maneja ML).
+  if (real) for (const f of filas) if (f.d.accion === 'liberar_editada' || f.d.accion === 'liberar_automatizada') delete estado.publicaciones[f.item.id];
 
   const resumen = resumir(filas, { cuenta, real, inicio, ids: ids.length, stats: ml.stats, umbral: reglas.umbral });
   if (infoPisos) resumen.pisos = infoPisos;
@@ -239,7 +251,7 @@ async function main() {
     .concat(filas.map(f => [f.item.id, String(f.item.title ?? '').replace(/\t/g, ' ').slice(0, 90), f.item.price, f.item.catalog_listing ? 'si' : 'no', f.comp?.estado ?? '', (f.comp?.motivos ?? []).join(','), f.item.dias_demanda ?? '', f.d.accion].join('\t'))).join('\n') + '\n');
   // Filas de las marcadas y de las del estado, para la auditoría independiente.
   await writeFile(join(dirSalida, `${cuenta.clave}-filas.json`), JSON.stringify(filas.filter(f => f.comp?.marcada || f.comp?.compite || f.previo).map(f => ({
-    id: f.item.id, titulo: String(f.item.title ?? '').slice(0, 60), precio: f.item.price, moneda: f.item.currency_id, variaciones: f.item.variaciones, precio_dinamico: Boolean(f.item.precio_dinamico), marcada: Boolean(f.comp?.marcada), compite: Boolean(f.comp?.compite),
+    id: f.item.id, titulo: String(f.item.title ?? '').slice(0, 60), precio: f.item.price, moneda: f.item.currency_id, variaciones: f.item.variaciones, precio_dinamico: Boolean(f.item.precio_dinamico), automatizada_ml: Boolean(f.automatizada_ml), marcada: Boolean(f.comp?.marcada), compite: Boolean(f.comp?.compite),
     ganador: f.comp?.ganador ?? null, ganador_item: f.comp?.ganadorItem ?? null, perdida: f.perdida ?? null, bloqueo: f.comp?.bloqueo ?? null, ganador_vendedor: f.comp?.ganadorVendedor ?? null, entrega_ganador: f.comp?.entrega_ganador ?? null, techo: f.comp?.techo ?? null, techo_de: f.comp?.techo_de ?? null, piso: f.piso ?? null,
     en_estado_antes: Boolean(f.previo), precio_original: f.previo?.precio_original ?? null, promo: f.promo ?? null, accion: f.d.accion, motivo: f.d.motivo ?? null, detalle: /^error/.test(f.d.accion) ? (f.d.detalle ?? null) : null, precio_nuevo: f.d.precio ?? null, stock_nuevo: f.d.stock ?? null, aplicado: f.aplicado ?? null,
   })), null, 2));
