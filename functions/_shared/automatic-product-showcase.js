@@ -4,7 +4,8 @@
 import { isGenericAuthor, normalizeValidIsbn } from './showcase-ranking.js';
 import { authorPathForName } from './seo-authors.js';
 import { cleanBookDescription } from './book-display-cleanup.js';
-import { presentBookTitle, presentAuthorName } from '../../shared/book-title-presentation.js';
+import { presentAuthorName } from '../../shared/book-title-presentation.js';
+import { displayBookTitle, editorialAuthor } from '../../shared/book-editorial-identity.js';
 
 // Título de sección escrito en mayúsculas dentro de un texto corrido
 // ("… CARACTERÍSTICAS PRINCIPALES Versión: …"): tres o más palabras en
@@ -227,8 +228,8 @@ function buildVerticalFacts(classificationTags, tarotMerchTag) {
 }
 
 function buildFactualSummary(item, facts) {
-  const title = presentBookTitle(clean(item.title));
-  const author = !isGenericAuthor(item.author) ? presentAuthorName(clean(item.author)) : null;
+  const title = displayBookTitle(item, clean(item.title));
+  const author = !isGenericAuthor(item.author) ? (editorialAuthor(item) || presentAuthorName(clean(item.author))) : null;
   const isbn = normalizeValidIsbn(item.isbn);
   const publisher = realPublisher(item.publisher);
   const pages = positiveInteger(item.pages);
@@ -574,8 +575,8 @@ export function buildAutomaticProductShowcase(item, {
       ? (clean(bibliography.genre) || 'Descripción y datos de la edición')
       : 'Ficha ampliada de esta edición'),
     introHeading: editorial?.heading || (descriptionParagraphs.length
-      ? `¿De qué trata ${presentBookTitle(clean(item.title))}?`
-      : `Sobre ${presentBookTitle(clean(item.title))}`),
+      ? `¿De qué trata ${displayBookTitle(item, clean(item.title))}?`
+      : `Sobre ${displayBookTitle(item, clean(item.title))}`),
     summary: editorial?.paragraphs || summary,
     highlightsHeading: editorial?.highlights_heading || 'Datos destacados',
     // FICHAS-QUALITY-GUARD-1: sin datos reales de la edición, `highlights`

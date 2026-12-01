@@ -24,7 +24,7 @@ import {
 } from '../_shared/cloudflare-images.js';
 import { buildWhatsAppMessage } from '../../shared/whatsapp-messages.js';
 import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_HEADER_SCRIPT, SITE_FONTS_HEAD } from '../_shared/site-header.js';
-import { presentBookTitle } from '../../shared/book-title-presentation.js';
+import { displayBookTitle, displayBookAuthor } from '../../shared/book-editorial-identity.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -119,8 +119,8 @@ function bookCard(item, useCloudflareImages) {
     <a class="cover" href="${href}">${image.src
       ? `<img src="${escapeHtml(image.src)}"${responsiveAttrs} alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" width="240" height="360">`
       : '<span aria-hidden="true">Libro sin imagen</span>'}</a>
-    <div class="book-info"><p class="stock">Disponible</p><h3><a href="${href}">${escapeHtml(presentBookTitle(item.title))}</a></h3>
-    ${item.author ? `<p class="author">${escapeHtml(item.author)}</p>` : ''}
+    <div class="book-info"><p class="stock">Disponible</p><h3><a href="${href}">${escapeHtml(displayBookTitle(item))}</a></h3>
+    ${item.author ? `<p class="author">${escapeHtml(displayBookAuthor(item))}</p>` : ''}
     ${formattedPrice ? `<p class="price">$${formattedPrice} UYU</p>${promoWasHtml(item)}` : ''}
     <a class="book-link" href="${href}">Ver libro</a></div>
   </article>`;
