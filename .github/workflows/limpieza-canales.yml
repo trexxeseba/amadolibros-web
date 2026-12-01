@@ -108,7 +108,9 @@ jobs:
           if [ -z "${SSHPASS:-}" ]; then echo "subido=sin_clave" >> "$GITHUB_OUTPUT"; exit 0; fi
           sudo apt-get install -y -qq sshpass >/dev/null
           if [ "$MODO" = "diagnostico_tc" ]; then
-            printf 'pwd\nls -la\nls -la */\nbye\n' | sshpass -e sftp $SFTP_OPTS "${TC_FTP_USER}@${TC_FTP_HOST}" || true
+            printf 'prueba de subida\n' > prueba.tmp
+            # Prueba con un archivo .tmp (Importamatic no lo procesa): subida directa, subida con otro nombre y renombre; después se borra todo.
+            printf 'pwd\nls -la\nput prueba.tmp\nls -la\nput prueba.tmp prueba2.part\nrename prueba2.part prueba3.tmp\nls -la\nrm prueba.tmp\nrm prueba3.tmp\nrm prueba2.part\nrm amado_bajas_20261201T133752Z.csv\nls -la\nbye\n' | sshpass -e sftp $SFTP_OPTS "${TC_FTP_USER}@${TC_FTP_HOST}" || true
             echo "subido=diagnostico" >> "$GITHUB_OUTPUT"; exit 0
           fi
           bajas=$(node -e "console.log(JSON.parse(require('fs').readFileSync('out/limpieza/resumen-tc.json','utf8')).bajas)")
