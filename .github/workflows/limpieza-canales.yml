@@ -82,30 +82,6 @@ jobs:
           curl --fail --show-error --silent --ssl-reqd --user "${BIBLIO_FTP_USERNAME}:${BIBLIO_FTP_PASSWORD}" -T out/limpieza/biblio-bajas.txt "ftp://${BIBLIO_FTP_HOST}/${remote_file}"
           echo "subido=si" >> "$GITHUB_OUTPUT"
 
-      - name: Guardar el estado nuevo
-        if: ${{ always() && env.MODO == 'aplicar' }}
-        run: |
-          set -euo pipefail
-          if [ ! -d estado/.git ]; then
-            rm -rf estado && mkdir estado && git -C estado init -q && git -C estado checkout -q -b estado-limpieza
-            git -C estado remote add origin "https://github.com/${{ github.repository }}.git"
-          fi
-          git -C estado remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          if [ "${{ steps.calcular.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp.outputs.subido }}" = "si" ] || [ "${{ steps.ftp.outputs.subido }}" = "nada" ]; }; then
-            cp out/limpieza/biblio-estado-nuevo.json estado/biblio.json
-            rm -f estado/inventario-inicial.tsv
-          fi
-          # Todocolección: el estado se actualiza recién cuando el fichero de bajas se subió (o no había nada que bajar).
-          if [ "${{ steps.calcular_tc.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp_tc.outputs.subido }}" = "si" ] || [ "${{ steps.ftp_tc.outputs.subido }}" = "nada" ]; }; then
-            cp out/limpieza/tc-estado-nuevo.json estado/tc.json
-            rm -f estado/tc-inventario-inicial.txt
-          fi
-          git -C estado config user.name "limpieza-canales"
-          git -C estado config user.email "limpieza-canales@users.noreply.github.com"
-          git -C estado add -A
-          git -C estado commit -q -m "Estado de la limpieza de canales" || exit 0
-          git -C estado push -q origin estado-limpieza
-
       - name: Calcular qué se retira de Todocolección
         id: calcular_tc
         if: ${{ always() }}
@@ -134,8 +110,32 @@ jobs:
           # Sin la palabra "full" en el nombre: Importamatic lo toma como fichero de novedades.
           remote_file="amado_bajas_$(date -u +%Y%m%dT%H%M%SZ).csv"
           cp out/limpieza/tc-bajas.csv "out/limpieza/${remote_file}"
-          printf 'put out/limpieza/%s\nbye\n' "$remote_file" | sshpass -e sftp -oStrictHostKeyChecking=accept-new -oBatchMode=no -P 22 "${TC_FTP_USER}@${TC_FTP_HOST}"
+          printf 'put out/limpieza/%s\nbye\n' "$remote_file" | sshpass -e sftp -oStrictHostKeyChecking=accept-new -oHostKeyAlgorithms=+ssh-rsa -oPubkeyAcceptedAlgorithms=+ssh-rsa -oBatchMode=no -P 22 "${TC_FTP_USER}@${TC_FTP_HOST}"
           echo "subido=si" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar el estado nuevo
+        if: ${{ always() && env.MODO == 'aplicar' }}
+        run: |
+          set -euo pipefail
+          if [ ! -d estado/.git ]; then
+            rm -rf estado && mkdir estado && git -C estado init -q && git -C estado checkout -q -b estado-limpieza
+            git -C estado remote add origin "https://github.com/${{ github.repository }}.git"
+          fi
+          git -C estado remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if [ "${{ steps.calcular.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp.outputs.subido }}" = "si" ] || [ "${{ steps.ftp.outputs.subido }}" = "nada" ]; }; then
+            cp out/limpieza/biblio-estado-nuevo.json estado/biblio.json
+            rm -f estado/inventario-inicial.tsv
+          fi
+          # Todocolección: el estado se actualiza recién cuando el fichero de bajas se subió (o no había nada que bajar).
+          if [ "${{ steps.calcular_tc.outputs.codigo }}" = "0" ] && { [ "${{ steps.ftp_tc.outputs.subido }}" = "si" ] || [ "${{ steps.ftp_tc.outputs.subido }}" = "nada" ]; }; then
+            cp out/limpieza/tc-estado-nuevo.json estado/tc.json
+            rm -f estado/tc-inventario-inicial.txt
+          fi
+          git -C estado config user.name "limpieza-canales"
+          git -C estado config user.email "limpieza-canales@users.noreply.github.com"
+          git -C estado add -A
+          git -C estado commit -q -m "Estado de la limpieza de canales" || exit 0
+          git -C estado push -q origin estado-limpieza
 
       - name: Guardar archivos de la corrida
         if: always()
