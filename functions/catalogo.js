@@ -39,8 +39,9 @@
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { slugify } from './_shared/slug.js';
 import { promoAwareCacheControl, promoWasHtml } from './_shared/web-promo.js';
+import { transferDisplayPrice } from './_shared/descuentos.js';
 // GLOBAL-SHELL-1: mismo favicon que el resto del sitio.
-import { faviconHeadHtml } from './_shared/brand.js';
+import { faviconHeadHtml, footerHtml, FOOTER_STYLES } from './_shared/brand.js';
 import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_HEADER_SCRIPT, SITE_FONTS_HEAD } from './_shared/site-header.js';
 import { deliveryBadgeHtml, DELIVERY_BADGE_STYLES } from '../shared/delivery-badge.js';
 import { CARD_COVER_FRAMING_STYLES, cardCoverImageOptions } from '../shared/card-cover-framing.js';
@@ -71,6 +72,14 @@ import {
 } from './_shared/cloudflare-images.js';
 import { matchesCategoryPath } from './_shared/category-paths.js';
 import { deriveBookDisplayTitle } from './_shared/book-display-title.js';
+import {
+    RANK,
+    matchCatalogQuery,
+    normalizeText,
+    onlyDigits,
+    relevanceRank,
+} from './_shared/catalog-search.js';
+import { presentBookTitle, presentAuthorName } from '../shared/book-title-presentation.js';
 
 const MAX_RESULTS = 48;
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
@@ -83,22 +92,6 @@ function escapeHtml(str) {
         .replace(/>/g,  '&gt;')
         .replace(/"/g,  '&quot;')
         .replace(/'/g,  '&#39;');
-}
-
-function normalizeText(value = '') {
-    return String(value)
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .trim();
-}
-
-function tokenize(value = '') {
-    return normalizeText(value).split(/[^a-z0-9]+/).filter(Boolean);
-}
-
-function onlyDigits(value = '') {
-    return String(value).replace(/\D/g, '');
 }
 
 function validIsbnKey(value = '') {
@@ -151,87 +144,6 @@ export function dedupeCatalogResults(items) {
         seen.add(key);
         return true;
     });
-}
-
-function tokenMatches(queryToken, itemTokens) {
-    return itemTokens.some(t => t === queryToken || t.startsWith(queryToken));
-}
-
-function itemMatchesQuery(book, queryTokens, queryDigits) {
-    const textTokens = [
-        ...tokenize(book.title),
-        ...tokenize(book.author),
-    ];
-
-    const textMatch = queryTokens.length > 0
-        ? queryTokens.every(qt => tokenMatches(qt, textTokens))
-        : false;
-
-    const isbnMatch = queryDigits.length >= 3
-        ? onlyDigits(String(book.isbn ?? '')).includes(queryDigits)
-        : false;
-
-    return textMatch || isbnMatch;
-}
-
-// ── Orden de relevancia (CF-CATEGORÍAS-2C punto 5) ─────────────────────────
-// Rangos, de más a menos relevante. Todo lo que entra al resultado ya pasó
-// itemMatchesQuery (o no hay q) — esto solo decide el ORDEN entre lo que ya
-// matcheó, nunca agrega resultados nuevos.
-const RANK = {
-    ISBN_EXACT: 1,
-    TITLE_EXACT: 2,
-    TITLE_STARTS_WITH: 3,
-    TITLE_PHRASE: 4,
-    AUTHOR_EXACT: 5,
-    ALL_WORDS_EXACT: 6,
-    PARTIAL: 7,
-    FUZZY: 8,
-};
-
-function relevanceRank(book, ctx) {
-    const { normalizedQuery, queryTokens, queryDigits } = ctx;
-    if (!normalizedQuery) return RANK.PARTIAL;
-    const normTitle = normalizeText(book.title);
-    const normAuthor = normalizeText(book.author);
-    if (queryDigits.length >= 3 && onlyDigits(String(book.isbn ?? '')) === queryDigits) return RANK.ISBN_EXACT;
-    if (normTitle === normalizedQuery) return RANK.TITLE_EXACT;
-    if (normTitle.startsWith(normalizedQuery)) return RANK.TITLE_STARTS_WITH;
-    if (normTitle.includes(normalizedQuery)) return RANK.TITLE_PHRASE;
-    if (normAuthor === normalizedQuery) return RANK.AUTHOR_EXACT;
-    const titleWords = tokenize(book.title);
-    if (queryTokens.length > 0 && queryTokens.every(qt => titleWords.includes(qt))) return RANK.ALL_WORDS_EXACT;
-    return RANK.PARTIAL;
-}
-
-// Tolerancia liviana a errores de tipeo — CF-CATEGORÍAS-2C punto 5: "si se
-// implementa, debe ser liviana y estar acotada". Se usa SOLO como último
-// recurso, cuando la búsqueda estricta (itemMatchesQuery) no encontró nada,
-// y solo compara la palabra completa de la consulta contra palabras del
-// título de longitud similar (distancia de edición <= 1) — nunca sobre
-// fragmentos cortos (<4 letras), para no producir resultados absurdos.
-function levenshteinAtMost1(a, b) {
-    if (a === b) return true;
-    const la = a.length, lb = b.length;
-    if (Math.abs(la - lb) > 1) return false;
-    let i = 0, j = 0, edits = 0;
-    while (i < la && j < lb) {
-        if (a[i] === b[j]) { i++; j++; continue; }
-        edits++;
-        if (edits > 1) return false;
-        if (la === lb) { i++; j++; } // sustitución
-        else if (la > lb) i++; // borrado en a
-        else j++; // inserción en a
-    }
-    if (i < la || j < lb) edits++;
-    return edits <= 1;
-}
-
-function fuzzyMatches(book, queryTokens) {
-    if (queryTokens.length !== 1 || queryTokens[0].length < 4) return false;
-    const q = queryTokens[0];
-    const titleWords = tokenize(book.title);
-    return titleWords.some(w => w.length >= 4 && levenshteinAtMost1(q, w));
 }
 
 // CF-CATEGORÍAS-2D punto 3.4: el estado comercial solo desempata — a
@@ -368,13 +280,14 @@ async function fetchActiveCategories(ctx) {
     }
 }
 
-function filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, rawQ, safeQ, selectedCategory }) {
+function filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, orden, rawQ, safeQ, selectedCategory }) {
+    const sortInput = orden ? `<input type="hidden" name="orden" value="${escapeHtml(orden)}">` : '';
     const availabilityInput = disponibilidad
         ? `<input type="hidden" name="disponibilidad" value="${escapeHtml(disponibilidad)}">`
         : '';
     if (!categories || categories.length === 0) {
         return `<form class="filters-bar" action="/catalogo" method="get">
-    ${availabilityInput}
+    ${availabilityInput}${sortInput}
     <input type="search" name="q" value="${safeQ}" placeholder="Buscar por título, autor o ISBN" aria-label="Buscar libros" autocomplete="off" data-search-autocomplete>
     <button type="submit">Buscar</button>
   </form>`;
@@ -407,6 +320,7 @@ function filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, r
         categoria: '',
         subcategoria: '',
         disponibilidad,
+        orden,
         page: 1,
     });
     const clearLink = hasAnyFilter && (categoria || subcategoria)
@@ -414,7 +328,7 @@ function filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, r
         : '';
 
     return `<form class="filters-bar" action="/catalogo" method="get">
-    ${availabilityInput}
+    ${availabilityInput}${sortInput}
     <input type="search" name="q" value="${safeQ}" placeholder="Buscar por título, autor o ISBN" aria-label="Buscar libros" autocomplete="off" data-search-autocomplete>
     <label class="cat-select-wrap">
       <span class="sr-only">Categoría</span>
@@ -428,7 +342,7 @@ function filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, r
   ${clearLink}`;
 }
 
-function availabilityTabsHtml({ disponibilidad, rawQ, categoria, subcategoria, availableCount, orderCount }) {
+function availabilityTabsHtml({ disponibilidad, orden, rawQ, categoria, subcategoria, availableCount, orderCount }) {
     const options = [
         { value: '', label: 'Todos', count: availableCount + orderCount },
         { value: 'disponibles', label: 'Disponibles ahora', count: availableCount },
@@ -436,7 +350,7 @@ function availabilityTabsHtml({ disponibilidad, rawQ, categoria, subcategoria, a
     ];
     const links = options.map(option => {
         const current = option.value === disponibilidad;
-        const href = catalogPath({
+        const href = catalogPath({ orden,
             q: rawQ,
             categoria,
             subcategoria,
@@ -463,7 +377,7 @@ const CAT_SELECT_STYLES = `
     .clear-filters{display:inline-block;margin-bottom:1.25rem;font-size:.82rem;
                     color:#a94e3d;text-decoration:none;font-weight:600}
     .clear-filters:hover{text-decoration:underline}
-    .active-filters{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.75rem}
+    .active-filters a{min-height:32px;display:inline-flex;align-items:center}.active-filters a:focus-visible{outline:3px solid #86422a;outline-offset:3px}.active-filters{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:.75rem}
     .filter-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.25rem .65rem;
                  background:#efe6db;border-radius:999px;font-size:.75rem;color:#4a3d30;font-weight:600}
     .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
@@ -479,14 +393,14 @@ const CAT_SELECT_STYLES = `
     .availability-tab.is-current{border-color:#18120e;background:#18120e;color:#fff}
     .availability-tab.is-current span{color:#e8ded3}
     .availability-tab:focus-visible{outline:2px solid #a94e3d;outline-offset:2px}
-    /* Celular: buscador y botón en una sola fila; los temas ya están a la
-       vista como botones, así que los desplegables se ocultan (siguen en el
-       formulario y conservan la categoría al buscar). Así el primer libro
-       aparece en la primera pantalla. */
+    /* El buscador conserva su propia fila: los filtros no lo pueden encoger. */
     @media (max-width: 700px){
-      .filters-bar{flex-wrap:nowrap}
-      .filters-bar input[type=search]{min-width:0}
-      .filters-bar .cat-select-wrap{display:none}
+      .filters-bar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+      .filters-bar input[type=search]{grid-column:1/-1;min-width:0;width:100%;font-size:1rem}
+      .filters-bar button[type=submit]{grid-column:2;grid-row:2}
+      .filters-bar .cat-select-wrap{display:flex;min-width:0;grid-column:1}
+      .filters-bar .cat-select-wrap select{width:100%;min-width:0;font-size:1rem}
+      .filters-bar .clear-filters{grid-column:1/-1;margin-bottom:0}
       .availability-tab{min-height:40px;padding:.4rem .5rem;font-size:.74rem}
     }
 `;
@@ -543,7 +457,7 @@ function catalogPath({ q, categoria, subcategoria, disponibilidad, orden, page }
 // subtemas. Antes quedaban escondidos dentro del desplegable «Todos».
 // Los más grandes a la vista; el resto, a un toque en /temas.
 const TOPIC_NAV_LIMIT = 12;
-export function topicNavHtml({ categories = [], categoria = '', subcategoria = '', disponibilidad = '' }) {
+export function topicNavHtml({ categories = [], categoria = '', subcategoria = '', disponibilidad = '', q = '', orden = '' }) {
     if (!categories.length) return '';
     if (!categoria) {
         const topics = categories
@@ -553,20 +467,20 @@ export function topicNavHtml({ categories = [], categoria = '', subcategoria = '
             .slice(0, TOPIC_NAV_LIMIT);
         if (!topics.length) return '';
         const links = topics.map(c =>
-            `<a class="topic-chip" href="${escapeHtml(catalogPath({ categoria: c.id, disponibilidad }))}">${escapeHtml(c.name)}</a>`
+            `<a class="topic-chip" href="${escapeHtml(catalogPath({ q, orden, categoria: c.id, disponibilidad }))}">${escapeHtml(c.name)}</a>`
         ).join('');
         return `<nav class="topic-nav" aria-label="Explorar por tema">
     <p class="topic-nav-title">Explorá por tema</p>
-    <div class="topic-chips">${links}<a class="topic-chip topic-chip-all" href="/temas">Todos los temas →</a></div>
+    <div class="topic-chips">${links}<a class="topic-chip topic-chip-all" href="#cat-select">Todos los temas →</a></div>
   </nav>`;
     }
     const selected = categories.find(c => c.id === categoria);
     const subs = (selected?.subcategories || []).filter(s => Number(s.count) > 0);
-    const back = `<a class="topic-chip topic-chip-back" href="${escapeHtml(catalogPath({ disponibilidad }))}">← Todos los temas</a>`;
-    const all = `<a class="topic-chip${subcategoria ? '' : ' is-current'}" href="${escapeHtml(catalogPath({ categoria, disponibilidad }))}"${subcategoria ? '' : ' aria-current="page"'}>Todo ${escapeHtml(selected?.name || '')}</a>`;
+    const back = `<a class="topic-chip topic-chip-back" href="${escapeHtml(catalogPath({ q, orden, disponibilidad }))}">← Todos los temas</a>`;
+    const all = `<a class="topic-chip${subcategoria ? '' : ' is-current'}" href="${escapeHtml(catalogPath({ q, orden, categoria, disponibilidad }))}"${subcategoria ? '' : ' aria-current="page"'}>Todo ${escapeHtml(selected?.name || '')}</a>`;
     const subLinks = subs.map(sub => {
         const current = sub.id === subcategoria;
-        return `<a class="topic-chip${current ? ' is-current' : ''}" href="${escapeHtml(catalogPath({ categoria, subcategoria: sub.id, disponibilidad }))}"${current ? ' aria-current="page"' : ''}>${escapeHtml(sub.name)}</a>`;
+        return `<a class="topic-chip${current ? ' is-current' : ''}" href="${escapeHtml(catalogPath({ q, orden, categoria, subcategoria: sub.id, disponibilidad }))}"${current ? ' aria-current="page"' : ''}>${escapeHtml(sub.name)}</a>`;
     }).join('');
     return `<nav class="topic-nav" aria-label="Subtemas">
     <div class="topic-chips">${back}${all}${subLinks}</div>
@@ -841,25 +755,10 @@ export async function onRequest(ctx) {
     // filtro" — esa rama, no la herramienta de captura, era la causa de la
     // "lista textual en dos columnas" que vio Seba. Unificado: siempre
     // cards.
-    const queryTokens = tokenize(rawQ);
-    // Solo interpretar la consulta como ISBN cuando contiene únicamente
-    // números y separadores habituales. Una búsqueda alfanumérica como
-    // "zzzinexistente999" no debe coincidir con ISBN que contengan 999.
-    const queryDigits = /^[\d\s-]+$/.test(rawQ.trim()) ? onlyDigits(rawQ) : '';
-    const normalizedQuery = normalizeText(rawQ);
-    const rankCtx = { normalizedQuery, queryTokens, queryDigits };
-
     const searchStartedAt = perfNow();
-    let strictMatches = rawQ
-        ? eligibleItems.filter(b => itemMatchesQuery(b, queryTokens, queryDigits))
-        : eligibleItems;
-    // Tolerancia liviana a errores de tipeo: solo si la búsqueda estricta no
-    // encontró nada, con una sola palabra, y acotada a distancia 1.
-    let usedFuzzy = false;
-    if (rawQ && strictMatches.length === 0 && queryTokens.length === 1) {
-        const fuzzy = eligibleItems.filter(b => fuzzyMatches(b, queryTokens));
-        if (fuzzy.length > 0) { strictMatches = fuzzy; usedFuzzy = true; }
-    }
+    // Búsqueda estricta y, solo si no encontró nada, tolerante a errores de
+    // tipeo e iniciales: las reglas viven en _shared/catalog-search.js.
+    const { matches: strictMatches, usedFuzzy, context: rankCtx } = matchCatalogQuery(eligibleItems, rawQ);
     const scopedMatches = strictMatches
         .filter(b => (categoria ? matchesCategoryPath(categoryItems[b.id], categoria, subcategoria) : true));
     // Los contadores de pestañas deben medir el mismo universo visible que
@@ -971,26 +870,28 @@ export async function onRequest(ctx) {
         // el título fuente, el slug y la búsqueda no cambian.
         const display = deriveBookDisplayTitle(b);
         const title = escapeHtml(display.removedParts.length ? display.title : b.title);
+        const visibleTitle = escapeHtml(presentBookTitle(display.removedParts.length ? display.title : b.title));
         const author = b.author
-            ? `<p class="rc-author">${escapeHtml(b.author)}</p>`
+            ? `<p class="rc-author">${escapeHtml(presentAuthorName(b.author))}</p>`
             : '';
         const available = b.status === 'active' && Number(b.available_quantity) > 0;
         // Tratamiento "Disponible por encargo"/"Pedir este libro"
         // (CF-CATEGORÍAS-2D) — habilitado en Preview y producción.
         const isPaused   = b.status === 'paused' && categoryFeaturesEnabled;
         const price     = Number(b.price) || 0;
-        const transfer  = Math.round(price * 0.88).toLocaleString('es-UY');
+        const transferValue = transferDisplayPrice(b);
+        const transfer  = transferValue === null ? '' : transferValue.toLocaleString('es-UY');
         const priceStr  = price.toLocaleString('es-UY');
         const installment = Math.round(price / 12).toLocaleString('es-UY');
         const hasFreeShipping = price >= FREE_SHIPPING_THRESHOLD_UYU;
-        const loading  = idx < 8 ? 'eager' : 'lazy';
+        const loading  = idx < 4 ? 'eager' : 'lazy';
         const orderWaHref = whatsappHref(buildOrderWaMessage(b, rawHref));
         const responsiveAttrs = image.srcset
             ? ` srcset="${escapeHtml(image.srcset)}" sizes="${escapeHtml(image.sizes)}"`
             : '';
         const imgTag = img
             ? `<img src="${img}"${responsiveAttrs} alt="${title}" loading="${loading}" decoding="async" width="280" height="373">`
-            : `<div class="rc-no-img">📚</div>`;
+            : `<div class="rc-no-img" aria-hidden="true"></div>`;
 
         const badge = available
             ? deliveryBadgeHtml(true)
@@ -1003,8 +904,8 @@ export async function onRequest(ctx) {
       <span class="rc-base"><span class="rc-lbl">Precio web/tarjeta:</span> $${escapeHtml(priceStr)} UYU</span>
       ${promoWasHtml(b)}
       <span class="rc-installment">Hasta 12 cuotas de aprox. $${escapeHtml(installment)} UYU</span>
-      <span class="rc-transfer"><span aria-hidden="true">🏷️</span> 12% menos por transferencia: $${escapeHtml(transfer)} UYU</span>
-      ${hasFreeShipping ? '<span class="rc-free-shipping"><span aria-hidden="true">🚚</span> Envío gratis</span>' : ''}
+      ${transfer ? `<span class="rc-transfer">12% menos por transferencia: $${escapeHtml(transfer)} UYU</span>` : ''}
+      ${hasFreeShipping ? '<span class="rc-free-shipping">Envío gratis</span>' : ''}
     </div>
     <a href="${href}" class="rc-cta">Ver ficha →</a>`
             : isPaused
@@ -1024,7 +925,7 @@ export async function onRequest(ctx) {
   <a href="${href}" class="rc-img">${imgTag}</a>
   <div class="rc-body">
     ${badge}
-    <a href="${href}" class="rc-title-link"><p class="rc-title">${title}</p></a>
+    <a href="${href}" class="rc-title-link"><p class="rc-title">${visibleTitle}</p></a>
     ${author}
     ${bodyCta}
   </div>
@@ -1072,7 +973,7 @@ export async function onRequest(ctx) {
       <div class="manual-request-actions">
         <a class="manual-request-primary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Pedir que lo busquemos</a>
         <a class="wa-link" href="${escapeHtml(whatsappHref(buildWhatsAppMessage({
-            greeting: 'Hola, busqué un libro en Amado Libros y quisiera que me ayudaran 😊',
+            greeting: 'Hola, busqué un libro en Amado Libros y quisiera que me ayudaran',
             motive: 'Búsqueda sin resultados',
             book: rawQ,
             situation: 'No apareció en el catálogo',
@@ -1085,10 +986,10 @@ export async function onRequest(ctx) {
 
     // Chips de filtros activos — visibilidad clara de qué está aplicado.
     const chips = [];
-    if (rawQ) chips.push(`<span class="filter-chip">“${safeQ}”</span>`);
-    if (categoria) chips.push(`<span class="filter-chip">${escapeHtml(selectedCategory.name)}</span>`);
-    if (subcategoria) chips.push(`<span class="filter-chip">${escapeHtml(selectedSubcategoryName)}</span>`);
-    if (availabilityLabel) chips.push(`<span class="filter-chip">${availabilityLabel}</span>`);
+    if (rawQ) chips.push(`<a class="filter-chip" href="${escapeHtml(catalogPath({ categoria, subcategoria, disponibilidad, orden }))}" aria-label="Quitar búsqueda">“${safeQ}” ×</a>`);
+    if (categoria) chips.push(`<a class="filter-chip" href="${escapeHtml(catalogPath({ q: rawQ, disponibilidad, orden }))}" aria-label="Quitar categoría">${escapeHtml(selectedCategory.name)} ×</a>`);
+    if (subcategoria) chips.push(`<a class="filter-chip" href="${escapeHtml(catalogPath({ q: rawQ, categoria, disponibilidad, orden }))}" aria-label="Quitar subcategoría">${escapeHtml(selectedSubcategoryName)} ×</a>`);
+    if (availabilityLabel) chips.push(`<a class="filter-chip" href="${escapeHtml(catalogPath({ q: rawQ, categoria, subcategoria, orden }))}" aria-label="Quitar disponibilidad">${availabilityLabel} ×</a>`);
     const chipsHtml = chips.length > 0 ? `<div class="active-filters">${chips.join('')}</div>` : '';
 
     // Sin filtro: página de índice, indexable, con metadatos/JSON-LD ricos
@@ -1178,7 +1079,7 @@ export async function onRequest(ctx) {
     .topic-chip-back{color:#a94e3d}
     @media(min-width:900px){.topic-chips{flex-wrap:wrap;overflow:visible}}
     h1{font-size:1.35rem;font-weight:800;margin-bottom:.3rem}
-    .sub{color:#64748b;font-size:.875rem;margin-bottom:.75rem}
+    .sub{color:#5f6b7d;font-size:.875rem;margin-bottom:.75rem}
     .results-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem 1rem;margin-bottom:.5rem}
     .results-bar .sub{margin-bottom:0}
     .sort-form{display:flex;align-items:center;gap:.45rem;font-size:.84rem;color:#4a3d30}
@@ -1198,11 +1099,12 @@ export async function onRequest(ctx) {
     .rc-img img{width:100%;height:100%;object-fit:contain;display:block;
                 transition:transform .25s}
     .rc-card:hover .rc-img img{transform:scale(1.04)}
+    .rc-no-img::before{content:"";width:40px;height:40px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f493b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2'/%3E%3Cpath d='M8 7h7'/%3E%3C/svg%3E") center/contain no-repeat;opacity:.55}
     .rc-no-img{width:100%;height:100%;display:flex;align-items:center;
                justify-content:center;font-size:2.5rem;color:#c4b9ad}
     .rc-body{padding:.875rem 1rem;display:flex;flex-direction:column;gap:.45rem;flex:1}
     .rc-card .delivery-today{padding:.2rem .5rem;font-size:.72rem;border-radius:.4rem}
-    .rc-card .delivery-today span{display:none}
+    .rc-card .delivery-today span{display:block;font-size:.875rem;line-height:1.3}
     .rc-title{font-size:.95rem;font-weight:700;color:#18120e;line-height:1.25;
               display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
     .rc-title-link{text-decoration:none;color:inherit}
@@ -1241,20 +1143,17 @@ export async function onRequest(ctx) {
     .manual-request-actions a{display:inline-flex;min-height:46px;align-items:center;justify-content:center;padding:.7rem 1rem;border-radius:.65rem;font-weight:800;text-decoration:none}
     .manual-request-primary{background:#e49982;color:#fff}
     .manual-request-actions .wa-link{border:1px solid #b9dfc7;background:#effaf3;color:#117a37}
-    footer{margin-top:2.5rem;padding-top:1rem;border-top:1px solid #e2e8f0;
-           font-size:.78rem;color:#94a3b8}
-    footer a{color:#cbd5e1;text-decoration:none}
-    footer a:hover{text-decoration:underline}
+    ${FOOTER_STYLES}
     ${CAT_SELECT_STYLES}
     ${PAGINATION_STYLES}
   </style>
 </head>
 <body>
 ${siteHeaderHtml({ current: 'libros', showSearch: false })}
-<div class="wrap">
-  ${topicNavHtml({ categories, categoria, subcategoria, disponibilidad })}
-  ${filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, rawQ, safeQ, selectedCategory })}
-  ${availabilityTabsHtml({ disponibilidad, rawQ, categoria, subcategoria, availableCount, orderCount })}
+<main class="wrap">
+  ${topicNavHtml({ categories, categoria, subcategoria, disponibilidad, q: rawQ, orden })}
+  ${filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, orden, rawQ, safeQ, selectedCategory })}
+  ${availabilityTabsHtml({ disponibilidad, orden, rawQ, categoria, subcategoria, availableCount, orderCount })}
   ${chipsHtml}
   <h1>${heading}</h1>
   <div class="results-bar">
@@ -1265,11 +1164,8 @@ ${siteHeaderHtml({ current: 'libros', showSearch: false })}
     ? `<div class="grid">\n${cards}\n</div>\n${paginationBlock}`
     : `<div class="empty">${emptyMessage}</div>`
   }
-  <footer>
-    <a href="/">Inicio</a> · <a href="/libros-agotados-importados-uruguay">Libros agotados e importados</a> · <a href="/politicas/">Políticas</a> ·
-    &copy; 2026 Amado Libros
-  </footer>
-</div>
+</main>
+${footerHtml(undefined, ctx.request.url)}
 <script src="/search-autocomplete.js" defer></script>
 ${SITE_HEADER_SCRIPT}
 </body>

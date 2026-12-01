@@ -1,5 +1,7 @@
 import { perfNow, recordPerf } from './perf.js';
 import { applyWebPromoToCatalog, applyWebPromoToItems } from './web-promo.js';
+import { applyLiquidationPrices, applyLiquidationToCatalog } from './liquidacion.js';
+import { normalizeStoreCatalog, normalizeStorePrices } from './store-price.js';
 
 export const R2_BASE = 'https://pub-b2b408811ae24e3da04cda79c6ff084d.r2.dev';
 export const CATALOG_URL = `${R2_BASE}/catalog.json`;
@@ -117,10 +119,16 @@ export async function fetchCatalogRaw(ctx) {
     return fetchJsonCached(ctx, CATALOG_URL, 60, 'catalog');
 }
 
-// Catálogo de cara al cliente: aplica la promo web vigente (si hay una).
+// Catálogo de cara al cliente: aplica la promo web vigente (si hay una) y,
+// desde el 10/11/2026, el precio de liquidación (tope de 25 %, descuentos.js).
 export async function fetchCatalog(ctx) {
     const catalog = await fetchCatalogRaw(ctx);
-    return applyWebPromoToCatalog(catalog, { env: ctx?.env });
+    return normalizeStoreCatalog(applyLiquidationToCatalog(applyWebPromoToCatalog(catalog, { env: ctx?.env }), { env: ctx?.env }));
+}
+
+// Mismos precios de cara al cliente para el índice activo (carrito y cobro).
+function storeItems(items, ctx) {
+    return normalizeStorePrices(applyLiquidationPrices(applyWebPromoToItems(items, { env: ctx?.env }), { env: ctx?.env }));
 }
 
 // CF-R2-2-BRIDGE: única fuente de verdad de "qué manifest le corresponde a
@@ -297,7 +305,7 @@ export async function fetchActiveIndex(ctx) {
             if (gzipItems) {
                 return {
                     version: descriptor.version,
-                    items: applyWebPromoToItems(gzipItems, { env: ctx?.env }),
+                    items: storeItems(gzipItems, ctx),
                 };
             }
         }
@@ -307,19 +315,20 @@ export async function fetchActiveIndex(ctx) {
         if (items) {
             return {
                 version: descriptor.version,
-                items: applyWebPromoToItems(items, { env: ctx?.env }),
+                items: storeItems(items, ctx),
             };
         }
     }
     return null;
 }
 
-// Stock y precios de checkout deben seguir el manifiesto vigente (60 s), no
-// una copia independiente de catalog.json. El índice activo es versionado y es
-// la misma fuente que publica el sincronizador para Producción y Preview.
+// Carrito y cobro validan contra el mismo catálogo que la ficha, actualizado
+// por el sync regular y con caché de 60 s. El manifest de pausadas se publica
+// aparte: su índice activo puede tener varios días y omitir altas recientes.
+// Si la fuente vigente falla, no se recupera stock de ese índice histórico.
 export async function fetchCheckoutCatalog(ctx) {
-    const activeIndex = await fetchActiveIndex(ctx);
-    return activeIndex && Array.isArray(activeIndex.items) ? activeIndex : null;
+    const catalog = await fetchCatalog(ctx);
+    return catalog && Array.isArray(catalog.items) ? catalog : null;
 }
 
 export function pausedBlockNumberForId(id, blockCount) {

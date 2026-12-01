@@ -1,0 +1,347 @@
+// Promociones de Amado Libros por API, por título (Job A de agentes-ml).
+//
+//   ACCION=estado    ITEM=MLU...                      lee promos de la cuenta y de una publicación
+//   ACCION=sumar     ITEM=MLU... PROMOCION="Amado 15" [PRECIO=2090] [PEDIDO_SEBA=true]
+//   ACCION=sumar-lote ITEMS="MLU...,MLU..." PROMOCION="Amado 15" [PEDIDO_SEBA=true]   de a uno, mismas guardas
+//   ACCION=sacar     ITEM=MLU... PROMOCION="Amado 15"
+//   ACCION=seleccion [PROMOCION="Amado 15"] [DIAS_VENTAS=60] [LIMITE=50]   títulos con ventas y visitas
+//   ACCION=ads-gasto                                  gasto de Product Ads del mes contra el tope
+//
+// Modo: AGENTES_ML_MODO=real escribe (sólo sumar y sacar); si no, prueba: muestra qué
+// haría. Toda escritura pasa por evaluarEscritura; después de escribir se relee
+// sale_price y, si el visible pasa del 16 %, se saca el ítem. Product Ads: sólo GET.
+// El log de Actions es público: se imprimen ids, títulos, precios y promos propios
+// (ya visibles en Mercado Libre); nunca unidades vendidas, visitas ni montos de Ads.
+import { readFileSync, appendFileSync } from 'node:fs';
+import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
+import { crearCliente } from './ml.mjs';
+import { texto, elegir, detalleError } from './sanear.mjs';
+import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, LIMITES } from './guardas.mjs';
+import { buscarPromo, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT } from './promos-logica.mjs';
+import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
+import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
+
+const V2 = 'app_version=v2';
+const ADS = version => ({ headers: { 'Api-Version': String(version) } });
+const env = process.env;
+const ACCION = String(env.ACCION ?? 'estado').trim();
+const normalizarId = v => String(v ?? '').trim().toUpperCase().replace(/^#?(\d+)$/, 'MLU$1');
+const ITEM = normalizarId(env.ITEM);
+const ITEMS = String(env.ITEMS ?? '').split(/[\s,;]+/).map(normalizarId).filter(Boolean);
+const PROMOCION = String(env.PROMOCION ?? 'Amado 15').trim();
+const PRECIO = env.PRECIO ? Number(env.PRECIO) : null;
+const PEDIDO_SEBA = String(env.PEDIDO_SEBA ?? '').toLowerCase() === 'true';
+const DIAS_VENTAS = Math.min(180, Math.max(7, Number(env.DIAS_VENTAS) || 60));
+const LIMITE = Math.min(200, Math.max(1, Number(env.LIMITE) || 50));
+const modo = modoDeEscritura(env);
+const config = JSON.parse(readFileSync(new URL('../config/exclusiones.json', import.meta.url), 'utf8'));
+const ID_RE = /^MLU\d{6,15}$/;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const lista = j => Array.isArray(j) ? j : Array.isArray(j?.results) ? j.results : [];
+
+const salida = {};
+function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${titulo}\n` + JSON.stringify(valor, null, 1)); }
+function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
+const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
+
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis'].includes(ACCION);
+const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
+const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
+
+async function leerItems(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 20) {
+    const d = await ml.get(bulkItemsPath(ids.slice(i, i + 20), CAMPOS_ITEM));
+    for (const e of Array.isArray(d) ? d : []) { const it = bulkEntryItem(e); if (it) out.push(it); }
+  }
+  return out;
+}
+const leerItem = async id => (await leerItems([id]))[0] ?? null;
+const leerSalePrice = id => ml.sonda(`/items/${id}/sale_price`).then(r => r.ok ? r.json : null);
+const leerPromosCuenta = () => ml.get(`/seller-promotions/users/${CUENTA.sellerId}?${V2}`).then(lista);
+const leerPromosItem = id => ml.sonda(`/seller-promotions/items/${id}?${V2}`).then(r => r.ok ? lista(r.json) : []);
+const leerPtw = id => ml.sonda(`/items/${id}/price_to_win?version=v2`).then(r => r.ok ? r.json : { http: r.status });
+
+// Cupones vigentes: el monto sale de los items de cada campaña de cupón (fixed_amount).
+async function leerCupones(promos) {
+  const montos = {};
+  for (const p of promos.filter(p => p?.type === 'SELLER_COUPON_CAMPAIGN')) {
+    const r = await ml.sonda(`/seller-promotions/promotions/${encodeURIComponent(p.id)}/items?promotion_type=SELLER_COUPON_CAMPAIGN&${V2}&limit=1`);
+    const it = lista(r.json)[0];
+    if (r.ok && it) montos[p.id] = { fixed_amount: it.fixed_amount ?? null };
+  }
+  return cuponesVigentes(promos, montos);
+}
+const resumenPromo = p => elegir(p, ['id', 'type', 'sub_type', 'status', 'name', 'start_date', 'finish_date', 'deadline_date']);
+const resumenEntrada = e => elegir(e ?? {}, ['id', 'type', 'status', 'name', 'price', 'original_price', 'offer_id', 'min_discounted_price', 'max_discounted_price', 'suggested_discounted_price', 'meli_percentage', 'seller_percentage', 'start_date', 'finish_date', 'end_date', 'stock']);
+
+async function fichaItem(id) {
+  const [item, venta, promosItem, ptw] = await Promise.all([leerItem(id), leerSalePrice(id), leerPromosItem(id), leerPtw(id)]);
+  return { item: item ? elegir(item, ['id', 'title', 'price', 'available_quantity', 'status', 'catalog_listing', 'date_created']) : null, itemCompleto: item, venta: venta ? elegir(venta, ['amount', 'regular_amount', 'currency_id', 'metadata']) : null, promos: promosItem.map(resumenEntrada), promosCrudas: promosItem, competencia: ptw ? { status: ptw.status ?? null, reason: ptw.reason ?? null, http: ptw.http ?? 200 } : null, ptw };
+}
+
+async function estado() {
+  const promos = await leerPromosCuenta();
+  imprimir('promociones_cuenta', { cantidad: promos.length, promociones: promos.map(resumenPromo) });
+  if (ITEM) {
+    if (!ID_RE.test(ITEM)) return fallo('item_invalido');
+    const f = await fichaItem(ITEM);
+    imprimir('publicacion', { item: f.item, precio_visible: f.venta, promos: f.promos, competencia: f.competencia });
+    if (PROMOCION) {
+      const b = buscarPromo(promos, PROMOCION);
+      imprimir('promo_destino', b.promo ? { ...resumenPromo(b.promo), entrada_del_item: resumenEntrada(entradaEnPromo(f.promosCrudas, b.promo)) } : b);
+    }
+  }
+  imprimir('resultado', { ok: true, modo, accion: ACCION });
+}
+
+// Promo destino y cupón vigente: se leen una vez por corrida.
+async function prepararPromo() {
+  const promos = await leerPromosCuenta();
+  const b = buscarPromo(promos, PROMOCION);
+  if (!b.promo) return { error: 'promo_' + b.error, candidatas: b.candidatas ?? [] };
+  const promo = b.promo;
+  if (TIPOS_PROHIBIDOS.has(promo.type) || !TIPOS_ESCRIBIBLES.has(promo.type)) return { error: 'tipo_no_permitido', tipo: promo.type };
+  const cupones = await leerCupones(promos);
+  const cupon = cuponVigente({ cuponesApi: cupones });
+  return { promos, promo, cupones, cupon };
+}
+
+// Suma UNA publicación a la promo: lectura, guardas, POST, relectura y, si hace falta, DELETE.
+// Devuelve { estado: 'sumado'|'ya_estaba'|'frenado'|'error'|'sacado', ... } y nunca tira.
+async function sumarUno(id, { promo, cupon, cupones }, { imprimirDetalle = true } = {}) {
+  const out = (estado, extra = {}) => ({ item: id, estado, ...extra });
+  try {
+    if (!ID_RE.test(id)) return out('error', { error: 'item_invalido' });
+    const f = await fichaItem(id);
+    if (!f.itemCompleto) return out('error', { error: 'item_no_leido' });
+    const entrada = entradaEnPromo(f.promosCrudas, promo);
+    const titulo = f.item?.title ?? null;
+    if (entrada && String(entrada.status).toLowerCase() === 'started') return out('ya_estaba', { titulo, entrada: resumenEntrada(entrada) });
+    const objetivo = precioObjetivo({ entrada, precioPedido: PRECIO, precioActual: f.itemCompleto.price });
+    if (imprimirDetalle) imprimir('lectura', { promo: resumenPromo(promo), item: f.item, precio_visible: f.venta, entrada: resumenEntrada(entrada), objetivo, cupon, competencia: f.competencia, cupones_vigentes: cupones.filter(c => ['started', 'active'].includes(String(c.status).toLowerCase())).length });
+    if (objetivo.error) return out('error', { titulo, error: 'precio_' + objetivo.error, min: objetivo.min ?? null, max: objetivo.max ?? null, fijo: objetivo.fijo ?? null });
+    const ctx = { modo, ahora: new Date(), config, item: f.itemCompleto, venta: f.venta, promo: { id: promo.id, type: promo.type, name: promo.name, price: objetivo.precio, seller_percentage: entrada?.seller_percentage ?? null }, cupon, competencia: f.ptw };
+    let r = evaluarEscritura(['SMART_LIGHTNING', 'LIGHTNING'].includes(promo.type) ? 'lightning' : 'unirse_promo', ctx);
+    if (PEDIDO_SEBA) r = aplicarPedidoSeba(r);
+    const guardas = { permitido: r.permitido, alerta: r.alerta, saltadas_por_pedido_de_seba: r.saltadas ?? [], fallas: r.fallas.map(x => ({ guarda: x.guarda, tipo: x.tipo, motivo: x.motivo })) };
+    if (imprimirDetalle) imprimir('guardas', guardas);
+    const body = cuerpoPost(promo, objetivo.precio, entrada);
+    if (!r.permitido) return out('frenado', { titulo, deal_price: objetivo.precio, haria: modo !== 'real' ? body : null, frenado_por: r.fallas.map(x => x.guarda), alerta: r.alerta, saltadas: r.saltadas ?? [] });
+    let post;
+    try { post = await ml.post(`/seller-promotions/items/${id}?${V2}`, body); }
+    catch (e) { return out('error', { titulo, error: 'post_fallo', detalle: detalleError(e), body }); }
+    if (imprimirDetalle) imprimir('escritura', { body, respuesta: elegir(post ?? {}, ['id', 'type', 'status', 'price', 'original_price', 'start_date', 'finish_date', 'end_date', 'message']) });
+    await sleep(8000);
+    const [venta2, promos2] = await Promise.all([leerSalePrice(id), leerPromosItem(id)]);
+    const despues = entradaEnPromo(promos2, promo);
+    const check = verificarPostEscritura(venta2 ?? {});
+    // Si la promo todavía no impacta en sale_price (pending), se juzga por el precio que se mandó.
+    const regular = Number(venta2?.regular_amount ?? venta2?.amount ?? f.venta?.amount);
+    const visibleEsperado = regular > 0 ? Math.round((1 - objetivo.precio / regular) * 10000) / 100 : null;
+    if (imprimirDetalle) imprimir('verificacion', { precio_visible: venta2 ? elegir(venta2, ['amount', 'regular_amount', 'metadata']) : null, entrada: resumenEntrada(despues), relectura: check, visible_esperado_pct: visibleEsperado });
+    if (!check.ok || (visibleEsperado !== null && visibleEsperado > LIMITES.visibleMaxPct)) {
+      let del = null;
+      try { del = await ml.delete(`/seller-promotions/items/${id}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}&${V2}`); } catch (e) { del = { error: detalleError(e) }; }
+      return out('sacado', { titulo, error: 'visible_alto_se_saco', relectura: check, delete: del });
+    }
+    return out('sumado', { titulo, deal_price: objetivo.precio, visible_pct: check.visiblePct || visibleEsperado, estado_entrada: despues?.status ?? null, saltadas: r.saltadas ?? [] });
+  } catch (e) { return out('error', { error: 'inesperado', detalle: detalleError(e) }); }
+}
+
+async function sumar() {
+  if (!ID_RE.test(ITEM)) return fallo('item_invalido');
+  const prep = await prepararPromo();
+  if (prep.error) return fallo(prep.error, { candidatas: prep.candidatas ?? [], tipo: prep.tipo ?? null });
+  const r = await sumarUno(ITEM, prep);
+  if (r.estado === 'ya_estaba') { imprimir('resultado', { ok: true, ya_estaba: true, promo: resumenPromo(prep.promo), entrada: r.entrada }); return; }
+  if (r.estado === 'frenado') { imprimir('resultado', { ok: false, modo, accion: ACCION, haria: r.haria, frenado_por: r.frenado_por }); if (r.alerta) process.exitCode = 1; return; }
+  if (r.estado !== 'sumado') return fallo(r.error, r);
+  imprimir('resultado', { ok: true, modo, accion: ACCION, item: ITEM, promo: resumenPromo(prep.promo), deal_price: r.deal_price, visible_pct: r.visible_pct, estado_entrada: r.estado_entrada });
+}
+
+// Lote: ITEMS separados por coma o espacio. Se suman de a uno, con las mismas guardas y
+// relectura; un título que falla no frena a los demás. Resumen al final.
+async function sumarLote() {
+  const ids = [...new Set(ITEMS)];
+  if (!ids.length) return fallo('sin_items');
+  if (ids.length > 200) return fallo('lote_demasiado_grande', { items: ids.length });
+  const prep = await prepararPromo();
+  if (prep.error) return fallo(prep.error, { candidatas: prep.candidatas ?? [], tipo: prep.tipo ?? null });
+  imprimir('lote', { promo: resumenPromo(prep.promo), cupon: prep.cupon, items: ids.length, modo, pedido_seba: PEDIDO_SEBA });
+  const resultados = [];
+  for (const id of ids) {
+    const r = await sumarUno(id, prep, { imprimirDetalle: false });
+    resultados.push(r);
+    console.log(`- ${id} ${r.estado}${r.deal_price ? ` $${r.deal_price}` : ''}${r.visible_pct !== undefined ? ` ${r.visible_pct}%` : ''}${r.frenado_por ? ' ' + r.frenado_por.join('+') : ''}${r.error ? ' ' + r.error : ''}`);
+  }
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  imprimir('resultados', resultados);
+  const fila = r => `| ${r.item} | ${texto(r.titulo ?? '')} | ${r.estado} | ${r.deal_price ?? ''} | ${r.visible_pct ?? ''} | ${texto((r.frenado_por ?? []).join('+') || r.error || '')} |`;
+  resumen(`### Lote a "${texto(prep.promo.name)}" (${modo}, ${fechaMontevideo()})\n\n${Object.entries(porEstado).map(([k, v]) => `${k}: ${v}`).join(' · ')}\n\n| MLU | Título | Estado | Precio | Visible % | Detalle |\n|---|---|---|---|---|---|\n` + resultados.map(fila).join('\n'));
+  imprimir('resultado', { ok: !resultados.some(r => ['error', 'sacado'].includes(r.estado)), modo, accion: ACCION, por_estado: porEstado });
+  if (resultados.some(r => r.estado === 'sacado' || r.estado === 'error')) process.exitCode = 1;
+}
+
+async function sacar() {
+  if (!ID_RE.test(ITEM)) return fallo('item_invalido');
+  const promos = await leerPromosCuenta();
+  const b = buscarPromo(promos, PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  const promo = b.promo;
+  if (TIPOS_PROHIBIDOS.has(promo.type)) return fallo('tipo_no_permitido', { tipo: promo.type });
+  const f = await fichaItem(ITEM);
+  const entrada = entradaEnPromo(f.promosCrudas, promo);
+  imprimir('lectura', { promo: resumenPromo(promo), item: f.item, precio_visible: f.venta, entrada: resumenEntrada(entrada) });
+  if (!entrada || !['started', 'pending', 'scheduled'].includes(String(entrada.status).toLowerCase())) { imprimir('resultado', { ok: true, no_estaba: true }); return; }
+  const r = evaluarEscritura('sacar_de_promo', { modo, item: f.itemCompleto, promo: { id: promo.id, type: promo.type, name: promo.name } });
+  imprimir('guardas', { permitido: r.permitido, fallas: r.fallas.map(x => ({ guarda: x.guarda, tipo: x.tipo, motivo: x.motivo })) });
+  if (!r.permitido) { imprimir('resultado', { ok: false, modo, frenado_por: r.fallas.map(x => x.guarda) }); if (r.alerta) process.exitCode = 1; return; }
+  let del;
+  // SMART y SMART_LIGHTNING piden además el offer_id (HTTP 400 "Offer id is required", observado el 25/11/2026).
+  const oferta = ['SMART', 'SMART_LIGHTNING'].includes(promo.type) && entrada?.offer_id ? `&offer_id=${encodeURIComponent(entrada.offer_id)}` : '';
+  try { del = await ml.delete(`/seller-promotions/items/${ITEM}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}${oferta}&${V2}`); }
+  catch (e) { return fallo('delete_fallo', { detalle: detalleError(e) }); }
+  await sleep(5000);
+  const despues = entradaEnPromo(await leerPromosItem(ITEM), promo);
+  imprimir('resultado', { ok: true, modo, accion: ACCION, item: ITEM, promo: resumenPromo(promo), respuesta: elegir(del ?? {}, ['status', 'message']), estado_entrada: despues?.status ?? 'sin_entrada' });
+}
+
+// Cambia el precio de un título que ya está en la promo (solo hacia abajo). Guarda el precio anterior
+// en el registro, relee y, si la lectura no coincide o el visible pasa del tope, vuelve al anterior.
+const descuentoPctLocal = (regular, precio) => { const r = Number(regular), p = Number(precio); return r > 0 && p >= 0 && Number.isFinite(r) && Number.isFinite(p) ? Math.round((1 - p / r) * 10000) / 100 : null; };
+async function cambiarPrecio() {
+  if (!ID_RE.test(ITEM)) return fallo("item_invalido");
+  if (!(PRECIO > 0)) return fallo("falta_precio");
+  const prep = await prepararPromo();
+  if (prep.error) return fallo(prep.error, { candidatas: prep.candidatas ?? [], tipo: prep.tipo ?? null });
+  const promo = prep.promo;
+  const f = await fichaItem(ITEM);
+  const entrada = entradaEnPromo(f.promosCrudas, promo);
+  const ev = evaluarCambioPrecio(entrada, PRECIO);
+  const envio = await ml.sonda(`/items/${ITEM}?attributes=shipping`);
+  const envioGratis = envio.ok ? envio.json?.shipping?.free_shipping === true : null;
+  imprimir("lectura", { promo: resumenPromo(promo), item: f.item, entrada: resumenEntrada(entrada), evaluacion: ev, envio_gratis: envioGratis });
+  if (!ev.ok) return fallo(ev.motivo, { evaluacion: ev });
+  // Seba (24/11/2026): se baja el precio igual; el envío no se toca. Solo se informa.
+  const body = cuerpoPost(promo, ev.despues, entrada);
+  if (modo !== "real") { imprimir("resultado", { ok: true, modo, accion: ACCION, item: ITEM, haria: body, antes: ev.antes, despues: ev.despues, pct: ev.pct }); return; }
+  let r;
+  try { r = await ml.put(`/seller-promotions/items/${ITEM}?${V2}`, body); }
+  catch (e) { return fallo("put_fallo", { detalle: detalleError(e), body, antes: ev.antes }); }
+  // Mercado Libre tarda en reflejar el cambio: se relee hasta 4 veces antes de juzgar.
+  let despues = null, venta2 = null, coincide = false;
+  for (const ms of [8000, 12000, 20000, 30000]) {
+    await sleep(ms);
+    despues = entradaEnPromo(await leerPromosItem(ITEM), promo);
+    coincide = Number(despues?.price) === ev.despues;
+    if (coincide) break;
+  }
+  venta2 = await leerSalePrice(ITEM);
+  // El visible se juzga contra el freno de este camino (50 %), no contra el 16 % de las promos comunes.
+  const visible = descuentoPctLocal(venta2?.regular_amount, venta2?.amount);
+  const check = venta2?.amount == null ? { ok: false, visiblePct: null, motivo: "no se pudo releer sale_price" } : { ok: visible === null || visible <= TOPE_CAMBIO_PRECIO_PCT, visiblePct: visible };
+  imprimir("verificacion", { respuesta: elegir(r ?? {}, ["id", "status", "price", "original_price", "message"]), entrada: resumenEntrada(despues), relectura: check, coincide });
+  // Dentro de una promo Mercado Libre no deja subir el precio (NEW_FINAL_PRICE_GREATER_THAN_CURRENT,
+  // observado el 24/11/2026): no se intenta volver con PUT. Si el visible pasa del tope se saca el
+  // título de la promo; si la lectura no coincide se avisa con el precio anterior para deshacer a mano.
+  if (!check.ok) {
+    let del; try { del = await ml.delete(`/seller-promotions/items/${ITEM}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}&${V2}`); } catch (e) { del = { error: detalleError(e) }; }
+    return fallo("visible_alto_se_saco_de_la_promo", { antes: ev.antes, intentado: ev.despues, relectura: check, delete: elegir(del ?? {}, ["status", "message", "error"]) });
+  }
+  if (!coincide) return fallo("relectura_no_coincide", { antes: ev.antes, intentado: ev.despues, leido: despues?.price ?? null });
+  resumen(`| ${ITEM} | ${texto(f.item?.title ?? "")} | antes ${ev.antes} | despues ${ev.despues} | ${ev.pct}% |`);
+  imprimir("resultado", { ok: true, modo, accion: ACCION, item: ITEM, antes: ev.antes, despues: ev.despues, pct: ev.pct });
+}
+
+// Envío gratis en una publicación (Seba, 25/11/2026: "si bajando no ganamos, probá ponerle envío gratis").
+// PRECIO=0 lo quita (deshacer). Lee el envío actual, lo deja en el registro, escribe sólo free_shipping y relee.
+// No toca precio, modo de envío ni retiro. El costo del envío pasa a cargo nuestro en cada venta.
+async function envioGratis() {
+  if (!ID_RE.test(ITEM)) return fallo("item_invalido");
+  const quiere = !(PRECIO === 0 || String(env.PRECIO ?? "").trim() === "0");
+  const antes = await ml.sonda(`/items/${ITEM}?attributes=id,title,status,shipping`);
+  if (!antes.ok) return fallo("item_no_leido", { http: antes.status });
+  const sh = antes.json?.shipping ?? {};
+  const foto = e => ({ mode: e?.mode ?? null, free_shipping: e?.free_shipping ?? null, local_pick_up: e?.local_pick_up ?? null, logistic_type: e?.logistic_type ?? null });
+  imprimir("lectura", { item: ITEM, titulo: texto(antes.json?.title ?? ""), estado: antes.json?.status ?? null, envio_antes: foto(sh), se_pide: quiere });
+  if (antes.json?.status !== "active") return fallo("no_esta_activa");
+  if (sh.free_shipping === quiere) { imprimir("resultado", { ok: true, ya_estaba: true, free_shipping: quiere }); return; }
+  const body = { shipping: { mode: sh.mode, local_pick_up: sh.local_pick_up === true, free_shipping: quiere } };
+  if (modo !== "real") { imprimir("resultado", { ok: true, modo, accion: ACCION, item: ITEM, haria: body, antes: foto(sh) }); return; }
+  let r; try { r = await ml.put(`/items/${ITEM}`, body); } catch (e) { return fallo("put_fallo", { detalle: detalleError(e), body, antes: foto(sh) }); }
+  await sleep(8000);
+  const despues = await ml.sonda(`/items/${ITEM}?attributes=id,shipping`);
+  const ok = despues.ok && despues.json?.shipping?.free_shipping === quiere;
+  imprimir("resultado", { ok, modo, accion: ACCION, item: ITEM, antes: foto(sh), despues: foto(despues.json?.shipping) });
+  if (!ok) process.exitCode = 1;
+}
+
+async function seleccion() {
+  const hoy = fechaMontevideo(), desde = fechaCorrida(-DIAS_VENTAS);
+  const ordenes = []; let totalOrdenes = null;
+  for (let offset = 0, pagina = 0; pagina < 80; offset += 50, pagina++) {
+    const d = await ml.get(`/orders/search?seller=${CUENTA.sellerId}&order.date_created.from=${encodeURIComponent(desde + 'T00:00:00.000-03:00')}&order.date_created.to=${encodeURIComponent(hoy + 'T23:59:59.999-03:00')}&sort=date_desc&limit=50&offset=${offset}`);
+    const res = lista(d); ordenes.push(...res); totalOrdenes ??= Number(d?.paging?.total) || null;
+    if (res.length < 50 || offset + 50 >= Math.min(10000, Number(d?.paging?.total) || 0)) break;
+  }
+  const unidades = unidadesPorItem(ordenes);
+  // Se leen todas las publicaciones con ventas (tope 600): la primera corrida mostró que
+  // casi la mitad de las que más vendieron ya no están activas o quedaron con stock 1 o 2.
+  const ranking = [...unidades.entries()].sort((a, b) => b[1] - a[1]).slice(0, Math.max(600, LIMITE * 6)).map(([id]) => id);
+  const items = await leerItems(ranking);
+  const visitas = new Map();
+  await Promise.all(items.map(async it => { const r = await ml.sonda(`/items/${it.id}/visits/time_window?last=30&unit=day`); if (r.ok) visitas.set(it.id, r.json?.total_visits ?? 0); }));
+  const promos = await leerPromosCuenta();
+  const b = buscarPromo(promos, PROMOCION);
+  const enPromo = new Set();
+  if (b.promo) {
+    let cursor = null;
+    for (let pagina = 0; pagina < 40; pagina++) {
+      const q = new URLSearchParams({ promotion_type: b.promo.type, app_version: 'v2', limit: '50', status: 'started' });
+      if (cursor) { q.set('search_after', cursor); q.set('searchAfter', cursor); }
+      const r = await ml.sonda(`/seller-promotions/promotions/${encodeURIComponent(b.promo.id)}/items?${q}`);
+      if (!r.ok) break;
+      const its = lista(r.json); for (const it of its) if (it?.id) enPromo.add(it.id);
+      const sig = r.json?.paging?.searchAfter ?? r.json?.paging?.search_after ?? null;
+      if (!its.length || !sig || sig === cursor) break;
+      cursor = sig;
+    }
+  }
+  const sel = armarSeleccion({ items, unidades, visitas, config, enPromo, limite: LIMITE });
+  // Log público: sin unidades ni visitas; el puntaje ordena.
+  imprimir('seleccion', { ventana_dias: DIAS_VENTAS, ordenes_leidas: ordenes.length, ordenes_total_ml: totalOrdenes, publicaciones_con_ventas: unidades.size, leidas: items.length, candidatos: sel.candidatos, fuera: sel.fuera, promo_destino: b.promo ? resumenPromo(b.promo) : b, ya_en_promo: enPromo.size,
+    titulos: sel.seleccion.map((s, i) => ({ n: i + 1, id: s.id, title: s.title, price: s.price, stock: s.available_quantity, catalogo: s.catalog_listing, puntaje: s.puntaje })) });
+  resumen(`### Selección de ${sel.seleccion.length} títulos (${DIAS_VENTAS} días de ventas, ${hoy})\n\n| # | MLU | Título | Precio | Stock | Puntaje |\n|---|---|---|---|---|---|\n` + sel.seleccion.map((s, i) => `| ${i + 1} | ${s.id} | ${texto(s.title)} | ${s.price} | ${s.available_quantity} | ${s.puntaje} |`).join('\n'));
+  imprimir('resultado', { ok: true, modo, accion: ACCION, seleccionados: sel.seleccion.length });
+}
+
+async function adsGasto() {
+  const hoy = fechaMontevideo(), desde = primerDiaDelMes(hoy);
+  const r = await ml.sonda('/advertising/advertisers?product_id=PADS', ADS(1));
+  const advs = Array.isArray(r.json?.advertisers) ? r.json.advertisers : [];
+  const adv = advs.find(a => a?.site_id === SITE_ID) ?? advs[0];
+  if (!r.ok || !adv?.advertiser_id) return fallo('sin_anunciante', { http: r.status });
+  const c = await ml.sonda(`/advertising/${adv.site_id ?? SITE_ID}/advertisers/${adv.advertiser_id}/product_ads/campaigns/search?limit=50&offset=0&date_from=${desde}&date_to=${hoy}&metrics=cost,clicks,units_quantity&metrics_summary=true`, ADS(2));
+  if (!c.ok) return fallo('campanias_no_leidas', { http: c.status, detalle: texto(JSON.stringify(c.json ?? {}).slice(0, 200)) });
+  const gasto = gastoDelMes(c.json);
+  const ev = evaluarGastoAds(gasto);
+  const camps = lista(c.json);
+  // Log público: estado y franja del tope, nunca el monto.
+  const publico = { periodo: `${desde} a ${hoy}`, campanias: camps.length, activas: camps.filter(x => String(x?.status).toLowerCase() === 'active').length, tope_mensual: ev.tope, estado: ev.estado, franja_del_tope: bucketPct(ev.pct), con_metrics_summary: c.json?.metrics_summary !== undefined };
+  imprimir('ads_gasto_mes', publico);
+  resumen(`### Product Ads, mes en curso (${desde} a ${hoy})\n\nEstado frente al tope de $${ev.tope}: **${ev.estado}** (franja ${bucketPct(ev.pct) ?? 'sin dato'}). Campañas: ${publico.campanias}, activas: ${publico.activas}.`);
+  imprimir('resultado', { ok: ev.estado !== 'no_leido', modo, accion: ACCION, estado: ev.estado });
+  if (ev.estado === 'no_leido') process.exitCode = 1;
+}
+
+async function main() {
+  console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
+  const yo = await ml.get('/users/me');
+  if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, seleccion, 'ads-gasto': adsGasto };
+  if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
+  await acciones[ACCION]();
+  imprimir('estadisticas_cliente', ml.stats);
+}
+main().catch(e => { console.error('Promos cortado:', texto(e?.code ?? e?.message), JSON.stringify(detalleError(e))); process.exit(1); });

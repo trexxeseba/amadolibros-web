@@ -18,7 +18,7 @@ test('la consulta por encargo usa el copy aprobado y contexto operativo', () => 
   });
 
   assert.equal(message, [
-    'Hola, me interesa este libro que encontré en Amado Libros 😊',
+    'Hola, me interesa este libro que encontré en Amado Libros',
     '',
     'Motivo: Consultar disponibilidad y precio',
     'Libro: My Hero Academia 42 Edición Especial Cofre',
@@ -39,7 +39,9 @@ test('la consulta disponible cambia situación y cierre sin códigos internos', 
     available: true,
   });
   assert.match(message, /Situación: Disponible en Amado Libros/);
-  assert.match(message, /confirmar si está disponible y cómo sería la entrega/);
+  assert.match(message, /Consulta sobre el libro o la entrega/);
+  assert.match(message, /Tengo una consulta sobre este libro o la entrega antes de comprar/);
+  assert.doesNotMatch(message, /confirmar si está disponible/);
   assert.doesNotMatch(message, /Código web|Referencia:/);
 });
 

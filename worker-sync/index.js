@@ -1,3 +1,5 @@
+import { dispararPrecioGanador, CRONS_PRECIO_GANADOR } from './precio-ganador-trigger.js';
+import { dispararPoda, CRONS_PODA } from './poda-trigger.js';
 import { IMAGE_SOURCE_POLICY_VERSION } from '../functions/_shared/image-source-policy.js';
 /**
  * worker-sync/index.js
@@ -53,11 +55,11 @@ import { createPublicationQueueHandler } from './publication-queue.js';
 import { publicationStockSync } from './publication-stock-sync.js';
 import { PUBLICATION_PATH } from './publication-policy.js';
 import { buildCatalog   } from './meli-catalog.js';
+import { runStagedProductionCatalogStep } from './catalog-staged-publish.js';
 import { publishToR2    } from './r2-publish.js';
 import { notifyHealthcheck } from './healthcheck.js';
 import { processStockWaitlist } from './stock-waitlist-notifier.js';
 import { sendDailyPanelDigest } from './daily-panel-digest.js';
-import { checkVintageHeartbeat } from './vintage-watch.js';
 import { readPreviousPublicCatalog, submitIndexNow } from './indexnow.js';
 import { syncCoverMirror } from './cover-mirror.js';
 import { handleImageVariants } from './image-variants-api.js';
@@ -65,10 +67,12 @@ import { processPendingGa4Purchases } from '../functions/api/_ga4_measurement.js
 import { processPendingMetaPurchases } from '../functions/_shared/purchase-tracking.js';
 import { buildCatalogDiff, recordCatalogSyncLog } from './catalog-sync-log.js';
 import { mlSales, handleSalesRoute } from './ml-sales.js';
+import { handleMoneyRoute } from './money-probe.js';
 import { handlePurchasesRoute } from './purchases.js';
 import { handleReposicionRead, REPOSICION_PATH } from './reposicion-read.js';
-import { mlCompetition, competitionStatus } from './ml-competition.js';
+import { mlCompetition, competitionStatus, competitionCoverage } from './ml-competition.js';
 import { fxRates } from './fx-rates.js';
+import { triggerPaymentsReconcile } from './payments-reconcile-trigger.js';
 import {
   addCompressedIndexes,
   buildManifest,
@@ -99,6 +103,12 @@ export default {
       const minute = new Date().getUTCMinutes();
       // allSettled: una tarea que falla no tapa el resultado de las demás.
       ctx.waitUntil(Promise.allSettled([
+        // Token de ML siempre fresco en D1 para los lectores de GitHub (poda, Precio Ganador),
+        // aunque las ventas estén en espera: renueva sólo si falta menos de REFRESH_MARGIN_MS.
+        getAccessToken(env).catch(error => {
+          console.error('[auth] No se pudo renovar el token', error?.code || error?.name || 'Error');
+          return null;
+        }),
         runCoverMirror(env, {
           limit: configuredCoverMirrorBatchSize(env),
           maintenanceMinute: minute,
@@ -112,6 +122,13 @@ export default {
         processPendingMetaPurchases(env).catch(error => {
           console.error('[Meta purchase] Error de reintento', error?.name || 'Error');
           return { status: 'error' };
+        }),
+        // Conciliación de pagos de Mercado Pago: corre en Pages (ahí están las
+        // credenciales); acá sólo se la dispara. Un pago cuyo aviso no llegó
+        // se aplica con las mismas validaciones, y lo que no cierra se avisa.
+        triggerPaymentsReconcile(env).then(result => {
+          if (result.status === 'error') console.error('[pagos] La conciliación no respondió bien', result.http);
+          return result;
         }),
         // Stock del proveedor para las altas de la cola: pausa/reactiva según el
         // snapshot vigente. Inerte mientras ML_STOCK_SYNC_MODE sea "disabled".
@@ -132,11 +149,12 @@ export default {
           console.error('[ml sales] Error', error?.code || error?.name || 'Error');
           return { state: 'error' };
         }),
-        // Competencia por API de ML: una foto por día de los productos de
-        // catálogo de los libros que más vendemos, por tandas. Sólo conteos en
-        // el log (los datos de terceros quedan en D1). Inerte sin
-        // ML_COMPETITION_ENABLED="true".
-        (String(env.ML_COMPETITION_ENABLED) === 'true' ? mlCompetition.sync(env, { calls: 30 }) : Promise.resolve({ state: 'disabled' })).then(result => {
+        // Competencia por API de ML: una foto por día de todos los productos de
+        // catálogo con stock (unos 3.100), por tandas. 120 llamadas por tanda
+        // alcanzan para tener la foto completa antes del correo de la mañana
+        // (96 tandas de 00:00 a 08:00). Sólo conteos en el log (los datos de
+        // terceros quedan en D1). Inerte sin ML_COMPETITION_ENABLED="true".
+        (String(env.ML_COMPETITION_ENABLED) === 'true' ? mlCompetition.sync(env, { calls: 120, deadlineMs: 90000 }) : Promise.resolve({ state: 'disabled' })).then(result => {
           if (!['disabled', 'idle', 'busy'].includes(result?.state)) console.log('[ml competition]', JSON.stringify({ state: result.state, products: result.products, sellers: result.sellers, caps: result.caps, code: result.code }));
           return result;
         }).catch(error => {
@@ -151,21 +169,30 @@ export default {
           console.error('[fx] Error', error?.name || 'Error');
           return { state: 'error' };
         }),
-        // Vigía de la campaña Vintage: sólo lee D1 y avisa por ntfy si la PC
-        // dejó de publicar. Inerte sin VINTAGE_WATCH_ENABLED="true".
-        checkVintageHeartbeat(env).then(result => {
-          if (result?.state !== 'disabled' && result?.state !== 'ok') console.log('[vintage watch]', JSON.stringify(result));
-          return result;
-        }).catch(error => {
-          console.error('[vintage watch] Error', error?.name || 'Error');
-          return { state: 'error' };
-        }),
       ]));
       return;
     }
-    // Correo diario del panel (08:03 Montevideo; el segundo disparo, una hora
-    // después, solo actúa si el primero no llegó a mandarlo).
-    if (event?.cron === '3 11 * * *' || event?.cron === '3 12 * * *') {
+    // Desenganche de cuentas (Seba, 27/11/2026): este Worker es de Amado Libros y no dispara
+    // trabajos de Amado Vintage (publicador en la nube, Arnoia/Hermes, guardián, vigía de propiedad
+    // intelectual, latido de la campaña). Esos workflows corren con su propio cron de GitHub.
+    // Poda de anuncios de Mercado Ads: 11:30 (correr) y 21:30 (auditar) de Montevideo.
+    if (CRONS_PODA.includes(event?.cron)) {
+      ctx.waitUntil(dispararPoda(env, { cron: event.cron }).then(result => {
+        console.log('[poda anuncios]', JSON.stringify(result));
+      }));
+      return;
+    }
+    // Precio Ganador de Libros: cada 2 horas de 09:00 a 21:00 de Montevideo le pide a GitHub que corra
+    // precio-ganador.yml (el cron de GitHub se atrasa horas; queda de respaldo).
+    if (CRONS_PRECIO_GANADOR.includes(event?.cron)) {
+      ctx.waitUntil(dispararPrecioGanador(env, { cron: event.cron }).then(result => {
+        console.log('[precio ganador]', JSON.stringify(result));
+      }));
+      return;
+    }
+    // Prepara el correo a las 19:55 de Montevideo; Resend lo entrega a las 20:00.
+    // Reintenta a las 19:58 solo si la primera preparación no fue aceptada.
+    if (event?.cron === '55 22 * * *' || event?.cron === '58 22 * * *') {
       ctx.waitUntil(sendDailyPanelDigest(env).then(result => {
         console.log('[panel digest]', JSON.stringify(result));
       }));
@@ -204,10 +231,14 @@ export default {
     if (url.pathname.startsWith('/publisher/')) return handlePublicationRoute(request,env,{admin:true});
     // Ventas de ML por ISBN/título y sincronización manual, detrás de SYNC_SECRET.
     if (url.pathname.startsWith('/sales/')) return handleSalesRoute(request, env);
+    // Diagnóstico de solo lectura de permisos de plata (solo códigos HTTP), detrás de SYNC_SECRET.
+    if (url.pathname.startsWith('/money/')) return handleMoneyRoute(request, env);
     // Compras a proveedores normalizadas (import idempotente y consulta), detrás de SYNC_SECRET.
     if (url.pathname.startsWith('/purchases/')) return handlePurchasesRoute(request, env);
     // Competencia: estado (capacidades de la API, avance del día) y corrida manual.
     if (request.method === 'GET' && url.pathname === '/competition/status') return json(await competitionStatus(env.ORDERS_DB) ?? { state: 'sin_datos' });
+    // Cobertura de la vigilancia: sólo conteos (por qué una línea dice "sin dato de competencia").
+    if (request.method === 'GET' && url.pathname === '/competition/coverage') return json(await competitionCoverage(env.ORDERS_DB));
     if (request.method === 'POST' && url.pathname === '/competition/sync') return json(await mlCompetition.sync(env, { calls: 120, deadlineMs: 25000 }));
     // Lectura de atributos de libros (solo lectura), detrás de SYNC_SECRET.
     if (url.pathname === '/attribute-audit') return handleAttributeAudit(request, env);
@@ -249,6 +280,18 @@ export default {
     if (request.method === 'POST' && url.pathname === '/publish-production-catalog') {
       if (String(env.PRODUCTION_PAUSED_CATALOG_PUBLISH_ENABLED) !== 'true') {
         return json({ error: 'Not found.' }, 404);
+      }
+      // Por partes (?step=start, después ?step=continue&run=...): cada llamada
+      // hace una sola fase y queda bajo los límites del Worker. Sin step se
+      // conserva la publicación en una sola llamada (sirve para catálogos
+      // chicos; con ~17.000 publicaciones Cloudflare la corta con 1102).
+      const step = url.searchParams.get('step');
+      if (step) {
+        const result = await runStagedProductionCatalogStep(env, {
+          step,
+          runId: url.searchParams.get('run'),
+        });
+        return json(result, result.status === 'error' ? 500 : 200);
       }
       const result = await runProductionCatalogPublish(env);
       return json(result, result.status === 'published-production' ? 200 : 500);

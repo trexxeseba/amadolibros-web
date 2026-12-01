@@ -31,11 +31,11 @@ test('la portada ordena búsqueda, temas, libros e ideas en un recorrido coheren
   const ideasPosition = home.indexOf('<HomeV2Ideas />');
 
   assert.ok(heroPosition >= 0, 'falta el buscador principal');
-  assert.ok(topicsPosition > heroPosition, 'los temas deben seguir al hero');
-  assert.ok(booksPosition > topicsPosition, 'la estantería debe seguir a los temas');
+  assert.ok(booksPosition > heroPosition, 'los libros deben seguir al buscador');
+  assert.ok(topicsPosition > booksPosition, 'los temas complementan los libros');
   assert.ok(ideasPosition > booksPosition, 'Amado Lee debe seguir a los libros');
   assert.match(hero, /una persona revisa opciones y lo busca por encargo/);
-  assert.match(shelf, /Tapas que piden que las mires\./);
+  assert.match(shelf, /Libros disponibles para comprar\./);
   assert.match(ideas, /Ideas, guías y caminos entre libros\./);
 });
 
@@ -51,11 +51,15 @@ test('los accesos editoriales cubren diferenciales concretos y conducen al formu
   assert.match(ideas, /No es una respuesta automática/i);
 });
 
-test('el pedido ordena los datos y termina en WhatsApp sin guardar información', () => {
+// La solicitud se resuelve en la web; WhatsApp queda como ayuda opcional.
+test('el pedido reúne el libro y un contacto y ofrece WhatsApp como alternativa', () => {
   for (const field of ['request_type', 'query', 'author_isbn', 'format', 'language', 'budget', 'details']) {
     assert.match(requestPage, new RegExp(`name="${field}"`));
   }
-  assert.match(requestPage, /Este formulario no guarda datos en la web/);
+  assert.match(requestPage, /name="reply_contact"[^>]*required/);
+  assert.match(requestPage, /id="request-result"[\s\S]*?role="status"/);
+  assert.doesNotMatch(requestPage, /window\.location\.(href\s*=|assign\()/);
+  assert.doesNotMatch(requestPage, /name="(name|phone|email|whatsapp)"/);
   assert.match(requestPage, /https:\/\/wa\.me\/\$\{WA_NUMBER\}\?text=/);
   assert.match(requestPage, /const WA_NUMBER = '59899841325'/);
   assert.doesNotMatch(requestPage, /Claude|Anthropic|anthropic/i);

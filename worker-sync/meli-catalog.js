@@ -268,7 +268,7 @@ export async function buildCatalog(env, accessToken, {
 
 // ─── Scroll de IDs ────────────────────────────────────────────────────────────
 
-async function fetchAllIds(
+export async function fetchAllIds(
   userId,
   accessToken,
   statuses = ['active'],
@@ -310,7 +310,7 @@ async function fetchAllIds(
 
 // ─── Detalles en batch ───────────────────────────────────────────────────────
 
-async function fetchDetails(ids, accessToken, retryBudget, mlGetDeps = {}) {
+async function fetchDetails(ids, accessToken, retryBudget, mlGetDeps = {}, mapItem = null) {
   const items       = [];
   const totalBatches = Math.ceil(ids.length / DETAIL_BATCH);
 
@@ -327,7 +327,10 @@ async function fetchDetails(ids, accessToken, retryBudget, mlGetDeps = {}) {
       const entries = Array.isArray(data) ? data : [data];
       for (const entry of entries) {
         const item = bulkEntryItem(entry);
-        if (item && item.id) items.push(item);
+        if (!item || !item.id) continue;
+        if (!mapItem) { items.push(item); continue; }
+        const mapped = mapItem(item);
+        if (mapped) items.push(mapped);
       }
     } catch (err) {
       const message =
@@ -345,6 +348,27 @@ async function fetchDetails(ids, accessToken, retryBudget, mlGetDeps = {}) {
   }
 
   return items;
+}
+
+/**
+ * Igual que el paso 2+3 de buildCatalog, pero achica cada lote apenas llega:
+ * nunca junta en memoria los cuerpos crudos de /items/bulk (con todos sus
+ * atributos), que para ~17.000 publicaciones superan los 128 MB del Worker.
+ * Lo usa la publicación por partes del catálogo productivo.
+ */
+export async function fetchSlimCatalogItems(ids, accessToken, {
+  retryBudget = createSyncRetryBudget(),
+  mlGetDeps = {},
+  dataQuality = createDataQualitySummary(),
+} = {}) {
+  let excluded = 0;
+  const items = await fetchDetails(ids, accessToken, retryBudget, mlGetDeps, raw => {
+    if (raw.status !== 'active' && raw.status !== 'paused') { excluded++; return null; }
+    // Supplier offers are published for ML with a lead time, not own-stock web inventory.
+    if (/^AMADO-AR-\d{13}$/.test(String(raw.seller_custom_field || ''))) { excluded++; return null; }
+    return slimItem(raw, dataQuality);
+  });
+  return { items, excluded, dataQuality };
 }
 
 // ─── Transformación ───────────────────────────────────────────────────────────
@@ -800,6 +824,30 @@ async function readCatalogGalleryCache(bucket) {
   }
 }
 
+/**
+ * Texto de la ficha de catálogo de ML (/products/:id → short_description).
+ * En las publicaciones de catálogo /items/:id/description suele venir vacío:
+ * la sinopsis vive en la ficha del producto.
+ */
+export function catalogProductDescription(payload) {
+  const raw = payload?.short_description;
+  const content = raw && typeof raw === 'object' ? raw.content : raw;
+  return sanitizeDescription(content);
+}
+
+function itemNeedsDescription(item) {
+  const description = sanitizeDescription(item?.description);
+  return !description || description === String(item?.title || '').trim();
+}
+
+// Sólo completa: una descripción propia de la publicación nunca se pisa.
+function applyCatalogProductDescription(item, description) {
+  const clean = sanitizeDescription(description);
+  if (!clean || !itemNeedsDescription(item)) return false;
+  item.description = clean;
+  return true;
+}
+
 function mergeOfficialGallery(item, pictures) {
   const merged = normalizePictures([
     ...(Array.isArray(item?.pictures) ? item.pictures : []),
@@ -845,22 +893,32 @@ export async function enrichCatalogProductPictures(items, env, accessToken, {
   const priorityIds = galleryPriorityIds(env);
   const candidates = [];
   let reused = 0;
+  let descriptionsApplied = 0;
   for (const [productId, productItems] of groups) {
     const cached = cache.entries[productId];
-    if (freshGalleryEntry(cached, refreshDays, now.getTime())) {
-      for (const item of productItems) mergeOfficialGallery(item, cached.pictures);
+    // Las entradas guardadas antes de leer short_description no tienen la
+    // clave `description`: si alguna publicación del grupo sigue sin texto,
+    // se vuelve a consultar la ficha aunque la galería siga vigente.
+    const missingDescription = !(cached && 'description' in cached) &&
+      productItems.some(itemNeedsDescription);
+    if (freshGalleryEntry(cached, refreshDays, now.getTime()) && !missingDescription) {
+      for (const item of productItems) {
+        mergeOfficialGallery(item, cached.pictures);
+        if (applyCatalogProductDescription(item, cached.description)) descriptionsApplied++;
+      }
       reused++;
       continue;
     }
     const newestStart = Math.max(...productItems.map(item => Date.parse(item.start_time || '') || 0));
     const fewestPictures = Math.min(...productItems.map(item => normalizePictures(item.pictures).length));
-    candidates.push({ productId, productItems, newestStart, fewestPictures });
+    candidates.push({ productId, productItems, newestStart, fewestPictures, missingDescription });
   }
 
   candidates.sort((a, b) => {
     const priorityA = priorityIds.has(a.productId) ? 1 : 0;
     const priorityB = priorityIds.has(b.productId) ? 1 : 0;
     if (priorityA !== priorityB) return priorityB - priorityA;
+    if (a.missingDescription !== b.missingDescription) return a.missingDescription ? -1 : 1;
     if (a.fewestPictures !== b.fewestPictures) return a.fewestPictures - b.fewestPictures;
     if (a.newestStart !== b.newestStart) return b.newestStart - a.newestStart;
     return a.productId.localeCompare(b.productId);
@@ -879,8 +937,12 @@ export async function enrichCatalogProductPictures(items, env, accessToken, {
         { ...mlGetDeps, retryBudget },
       );
       const pictures = normalizePictures(payload?.pictures);
-      cache.entries[candidate.productId] = { pictures, checked_at: checkedAt };
-      for (const item of candidate.productItems) mergeOfficialGallery(item, pictures);
+      const description = catalogProductDescription(payload);
+      cache.entries[candidate.productId] = { pictures, checked_at: checkedAt, description };
+      for (const item of candidate.productItems) {
+        mergeOfficialGallery(item, pictures);
+        if (applyCatalogProductDescription(item, description)) descriptionsApplied++;
+      }
       if (pictures.length > 1) galleriesWithMultipleImages++;
       fetched++;
     } catch (error) {
@@ -888,6 +950,9 @@ export async function enrichCatalogProductPictures(items, env, accessToken, {
       const stale = cache.entries[candidate.productId];
       if (Array.isArray(stale?.pictures)) {
         for (const item of candidate.productItems) mergeOfficialGallery(item, stale.pictures);
+      }
+      for (const item of candidate.productItems) {
+        if (applyCatalogProductDescription(item, stale?.description)) descriptionsApplied++;
       }
       console.warn(`[Catalog] Galería ${candidate.productId} pendiente: ${error.message}`);
     }
@@ -921,6 +986,7 @@ export async function enrichCatalogProductPictures(items, env, accessToken, {
     fetched,
     failed,
     multiple_image_galleries: galleriesWithMultipleImages,
+    descriptions_from_product: descriptionsApplied,
     pending: Math.max(0, candidates.length - fetched),
     refresh_days: refreshDays,
     cache_write_error: cacheWriteError,

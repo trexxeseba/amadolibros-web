@@ -1,0 +1,91 @@
+name: Liquidación de stock quieto (Amado Libros)
+
+# Seba, 30/11/2026: liquidar stock sin ventas para hacer caja (opción c). Primera tanda: libros de
+# Administrado, 30 % en la campaña de vendedor "Liquidación diciembre", con el tope de 40 % total con cupón.
+# Sólo Amado Libros. Código: agentes-ml/src/liquidacion.mjs. La lista sale de la acción "liquidar" de
+# precio-ganador.yml (repo privado). El log sólo lleva conteos; el detalle va al repo privado.
+#
+# Para deshacer: sacar las publicaciones de la campaña "Liquidación diciembre" en Mercado Libre, o
+# finalizar la campaña desde Promociones.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'prueba = no escribe · real = crea la campaña y carga la tanda (sólo desde main) · verificar = relee el estado en la campaña'
+        type: choice
+        options: [prueba, real, verificar]
+        default: prueba
+      pct:
+        description: 'Descuento visible máximo (%)'
+        default: '30'
+      tope:
+        description: 'Cantidad de libros de la tanda'
+        default: '300'
+      precio_min:
+        description: 'Sólo publicaciones con precio visible desde este monto (0 = todas)'
+        default: '0'
+      lista_run:
+        description: 'Corrida de precio-ganador (acción liquidar) de la que sale la lista'
+        default: '46416196516'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-liquidacion
+  cancel-in-progress: false
+
+jobs:
+  liquidar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ESTADO_REPO: trexxeseba/amadolibros-privado
+      ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      MODO: ${{ inputs.modo }}
+      PCT: ${{ inputs.pct }}
+      TOPE: ${{ inputs.tope }}
+      LISTA_RUN: ${{ inputs.lista_run }}
+      PRECIO_MIN: ${{ inputs.precio_min }}
+    steps:
+      - name: Modo real sólo desde main
+        if: github.ref != 'refs/heads/main' && inputs.modo == 'real'
+        run: exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test agentes-ml/test/liquidacion.test.mjs agentes-ml/test/promo-masiva.test.mjs
+      - name: Traer la lista del repo privado
+        shell: bash
+        run: |
+          [ -n "$ESTADO_TOKEN" ] || { echo "Falta ESTADO_TOKEN"; exit 1; }
+          [[ "$LISTA_RUN" =~ ^[0-9]+$ ]] || { echo "lista_run inválido"; exit 1; }
+          git clone -q "https://x-access-token:${ESTADO_TOKEN}@github.com/${ESTADO_REPO}.git" privado
+          git -C privado fetch -q origin estado/precio-ganador
+          git -C privado show "FETCH_HEAD:pruebas/${LISTA_RUN}/libros-liquidar.json" > lista.json
+          echo "Lista traída"
+      - name: Liquidar
+        run: node agentes-ml/src/liquidacion.mjs --lista lista.json --salida salida
+      - name: Guardar en el repo privado
+        if: always()
+        shell: bash
+        run: |
+          ls salida/*.json >/dev/null 2>&1 || { echo "Sin salida"; exit 0; }
+          cd privado
+          git config user.name "liquidacion[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q estado/diagnostico
+          mkdir -p liquidacion
+          cp ../salida/liquidacion.json "liquidacion/${GITHUB_RUN_ID}-${MODO}.json"
+          git add -A
+          git commit -q -m "Liquidación $GITHUB_RUN_ID [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin estado/diagnostico && git push -q origin HEAD:estado/diagnostico && { echo Guardado; exit 0; }; sleep 5; done
+          exit 1

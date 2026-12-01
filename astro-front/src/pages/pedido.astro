@@ -9,7 +9,7 @@ import {
 } from '../../../shared/whatsapp-messages.js';
 
 const WA_HREF = whatsappHref(buildWhatsAppMessage({
-  greeting: 'Hola, hice un pedido en Amado Libros y quería consultarles 😊',
+  greeting: 'Hola, hice un pedido en Amado Libros y quería consultarles',
   motive: 'Consultar el estado de mi pedido',
   situation: 'Estoy revisando la confirmación del pedido',
   page: '/pedido',
@@ -25,7 +25,7 @@ const WA_HREF = whatsappHref(buildWhatsAppMessage({
   <Header />
   <main class="pedido-page">
     <div class="pedido-wrap">
-      <div id="pedido-icon" class="pedido-icon" aria-hidden="true">🕐</div>
+      <div id="pedido-icon" class="pedido-icon" aria-hidden="true"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
       <h1 id="pedido-h1">Estado de tu pedido</h1>
       <p id="pedido-lead" class="pedido-lead">
         Estamos verificando el estado de tu pago. Esta confirmación puede
@@ -57,38 +57,48 @@ const WA_HREF = whatsappHref(buildWhatsAppMessage({
       var result  = params.get('result');
       var code    = params.get('code');
       var iconEl  = document.getElementById('pedido-icon');
+      var ICONS = {"clock":"<svg width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/></svg>","check":"<svg width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/></svg>","cross":"<svg width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m9 9 6 6M15 9l-6 6\"/></svg>","mail":"<svg width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"m3 7 9 6 9-6\"/></svg>","back":"<svg width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 14 4 9l5-5\"/><path d=\"M4 9h10a6 6 0 0 1 0 12h-3\"/></svg>"};
+      function setIcon(name) { if (iconEl) iconEl.innerHTML = ICONS[name]; }
       var h1El    = document.getElementById('pedido-h1');
       var leadEl  = document.getElementById('pedido-lead');
       var subEl   = document.getElementById('pedido-sub');
       var codeEl  = document.getElementById('pedido-code');
       var backEl  = document.getElementById('btn-pedido-back');
       var waEl    = document.getElementById('btn-pedido-wa');
-      var wa      = window.AmadoWhatsApp;
 
-      if (waEl && wa) {
+      // /whatsapp-messages.js se carga con defer: este script en línea corre
+      // antes. Si todavía no está, el enlace se arma en DOMContentLoaded,
+      // que el navegador dispara después de ejecutar los scripts diferidos.
+      function setPedidoWhatsAppHref() {
+        var wa = window.AmadoWhatsApp;
+        if (!waEl || !wa) return;
         var situation = result === 'success'
           ? 'Pago aprobado'
           : result === 'failure'
             ? 'El pago no pudo confirmarse'
             : 'Pago en proceso de verificación';
         waEl.href = wa.href(wa.build({
-          greeting: 'Hola, hice un pedido en Amado Libros y quería consultarles 😊',
+          greeting: 'Hola, hice un pedido en Amado Libros y quería consultarles',
           motive: 'Consultar el estado de mi pedido',
           situation: situation,
           order: code || '',
-          page: window.location.href,
+          // Sin los parámetros de Mercado Pago (collection_id, preference_id,
+          // etc.): el mensaje queda corto y legible para quien lo recibe.
+          page: code ? '/pedido/?code=' + encodeURIComponent(code) : '/pedido/',
           closing: '¿Podrían ayudarme a verificarlo? Gracias.',
         }));
       }
+      if (window.AmadoWhatsApp) setPedidoWhatsAppHref();
+      else document.addEventListener('DOMContentLoaded', setPedidoWhatsAppHref);
 
       // ── Estado inicial según result de MP ──────────────────────────────────
       if (result === 'success' || result === 'pending') {
-        if (iconEl) iconEl.textContent = '⏳';
+        setIcon('clock');
         if (h1El)   h1El.textContent   = 'Estamos verificando el pago…';
         if (leadEl) leadEl.textContent = 'La confirmación definitiva llegará cuando Mercado Pago valide la operación.';
         if (code && codeEl) { codeEl.textContent = 'Código de pedido: ' + code; codeEl.hidden = false; }
       } else if (result === 'failure') {
-        if (iconEl) iconEl.textContent = '✗';
+        setIcon('cross');
         if (h1El)   h1El.textContent   = 'El pago no se completó.';
         if (leadEl) leadEl.textContent = 'Podés reintentar el pago desde el carrito.';
         if (backEl) backEl.hidden = false;
@@ -99,8 +109,19 @@ const WA_HREF = whatsappHref(buildWhatsAppMessage({
 
       var auth = null;
       try { auth = JSON.parse(sessionStorage.getItem('amado-mp-auth') || 'null'); } catch (_) {}
+      if (!auth || auth.public_code !== code) {
+        try { auth = JSON.parse(localStorage.getItem('amado-mp-auth') || 'null'); } catch (_) {}
+      }
 
-      if (!auth || auth.public_code !== code || !auth.idempotency_key) return;
+      if (!auth || auth.public_code !== code || !auth.idempotency_key) {
+        // Sin la clave de esta compra (otro navegador o dispositivo) no se
+        // puede consultar el estado real. En vez de dejar "verificando"
+        // para siempre, se explica cómo llega la confirmación.
+        setIcon('mail');
+        if (h1El)   h1El.textContent   = 'Volviste desde Mercado Pago';
+        if (leadEl) leadEl.textContent = 'Cuando Mercado Pago valide el pago te llega la confirmación por correo y te escribimos por WhatsApp. Si pasan unos minutos y no llega, consultanos con el botón de abajo.';
+        return;
+      }
 
       var MAX_ATTEMPTS  = 20;
       var INTERVAL_MS   = 3000;
@@ -111,7 +132,11 @@ const WA_HREF = whatsappHref(buildWhatsAppMessage({
 
       function applyFinalState(paymentStatus, data) {
         if (paymentStatus === 'approved') {
-          if (iconEl) iconEl.textContent = '✓';
+          // El premio de la Rueda o el Acertijo quedó usado en este pago.
+          if (data && data.order && Number(data.order.premio_discount_uyu) > 0) {
+            try { localStorage.removeItem('amado_premio'); } catch (_) {}
+          }
+          setIcon('check');
           if (h1El)   h1El.textContent   = 'Pago confirmado';
           // PICKUP-CX-1: con retiro el mensaje es especifico -- nada de
           // "coordinar la entrega" ni direccion exacta: el comprador tiene
@@ -157,24 +182,24 @@ const WA_HREF = whatsappHref(buildWhatsAppMessage({
             window.AmadoCart.clear();
           }
         } else if (paymentStatus === 'rejected') {
-          if (iconEl) iconEl.textContent = '✗';
+          setIcon('cross');
           if (h1El)   h1El.textContent   = 'Pago rechazado.';
           if (leadEl) leadEl.textContent = 'El pago no fue aprobado. Podés reintentar desde el carrito.';
           if (backEl) backEl.hidden = false;
         } else if (paymentStatus === 'cancelled') {
-          if (iconEl) iconEl.textContent = '✗';
+          setIcon('cross');
           if (h1El)   h1El.textContent   = 'Pago cancelado.';
           if (leadEl) leadEl.textContent = 'El pago fue cancelado. Podés iniciar uno nuevo desde el carrito.';
           if (backEl) backEl.hidden = false;
         } else if (paymentStatus === 'refunded') {
-          if (iconEl) iconEl.textContent = '↩';
+          setIcon('back');
           if (h1El)   h1El.textContent   = 'Pago reembolsado.';
           if (leadEl) leadEl.textContent = 'El pago fue reembolsado. Consultá por WhatsApp si tenés preguntas.';
         }
       }
 
       function onTimeout() {
-        if (iconEl) iconEl.textContent = '⏳';
+        setIcon('clock');
         if (h1El)   h1El.textContent   = 'Verificando el pago…';
         if (leadEl) leadEl.textContent = 'Esto puede tardar unos minutos. Consultá por WhatsApp si el estado no se actualiza.';
       }
@@ -231,6 +256,9 @@ const WA_HREF = whatsappHref(buildWhatsAppMessage({
 
   .pedido-icon {
     font-size: 3rem;
+    color: #8f493b;
+    display: flex;
+    justify-content: center;
     margin-bottom: 1rem;
   }
 
