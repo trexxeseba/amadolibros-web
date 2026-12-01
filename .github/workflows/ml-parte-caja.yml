@@ -1,0 +1,80 @@
+name: ML parte de caja (Amado Libros, solo lectura)
+
+# Seba, 1/12/2026: "un parte diario con lo que se vendió, la caja que entró y qué acción la trajo".
+# Todos los días a las 08:30 de Montevideo manda por mail el parte del día anterior. Sólo lee Mercado Libre.
+# El repo es público: el log dice qué pasos terminaron; los números van al mail y al repo privado
+# (rama estado/diagnostico, carpeta parte-caja/). Código: agentes-ml/src/parte-caja.mjs.
+# Para desactivarlo: Actions > "ML parte de caja" > Disable workflow.
+
+on:
+  schedule:
+    - cron: '30 11 * * *'
+  workflow_dispatch:
+    inputs:
+      fecha:
+        description: 'Día del parte (AAAA-MM-DD). Vacío = ayer'
+        default: ''
+      mail:
+        description: 'Mandar el mail'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-parte-caja
+  cancel-in-progress: false
+
+jobs:
+  parte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ESTADO_REPO: trexxeseba/amadolibros-privado
+      ESTADO_RAMA: estado/diagnostico
+      ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      FECHA: ${{ inputs.fecha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test agentes-ml/test/parte-caja.test.mjs
+      - name: Armar el parte
+        shell: bash
+        run: |
+          if [ -n "$FECHA" ]; then
+            [[ "$FECHA" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "fecha inválida"; exit 1; }
+            node agentes-ml/src/parte-caja.mjs --salida salida --fecha "$FECHA"
+          else
+            node agentes-ml/src/parte-caja.mjs --salida salida
+          fi
+      - name: Mandar el mail
+        if: github.event_name == 'schedule' || inputs.mail
+        run: node agentes-ml/src/parte-caja-mail.mjs --entrada salida/parte-caja.json
+      - name: Guardar en el repo privado
+        if: always()
+        shell: bash
+        run: |
+          [ -f salida/parte-caja.json ] || { echo "Sin parte"; exit 0; }
+          [ -n "$ESTADO_TOKEN" ] || { echo "Falta ESTADO_TOKEN"; exit 1; }
+          git config --global user.name "parte-caja[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone -q "https://x-access-token:${ESTADO_TOKEN}@github.com/${ESTADO_REPO}.git" privado
+          cd privado
+          git checkout -q "$ESTADO_RAMA"
+          mkdir -p parte-caja
+          f=$(node -e 'console.log(require("../salida/parte-caja.json").fecha)')
+          cp ../salida/parte-caja.json "parte-caja/$f.json"
+          git add -A
+          git commit -q -m "Parte de caja $f [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$ESTADO_RAMA" && git push -q origin "HEAD:$ESTADO_RAMA" && { echo Guardado; exit 0; }; sleep 5; done
+          exit 1
