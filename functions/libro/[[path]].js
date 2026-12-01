@@ -1,4 +1,5 @@
-import { presentBookTitle, presentAuthorName } from '../../shared/book-title-presentation.js';
+import { presentAuthorName } from '../../shared/book-title-presentation.js';
+import { displayBookTitle, editorialAuthor } from '../../shared/book-editorial-identity.js';
 import { cleanBookDescription, cleanBookFormat } from '../_shared/book-display-cleanup.js';
 import { coverSources } from '../book-cover/[[path]].js';
 import { googleReadyImage, googleFutureReadyImage, mlImageIdentity } from '../_shared/image-source-policy.js';
@@ -341,7 +342,7 @@ function renderRelatedBooks(relatedBooks, author, useCloudflareImages = true) {
         // «de <autor genérico>» del texto VISIBLE (título de tarjeta y alt).
         // El título comercial almacenado no se modifica.
         const title = escapeHtml(stripGenericAuthorMention(book.title) || book.title);
-        const visibleTitle = escapeHtml(presentBookTitle(stripGenericAuthorMention(book.title) || book.title));
+        const visibleTitle = escapeHtml(displayBookTitle(book, stripGenericAuthorMention(book.title) || book.title));
         const href = `/libro/${encodeURIComponent(book.id)}/${slugify(book.title)}`;
         const source = useCloudflareImages
             ? bookCoverUrl(book.id)
@@ -451,7 +452,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     const safeTitle    = escapeHtml(item.title);
     // Título para leer en pantalla (h1 y miga): conectores en minúscula.
     // <title>, meta, JSON-LD y alt siguen con el título fuente.
-    const visibleTitle = presentBookTitle(item.title);
+    // Cuando el ISBN tiene título editorial verificado, se muestra ese.
+    const visibleTitle = displayBookTitle(item);
     const safeVisibleTitle = escapeHtml(visibleTitle);
     // B11: los textos alternativos describen la portada sin arrastrar una
     // autoría genérica del título comercial. El título almacenado, el slug,
@@ -547,7 +549,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     };
 
     const essentialRows = [
-        displayAuthor ? detailRow('Autor', presentAuthorName(displayAuthor)) : '',
+        displayAuthor ? detailRow('Autor', editorialAuthor(item) || presentAuthorName(displayAuthor)) : '',
         detailRow('ISBN', item.isbn),
         detailRow('Idioma', bibliographic.language),
         detailRow('Formato', cleanBookFormat(bibliographic.format)),

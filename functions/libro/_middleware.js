@@ -11,7 +11,7 @@ import {
 import { isProductInShowcaseCohort } from '../_shared/showcase-cohort.js';
 import { PRODUCT_SHOWCASE_OVERRIDES } from '../_shared/product-showcases.js';
 import { applyShowcaseTitleQuality } from '../_shared/showcase-title-quality.js';
-import { presentBookTitle } from '../../shared/book-title-presentation.js';
+import { displayBookTitle } from '../../shared/book-editorial-identity.js';
 import { getBookEnrichmentByIsbn } from '../_shared/book-enrichment-registry.js';
 import { TAROT_MERCH_TAGS } from '../_shared/tarot-merch-tags.js';
 import { buildTagLookup } from '../_shared/tarot-hub-modules.js';
@@ -538,11 +538,11 @@ export function enrichAutomaticProductShowcaseHtml(html, productId, options = {}
     PRODUCT_H1_RE,
     // h1 y miga son para leer en pantalla: sin el ruido de la publicación.
     // <title>, meta y JSON-LD siguen con config.h1 tal cual.
-    `<h1>${escapeHtml(presentBookTitle(config.h1))}</h1>${config.subtitle ? `\n    <p class="book-subtitle">${escapeHtml(config.subtitle)}</p>` : ''}`,
+    `<h1>${escapeHtml(displayBookTitle(item, config.h1))}</h1>${config.subtitle ? `\n    <p class="book-subtitle">${escapeHtml(config.subtitle)}</p>` : ''}`,
   );
   result = result.replace(
     PRODUCT_NAV_RE,
-    `$1${escapeHtml(presentBookTitle(config.h1))}$2`,
+    `$1${escapeHtml(displayBookTitle(item, config.h1))}$2`,
   );
   result = replaceTitleMeta(result, config);
   result = replaceDescriptionMeta(result, config);

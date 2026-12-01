@@ -34,7 +34,7 @@ import { deliveryBadgeHtml, DELIVERY_BADGE_STYLES } from '../../shared/delivery-
 import { CARD_COVER_FRAMING_STYLES, cardCoverImageOptions } from '../../shared/card-cover-framing.js';
 import { parseCategoryOrder, orderCategoryItems, categoryOrderHtml, CATEGORY_ORDER_STYLES, categoryProductTabsHtml, CATEGORY_PRODUCT_STYLES } from '../_shared/category-order.js';
 import { fetchCategoryDates } from '../_shared/category-dates.js';
-import { presentBookTitle } from '../../shared/book-title-presentation.js';
+import { displayBookTitle, displayBookAuthor } from '../../shared/book-editorial-identity.js';
 
 const TAROT_CATEGORY_ID = 'esoterismo-tarot';
 const TAROT_DECKS_CATEGORY_ID = 'esoterismo-tarot/mazos';
@@ -312,8 +312,8 @@ function cardHtml(item, index, navigationBase) {
     const title = escapeHtml(item.title);
     // Título para leer en pantalla (conectores en minúscula); el alt y los
     // datos estructurados siguen con el título fuente.
-    const visibleTitle = escapeHtml(presentBookTitle(item.title));
-    const author = item.author ? `<p class="book-author">${escapeHtml(item.author)}</p>` : '';
+    const visibleTitle = escapeHtml(displayBookTitle(item));
+    const author = item.author ? `<p class="book-author">${escapeHtml(displayBookAuthor(item))}</p>` : '';
     const byRequest = item.status === 'paused';
     const price = byRequest ? 0 : Number(item.price) || 0;
     const priceText = price.toLocaleString('es-UY');
