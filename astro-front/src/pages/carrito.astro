@@ -105,6 +105,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                     <p class="cart-transfer-discount-line" id="cart-transfer-discount-line" hidden><span id="cart-transfer-discount-label">Ahorro por transferencia (12%):</span>&nbsp;<strong id="cart-transfer-discount">−&nbsp;$0</strong></p>
                     <p class="cart-discount-line" id="cart-discount-line" hidden>Ahorro por retiro:&nbsp;<strong>−&nbsp;$150</strong></p>
                     <p class="cart-premio-line" id="cart-premio-line" hidden><span id="cart-premio-label">Tu premio:</span>&nbsp;<strong id="cart-premio-discount">−&nbsp;$0</strong></p>
+                    <p class="cart-premio-line" id="cart-club-line" hidden>Tus amaditos:&nbsp;<strong id="cart-club-discount">−&nbsp;$0</strong></p>
                     <p class="cart-total-line" id="cart-total-line" hidden>Total con retiro:&nbsp;<strong id="cart-total">$&nbsp;0</strong></p>
                     <p class="cart-shipping-note" id="cart-shipping-note" hidden>Envío: a coordinar según destino</p>
                     <p class="cart-shipping-cost-line" id="cart-shipping-cost-line" hidden>Envío:&nbsp;<strong id="cart-shipping-cost">$&nbsp;250</strong></p>
@@ -119,6 +120,14 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 </div>
               </div>
             </details>
+            <!-- CLUB-AMADO: aparece cuando la persona entró a Mi cuenta y tiene amaditos. -->
+            <div class="cart-club" id="cart-club" hidden>
+              <label class="cart-club-check">
+                <input type="checkbox" id="cart-club-usar">
+                <span>Usar mis amaditos <strong id="cart-club-saldo"></strong></span>
+              </label>
+              <p class="cart-club-msg" id="cart-club-msg" role="status" aria-live="polite"></p>
+            </div>
             <div class="cart-premio" id="cart-premio">
               <p class="cart-premio-aviso" id="cart-premio-aviso" role="status" aria-live="polite" hidden></p>
               <details class="cart-premio-form" id="cart-premio-form">
@@ -418,6 +427,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
             <p>Precio normal <span id="transfer-list-total">—</span></p>
             <p class="transfer-saving"><span id="transfer-saving-label">Ahorrás 12% en los libros</span> <strong id="transfer-saving">—</strong></p>
             <p class="transfer-saving" id="transfer-premio-line" hidden><span id="transfer-premio-label">Tu premio</span> <strong id="transfer-premio">—</strong></p>
+            <p class="transfer-saving" id="transfer-club-line" hidden><span>Tus amaditos</span> <strong id="transfer-club">—</strong></p>
             <p class="transfer-final">Total exacto a transferir <strong id="transfer-final-total">—</strong></p>
           </div>
 
@@ -1454,6 +1464,10 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
   }
 
   .cart-premio { margin-top: 0.5rem; padding: 0 0.25rem; }
+  .cart-club { margin-top: 0.5rem; padding: 0.7rem 0.85rem; border: 1px solid #c9dccd; border-radius: 0.75rem; background: #eef8f1; }
+  .cart-club-check { display: flex; gap: 0.6rem; align-items: center; cursor: pointer; font-size: 0.95rem; color: #123d24; min-height: 32px; }
+  .cart-club-check input { width: 20px; height: 20px; accent-color: #1a7a3c; flex: none; }
+  .cart-club-msg { font-size: 0.8rem; color: #3d5a47; margin-top: 0.25rem; min-height: 1em; }
   .cart-premio-aviso {
     font-size: 0.85rem;
     color: var(--ink-2);
@@ -2536,6 +2550,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         },
       };
       if (premioCodeForOrder()) fp.premio_code = premioCodeForOrder();
+      if (clubUsarEnPedido()) fp.usar_amaditos = true;
       if (deliveryType === 'shipping' && shipping) {
         fp.shipping = {
           address: (shipping.address || '').trim(),
@@ -2894,6 +2909,58 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       if (premioInputEl) premioInputEl.value = guardado.code;
     })();
 
+    // ── CLUB-AMADO · amaditos ─────────────────────────────────────────────
+    // Se muestran si la persona entró a Mi cuenta (enlace o Google) y tiene
+    // saldo. El monto real lo decide el servidor al crear el pedido (hasta el
+    // 25 % de los libros, nunca más que el saldo); acá sólo se previsualiza.
+    // No se juntan con un premio de la Rueda: si hay premio, gana el premio.
+    var clubInfo = null;
+    var clubUsar = false;
+    var clubBoxEl   = document.getElementById('cart-club');
+    var clubCheckEl = document.getElementById('cart-club-usar');
+    var clubSaldoEl = document.getElementById('cart-club-saldo');
+    var clubMsgEl   = document.getElementById('cart-club-msg');
+    var clubLineEl  = document.getElementById('cart-club-line');
+    var clubDescEl  = document.getElementById('cart-club-discount');
+    function clubUsarEnPedido() {
+      return !!(clubInfo && clubUsar && clubInfo.saldo > 0 && !premioCodeForOrder());
+    }
+    function clubDescuento(subtotal) {
+      if (!clubUsarEnPedido()) return 0;
+      var tope = Math.floor(Math.max(0, subtotal) * (Number(clubInfo.tope_uso_pct) || 25) / 100);
+      return Math.max(0, Math.min(Number(clubInfo.saldo) || 0, tope));
+    }
+    function clubRender(descuento) {
+      if (!clubBoxEl) return;
+      var visible = !!(clubInfo && clubInfo.saldo > 0);
+      clubBoxEl.hidden = !visible;
+      if (clubLineEl) {
+        clubLineEl.hidden = !(descuento > 0);
+        if (clubDescEl) clubDescEl.textContent = '− ' + fmt.format(descuento);
+      }
+      if (!visible) return;
+      var conPremio = !!premioCodeForOrder();
+      if (clubCheckEl) { clubCheckEl.disabled = conPremio; clubCheckEl.checked = clubUsar && !conPremio; }
+      if (clubSaldoEl) clubSaldoEl.textContent = '(tenés ' + clubInfo.saldo + ')';
+      if (clubMsgEl) {
+        clubMsgEl.textContent = conPremio
+          ? 'Tus amaditos quedan guardados: en esta compra se aplica tu premio.'
+          : (descuento > 0 ? 'Te descontamos ' + fmt.format(descuento) + ' en esta compra.' : 'Podés usar hasta el ' + clubInfo.tope_uso_pct + ' % del total de libros.');
+      }
+    }
+    if (clubCheckEl) {
+      clubCheckEl.addEventListener('change', function () { clubUsar = !!clubCheckEl.checked; updateTotals(); });
+    }
+    fetch('/api/club/yo', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (c) {
+        if (!c || !c.autenticado || !(c.saldo > 0)) return;
+        clubInfo = { saldo: Number(c.saldo) || 0, tope_uso_pct: Number(c.tope_uso_pct) || 25 };
+        clubUsar = true;
+        updateTotals();
+      })
+      .catch(function () { /* sin club: se compra igual */ });
+
     // ── Calcular y mostrar totales ───────────────────────────────────────
     function updateTotals() {
       if (!window.AmadoCart) return;
@@ -2901,6 +2968,8 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       var premioMp       = premioDescuento();
       var premioTransf   = premioDescuentoTransfer();
       var subtotal       = getSellableSubtotal();
+      var clubDesc       = clubDescuento(subtotal);
+      clubRender(clubDesc);
       var deliveryType   = getDeliveryType();
       var isPickup       = deliveryType === 'pickup';
       var pickupEligible = qualifiesForPickupDiscount(subtotal);
@@ -2938,7 +3007,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
 
       if (isPickup) {
         var pickupDiscount = pickupEligible ? RETIRO_DISCOUNT : 0;
-        var total = Math.max(0, subtotal - pickupDiscount - premioMp);
+        var total = Math.max(0, subtotal - pickupDiscount - premioMp - clubDesc);
 
         // V1.1 REDESIGN (corrección de revisión #1): preview de
         // "Pagás $X" — espejo EXACTO de calculateTransferTotals() en
@@ -2952,7 +3021,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         // del resumen), lo que confundía al comprador.
         var transferProductsTotal = transferProductsTotalFor(subtotal);
         syncTransferLabels(subtotal, transferProductsTotal);
-        var transferPayable = Math.max(0, transferProductsTotal - pickupDiscount - premioTransf);
+        var transferPayable = Math.max(0, transferProductsTotal - pickupDiscount - premioTransf - clubDesc);
         var paymentMethod = getPaymentMethod();
         var displayTotal = paymentMethod === 'transfer' ? transferPayable : total;
 
@@ -2982,7 +3051,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         }
       } else {
         var shippingCost      = subtotal < FREE_SHIPPING_THRESHOLD_UYU ? SHIPPING_COST : 0;
-        var totalWithShipping = Math.max(0, subtotal + shippingCost - premioMp);
+        var totalWithShipping = Math.max(0, subtotal + shippingCost - premioMp - clubDesc);
 
         // V1.1 REDESIGN (corrección de revisión #1): mismo espejo que
         // en la rama de retiro, ahora con shippingCost (sin pickupDiscount)
@@ -2991,7 +3060,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         // de pago elegido, para que nunca difiera del importe de la card.
         var transferProductsTotalShip = transferProductsTotalFor(subtotal);
         syncTransferLabels(subtotal, transferProductsTotalShip);
-        var transferPayableShip = Math.max(0, transferProductsTotalShip + shippingCost - premioTransf);
+        var transferPayableShip = Math.max(0, transferProductsTotalShip + shippingCost - premioTransf - clubDesc);
         var paymentMethod = getPaymentMethod();
         var displayTotalShip = paymentMethod === 'transfer' ? transferPayableShip : totalWithShipping;
 
@@ -3736,7 +3805,13 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       document.getElementById('transfer-order-code').textContent = payment.public_code;
       // Con premio, el "precio normal" es el de antes del premio: el premio va en su propia línea.
       var transferPremio = Number(payment.premio_discount_uyu) || 0;
-      document.getElementById('transfer-list-total').textContent = fmt.format(Number(payment.list_total_uyu) + transferPremio);
+      var transferClub = Number(payment.club_amaditos_uyu) || 0;
+      document.getElementById('transfer-list-total').textContent = fmt.format(Number(payment.list_total_uyu) + transferPremio + transferClub);
+      var transferClubLine = document.getElementById('transfer-club-line');
+      if (transferClubLine) {
+        transferClubLine.hidden = transferClub <= 0;
+        document.getElementById('transfer-club').textContent = '− ' + fmt.format(transferClub);
+      }
       document.getElementById('transfer-saving').textContent = '− ' + fmt.format(payment.transfer_discount_uyu);
       var transferPremioLine = document.getElementById('transfer-premio-line');
       if (transferPremioLine) {
@@ -3849,6 +3924,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         buyer: { name: name, phone: phone, email: email },
       };
       if (premioCodeForOrder()) payload.premio_code = premioCodeForOrder();
+      if (clubUsarEnPedido()) payload.usar_amaditos = true;
       if (deliveryType === 'pickup') payload.pickup_ack = true;
       if (deliveryType === 'shipping') {
         payload.shipping = { address: address, locality: locality, department: department };
@@ -4069,6 +4145,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
           buyer: { name: prepName, phone: prepPhone, email: prepEmail },
         };
         if (premioCodeForOrder()) payload.premio_code = premioCodeForOrder();
+        if (clubUsarEnPedido()) payload.usar_amaditos = true;
         if (deliveryType === 'pickup') payload.pickup_ack = true;
         if (deliveryType === 'shipping') {
           payload.shipping = {
