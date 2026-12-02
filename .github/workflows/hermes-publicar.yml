@@ -104,8 +104,9 @@ jobs:
           # Catálogo ampliado de Arnoia (22/11/2026): 32.567 libros que no estaban en la lista anterior.
           arnoia2() { node hermes-monitor/publicar.mjs hermes-monitor/data/arnoia-catalogo-22-11.json "$DATOS" --fuente=arnoia --ambos $REAL --max="$1" --minutos="${2:-25}"; }
           celesa() { node hermes-monitor/publicar.mjs hermes-monitor/data/celesa-catalogo-22-11.json "$DATOS" --fuente=celesa --ambos $REAL --max="$1" --minutos="${2:-25}"; }
+          # Reapertura del 02/12/2026: 7 por corrida para repartir las 100 del día (el techo real está en lib.mjs).
           case "$FUENTE" in
-            todo) neimod 60 9 || echo "::warning::la parte de NEIMOD terminó con error; sigue GLIC"; glic 30 5 || echo "::warning::la parte de GLIC terminó con error; sigue Arnoia"; arnoia 20 3 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 90 18 || echo "::warning::la parte de Arnoia ampliado terminó con error; sigue Celesa"; celesa 60 12 ;;
+            todo) neimod 2 9 || echo "::warning::la parte de NEIMOD terminó con error; sigue GLIC"; glic 1 5 || echo "::warning::la parte de GLIC terminó con error; sigue Arnoia"; arnoia 1 3 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 2 18 || echo "::warning::la parte de Arnoia ampliado terminó con error; sigue Celesa"; celesa 1 12 ;;
             neimod) neimod "${CANTIDAD:-60}" ;;
             arnoia2) arnoia2 "${CANTIDAD:-90}" ;;
             celesa) celesa "${CANTIDAD:-80}" ;;
