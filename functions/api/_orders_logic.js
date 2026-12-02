@@ -129,6 +129,9 @@ export function validateBody(body) {
     }
   }
 
+  // Club Amado (opcional): el cliente pide usar sus amaditos. El monto lo decide el servidor.
+  if (body.usar_amaditos !== undefined && typeof body.usar_amaditos !== 'boolean') return 'Pedido de amaditos inválido.';
+
   // Premio de la Rueda o el Acertijo (opcional). El formato se valida después.
   if (body.premio_code !== undefined && body.premio_code !== null) {
     if (typeof body.premio_code !== 'string' || body.premio_code.trim().length > 20) return 'Código de premio inválido.';
@@ -454,6 +457,7 @@ export function generateFingerprint(body, consolidatedItems) {
 
   const premioCode = typeof body.premio_code === 'string' ? body.premio_code.trim().toUpperCase() : '';
   if (premioCode) fingerprint.premio_code = premioCode;
+  if (body.usar_amaditos === true) fingerprint.usar_amaditos = true;
 
   if (body.delivery_type === 'shipping') {
     fingerprint.shipping = {

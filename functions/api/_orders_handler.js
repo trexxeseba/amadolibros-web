@@ -21,6 +21,7 @@ import {
   estadoPremio,
   premioPublico,
 } from '../_shared/premio-web.js';
+import { amaditosParaPedido, sentenciasClubPedido } from '../_shared/club-pedido.js';
 import { resolveConfig, checkoutDisabledResponse } from './_env_config.js';
 import {
   heldMessage,
@@ -245,9 +246,22 @@ export function createOrdersHandler({
     const premioDiscount = premioAplicado ? premio.calc.descuento_uyu : 0;
     const premioTransferDiscount = premioAplicado ? premio.calc.descuento_transfer_uyu : 0;
 
+    // CLUB-AMADO: amaditos del cliente (opcional). No se juntan con el premio.
+    const totalLibros = snapshot.reduce((sum, item) => sum + item.line_total_uyu, 0);
+    let club = { miembroId: null, monto: 0 };
+    if (body.usar_amaditos === true) {
+      try {
+        club = await amaditosParaPedido({ request, db, now, totalLibrosUyu: totalLibros, premioAplicado });
+      } catch (error) {
+        console.error('[orders] club lookup error', safeErrorName(error));
+        return json({ error: 'No pudimos revisar tus amaditos. Intentá de nuevo en unos segundos.' }, 503);
+      }
+    }
+    const clubDiscount = club.monto > 0 ? club.monto : 0;
+
     const { productsTotal, pickupDiscount, shippingCost, payableTotal } =
-      calculateTotals(snapshot, body.delivery_type, { premioDiscount });
-    const transferProductsTotal = transferProductsTotalForSnapshot(snapshot, now) - premioTransferDiscount;
+      calculateTotals(snapshot, body.delivery_type, { premioDiscount: premioDiscount + clubDiscount });
+    const transferProductsTotal = Math.max(0, transferProductsTotalForSnapshot(snapshot, now) - premioTransferDiscount - clubDiscount);
 
     let publicCode = null;
     try {
@@ -380,6 +394,7 @@ export function createOrdersHandler({
         products_total: productsTotal,
         payable_total: payableTotal,
         ...(premioAplicado ? { premio_code: premio.code, premio_discount: premioDiscount } : {}),
+        ...(clubDiscount > 0 ? { club_amaditos: clubDiscount } : {}),
       }),
       createdAt
     );
@@ -399,7 +414,10 @@ export function createOrdersHandler({
       const guardStmts = stockGuardStatements(db, {
         orderId, createdEventId, createdAt, windows: stockWindow, lines: guardLines,
       });
-      await db.batch([orderStmt, ...itemStmts, eventStmt, ...supersedeStmts, ...guardStmts]);
+      const clubStmts = sentenciasClubPedido(db, {
+        orderId, publicCode, miembroId: club.miembroId, monto: clubDiscount, totalLibrosUyu: totalLibros, at: createdAt,
+      });
+      await db.batch([orderStmt, ...itemStmts, eventStmt, ...clubStmts, ...supersedeStmts, ...guardStmts]);
     } catch (batchError) {
       // El pedido nuevo no se creó: los pedidos propios siguen como estaban.
       if (premioAplicado) {
@@ -451,6 +469,7 @@ export function createOrdersHandler({
         payable_total_uyu: payableTotal,
         premio_discount_uyu: premioDiscount,
         premio_transfer_discount_uyu: premioTransferDiscount,
+        club_amaditos_uyu: clubDiscount,
         currency: 'UYU',
         expires_at: expiresAt,
       },
