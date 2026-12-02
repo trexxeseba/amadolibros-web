@@ -44,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo'].includes(ACCION);
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
 
@@ -254,6 +254,63 @@ async function cambiarPrecio() {
   imprimir("resultado", { ok: true, modo, accion: ACCION, item: ITEM, antes: ev.antes, despues: ev.despues, pct: ev.pct });
 }
 
+// Tope de descuento dentro de una promo ya empezada (Seba, 2/12/2026: "dejar las promociones en máximo 16 %",
+// prueba en la mitad). Mercado Libre no deja subir el precio dentro de una promo empezada
+// (NEW_FINAL_PRICE_GREATER_THAN_CURRENT), así que por cada título: se saca de la promo y se vuelve a sumar con
+// el precio que deja TOPE_PCT de descuento sobre el precio normal. Si Mercado Libre no acepta ese precio, se
+// vuelve a sumar con el precio que tenía (queda como estaba). Nunca baja un precio.
+const TOPE_PCT = Math.min(50, Math.max(1, Number(env.TOPE_PCT) || 16));
+async function topeUno(id, promo) {
+  const out = (estado, extra = {}) => ({ item: id, estado, ...extra });
+  try {
+    if (!ID_RE.test(id)) return out('error', { error: 'item_invalido' });
+    const entrada = entradaEnPromo(await leerPromosItem(id), promo);
+    if (!entrada || String(entrada.status).toLowerCase() !== 'started') return out('no_estaba');
+    const original = Number(entrada.original_price), antes = Number(entrada.price);
+    if (!(original > 0) || !(antes > 0)) return out('error', { error: 'entrada_sin_precios' });
+    const pctHoy = Math.round((1 - antes / original) * 1000) / 10;
+    if (pctHoy <= TOPE_PCT + 0.05) return out('ya_dentro', { antes, pct: pctHoy });
+    const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+    if (objetivo <= antes) return out('error', { error: 'objetivo_no_sube', antes, objetivo });
+    if (modo !== 'real') return out('haria', { antes, objetivo, pct_hoy: pctHoy });
+    try { await ml.delete(`/seller-promotions/items/${id}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}&${V2}`); }
+    catch (e) { return out('error', { error: 'delete_fallo', detalle: detalleError(e), antes }); }
+    await sleep(4000);
+    const cand = entradaEnPromo(await leerPromosItem(id), promo);
+    const sumarCon = async precio => { try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, precio, cand)); return null; } catch (e) { return detalleError(e); } };
+    const err = await sumarCon(objetivo);
+    if (err) {
+      const errVuelta = await sumarCon(antes);
+      return out(errVuelta ? 'error' : 'quedo_como_estaba', { error: 'post_rechazado', detalle: err, antes, objetivo, rango: { min: cand?.min_discounted_price ?? null, max: cand?.max_discounted_price ?? null }, vuelta: errVuelta });
+    }
+    await sleep(5000);
+    const despues = entradaEnPromo(await leerPromosItem(id), promo);
+    return out(Number(despues?.price) === objetivo ? 'cambiado' : 'sin_verificar', { antes, despues: Number(despues?.price ?? 0) || null, objetivo, estado_entrada: despues?.status ?? null, pct: Math.round((1 - objetivo / original) * 1000) / 10 });
+  } catch (e) { return out('error', { error: 'inesperado', detalle: detalleError(e) }); }
+}
+
+async function topePromo() {
+  const ids = [...new Set(ITEMS.length ? ITEMS : [ITEM].filter(Boolean))];
+  if (!ids.length) return fallo('sin_items');
+  if (ids.length > 300) return fallo('lote_demasiado_grande', { items: ids.length });
+  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  const promos = await leerPromosCuenta();
+  const b = buscarPromo(promos, PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  if (TIPOS_PROHIBIDOS.has(b.promo.type) || !TIPOS_ESCRIBIBLES.has(b.promo.type)) return fallo('tipo_no_permitido', { tipo: b.promo.type });
+  imprimir('lote', { promo: resumenPromo(b.promo), tope_pct: TOPE_PCT, items: ids.length, modo });
+  const resultados = [];
+  for (const id of ids) {
+    const r = await topeUno(id, b.promo);
+    resultados.push(r);
+    console.log(`- ${id} ${r.estado}${r.antes ? ` ${r.antes}` : ''}${r.objetivo ? ` -> ${r.objetivo}` : ''}${r.error ? ' ' + r.error : ''}`);
+  }
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  imprimir('resultados', resultados);
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, por_estado: porEstado });
+  if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
+}
+
 // Envío gratis en una publicación (Seba, 25/11/2026: "si bajando no ganamos, probá ponerle envío gratis").
 // PRECIO=0 lo quita (deshacer). Lee el envío actual, lo deja en el registro, escribe sólo free_shipping y relee.
 // No toca precio, modo de envío ni retiro. El costo del envío pasa a cargo nuestro en cada venta.
@@ -339,7 +396,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
