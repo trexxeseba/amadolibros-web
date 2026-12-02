@@ -232,4 +232,3 @@ export function crearSalirHandler({ getNow = () => new Date() } = {}) {
     return json({ ok: true }, 200, { 'Set-Cookie': cookie });
   };
 }
-
