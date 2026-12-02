@@ -1,5 +1,9 @@
+import { presentAuthorName } from '../../shared/book-title-presentation.js';
+import { displayBookTitle, editorialAuthor } from '../../shared/book-editorial-identity.js';
+import { cleanBookDescription, cleanBookFormat } from '../_shared/book-display-cleanup.js';
 import { coverSources } from '../book-cover/[[path]].js';
-import { googleReadyImage, googleFutureReadyImage } from '../_shared/image-source-policy.js';
+import { googleReadyImage, googleFutureReadyImage, mlImageIdentity } from '../_shared/image-source-policy.js';
+import { NON_BOOK_IMAGE_HASHES, isBookGalleryImage, cleanBookGallery } from '../_shared/book-gallery-policy.js';
 import { findPreviewCover } from '../_shared/preview-cover.js';
 /**
  * functions/libro/[[path]].js
@@ -17,10 +21,13 @@ import { findPreviewCover } from '../_shared/preview-cover.js';
  */
 
 import { slugify } from '../_shared/slug.js';
+import { buscarReemplazo, fichaRetiradaResponse, librosParecidos } from '../_shared/ficha-retirada.js';
 import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_FONTS_HEAD } from '../_shared/site-header.js';
 // FICHAS-QUALITY-GUARD-1: fuente única sobre autoría genérica/ausente.
 import { isGenericAuthor, realAuthor, stripGenericAuthorMention } from '../_shared/generic-author.js';
 import { BASE, fetchCatalog, fetchPausedItem } from '../_shared/catalog.js';
+import { promoAwareCacheControl, promoWasHtml } from '../_shared/web-promo.js';
+import { transferDisplayPrice } from '../_shared/descuentos.js';
 // QW3A: misma validación de ISBN→GTIN que ya usa el feed de Merchant — nunca
 // inventa ni corrige dígitos, sólo evita publicar un ISBN mal formado.
 import { isBookProduct, normalizeIsbnToGtin } from '../feed.xml.js';
@@ -56,6 +63,9 @@ import {
 } from '../../shared/whatsapp-messages.js';
 import { isPausedProductInSeoCohort } from '../_shared/paused-seo-cohort.js';
 import { deliveryBadgeHtml, DELIVERY_BADGE_STYLES } from '../../shared/delivery-badge.js';
+import { googleReviewsHtml } from '../../shared/google-reviews.js';
+import { purchaseTrustHtml } from '../../shared/purchase-trust.js';
+import { pruebaSocialHtml } from '../../shared/prueba-social.js';
 
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
 
@@ -88,15 +98,30 @@ export function normalizeImages(item, previewCoverSrc = '') {
     const NON_BOOK_IMAGE_ASSETS = new Set([
         'D_768794-MLU78243849622_082024-O.jpg',
         'D_823347-MLU78243898758_082024-O.jpg',
+        // Carteles de entrega, embalaje y logo verificados el 25/11/2026.
+        'D_884143-MLU71032024881_082023-O.jpg',
+        'D_838339-MLU70995270338_082023-O.jpg',
+        'D_779639-MLU70995173764_082023-O.jpg',
     ]);
     const pictures = [];
+    // Dos copias visualmente idénticas de portada/interior, con otros IDs ML.
+    // Se excluyen solo en esta ficha; no se eliminan fotos de otros libros.
+    const duplicates = item.id === 'MLU633445690' ? new Set([
+        'D_NQ_NP_952436-MLA99508947388_112025-F.jpg',
+        'D_NQ_NP_785404-MLA99992928035_112025-F.jpg',
+    ]) : new Set();
+    const seenAssets = new Set();
 
     if (Array.isArray(item.pictures)) {
         for (const picture of item.pictures) {
             if (typeof picture !== 'string') continue;
             const normalized = httpsImg(picture);
             const asset = normalized.split('/').pop()?.split('?')[0] || '';
-            if (!NON_BOOK_IMAGE_ASSETS.has(asset)) pictures.push(normalized);
+            const identity = mlImageIdentity(normalized) || normalized;
+            if (!NON_BOOK_IMAGE_ASSETS.has(asset) && isBookGalleryImage(normalized) && !duplicates.has(asset) && !seenAssets.has(identity)) {
+                seenAssets.add(identity);
+                pictures.push(normalized);
+            }
         }
     }
 
@@ -105,7 +130,7 @@ export function normalizeImages(item, previewCoverSrc = '') {
     if (pictures.length === 0 && item.thumbnail) pictures.push(httpsImg(item.thumbnail));
     // Mercado Libre suele entregar menos, pero se preserva la galería oficial
     // completa con una guarda amplia y coherente con el proxy 0..15.
-    const normalized = [...new Set(pictures.filter(Boolean))].slice(0, 16);
+    const normalized = cleanBookGallery(pictures).slice(0, 16);
     if (previewCoverSrc && normalized.length > 0) normalized[0] = previewCoverSrc;
     if (previewCoverSrc && normalized.length === 0) normalized.push(previewCoverSrc);
     return normalized;
@@ -197,7 +222,7 @@ ${displayImages.map((image, i) => `    <button type="button" class="thumb-btn" d
   <div id="glb" class="lb" role="dialog" aria-modal="true" aria-label="Galería de imágenes" tabindex="-1" hidden>
     <div class="lb-inner">
       <button type="button" class="lb-close" id="glbClose" aria-label="Cerrar galería">&#10005;</button>
-      <img class="lb-img" id="glbImg" src="${escapeHtml(mainImage.lightbox)}" alt="${safeTitle}" loading="eager" decoding="async">
+      <img class="lb-img" id="glbImg" alt="${safeTitle}" decoding="async">
       <p class="lb-counter" id="glbCounter" aria-live="polite" aria-atomic="true">Imagen 1 de ${images.length}</p>
       <div class="lb-nav">${navBtns}</div>
     </div>
@@ -317,6 +342,7 @@ function renderRelatedBooks(relatedBooks, author, useCloudflareImages = true) {
         // «de <autor genérico>» del texto VISIBLE (título de tarjeta y alt).
         // El título comercial almacenado no se modifica.
         const title = escapeHtml(stripGenericAuthorMention(book.title) || book.title);
+        const visibleTitle = escapeHtml(displayBookTitle(book, stripGenericAuthorMention(book.title) || book.title));
         const href = `/libro/${encodeURIComponent(book.id)}/${slugify(book.title)}`;
         const source = useCloudflareImages
             ? bookCoverUrl(book.id)
@@ -332,7 +358,7 @@ function renderRelatedBooks(relatedBooks, author, useCloudflareImages = true) {
         return `<li class="related-book">
       <a class="related-book-link" href="${escapeHtml(href)}">
         ${image.src ? `<img class="related-book-cover" src="${escapeHtml(image.src)}"${responsiveAttrs} alt="Portada de ${title}" loading="lazy" width="120" height="180" decoding="async">` : ''}
-        <span class="related-book-title">${title}</span>
+        <span class="related-book-title">${visibleTitle}</span>
       </a>
     </li>`;
     }).join('\n');
@@ -421,9 +447,14 @@ function notFound() {
 // Render HTML completo de la ficha
 // ---------------------------------------------------------------------------
 
-export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null) {
+export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null, permanentSources = null) {
     const canonicalUrl = `${BASE}/libro/${item.id}/${slug}`;
     const safeTitle    = escapeHtml(item.title);
+    // Título para leer en pantalla (h1 y miga): conectores en minúscula.
+    // <title>, meta, JSON-LD y alt siguen con el título fuente.
+    // Cuando el ISBN tiene título editorial verificado, se muestra ese.
+    const visibleTitle = displayBookTitle(item);
+    const safeVisibleTitle = escapeHtml(visibleTitle);
     // B11: los textos alternativos describen la portada sin arrastrar una
     // autoría genérica del título comercial. El título almacenado, el slug,
     // el canonical y la identidad de carrito permanecen intactos.
@@ -447,12 +478,12 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     const originalSources = normalizeImages(item);
     const catalogSources = coverSources(item);
     const sourceImages = normalizeImages(item, previewCoverSrc);
-    const images       = isPreview
+    const images       = cleanBookGallery(permanentSources || (isPreview
         ? sourceImages
         : sourceImages.map((source, position) => {
             const catalogPosition = catalogSources.indexOf(originalSources[position]);
             return catalogPosition >= 0 ? bookCoverUrl(item.id, catalogPosition) : source;
-        });
+        })));
     const img          = images[0] || '';
     const cartThumbnail = responsiveImage(img, {
         widths: [240],
@@ -467,9 +498,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     const currency      = String(item.currency || item.currency_id || 'UYU').trim().toUpperCase() || 'UYU';
     const checkoutCurrencySupported = currency === 'UYU';
     const priceUY       = price.toLocaleString('es-UY');
-    const transferAmount = Math.round(price * 0.88);
-    const transferPrice = transferAmount.toLocaleString('es-UY');
-    const transferSaving = (price - transferAmount).toLocaleString('es-UY');
+    // Con el tope de 25 % (descuentos.js), un libro ya en liquidación no suma
+    // el 12 % por transferencia: se muestra un único precio final.
+    const transferAmount = transferDisplayPrice(item);
+    const transferPrice = transferAmount === null ? '' : transferAmount.toLocaleString('es-UY');
+    const transferSaving = transferAmount === null ? '' : (price - transferAmount).toLocaleString('es-UY');
     const installment   = Math.round(price / 12).toLocaleString('es-UY');
     const stockQty      = Number(item.available_quantity) || 0;
     const inStock       = item.status === 'active' && stockQty > 0;
@@ -481,7 +514,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         ? item.bibliographic
         : {};
     const editorialHtml = renderEditorialEnrichment(editorial);
-    const description = item.description ? String(item.description).trim() : '';
+    const rawDescription = cleanBookDescription(item.description);
+    const description = item.id === 'MLU640785075'
+        ? rawDescription.replace('universidadá Morrieá Schwartz', 'universidad, Morrie Schwartz')
+            .replace(/\bdespues\b/g, 'después').replace(/\btraves\b/g, 'través')
+        : rawDescription;
     const descriptionHtml = description && !editorial
         ? `<div class="book-description"><h2>Descripción</h2><p>${escapeHtml(description)}</p></div>`
         : '';
@@ -511,13 +548,17 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         items: [{ id: item.id, quantity: 1, ...(sellableInCheckout ? { price } : {}) }],
     };
 
-    const detailRows = [
-        displayAuthor ? detailRow('Autor', displayAuthor) : '',
+    const essentialRows = [
+        displayAuthor ? detailRow('Autor', editorialAuthor(item) || presentAuthorName(displayAuthor)) : '',
         detailRow('ISBN', item.isbn),
+        detailRow('Idioma', bibliographic.language),
+        detailRow('Formato', cleanBookFormat(bibliographic.format)),
+        detailRow('Condición', condition),
+    ].filter(Boolean).join('\n');
+    const essentialHtml = essentialRows ? `<dl class="details book-essentials" aria-label="Datos del libro">${essentialRows}</dl>` : '';
+    const detailRows = [
         detailRow('Editorial', normalizePublisher(item.publisher)),
         item.pages ? detailRow('Páginas', `${item.pages}`) : '',
-        detailRow('Idioma', bibliographic.language),
-        detailRow('Formato', bibliographic.format),
         detailRow('Edición', bibliographic.edition),
         detailRow('Año', bibliographic.publication_year),
         detailRow('Fecha de publicación', bibliographic.publication_date),
@@ -530,7 +571,6 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         detailRow('Ilustrador/a', bibliographic.illustrator),
         detailRow('Subtítulo', bibliographic.subtitle),
         detailRow('Medidas', dimensions),
-        detailRow('Condición', condition),
         // CF-STOCK-1-UX-FIX: la fila "Disponibilidad" solo tiene sentido
         // cuando hay stock que mostrar. Para no disponibles, la jerarquía
         // comercial (ver más abajo) ya cubre el mensaje — repetirlo acá
@@ -642,8 +682,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     if (bibliographic.language) {
         schemaProduct.inLanguage = bibliographic.language;
     }
-    if (bibliographic.format) {
-        schemaProduct.bookFormat = bibliographic.format;
+    if (cleanBookFormat(bibliographic.format)) {
+        schemaProduct.bookFormat = cleanBookFormat(bibliographic.format);
     }
     if (bibliographic.edition) {
         schemaProduct.bookEdition = bibliographic.edition;
@@ -679,18 +719,21 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         schemaProduct.offers.itemCondition = 'https://schema.org/UsedCondition';
     }
 
+    const promoNoteHtml = sellableInCheckout ? promoWasHtml(item) : '';
+
     const priceHtml = sellableInCheckout
         ? `<div class="price-box">
       <div class="price-main">
         <span class="price-main-label">Precio web/tarjeta:</span>
         <strong>$${priceUY} UYU</strong>
+        ${promoNoteHtml}
       </div>
       <div class="price-installment">Hasta 12 cuotas de aprox. $${installment} UYU</div>
-      <div class="price-transfer">
-        <span class="price-transfer-line"><span aria-hidden="true">🏷️</span> 12% menos por transferencia: <strong>$${transferPrice} UYU</strong></span>
+      ${transferAmount === null ? '' : `<div class="price-transfer">
+        <span class="price-transfer-line">12% menos por transferencia: <strong>$${transferPrice} UYU</strong></span>
         <span class="price-saving">Ahorrás $${transferSaving} UYU</span>
-      </div>
-      ${hasFreeShipping ? '<div class="price-free-shipping"><span aria-hidden="true">🚚</span> Envío gratis</div>' : ''}
+      </div>`}
+      ${hasFreeShipping ? '<div class="price-free-shipping">Envío gratis</div>' : ''}
     </div>`
         : inStock
           ? `<div class="order-box">
@@ -702,6 +745,17 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
       <span>Podemos intentar conseguirlo por encargo. Consultanos y verificamos disponibilidad, edición y precio.</span>
     </div>`;
 
+    const trustHtml = inStock ? purchaseTrustHtml({ compact: true }) : '';
+
+    // Cuando el libro se compra acá, el enlace a Mercado Libre va al pie de
+    // la ficha: al lado del botón de compra se leía como mandar al cliente a
+    // otra tienda. Si la web no lo puede cobrar (otra moneda), sigue arriba
+    // porque es la forma de comprarlo.
+    const otherChannelHtml = sellableInCheckout && item.permalink
+        ? `<p class="other-channel">Este libro también está en nuestra tienda de MercadoLibre: <a href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
+        Comprar en MercadoLibre
+      </a></p>`
+        : '';
     const actionHtml = sellableInCheckout
         ? `<button
         type="button"
@@ -713,14 +767,13 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         data-thumbnail="${escapeHtml(cartThumbnail)}"
         data-max-qty="${stockQty}"
       >
-        <span data-cart-label>🛒 Agregar al carrito</span>
+        <span data-cart-label>Agregar al carrito</span>
       </button>
+      <div class="purchase-alternatives" aria-label="Ayuda con este libro">
       <a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
-        💬 Consultar por WhatsApp
+        Consultar sobre el libro o la entrega
       </a>
-      <a class="btn btn-ml" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
-        Comprar en MercadoLibre
-      </a>`
+      </div>`
         : inStock
           ? `<a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
         Consultar precio y forma de pago
@@ -732,11 +785,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         Consultar si podemos conseguirlo
       </a>
       ${waitlistSiteKey ? `<form class="waitlist-form" id="aviso-stock" novalidate>
-        <label for="waitlist-email">O dejanos tu correo y te avisamos si vuelve</label>
+        <label for="waitlist-email">O dejanos tu WhatsApp o correo y te avisamos</label>
         <div class="waitlist-row">
-          <input id="waitlist-email" name="email" type="email" inputmode="email"
+          <input id="waitlist-email" name="email" type="text" inputmode="email"
                  autocomplete="email" maxlength="254" required
-                 placeholder="tu@email.com">
+                 placeholder="099 123 456 o tu@email.com">
           <button class="btn btn-waitlist" type="submit">Avisame cuando llegue</button>
         </div>
         <div class="waitlist-hp" aria-hidden="true">
@@ -797,16 +850,25 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     nav{background:white;padding:.5rem 1.25rem;font-size:.85rem;
         border-bottom:1px solid #e2e8f0;color:#64748b}
     nav a{color:#a94e3d;text-decoration:none}
+    /* Migas de pan: subrayadas para distinguirse del texto gris (link-in-text-block). */
+    body>nav a{text-decoration:underline;text-underline-offset:.18em}
     main{max-width:940px;margin:1.5rem auto;padding:0 1rem;
-         display:grid;grid-template-columns:1fr;gap:1.75rem}
-    @media(min-width:640px){main{grid-template-columns:380px 1fr}}
+         display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem}
+    .cover,.info{min-width:0}
+    @media(min-width:640px){main{grid-template-columns:minmax(0,380px) minmax(0,1fr)}
+      /* La columna de datos es mucho más larga que la tapa: la tapa acompaña
+         al bajar en vez de dejar media pantalla vacía. La celda ocupa el alto
+         de la fila y lo fijo son la tapa y las miniaturas: así frenan al
+         terminar la fila y no se montan sobre las secciones de abajo. */
+      main>.cover{align-self:stretch}
+      main>.cover>.cover-btn,main>.cover>.thumbs{position:sticky;top:9.75rem;align-self:flex-start}}
     /* Celular: la tapa ocupaba toda la primera pantalla y el precio quedaba
        dos pantallas abajo. Tapa centrada y contenida, miniaturas en una fila. */
     @media(max-width:639px){
       main{margin-top:1rem;gap:1.1rem}
-      .cover-main{width:auto;height:auto;max-width:100%;max-height:38vh;margin:0 auto;object-fit:contain}
+      main .cover-main{width:auto;height:auto;max-width:100%;max-height:38vh;margin:0 auto;object-fit:contain}
       .cover-btn{text-align:center}
-      main .thumbs{max-width:none;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;
+      main .thumbs{width:100%;max-width:100%;justify-content:flex-start;flex-wrap:nowrap;overflow-x:auto;
                    scrollbar-width:none;padding-bottom:.2rem}
       main .thumbs::-webkit-scrollbar{display:none}
       main .thumb-btn{width:48px;height:48px}
@@ -855,7 +917,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .meta strong{color:#1e293b}
     .badge{display:inline-block;padding:.2rem .7rem;border-radius:2rem;
            font-size:.75rem;font-weight:600;margin-bottom:.875rem}
-    .in-stock{background:#dcfce7;color:#16a34a}
+    .in-stock{background:#dcfce7;color:#166534}
     .details{background:white;border:1px solid #e2e8f0;border-radius:.5rem;
              margin:.65rem 0 0;overflow:hidden}
     .detail-row{display:grid;grid-template-columns:94px 1fr;gap:.75rem;
@@ -896,6 +958,14 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .btn{display:block;padding:.875rem 1.25rem;border-radius:.5rem;font-size:.95rem;
          font-weight:700;text-align:center;text-decoration:none;transition:opacity .15s}
     .btn:hover{opacity:.85}
+    .book-essentials{margin:.75rem 0;font-size:.9rem}
+    .purchase-alternatives{display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:center}
+    .purchase-alternatives .btn{background:transparent;border:0;padding:.6rem .25rem;min-height:44px;box-sizing:border-box;text-align:left;font-size:.875rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+    .purchase-alternatives .btn-wa{color:#176637}
+    .purchase-alternatives .btn-ml{color:#635225}
+    .other-channel{font-size:.8rem;color:#64748b;margin-top:.6rem;padding:0 .25rem}
+    .other-channel a{color:#635225;font-weight:600;text-underline-offset:3px;display:inline-block;padding:.5rem 0}
+    .purchase-alternatives .btn:focus-visible{outline:3px solid #b4442a;outline-offset:2px}
     /* Jerarquía de compra: el carrito es la acción principal (sólido, alto
        contraste); WhatsApp acompaña con contorno verde; Mercado Libre queda
        tercero. Antes el carrito salmón claro parecía deshabilitado al lado
@@ -919,6 +989,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .buy-bar-btn{flex:0 0 auto;min-height:46px;padding:.7rem 1.1rem;border:0;border-radius:.6rem;
                  background:#b4442a;color:#fff;font:inherit;font-size:.95rem;font-weight:800;cursor:pointer}
     body.has-buy-bar{padding-bottom:78px}
+    body.has-buy-bar #amado-consent{bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}
     body.has-buy-bar .wa-float{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
     .btn-ml{background:#fff;color:#7a6a1f;border:1.5px solid #e8dfa0;
             font-size:.82rem;font-weight:600;padding:.65rem 1.25rem}
@@ -954,6 +1025,12 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .editorial-decision{margin-top:1rem;padding-top:.15rem;border-top:1px solid #e2e8f0}
     .editorial-links{display:flex;flex-wrap:wrap;gap:.65rem 1rem;margin-top:1rem}
     .editorial-links a{font-size:.86rem;font-weight:700;color:#9a3412}
+    .trust-box{margin-top:1rem;padding:.85rem 1rem;background:#f8fafc;border:1px solid #e2e8f0;border-radius:.5rem}
+    .trust-box h2{font-size:.9rem;line-height:1.3;color:#0f172a;margin-bottom:.45rem}
+    .trust-box ul{list-style:none;padding:0;margin:0;display:grid;gap:.4rem}
+    .trust-box li{font-size:.84rem;color:#334155;padding-left:1.25rem;position:relative}
+    .trust-box li::before{content:"\\2713";position:absolute;left:0;color:#15803d;font-weight:700}
+    .trust-box a{color:#9a3412;font-weight:600}
     .shipping{font-size:.82rem;color:#64748b;margin-top:1rem;padding:.75rem 1rem;
               background:white;border:1px solid #e2e8f0;border-radius:.5rem}
     .seo-opportunity{margin-top:1rem;padding:1rem;background:#fff7ed;
@@ -987,27 +1064,31 @@ ${siteHeaderHtml()}
 
 <nav>
   <a href="/">Inicio</a> ›
-  <span>${safeTitle.substring(0, 70)}${item.title.length > 70 ? '…' : ''}</span>
+  <span>${safeVisibleTitle.substring(0, 70)}${item.title.length > 70 ? '…' : ''}</span>
 </nav>
 
 <main>
   ${renderGallery(images, safeImageTitle)}
   <div class="info">
-    <h1>${safeTitle}</h1>
+    <h1>${safeVisibleTitle}</h1>
     ${inStock ? `<span class="badge in-stock">✓ En stock</span>` : ''}
     ${deliveryBadgeHtml(inStock)}
-    ${inStock ? moreDetailsHtml : ''}
     ${priceHtml}
     <div class="cta">
       ${actionHtml}
     </div>
+    ${trustHtml}
+    ${essentialHtml}
+    ${inStock ? moreDetailsHtml : ''}
+    ${inStock ? googleReviewsHtml({ limit: 3, seed: item.id, columns: 1, title: 'Lo que cuentan quienes ya compraron' }) : ''}
     ${editorialHtml}
     ${!inStock ? moreDetailsHtml : ''}
     ${seoOpportunityHtml}
     <p class="shipping">${inStock
-      ? '🚚 Entrega en el día en Montevideo según zona, horario y confirmación · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
-      : '🌎 Si preferís no esperar, también podemos buscarlo por encargo en el exterior.'
+      ? 'Entrega en el día en Montevideo según zona, horario y confirmación · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
+      : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
+    ${otherChannelHtml}
   </div>
   ${relatedBooksHtml}
 </main>
@@ -1020,11 +1101,11 @@ ${siteHeaderHtml()}
 }());<\/script>
 
 ${footerHtml(undefined, canonicalUrl)}
-${sellableInCheckout ? `<div class="buy-bar" id="buy-bar" hidden>
+${sellableInCheckout ? `<div class="buy-bar" id="buy-bar" role="region" aria-label="Compra rápida" hidden>
   <div class="buy-bar-price"><strong>$${priceUY}</strong><small>o $${transferPrice} por transferencia</small></div>
   <button type="button" class="buy-bar-btn" data-buy-bar>Agregar al carrito</button>
 </div>` : ''}
-${waFloatHtml(waMessage, canonicalUrl)}
+${sellableInCheckout ? '' : waFloatHtml(waMessage, canonicalUrl)}
 
 <script>(function(){
   // Barra de compra fija en el celular: aparece cuando el botón principal
@@ -1044,7 +1125,14 @@ ${waFloatHtml(waMessage, canonicalUrl)}
     sync();
   }).observe(main);
   if(mq.addEventListener)mq.addEventListener('change',sync);
-  bar.querySelector('[data-buy-bar]').addEventListener('click',function(){main.click();});
+  var barButton=bar.querySelector('[data-buy-bar]');
+  var initialLabel=barButton.textContent;
+  function syncLabel(){
+    barButton.textContent=main.dataset.goCart?'Ver carrito':initialLabel;
+  }
+  new MutationObserver(syncLabel).observe(main,{attributes:true,attributeFilter:['data-go-cart']});
+  syncLabel();
+  barButton.addEventListener('click',function(){main.click();});
 })();</script>
 <script>(function(){
   function updateBadge(n){
@@ -1084,7 +1172,7 @@ ${!inStock && waitlistSiteKey ? `
     var email=form.elements.email.value.trim();
     var tokenInput=form.querySelector('input[name="cf-turnstile-response"]');
     var token=tokenInput?tokenInput.value:'';
-    if(!email){show('Ingresá tu correo.','is-error');form.elements.email.focus();return;}
+    if(!email){show('Ingresá tu WhatsApp o correo.','is-error');form.elements.email.focus();return;}
     if(!token){show('Completá la verificación antes de continuar.','is-error');return;}
     button.disabled=true;
     button.textContent='Guardando…';
@@ -1117,7 +1205,7 @@ ${!inStock && waitlistSiteKey ? `
     }
   });
 }());<\/script>` : ''}
-
+${pruebaSocialHtml()}
 </body>
 </html>`;
 }
@@ -1198,7 +1286,21 @@ export async function onRequest(context) {
             headers: { 'content-type': 'text/plain;charset=UTF-8' },
         });
     }
-    if (!item) return notFound();
+    if (!item) {
+        // Publicación finalizada: ni activa ni pausada. Si el mismo libro tiene
+        // otra publicación activa, se redirige; si no, ficha de "se agotó".
+        const items = activeCatalogAvailable ? catalog.items : [];
+        const reemplazo = providedSlug ? buscarReemplazo(items, providedSlug, id) : null;
+        if (reemplazo) {
+            const destination = new URL(`/libro/${reemplazo.id}/${slugify(reemplazo.title)}`, BASE);
+            return Response.redirect(destination.toString(), 301);
+        }
+        return fichaRetiradaResponse({
+            slug: providedSlug,
+            parecidos: providedSlug ? librosParecidos(items, providedSlug) : [],
+            useCloudflareImages: context.env?.APP_ENV === 'production',
+        });
+    }
 
     // El enriquecimiento sólo agrega datos bibliográficos verificados. El
     // título permanece intacto, por lo que el slug/canonical conserva la URL
@@ -1240,13 +1342,21 @@ export async function onRequest(context) {
         ? selectRelatedBooks(catalog.items, item)
         : [];
 
+    const positions = originalImages.map(source => coverSources(item).indexOf(source));
+    const copies = coversEnabled
+        ? await Promise.all(originalImages.map((source, index) => findPreviewCover(context, item.id, positions[index], source)))
+        : [];
+    const permanentSources = originalImages.map((source, index) => {
+        const copy = copies[index];
+        if (copy) return new URL(`/preview-cover/${item.id}/${positions[index]}/${copy.sha256}.${copy.extension}`, navigationBase).toString();
+        if (positions[index] >= 0) return new URL(`/book-cover/${item.id}/${positions[index] === 0 ? 'cover.jpg' : `cover-${positions[index] + 1}.jpg`}`, navigationBase).toString();
+        return source;
+    });
     let googleImages = null;
     if (context.env?.COVER_GOOGLE_QUALITY_GATE === 'true') {
-        const positions = originalImages.map(source => coverSources(item).indexOf(source));
-        const copies = await Promise.all(originalImages.map((source, index) => findPreviewCover(context, item.id, positions[index], source)));
         googleImages = copies
             .map((copy, index) => ({ current: copy?.entry?.current, index }))
-            .filter(candidate => googleReadyImage(candidate.current))
+            .filter(candidate => googleReadyImage(candidate.current) && !NON_BOOK_IMAGE_HASHES.has(copies[candidate.index]?.sha256))
             // La primera de la lista es la que Google toma como principal. Las
             // que ya cumplen el mínimo de 2027 van adelante: sirven hoy, van a
             // seguir sirviendo y no arrastran el aviso de resolución. Las que
@@ -1261,7 +1371,7 @@ export async function onRequest(context) {
                 navigationBase).toString());
     }
     const renderStartedAt = perfNow();
-    const html = renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc || '', relatedBooks, googleImages);
+    const html = renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc || '', relatedBooks, googleImages, permanentSources);
     recordPerf(context, 'render', renderStartedAt);
 
     const totalDuration = Math.round((perfNow() - requestStartedAt) * 100) / 100;
@@ -1281,7 +1391,7 @@ export async function onRequest(context) {
     return new Response(html, {
         headers: {
             'content-type':  'text/html;charset=UTF-8',
-            'cache-control': 'public, max-age=3600',
+            'cache-control': promoAwareCacheControl(3600, new Date(), context.env),
             'server-timing': serverTiming,
             'x-cache-status': cacheStatus,
             'x-perf-cache-hits': String(context.data.perf.cache.hit),

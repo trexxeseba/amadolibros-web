@@ -1,8 +1,10 @@
 ---
 import fs from 'node:fs';
+import { selectDistinctHomeBooks } from '../../../shared/home-selection.js';
 import path from 'node:path';
 import { responsiveBookCover } from '../lib/cloudflare-images.js';
 import { deliveryBadgeHtml } from '../../../shared/delivery-badge.js';
+import { displayBookTitle, displayBookAuthor } from '../../../shared/book-editorial-identity.js';
 
 interface Book {
   id: string;
@@ -20,11 +22,11 @@ let books: Book[] = [];
 try {
   const raw = fs.readFileSync(HOME_JSON, 'utf-8');
   const data = JSON.parse(raw) as { items?: Book[] };
-  books = (data.items || [])
+  books = selectDistinctHomeBooks((data.items || [])
     .filter(book => /^MLU\d+$/.test(book.id || ''))
     .filter(book => book.status === 'active' && Number(book.available_quantity || 0) > 0)
     .sort((a, b) => String(b.start_time || '').localeCompare(String(a.start_time || '')))
-    .slice(0, 7);
+    , 7);
 } catch (error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   console.warn('[HomeV2Shelf] home.json no disponible:', message);
@@ -56,7 +58,7 @@ const shelfBooks = books.map(book => ({
   <div class="v2-shelf-head">
     <div>
       <p>Recién llegados</p>
-      <h2 id="v2-shelf-title">Tapas que piden que las mires.</h2>
+      <h2 id="v2-shelf-title">Libros disponibles para comprar.</h2>
     </div>
     <div class="v2-shelf-note">
       <span>Selección real del catálogo</span>
@@ -65,9 +67,9 @@ const shelfBooks = books.map(book => ({
   </div>
 
   {shelfBooks.length > 0 ? (
-    <div class="v2-book-strip" role="list">
+    <ul class="v2-book-strip" role="list">
       {shelfBooks.map((book, index) => (
-        <article class={`v2-book v2-book-${index + 1}`} role="listitem">
+        <li class={`v2-book v2-book-${index + 1}`}>
           <a class="v2-book-cover" href={book.href} aria-label={`Ver ${book.title}`}>
             <img
               src={book.cover.src}
@@ -85,18 +87,55 @@ const shelfBooks = books.map(book => ({
           <div class="v2-book-meta">
             <span>{String(index + 1).padStart(2, '0')}</span>
             <div>
-              <h3><a href={book.href}>{book.title}</a></h3>
-              {book.author && <p>{book.author}</p>}
-              {Number(book.price || 0) > 0 && <strong>{price.format(Number(book.price))}</strong>}
+              <h3><a href={book.href}>{displayBookTitle(book)}</a></h3>
+              {book.author && <p>{displayBookAuthor(book)}</p>}
+              {Number(book.price || 0) > 0 && <strong data-habitual-price={Number(book.price)}>{price.format(Number(book.price))}</strong>}
             </div>
           </div>
-        </article>
+        </li>
       ))}
-    </div>
+    </ul>
   ) : (
     <p class="v2-shelf-empty">La selección se completa al construir el catálogo.</p>
   )}
 </section>
+
+<script is:inline>
+  // La home se arma en el build con el precio habitual. Si hay una promo web
+  // vigente, se muestra el mismo precio que cobra el servidor (habitual,
+  // promocional y transferencia). Sin red o sin promo queda el precio habitual.
+  (function () {
+    var nodes = document.querySelectorAll('[data-habitual-price]');
+    if (!nodes.length || !window.fetch) return;
+    fetch('/api/web-promo', { credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (promo) {
+        if (!promo || promo.active !== true) return;
+        var pct = Number(promo.percent);
+        if (!isFinite(pct) || pct <= 0 || pct >= 100) return;
+        var fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 });
+        Array.prototype.forEach.call(nodes, function (node) {
+          var habitual = Number(node.getAttribute('data-habitual-price'));
+          if (!isFinite(habitual) || habitual <= 0) return;
+          var promoPrice = Math.max(1, Math.round(habitual * (1 - pct / 100)));
+          var transfer = Math.round(promoPrice * 0.88);
+          node.textContent = fmt.format(promoPrice);
+          var was = document.createElement('small');
+          was.style.cssText = 'display:block;font-weight:600;opacity:.85';
+          was.appendChild(document.createTextNode((promo.name ? promo.name + ': ' : '') + pct + '% menos' + (promo.end_label ? ' hasta el ' + promo.end_label : '') + '. Precio habitual: '));
+          var s = document.createElement('s');
+          s.textContent = fmt.format(habitual);
+          was.appendChild(s);
+          var tr = document.createElement('small');
+          tr.style.cssText = 'display:block;font-weight:600;opacity:.85';
+          tr.textContent = 'Transferencia: ' + fmt.format(transfer);
+          node.parentNode.insertBefore(was, node.nextSibling);
+          node.parentNode.insertBefore(tr, was.nextSibling);
+        });
+      })
+      .catch(function () {});
+  })();
+</script>
 
 <style>
   .v2-shelf {
@@ -118,7 +157,7 @@ const shelfBooks = books.map(book => ({
   .v2-shelf-head > div:first-child > p {
     margin-bottom: 0.35rem;
     color: #ff7651;
-    font-size: 0.68rem;
+    font-size: 0.875rem;
     font-weight: 850;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -142,8 +181,8 @@ const shelfBooks = books.map(book => ({
 
   .v2-shelf-note span {
     margin-bottom: 0.45rem;
-    color: rgba(255, 250, 243, 0.55);
-    font-size: 0.63rem;
+    color: #d8cec3;
+    font-size: 0.875rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -151,7 +190,7 @@ const shelfBooks = books.map(book => ({
 
   .v2-shelf-note a {
     color: #fffaf3;
-    font-size: 0.76rem;
+    font-size: 0.875rem;
     font-weight: 850;
     text-decoration: underline;
     text-decoration-color: #ff7651;
@@ -159,6 +198,8 @@ const shelfBooks = books.map(book => ({
   }
 
   .v2-book-strip {
+    list-style: none;
+    margin: 0;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: minmax(210px, 66vw);
@@ -235,8 +276,8 @@ const shelfBooks = books.map(book => ({
 
   .v2-book-meta p {
     margin-top: 0.22rem;
-    color: rgba(255, 250, 243, 0.58);
-    font-size: 0.7rem;
+    color: #d8cec3;
+    font-size: 0.875rem;
     line-height: 1.3;
   }
 
@@ -244,7 +285,7 @@ const shelfBooks = books.map(book => ({
     display: block;
     margin-top: 0.35rem;
     color: #ffb49d;
-    font-size: 0.78rem;
+    font-size: 0.875rem;
   }
 
   .v2-shelf-empty {
@@ -288,4 +329,8 @@ const shelfBooks = books.map(book => ({
     .v2-book { animation: none; transition: none; }
     .v2-book:hover .v2-book-cover { transform: rotate(var(--tilt, 0deg)); }
   }
+
+  .v2-shelf-note{display:block}
+  .v2-shelf a:focus-visible{outline:3px solid #ffb49d;outline-offset:4px}
+  @media(max-width:699px){.v2-shelf{padding:1.5rem 0 2rem}.v2-shelf-head{align-items:flex-start;flex-direction:column;margin-bottom:1.2rem}.v2-shelf-head h2{font-size:1.75rem;line-height:1.1;max-width:24ch}.v2-shelf-note{text-align:left}.v2-shelf-note span{display:none}.v2-book-meta h3{font-size:1rem}.v2-book-meta strong{font-size:1rem}}
 </style>

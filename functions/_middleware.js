@@ -20,6 +20,7 @@
 
 import { perfNow } from './_shared/perf.js';
 import { BASE, fetchCatalog, fetchPausedItem } from './_shared/catalog.js';
+import { promoBannerScript, promoEndGuardScript, promoUiAllowed, webPromoActive } from './_shared/web-promo.js';
 import { slugify } from './_shared/slug.js';
 import { goneResponse } from './_shared/gone.js';
 import { scheduleCrawlAnalytics } from './_shared/crawl-analytics.js';
@@ -252,17 +253,30 @@ export async function onRequest(context) {
     const workerStartedAt = perfNow();
     const url = new URL(context.request.url);
     const isPreview = isPreviewUrl(url);
-    const isHashedAstroAsset = /^\/_astro\/[^/]+\.[A-Za-z0-9_-]{6,}\.(?:css|js)$/.test(url.pathname);
+    // OAuth codes must never reach analytics, legacy routing or third parties.
+    const isMeliOAuth = ['/meli-vintage-callback', '/panel/meli-vintage', '/panel/meli-vintage-piloto', '/panel/meli-vintage-stock', '/panel/meli-vintage-lote', '/operations/vintage', '/panel/meli-vintage-local', '/operations/vintage-local', '/operations/vintage-renew'].includes(url.pathname);
+    // Assets con hash en el nombre: CSS/JS de Astro y las fuentes propias
+    // (/fonts/<nombre>.<hash>.woff2, ver shared/site-fonts.js). Si cambia el
+    // contenido cambia el nombre, así que la caché puede ser larga e inmutable.
+    const isHashedAstroAsset = /^\/_astro\/[^/]+\.[A-Za-z0-9_-]{6,}\.(?:css|js)$/.test(url.pathname)
+        || /^\/fonts\/[^/]+\.[a-f0-9]{8}\.woff2$/.test(url.pathname);
 
     const finish = response => {
         const securedResponse = withSecurityHeaders(response);
+        if (isMeliOAuth) {
+            securedResponse.headers.set('Referrer-Policy', url.pathname.startsWith('/panel/meli-vintage') ? 'same-origin' : 'no-referrer');
+            securedResponse.headers.set('Cache-Control', 'no-store');
+            securedResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
+            securedResponse.headers.set('X-Frame-Options', 'DENY');
+            return securedResponse;
+        }
         if (!isHashedAstroAsset) {
             scheduleCrawlAnalytics(context, securedResponse, perfNow() - workerStartedAt);
         }
         return securedResponse;
     };
 
-    const legacyResponse = await legacyResponseForRequest(context);
+    const legacyResponse = isMeliOAuth ? null : await legacyResponseForRequest(context);
     if (legacyResponse) return finish(legacyResponse);
 
     if (!isPreview && url.hostname === 'amadolibros.com') {
@@ -320,9 +334,22 @@ export async function onRequest(context) {
     const newHeaders = new Headers(response.headers);
     appendServerTiming(newHeaders, 'middleware_before', middlewareBeforeMs);
     appendServerTiming(newHeaders, 'worker_total', perfNow() - workerStartedAt);
-    return finish(new Response(response.body, {
+    const finalResponse = new Response(response.body, {
         status: response.status,
         statusText: response.statusText,
         headers: newHeaders,
-    }));
+    });
+    return finish(withPromoEndGuard(finalResponse, context.env, url.pathname));
+}
+
+// Páginas HTML generadas mientras la promo web está vigente reciben un guard que
+// las recarga una vez cuando la ventana termina (ver promoEndGuardScript).
+export function withPromoEndGuard(response, env, pathname = '/') {
+    const type = response.headers.get('content-type') || '';
+    if (response.status !== 200 || !type.includes('text/html')) return response;
+    if (!promoUiAllowed(pathname)) return response;
+    if (typeof HTMLRewriter !== 'function' || !webPromoActive(new Date(), env)) return response;
+    return new HTMLRewriter()
+        .on('body', { element(el) { el.append(promoBannerScript() + promoEndGuardScript(), { html: true }); } })
+        .transform(response);
 }

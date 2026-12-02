@@ -1,0 +1,64 @@
+name: Latido de precios sin catálogo (vigía)
+
+# Pedido de Seba del 26/11/2026 (E1): la tarea de Claude "Precios sin catálogo por Chrome" corre en la
+# PC cada hora de 06:05 a 23:05 y fallaba en silencio (se frenaba esperando un permiso). Cada corrida
+# deja un latido en el repo privado (rama estado/diagnostico, latidos/sin-catalogo.json). Este vigía
+# avisa por mail si pasan más de 3 horas sin latido dentro del horario. Sólo lee.
+# Desde el 30/11 también avisa si hay latido pero ninguna corrida completa en 6 horas
+# (latidos/sin-catalogo-fin.json, que la tarea deja al terminar).
+
+on:
+  schedule:
+    # 10:20, 14:20, 18:20 y 22:20 de Montevideo.
+    - cron: '20 13,17,21,1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comprobar el último latido
+        env:
+          GH_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          PRECIO_GANADOR_EMAIL_TO: undiaes@gmail.com
+          # Este aviso sí va por mail (no es de Precio Ganador). Uno por día como máximo (M3a).
+          ALARMAS_POR_MAIL: si
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+          MAIL_PREFIJO: ALARMA tarea de Claude
+          MAIL_APP: Tarea programada de Claude en la PC
+          MAIL_PROYECTO: Precios sin catálogo por Chrome
+          MAIL_COMETIDO: Avisar si la tarea dejó de correr (sin latido en 3 horas)
+          MAIL_DESACTIVAR: 'Apagar este aviso, desactivar el workflow "Latido de precios sin catálogo (vigía)" en Actions.|Cambiar las horas en el cron de .github/workflows/latido-sin-catalogo.yml.'
+        shell: bash
+        run: |
+          ultimo=$(gh api "repos/trexxeseba/amadolibros-privado/commits?path=latidos/sin-catalogo.json&sha=estado/diagnostico&per_page=1" --jq '.[0].commit.committer.date' 2>/dev/null || true)
+          ahora=$(date -u +%s)
+          if [ -z "$ultimo" ]; then horas=999; else horas=$(( (ahora - $(date -u -d "$ultimo" +%s)) / 3600 )); fi
+          echo "Horas desde el último latido: $horas"
+          if [ "$horas" -gt 3 ]; then
+            node precio-ganador/src/alarma.mjs "la tarea de precios sin catálogo no corre hace $horas horas" "La tarea de Claude 'Precios sin catálogo por Chrome' no dejó latido en más de 3 horas. Causa habitual: la PC está suspendida o apagada, la app de Claude está cerrada, o la corrida quedó esperando un permiso. Abrir la tarea en la app, tocar 'Ejecutar ahora' y aprobar con 'permitir siempre'."
+            exit 0
+          fi
+          # Segunda alarma (Seba 30/11/2026, opción A): hay latido pero ninguna corrida llega al final.
+          # Pasó del 26 al 30/11: las corridas arrancaban, se trababan esperando un permiso y la app las
+          # cortaba a los 49 minutos. Al terminar, la tarea deja latidos/sin-catalogo-fin.json.
+          # Se mira desde las 12 de Montevideo: de 23 a 6 la tarea no corre y a las 10:20 daría falso aviso.
+          hora_uy=$(TZ=America/Montevideo date +%-H)
+          if [ "$hora_uy" -lt 12 ]; then echo "Antes de las 12 de Montevideo: no se mira la corrida completa"; exit 0; fi
+          fin=$(gh api "repos/trexxeseba/amadolibros-privado/commits?path=latidos/sin-catalogo-fin.json&sha=estado/diagnostico&per_page=1" --jq '.[0].commit.committer.date' 2>/dev/null || true)
+          if [ -z "$fin" ]; then horas_fin=999; else horas_fin=$(( (ahora - $(date -u -d "$fin" +%s)) / 3600 )); fi
+          echo "Horas desde la última corrida completa: $horas_fin"
+          if [ "$horas_fin" -gt 6 ]; then
+            node precio-ganador/src/alarma.mjs "la tarea de precios sin catálogo arranca pero no termina hace $horas_fin horas" "La tarea de Claude 'Precios sin catálogo por Chrome' deja el latido al arrancar, pero ninguna corrida llegó al final en más de 6 horas. Causa habitual: la corrida queda esperando un permiso (Chrome, GitHub o guardar archivos) y la app la corta. Abrir la tarea en la app, tocar 'Ejecutar ahora', quedarse mirando y aprobar cada pedido con 'permitir siempre'."
+          fi

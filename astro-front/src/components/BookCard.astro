@@ -1,6 +1,7 @@
 ---
 import { responsiveBookCover } from '../lib/cloudflare-images.js';
 import { deliveryBadgeHtml } from '../../../shared/delivery-badge.js';
+import { displayBookTitle, displayBookAuthor } from '../../../shared/book-editorial-identity.js';
 import {
   buildBookWhatsAppMessage,
   whatsappHref,
@@ -48,11 +49,8 @@ function slugify(text: string): string {
     .substring(0, 60);
 }
 
-// La home deja de entregar mlstatic directamente: usa la portada controlada
-// por Amado Libros (R2 primero) y Cloudflare elige el ancho/formato adecuado.
-// Cloudflare Pages Preview no expone /cdn-cgi/image y no debe incrustar la
-// variante optimizada del dominio productivo. En Preview usamos el proxy de
-// portada del mismo origen; Producción conserva Image Resizing y srcset.
+// Home remains on its pre-migration delivery path. The initial permanent
+// variant canary is limited to verified cards in the dynamic catalog.
 const isIndexableProduction = import.meta.env.PUBLIC_INDEXABLE === 'true';
 const cover = responsiveBookCover(book.id, { optimize: isIndexableProduction });
 
@@ -97,10 +95,10 @@ const hasFreeShipping = book.price >= FREE_SHIPPING_THRESHOLD;
   <div class="bc-body">
     <Fragment set:html={deliveryBadgeHtml(book.status === 'active' && Number(book.available_quantity) > 0)} />
     <a href={fichaHref} class="bc-title-link">
-      <p class="bc-title">{book.title}</p>
+      <p class="bc-title">{displayBookTitle(book)}</p>
     </a>
 
-    {book.author && <p class="bc-author">{book.author}</p>}
+    {book.author && <p class="bc-author">{displayBookAuthor(book)}</p>}
 
     <div class="bc-prices">
       <span class="bc-price-main">{basePrice}</span>
@@ -109,8 +107,8 @@ const hasFreeShipping = book.price >= FREE_SHIPPING_THRESHOLD;
           ? `12 cuotas sin recargo de ${installment}`
           : '12 cuotas sin recargo'}
       </span>
-      <span class="bc-price-transfer"><span aria-hidden="true">🏷️</span> 12% menos por transferencia: {transferPrice}</span>
-      {hasFreeShipping && <span class="bc-free-shipping"><span aria-hidden="true">🚚</span> Envío gratis</span>}
+      <span class="bc-price-transfer">12% menos por transferencia: {transferPrice}</span>
+      {hasFreeShipping && <span class="bc-free-shipping">Envío gratis</span>}
     </div>
 
     <div class="bc-actions">

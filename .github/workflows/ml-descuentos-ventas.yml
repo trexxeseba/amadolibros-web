@@ -1,0 +1,65 @@
+name: ML descuentos de las ventas (Amado Libros, solo lectura)
+
+# Seba, 2/12/2026: "revisar las ventas de las últimas 96 horas y decirme qué porcentaje de descuento se aplicó".
+# A pedido: Actions > "ML descuentos de las ventas" > Run workflow (horas, por defecto 96).
+# Sólo lee Mercado Libre. El repo es público: el log dice cantidades; el detalle va al repo privado
+# (rama estado/diagnostico, carpeta descuentos/). Código: agentes-ml/src/descuentos-ventas.mjs.
+
+on:
+  workflow_dispatch:
+    inputs:
+      horas:
+        description: 'Cuántas horas hacia atrás'
+        default: '96'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ml-descuentos-ventas
+  cancel-in-progress: false
+
+jobs:
+  descuentos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ESTADO_REPO: trexxeseba/amadolibros-privado
+      ESTADO_RAMA: estado/diagnostico
+      ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      HORAS: ${{ inputs.horas || '96' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test agentes-ml/test/descuentos-ventas.test.mjs
+      - name: Revisar las ventas
+        shell: bash
+        run: |
+          [[ "$HORAS" =~ ^[0-9]{1,3}$ ]] || { echo "horas inválidas"; exit 1; }
+          node agentes-ml/src/descuentos-ventas.mjs --salida salida --horas "$HORAS"
+      - name: Guardar en el repo privado
+        shell: bash
+        run: |
+          [ -n "$ESTADO_TOKEN" ] || { echo "Falta ESTADO_TOKEN"; exit 1; }
+          git config --global user.name "descuentos[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone -q "https://x-access-token:${ESTADO_TOKEN}@github.com/${ESTADO_REPO}.git" privado
+          cd privado
+          git checkout -q "$ESTADO_RAMA"
+          mkdir -p descuentos
+          f=$(date -u +%Y-%m-%dT%H%M)
+          cp ../salida/descuentos.json "descuentos/$f.json"
+          cp ../salida/descuentos.json descuentos/ultimo.json
+          cp ../salida/descuentos.txt descuentos/ultimo.txt
+          git add -A
+          git commit -q -m "Descuentos de las ventas $f [skip ci]" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin "$ESTADO_RAMA" && git push -q origin "HEAD:$ESTADO_RAMA" && { echo Guardado; exit 0; }; sleep 5; done
+          exit 1

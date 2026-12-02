@@ -69,8 +69,8 @@ assert_404_page() {
 }
 
 # ── 1. Sintaxis ───────────────────────────────────────────────────────────
-step "Sintaxis JS/MJS (functions, scripts, worker-sync)"
-find functions scripts worker-sync -type f \( -name '*.js' -o -name '*.mjs' \) -print0 |
+step "Sintaxis JS/MJS (functions, scripts, worker-sync, agentes-ml)"
+find functions scripts worker-sync agentes-ml -type f \( -name '*.js' -o -name '*.mjs' \) -print0 |
   xargs -0 -r -n1 node --check
 
 # ── 2. Suite completa ─────────────────────────────────────────────────────
@@ -81,11 +81,38 @@ node --test scripts/categorize/__tests__/*.test.js
 # verdes que no defendían nada porque nunca se ejecutaban.
 node --test scripts/__tests__/*.test.js
 node --test scripts/reports/__tests__/*.test.js
+# Partes automáticos sin IA (scripts/partes/): parte de Vintage y control de Precio Ganador.
+node --test scripts/__tests__/partes.test.mjs
+# Agentes diarios de Mercado Libre en la nube (agentes-ml/): cliente, guardas y jobs.
+node --test agentes-ml/test/*.test.mjs
+node --test poda/test/*.test.mjs
+# Lectores de PDF de Celesa/SBS y sellado de compras (scripts/purchases/).
+node --test scripts/purchases/__tests__/*.test.mjs
 # Node 22.12 (runner fijado en CI/deploy) todavía mantiene node:sqlite detrás
 # de este flag. En Node >=22.13 el flag es inocuo y conserva la misma suite.
 node --experimental-sqlite --test functions/__tests__/*.test.js
 node --test astro-front/src/lib/__tests__/*.test.js
 node --experimental-sqlite --test functions/api/__tests__/*.test.js
+
+# Scripts de Python de la campaña de Amado Vintage. El autorun los baja de main
+# en cada ciclo en la PC de Seba y se reinicia con ellos, así que un cambio roto
+# llegaba sin ninguna validación: ni sintaxis ni tests. python3 viene en el
+# runner; no hay dependencias externas. PYTHONDONTWRITEBYTECODE evita ensuciar
+# el árbol con __pycache__.
+step "Scripts de Python de Vintage (sintaxis y tests)"
+export PYTHONDONTWRITEBYTECODE=1
+python3 - scripts/vintage_autorun.py scripts/vintage_local.py scripts/vintage-local/*.py <<'PY'
+import ast, sys
+for path in sys.argv[1:]:
+    with open(path, encoding="utf-8") as handle:
+        ast.parse(handle.read(), path)
+    print("sintaxis ok:", path)
+PY
+python3 -m unittest discover -s scripts/__tests__ -p 'test_vintage_*.py'
+
+step "Encoder de imágenes permanentes — generación, publicación y lectura real"
+(cd scripts/images && npm ci --no-audit --no-fund)
+node --test scripts/images/__tests__/*.test.mjs
 
 # ── 3. Dependencias de Astro ──────────────────────────────────────────────
 step "Instalar dependencias de astro-front"

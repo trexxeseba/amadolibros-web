@@ -1,3 +1,5 @@
+import { dispararPrecioGanador, CRONS_PRECIO_GANADOR } from './precio-ganador-trigger.js';
+import { dispararPoda, CRONS_PODA } from './poda-trigger.js';
 import { IMAGE_SOURCE_POLICY_VERSION } from '../functions/_shared/image-source-policy.js';
 /**
  * worker-sync/index.js
@@ -9,8 +11,6 @@ import { IMAGE_SOURCE_POLICY_VERSION } from '../functions/_shared/image-source-p
  *   fetch(request)   — POST /trigger con header Authorization: Bearer <SYNC_SECRET>
  *                      para disparar sync manualmente.
  *                    — GET /status con el mismo header para auditar KV + R2.
- *                    — GET /bing-webmaster/summary consulta Bing Webmaster
- *                      en modo solo lectura con el mismo header.
  *                    — POST /measure descarga y mide sin escribir R2 ni estado de sync.
  *                    — POST /publish-preview-catalog escribe únicamente el catálogo
  *                      separado de STOCK-1 (prefijo stock1-preview/*) cuando la
@@ -47,17 +47,32 @@ import { IMAGE_SOURCE_POLICY_VERSION } from '../functions/_shared/image-source-p
  */
 
 import { getAccessToken } from './meli-auth.js';
+import { handleOperationsRead, OPERATIONS_PATH } from './operations-read.js';
+import { handleAttributeAudit } from './attribute-audit-read.js';
+import { handlePublicationRoute } from './publication-routes.js';
+import { publicationService } from './publication-engine.js';
+import { createPublicationQueueHandler } from './publication-queue.js';
+import { publicationStockSync } from './publication-stock-sync.js';
+import { PUBLICATION_PATH } from './publication-policy.js';
 import { buildCatalog   } from './meli-catalog.js';
+import { runStagedProductionCatalogStep } from './catalog-staged-publish.js';
 import { publishToR2    } from './r2-publish.js';
 import { notifyHealthcheck } from './healthcheck.js';
 import { processStockWaitlist } from './stock-waitlist-notifier.js';
 import { sendDailyPanelDigest } from './daily-panel-digest.js';
 import { readPreviousPublicCatalog, submitIndexNow } from './indexnow.js';
-import { getBingWebmasterReadOnlySummary } from './bing-webmaster.js';
 import { syncCoverMirror } from './cover-mirror.js';
+import { handleImageVariants } from './image-variants-api.js';
 import { processPendingGa4Purchases } from '../functions/api/_ga4_measurement.js';
 import { processPendingMetaPurchases } from '../functions/_shared/purchase-tracking.js';
 import { buildCatalogDiff, recordCatalogSyncLog } from './catalog-sync-log.js';
+import { mlSales, handleSalesRoute } from './ml-sales.js';
+import { handleMoneyRoute } from './money-probe.js';
+import { handlePurchasesRoute } from './purchases.js';
+import { handleReposicionRead, REPOSICION_PATH } from './reposicion-read.js';
+import { mlCompetition, competitionStatus, competitionCoverage } from './ml-competition.js';
+import { fxRates } from './fx-rates.js';
+import { triggerPaymentsReconcile } from './payments-reconcile-trigger.js';
 import {
   addCompressedIndexes,
   buildManifest,
@@ -70,16 +85,30 @@ import {
 
 export const STOCK1_PREVIEW_CATALOG_KEY = PAUSED_MANIFEST_KEY;
 export const PRODUCTION_CATALOG_KEY = PRODUCTION_MANIFEST_KEY;
+const handlePublicationQueue = createPublicationQueueHandler(publicationService);
 
 export default {
   // ── Cron trigger ────────────────────────────────────────────────────────────
   async scheduled(event, env, ctx) {
     console.log(`[Worker] Cron trigger: ${new Date().toISOString()}`);
+    if (event?.cron === '* * * * *') {
+      // Queue is the fast path; the minute cron remains a low-frequency
+      // watchdog. The D1 lease guarantees that only one publisher owns a run.
+      ctx.waitUntil(publicationService.tick(env).catch(() => ({state:'publication_tick_failed'})));
+      return;
+    }
     if (event?.cron === '*/5 * * * *') {
       // Backfill autónomo: cada 5 minutos hasta cubrir todo. Una vez completo,
       // baja solo a una ejecución por hora para revalidar el ciclo de 30 días.
       const minute = new Date().getUTCMinutes();
-      ctx.waitUntil(Promise.all([
+      // allSettled: una tarea que falla no tapa el resultado de las demás.
+      ctx.waitUntil(Promise.allSettled([
+        // Token de ML siempre fresco en D1 para los lectores de GitHub (poda, Precio Ganador),
+        // aunque las ventas estén en espera: renueva sólo si falta menos de REFRESH_MARGIN_MS.
+        getAccessToken(env).catch(error => {
+          console.error('[auth] No se pudo renovar el token', error?.code || error?.name || 'Error');
+          return null;
+        }),
         runCoverMirror(env, {
           limit: configuredCoverMirrorBatchSize(env),
           maintenanceMinute: minute,
@@ -94,12 +123,76 @@ export default {
           console.error('[Meta purchase] Error de reintento', error?.name || 'Error');
           return { status: 'error' };
         }),
+        // Conciliación de pagos de Mercado Pago: corre en Pages (ahí están las
+        // credenciales); acá sólo se la dispara. Un pago cuyo aviso no llegó
+        // se aplica con las mismas validaciones, y lo que no cierra se avisa.
+        triggerPaymentsReconcile(env).then(result => {
+          if (result.status === 'error') console.error('[pagos] La conciliación no respondió bien', result.http);
+          return result;
+        }),
+        // Stock del proveedor para las altas de la cola: pausa/reactiva según el
+        // snapshot vigente. Inerte mientras ML_STOCK_SYNC_MODE sea "disabled".
+        publicationStockSync.sync(env).then(result => {
+          if (result?.state !== 'disabled') console.log('[stock sync]', JSON.stringify(result));
+          return result;
+        }).catch(error => {
+          console.error('[stock sync] Error', error?.code || error?.name || 'Error');
+          return { state: 'error' };
+        }),
+        // Ventas reales de ML en D1 (motor de reposición): avanza el backfill
+        // de órdenes y, una vez completo, revisa cambios una vez por hora.
+        // Inerte sin ML_SALES_SYNC_ENABLED="true".
+        (String(env.ML_SALES_SYNC_ENABLED) === 'true' ? mlSales.sync(env, { pages: 4 }) : Promise.resolve({ state: 'disabled' })).then(result => {
+          if (result?.state !== 'disabled' && result?.state !== 'idle' && result?.state !== 'busy') console.log('[ml sales]', JSON.stringify(result));
+          return result;
+        }).catch(error => {
+          console.error('[ml sales] Error', error?.code || error?.name || 'Error');
+          return { state: 'error' };
+        }),
+        // Competencia por API de ML: una foto por día de todos los productos de
+        // catálogo con stock (unos 3.100), por tandas. 120 llamadas por tanda
+        // alcanzan para tener la foto completa antes del correo de la mañana
+        // (96 tandas de 00:00 a 08:00). Sólo conteos en el log (los datos de
+        // terceros quedan en D1). Inerte sin ML_COMPETITION_ENABLED="true".
+        (String(env.ML_COMPETITION_ENABLED) === 'true' ? mlCompetition.sync(env, { calls: 120, deadlineMs: 90000 }) : Promise.resolve({ state: 'disabled' })).then(result => {
+          if (!['disabled', 'idle', 'busy'].includes(result?.state)) console.log('[ml competition]', JSON.stringify({ state: result.state, products: result.products, sellers: result.sellers, caps: result.caps, code: result.code }));
+          return result;
+        }).catch(error => {
+          console.error('[ml competition] Error', error?.code || error?.name || 'Error');
+          return { state: 'error' };
+        }),
+        // Tipo de cambio del día para el margen por libro (una consulta por día).
+        fxRates.sync(env).then(result => {
+          if (result?.state === 'done' || result?.state === 'error') console.log('[fx]', JSON.stringify(result));
+          return result;
+        }).catch(error => {
+          console.error('[fx] Error', error?.name || 'Error');
+          return { state: 'error' };
+        }),
       ]));
       return;
     }
-    // Correo diario del panel (08:03 Montevideo; el segundo disparo, una hora
-    // después, solo actúa si el primero no llegó a mandarlo).
-    if (event?.cron === '3 11 * * *' || event?.cron === '3 12 * * *') {
+    // Desenganche de cuentas (Seba, 27/11/2026): este Worker es de Amado Libros y no dispara
+    // trabajos de Amado Vintage (publicador en la nube, Arnoia/Hermes, guardián, vigía de propiedad
+    // intelectual, latido de la campaña). Esos workflows corren con su propio cron de GitHub.
+    // Poda de anuncios de Mercado Ads: 11:30 (correr) y 21:30 (auditar) de Montevideo.
+    if (CRONS_PODA.includes(event?.cron)) {
+      ctx.waitUntil(dispararPoda(env, { cron: event.cron }).then(result => {
+        console.log('[poda anuncios]', JSON.stringify(result));
+      }));
+      return;
+    }
+    // Precio Ganador de Libros: cada 2 horas de 09:00 a 21:00 de Montevideo le pide a GitHub que corra
+    // precio-ganador.yml (el cron de GitHub se atrasa horas; queda de respaldo).
+    if (CRONS_PRECIO_GANADOR.includes(event?.cron)) {
+      ctx.waitUntil(dispararPrecioGanador(env, { cron: event.cron }).then(result => {
+        console.log('[precio ganador]', JSON.stringify(result));
+      }));
+      return;
+    }
+    // Prepara el correo a las 19:55 de Montevideo; Resend lo entrega a las 20:00.
+    // Reintenta a las 19:58 solo si la primera preparación no fue aceptada.
+    if (event?.cron === '55 22 * * *' || event?.cron === '58 22 * * *') {
       ctx.waitUntil(sendDailyPanelDigest(env).then(result => {
         console.log('[panel digest]', JSON.stringify(result));
       }));
@@ -108,9 +201,23 @@ export default {
     ctx.waitUntil(runSync(env, { source: 'cron' }));
   },
 
+  // ── Queue consumer: one durable work token keeps the publisher running ─────
+  async queue(batch, env) {
+    await handlePublicationQueue(batch, env);
+  },
+
   // ── Manual trigger / status ─────────────────────────────────────────────────
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Owner-private Amado Operaciones: signed, short-lived, read-only requests.
+    // Uses its own public-key check and never returns Mercado Libre tokens.
+    if (url.pathname === OPERATIONS_PATH) {
+      return handleOperationsRead(request, env);
+    }
+    if (url.pathname === PUBLICATION_PATH) return handlePublicationRoute(request,env);
+    // Motor de reposición para GPT: firmado, de un solo uso y de solo lectura (D1 + R2).
+    if (url.pathname === REPOSICION_PATH) return handleReposicionRead(request, env);
 
     // Validar SYNC_SECRET (común a todas las rutas protegidas)
     if (!env.SYNC_SECRET) {
@@ -121,14 +228,26 @@ export default {
     if (authHeader !== `Bearer ${env.SYNC_SECRET}`) {
       return json({ error: 'Unauthorized.' }, 401);
     }
+    if (url.pathname.startsWith('/publisher/')) return handlePublicationRoute(request,env,{admin:true});
+    // Ventas de ML por ISBN/título y sincronización manual, detrás de SYNC_SECRET.
+    if (url.pathname.startsWith('/sales/')) return handleSalesRoute(request, env);
+    // Diagnóstico de solo lectura de permisos de plata (solo códigos HTTP), detrás de SYNC_SECRET.
+    if (url.pathname.startsWith('/money/')) return handleMoneyRoute(request, env);
+    // Compras a proveedores normalizadas (import idempotente y consulta), detrás de SYNC_SECRET.
+    if (url.pathname.startsWith('/purchases/')) return handlePurchasesRoute(request, env);
+    // Competencia: estado (capacidades de la API, avance del día) y corrida manual.
+    if (request.method === 'GET' && url.pathname === '/competition/status') return json(await competitionStatus(env.ORDERS_DB) ?? { state: 'sin_datos' });
+    // Cobertura de la vigilancia: sólo conteos (por qué una línea dice "sin dato de competencia").
+    if (request.method === 'GET' && url.pathname === '/competition/coverage') return json(await competitionCoverage(env.ORDERS_DB));
+    if (request.method === 'POST' && url.pathname === '/competition/sync') return json(await mlCompetition.sync(env, { calls: 120, deadlineMs: 25000 }));
+    // Lectura de atributos de libros (solo lectura), detrás de SYNC_SECRET.
+    if (url.pathname === '/attribute-audit') return handleAttributeAudit(request, env);
 
     if (request.method === 'GET' && url.pathname === '/status') {
       return json(await readStatus(env));
     }
-
-    if (request.method === 'GET' && url.pathname === '/bing-webmaster/summary') {
-      const result = await getBingWebmasterReadOnlySummary(env);
-      return json(result, result.status === 'error' ? 502 : 200);
+    if (url.pathname.startsWith('/image-variants/')) {
+      return handleImageVariants(request, env);
     }
 
     // Prueba manual del correo diario: manda ahora, marcado [PRUEBA], sin tocar
@@ -162,12 +281,24 @@ export default {
       if (String(env.PRODUCTION_PAUSED_CATALOG_PUBLISH_ENABLED) !== 'true') {
         return json({ error: 'Not found.' }, 404);
       }
+      // Por partes (?step=start, después ?step=continue&run=...): cada llamada
+      // hace una sola fase y queda bajo los límites del Worker. Sin step se
+      // conserva la publicación en una sola llamada (sirve para catálogos
+      // chicos; con ~17.000 publicaciones Cloudflare la corta con 1102).
+      const step = url.searchParams.get('step');
+      if (step) {
+        const result = await runStagedProductionCatalogStep(env, {
+          step,
+          runId: url.searchParams.get('run'),
+        });
+        return json(result, result.status === 'error' ? 500 : 200);
+      }
       const result = await runProductionCatalogPublish(env);
       return json(result, result.status === 'published-production' ? 200 : 500);
     }
 
     if (request.method !== 'POST' || url.pathname !== '/trigger') {
-      return json({ error: 'Not found. Use POST /measure, POST /trigger, GET /status or GET /bing-webmaster/summary.' }, 404);
+      return json({ error: 'Not found. Use POST /measure, POST /trigger or GET /status.' }, 404);
     }
 
     const mode = url.searchParams.get('mode') || 'async';

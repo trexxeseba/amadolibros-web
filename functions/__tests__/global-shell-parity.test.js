@@ -162,21 +162,26 @@ test('14. no queda ninguna referencia al logo inexistente logo-amado.png', () =>
     }
 });
 
-test('15. el logo de la ficha existe, es el webp y tiene alt', () => {
+test('15. el logo de la ficha existe, es el webp y no repite el nombre del enlace', () => {
     assert.ok(existsSync(root('astro-front/public' + BRAND.logo)), 'el webp debe existir');
     // El encabezado de la ficha es el compartido de la tienda.
     assert.match(FICHA, /siteHeaderHtml\(\)/);
     const img = siteHeaderHtml().match(/<img[^>]*brand-logo[^>]*>/);
     assert.ok(img, 'la ficha debe tener el logo en el header');
-    assert.match(img[0], /logo-amado\.webp/);
-    assert.match(img[0], /alt="[^"]/, 'el logo necesita alt no vacío');
+    // Se muestra a 48 px: va la versión de 120 px (4 KB), no la de 480 px (23 KB).
+    assert.ok(existsSync(root('astro-front/public' + BRAND.logoSmall)), 'el webp chico del encabezado debe existir');
+    assert.match(img[0], /logo-amado-120\.webp/);
+    // El enlace ya se llama "Amado Libros" (aria-label + texto visible):
+    // el logo es decorativo para no leerse dos veces (image-redundant-alt).
+    assert.match(img[0], /alt=""/, 'el logo dentro del enlace con texto va con alt vacío');
+    assert.match(siteHeaderHtml(), /<a href="\/" class="brand-link" aria-label="Amado Libros[^"]*">/);
     assert.match(img[0], /width="\d+"[^>]*height="\d+"/, 'debe declarar dimensiones');
 });
 
 // ── 5. WhatsApp flotante ────────────────────────────────────────────────────
 
-test('16. la ficha incluye la burbuja flotante con mensaje contextual', () => {
-    assert.match(FICHA, /\$\{waFloatHtml\(waMessage, canonicalUrl\)\}/);
+test('16. la ficha reserva la burbuja para consultas por encargo', () => {
+    assert.match(FICHA, /\$\{sellableInCheckout \? '' : waFloatHtml\(waMessage, canonicalUrl\)\}/);
 });
 
 test('17. el mensaje del flotante viaja codificado', () => {
@@ -195,8 +200,8 @@ test('18. el flotante es accesible y respeta el safe area', () => {
 });
 
 test('19. el CTA de WhatsApp dentro de la ficha sigue existiendo', () => {
-    // El flotante no reemplaza al CTA in-page: conviven.
-    assert.match(FICHA, /Consultar por WhatsApp|Pedir este libro/);
+    // La ayuda junto al carrito permanece aunque se evite duplicar la burbuja.
+    assert.match(FICHA, /Consultar sobre el libro o la entrega/);
 });
 
 test('20. waHref siempre codifica el mensaje', () => {

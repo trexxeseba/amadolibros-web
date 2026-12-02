@@ -1,20 +1,44 @@
 # worker-sync/wrangler.toml
 # Worker independiente de sync — escribe catalog.json en R2.
 # Separado del proyecto Pages: no comparte código, solo comparte KV namespace
-# (auth:refresh_token) y R2 bucket (amadolibros-catalog).
+# (auth:refresh_token, sólo como semilla del OAuth en D1) y R2 bucket (amadolibros-catalog).
 
 name = "amadolibros-sync"
 main = "index.js"
 compatibility_date = "2024-09-23"
 
+# ── CPU: el sync completo (scroll + ~350 batches de /items/bulk + slim de ~7.000
+# items) excede los 30.000 ms de CPU por defecto de Workers Paid y Cloudflare lo
+# corta con error 1102 (deploy 96062d0, 16/10/2026). 300.000 ms es el máximo
+# configurable. Aplica también a la versión aislada de publicación del catálogo
+# (wrangler versions upload usa este mismo archivo). No cambia el wall time.
+[limits]
+cpu_ms = 300000
+
 # ── Cron: sincronización automática 1 vez por día — 07:15 UTC (04:15 Montevideo)
 [triggers]
-crons = ["15 7 * * *", "*/5 * * * *", "3 11 * * *", "3 12 * * *"]
+# "30 14 * * *" y "30 0 * * *": poda de anuncios de Mercado Ads (worker-sync/poda-trigger.js).
+# "0 12 * * *" ... "0 0 * * *": Precio Ganador de Amado Libros (worker-sync/precio-ganador-trigger.js).
+# Desenganche de cuentas (Seba, 27/11/2026): este Worker es de Amado Libros y no dispara nada de
+# Amado Vintage. Los crons de Vintage que había acá (publicador en la nube, guardián, Arnoia/Hermes,
+# vigía de propiedad intelectual) quedaron sólo en el cron de cada workflow de GitHub. Un cron que
+# no tiene manejador cae en la sincronización completa: no volver a agregarlos sin su código.
+crons = ["15 7 * * *", "*/5 * * * *", "55 22 * * *", "58 22 * * *", "* * * * *", "0 12 * * *", "0 14 * * *", "0 16 * * *", "0 18 * * *", "0 20 * * *", "0 22 * * *", "0 0 * * *", "30 14 * * *", "30 0 * * *"]
 
 # ── Variables no sensibles ────────────────────────────────────────────────────
 [vars]
+# Precio Ganador: a quién avisar si el Worker no puede lanzar la corrida.
+# El token de GitHub va como secreto: wrangler secret put GITHUB_TOKEN
+PRECIO_GANADOR_EMAIL_TO = "undiaes@gmail.com"
 APP_ID          = "4741021817925208"
 USER_ID         = "440298103"
+# SOLO LECTURA (decisión de Seba, 26/10/2026): este Worker publica en la cuenta
+# Amado Libros (USER_ID 440298103) y ahí no se dan altas automáticas. Las altas van
+# solo a Amado Vintage (Global Emporium, 2341378249) desde la PC. Ver
+# docs/cuentas-mercado-libre.md. Volver a "enabled"/"true" solo con pedido explícito
+# de Seba para Amado Libros; un test lo controla.
+ML_PUBLISHER_MODE = "disabled"
+ML_PUBLISH_QUEUE_ENABLED = "false"
 # Mínimo de items activos aceptables — aborta si R2 se quedaría con menos.
 MIN_ACTIVE_ITEMS = "500"
 # Descripciones ML: endpoint individual. El primer lote vidriera acelera el
@@ -30,6 +54,24 @@ ML_CATALOG_GALLERY_ENRICH_LIMIT = "300"
 ML_CATALOG_GALLERY_REFRESH_DAYS = "90"
 ML_CATALOG_GALLERY_SLEEP_MS = "75"
 ML_CATALOG_GALLERY_PRIORITY_IDS = "MLU63131903"
+# Sincronización de stock de las altas de la cola (SKU AMADO-AR-ISBN) contra el
+# snapshot vigente del proveedor. "disabled" no toca nada; "report" sólo registra
+# el estado deseado en D1; "pause_only" pausa; "pause_and_reactivate" además
+# reactiva con una unidad. Nunca cierra publicaciones. Una ausencia se pausa
+# recién cuando persiste más de ML_STOCK_SYNC_GRACE_HOURS entre snapshots, y un
+# snapshot que dejaría sin stock a más del porcentaje indicado se considera
+# incompleto y no pausa nada.
+ML_STOCK_SYNC_MODE = "disabled"
+# Ventas reales de ML (órdenes) en D1 para el motor de reposición: sólo lee
+# /orders/search, /items/bulk y /products. "false" apaga el cron sin perder datos.
+ML_SALES_SYNC_ENABLED = "true"
+# Competencia por API de ML (todos los productos de catálogo con stock, primero
+# los de los libros que más vendemos; una foto por día). Sólo lee ML. "false"
+# apaga el cron sin perder datos.
+ML_COMPETITION_ENABLED = "true"
+ML_STOCK_SYNC_GRACE_HOURS = "20"
+ML_STOCK_SYNC_MAX_MISSING_PCT = "30"
+ML_STOCK_SYNC_BATCH = "60"
 # Copia incremental de portadas y galerías. El cron de 5 minutos completa el
 # primer backfill y luego baja automáticamente a mantenimiento horario para
 # cambios y revalidaciones de copias de más de 30 días.
@@ -37,9 +79,15 @@ COVER_MIRROR_BATCH_SIZE = "100"
 # No generar detalles de portadas automáticamente. Las fuentes insuficientes
 # quedan en covers/v1/quality-report.json para conseguir un original mejor.
 COVER_ALLOW_GENERATIVE_UPSCALE = "false"
+IMAGE_VARIANTS_WRITE_ENABLED = "false"
 CANONICAL_ORIGIN = "https://www.amadolibros.com"
 # Correo diario del panel: quién lo recibe (separados por coma).
-DAILY_DIGEST_TO = "undiaes@gmail.com,adm@amadolibros.com"
+# Dos correos: el corto (pedidos, WhatsApp) al equipo y el completo (Brújula,
+# competencia, montos) sólo al dueño. Sin DAILY_BRUJULA_TO sale uno solo a todos.
+DAILY_DIGEST_TO = "adm@amadolibros.com"
+DAILY_BRUJULA_TO = "undiaes@gmail.com"
+# El latido de la campaña de Amado Vintage ya no corre en este Worker (desenganche de cuentas,
+# 27/11/2026): es el workflow vintage-latido.yml (scripts/vintage-cloud/latido.mjs).
 INDEXNOW_ENABLED = "true"
 # Clave pública verificada por el archivo homónimo en astro-front/public.
 INDEXNOW_KEY = "944e65e97fd0a8c242c495ccf458d3c3"
@@ -57,6 +105,23 @@ GA4_TRANSFER_PURCHASE_ENABLED = "true"
 # Binding name: CATALOG_R2
 # Bucket real:  amadolibros-catalog (mismo que usa local_sync.py)
 # URL pública:  https://pub-b2b408811ae24e3da04cda79c6ff084d.r2.dev/
+# ── Mercado Libre publisher queue ────────────────────────────────────────────
+# Un único work-token se autoencadena mientras el run siga en publishing.
+# max_concurrency=1 conserva serializados los POST /items; luego se puede medir
+# y aumentar sin cambiar la semántica D1/receipts.
+[[queues.producers]]
+binding = "ML_PUBLISH_QUEUE"
+queue = "amado-ml-publish"
+
+[[queues.consumers]]
+queue = "amado-ml-publish"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 10
+dead_letter_queue = "amado-ml-publish-dlq"
+max_concurrency = 1
+retry_delay = 30
+
 [[r2_buckets]]
 binding     = "CATALOG_R2"
 bucket_name = "amadolibros-catalog"
@@ -71,7 +136,7 @@ bucket_name = "amadolibros-images-production"
 [images]
 binding = "IMAGES"
 
-# ── KV: compartido con Pages — solo para auth:refresh_token ──────────────────
+# ── KV: compartido con Pages — auth:refresh_token sólo como semilla inicial ──
 # NO escribir aquí catalog_index, item:*, catalog:full ni ningún esquema viejo.
 [[kv_namespaces]]
 binding = "AMADO_KV"
@@ -86,8 +151,9 @@ database_id = "6dc8dc3a-2d4f-4045-b428-14323c7b0bcd"
 
 # ── Secrets a configurar via `wrangler secret put` ───────────────────────────
 # CLIENT_SECRET  — secreto OAuth de la app MercadoLibre
-# SYNC_SECRET    — token para rutas internas, incluido GET /bing-webmaster/summary
-# BING_WEBMASTER_API_KEY — secret de la API de Bing Webmaster Tools (solo lectura)
+# SYNC_SECRET    — token para rutas internas
 # GA4_API_SECRET — secret de Measurement Protocol del stream productivo
 # RESEND_API_KEY — envío automático al cliente cuando vuelve el stock
-# (No hay env REFRESH_TOKEN — el token rotativo vive en KV: auth:refresh_token)
+# (No hay env REFRESH_TOKEN. El access token, su vencimiento real y el refresh
+#  token rotativo viven en D1 ml_oauth; KV auth:refresh_token sólo se lee una vez
+#  como semilla si la tabla está vacía. Ver worker-sync/meli-auth.js)

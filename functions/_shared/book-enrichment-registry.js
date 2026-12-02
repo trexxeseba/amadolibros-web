@@ -17,6 +17,10 @@ import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B12_LOTE_02 } from './bo
 import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B12_LOTE_04 } from './book-enrichment-facts-b12-lote-04.js';
 import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B12_LOTE_05 } from './book-enrichment-facts-b12-lote-05.js';
 import { BOOK_EDITORIAL_UPGRADES } from './book-editorial-upgrades.js';
+import { BOOK_TAROT_ENRICHMENTS } from './book-tarot-enrichments.js';
+import { BOOK_EDITORIAL_SEO_FICHAS } from './book-editorial-seo-fichas.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_2 } from './book-editorial-seo-fichas-2.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_3 } from './book-editorial-seo-fichas-3.js';
 import { isGenericAuthor, normalizeValidIsbn } from './showcase-ranking.js';
 
 const SOURCE_TYPES = new Set([
@@ -659,6 +663,61 @@ for (const record of BOOK_EDITORIAL_UPGRADES) {
     throw new Error(`La mejora editorial debe corresponder a un ISBN ya investigado: ${record.isbn}.`);
   }
   ENRICHMENT_BY_ISBN.set(record.isbn, record);
+}
+
+// TAROT-FICHAS-1: mazos de catálogo sin descripción en ML. Aporta el copy
+// editorial; si la edición ya tenía hechos verificados, se conservan (gana el
+// dato anterior) y se acumula la procedencia.
+for (const record of BOOK_TAROT_ENRICHMENTS) {
+  if (!validateBookEnrichment(record)) {
+    throw new Error(`Ficha de tarot inválida para ${record?.isbn || 'ISBN desconocido'}.`);
+  }
+  const existing = ENRICHMENT_BY_ISBN.get(record.isbn);
+  if (existing?.editorial) {
+    throw new Error(`La ficha de tarot pisaría un copy editorial existente: ${record.isbn}.`);
+  }
+  if (!existing) {
+    ENRICHMENT_BY_ISBN.set(record.isbn, record);
+    continue;
+  }
+  const merged = mergeFactEnrichment(existing, record);
+  ENRICHMENT_BY_ISBN.set(record.isbn, {
+    ...record,
+    facts: merged.facts,
+    provenance: merged.provenance,
+  });
+}
+
+// SEO-FICHAS: copy editorial propio por edición, verificado en la página de la
+// editorial. Completa una edición ya investigada (sus hechos verificados se
+// conservan salvo los que la editorial confirma de nuevo) o la crea si todavía
+// no estaba en el registro. Nunca pisa un copy editorial existente.
+const seoFichasSeen = new Set();
+for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3]) {
+  if (!validateBookEnrichment(record)) {
+    throw new Error(`Ficha editorial SEO inválida para ${record?.isbn || 'ISBN desconocido'}.`);
+  }
+  if (seoFichasSeen.has(record.isbn)) {
+    throw new Error(`ISBN duplicado en las fichas editoriales SEO: ${record.isbn}.`);
+  }
+  seoFichasSeen.add(record.isbn);
+  const existing = ENRICHMENT_BY_ISBN.get(record.isbn);
+  if (existing?.editorial) {
+    throw new Error(`La ficha editorial SEO pisaría un copy editorial existente: ${record.isbn}.`);
+  }
+  if (!existing) {
+    ENRICHMENT_BY_ISBN.set(record.isbn, record);
+    continue;
+  }
+  const bibliographic = { ...(existing.facts?.bibliographic || {}), ...(record.facts?.bibliographic || {}) };
+  const facts = { ...(existing.facts || {}), ...(record.facts || {}), bibliographic };
+  const provenance = [...(existing.provenance || [])];
+  const seen = new Set(provenance.map(source => `${source.url}|${(source.fields || []).join(',')}`));
+  for (const source of record.provenance || []) {
+    const key = `${source.url}|${(source.fields || []).join(',')}`;
+    if (!seen.has(key)) provenance.push(source);
+  }
+  ENRICHMENT_BY_ISBN.set(record.isbn, { ...record, facts, provenance });
 }
 
 export function getBookEnrichmentByIsbn(value) {

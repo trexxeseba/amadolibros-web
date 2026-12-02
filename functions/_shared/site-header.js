@@ -16,9 +16,16 @@ import { BRAND } from './brand.js';
 export const SITE_HEADER_NAV = Object.freeze([
     { id: 'libros', label: 'Libros', href: '/catalogo' },
     { id: 'temas', label: 'Temas', href: '/temas' },
+    { id: 'regalos', label: 'Regalos', href: '/regalos', highlight: true },
+    { id: 'liquidacion', label: 'Liquidación', href: '/liquidacion', highlight: true },
     { id: 'pedir', label: 'Pedir un libro', href: '/pedir-libro/?tipo=exacto', highlight: true },
     { id: 'nosotros', label: 'Nosotros', href: '/quienes-somos/' },
 ]);
+
+// Misma barra y mismo texto que AnnouncementBar.astro (carrito, pedido,
+// páginas de confianza): al pasar de una ficha al carrito el encabezado no
+// cambia. La campaña vigente la reescribe promoBannerScript().
+export const SITE_ANNOUNCEMENT = 'Envío gratis desde $1.500';
 
 function escapeAttr(value = '') {
     return String(value)
@@ -28,9 +35,8 @@ function escapeAttr(value = '') {
         .replace(/>/g, '&gt;');
 }
 
-/** Tipografías de la portada (mismo proveedor y familias que BaseLayout.astro). */
-export const SITE_FONTS_HEAD = `<link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
-  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=playfair-display:700|inter:400,600,800&display=swap">`;
+/** Tipografías de la portada, alojadas en el propio sitio (mismo bloque que BaseLayout.astro). */
+export { SITE_FONTS_HEAD } from '../../shared/site-fonts.js';
 
 export function siteHeaderHtml({ current = '', query = '', showSearch = true } = {}) {
     const nav = SITE_HEADER_NAV.map(item => {
@@ -40,9 +46,10 @@ export function siteHeaderHtml({ current = '', query = '', showSearch = true } =
         return `<a class="${classes.join(' ')}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>${item.label}</a>`;
     }).join('');
     return `<header class="site-header">
+  <aside class="announcement-bar" aria-label="Beneficio de envío"><span>${SITE_ANNOUNCEMENT}</span></aside>
   <div class="header-inner">
     <a href="/" class="brand-link" aria-label="Amado Libros — inicio">
-      <img src="${BRAND.logo}" alt="${BRAND.logoAlt}" class="brand-logo" width="48" height="47" fetchpriority="high">
+      <img src="${BRAND.logoSmall}" alt="" class="brand-logo" width="48" height="47" fetchpriority="high">
       <span class="brand-copy">
         <span class="brand-name">Amado Libros</span>
         <span class="brand-tagline">Librería en línea · Uruguay</span>
@@ -71,6 +78,10 @@ export const SITE_HEADER_STYLES = `
                  border-bottom:1px solid #e6dccf;color:#1b1714;
                  font-family:'Inter',system-ui,-apple-system,"Segoe UI",sans-serif;
                  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+    .site-header .announcement-bar{width:100%;height:32px;display:flex;align-items:center;justify-content:center;
+                 padding:0 1rem;overflow:hidden;background:#1F1B18;color:#FAF6EF;
+                 border-bottom:1px solid rgba(255,255,255,.06);font-size:.75rem;font-weight:700;
+                 line-height:1;text-align:center;white-space:nowrap;box-sizing:border-box}
     .site-header .header-inner{width:100%;max-width:1180px;margin:0 auto;padding:.6rem 1rem .35rem;
                   display:grid;grid-template-columns:auto minmax(240px,640px) auto;
                   align-items:center;justify-content:space-between;gap:1rem}
@@ -106,6 +117,9 @@ export const SITE_HEADER_STYLES = `
     .site-nav-link:hover{background:#f0e8dc;color:#b4442a}
     .site-nav-link[aria-current="page"]{background:#1b1714;color:#fff8f0}
     .site-nav-link.is-highlight{color:#b4442a}
+    @media(max-width:760px),(max-height:600px){
+      .site-header{position:relative}
+    }
     @media(max-width:760px){
       .site-header .header-inner{grid-template-columns:minmax(0,1fr) auto;gap:.5rem .75rem;padding:.5rem .85rem .3rem}
       .site-header .brand-logo{width:40px;height:39px}

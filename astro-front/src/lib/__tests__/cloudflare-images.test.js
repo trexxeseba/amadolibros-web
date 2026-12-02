@@ -7,18 +7,18 @@ import {
   responsiveBookCover,
 } from '../cloudflare-images.js';
 
-test('la home usa el proxy propio y tres variantes Cloudflare', () => {
+test('la home pide las variantes WebP de R2 en vez de /cdn-cgi/image', () => {
   const source = bookCoverUrl('MLU987654');
   const cover = responsiveBookCover('MLU987654');
   assert.equal(source, 'https://www.amadolibros.com/book-cover/MLU987654/cover.jpg');
   assert.equal(bookCoverUrl('MLU987654', 2), 'https://www.amadolibros.com/book-cover/MLU987654/cover-3.jpg');
   assert.equal(bookCoverUrl('MLU987654', 15), 'https://www.amadolibros.com/book-cover/MLU987654/cover-16.jpg');
-  assert.match(cover.src, /\/cdn-cgi\/image\/.*width=360/);
+  assert.equal(cover.src, 'https://www.amadolibros.com/book-cover/MLU987654/cover.jpg?variant=v1-360-q85');
   assert.deepEqual(
-    [...cover.srcset.matchAll(/width=(\d+)/g)].map(match => Number(match[1])),
+    [...cover.srcset.matchAll(/variant=v1-(\d+)-q85/g)].map(match => Number(match[1])),
     [240, 360, 480],
   );
-  assert.match(cover.srcset, /onerror=redirect/);
+  assert.doesNotMatch(cover.srcset, /cdn-cgi/);
 });
 
 test('no anida transformaciones ni admite un ID que no sea MLU', () => {

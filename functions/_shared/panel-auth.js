@@ -25,6 +25,15 @@
 
 const SESSION_COOKIE_NAME = 'amado_panel_session';
 const SESSION_TTL_SECONDS = 8 * 60 * 60;
+// Entrar con Windows Hello (panel-passkey.js) abre una sesión de 30 días: el
+// equipo ya prueba quién es cada vez que se usa, y pedirlo a diario era lo que
+// cansaba.
+const PASSKEY_SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+// La sesión larga se renueva sola mientras el panel se use, como mucho una vez
+// por día (ver renewedSessionCookieHeader). Pedido de Seba el 02/12/2026: la
+// corrida diaria que lee costos y "ya pedido" entra por su Chrome, y a los 30
+// días la sesión vencía y la corrida se quedaba afuera.
+const SESSION_RENEW_AFTER_SECONDS = 24 * 60 * 60;
 const TOKEN_VERSION = 'v1';
 const SESSION_KEY_LABEL = 'amado-panel-session-key-v1';
 
@@ -144,13 +153,18 @@ export function parseCookies(cookieHeader) {
   return jar;
 }
 
+// SameSite=Lax y no Strict: con Strict el navegador no manda la cookie cuando se
+// llega desde un link de otro sitio (el correo diario, WhatsApp), y el panel
+// pedía entrar de nuevo aunque la sesión estuviera abierta. Lax la manda en esa
+// navegación (un GET de primer nivel) y la sigue negando en un POST desde otro
+// sitio, que es lo que protege las acciones del panel.
 export function sessionCookieHeader(token, { ttlSeconds = SESSION_TTL_SECONDS } = {}) {
   return [
     `${SESSION_COOKIE_NAME}=${token}`,
     'Path=/panel',
     'HttpOnly',
     'Secure',
-    'SameSite=Strict',
+    'SameSite=Lax',
     `Max-Age=${ttlSeconds}`,
   ].join('; ');
 }
@@ -161,7 +175,7 @@ export function clearedSessionCookieHeader() {
     'Path=/panel',
     'HttpOnly',
     'Secure',
-    'SameSite=Strict',
+    'SameSite=Lax',
     'Max-Age=0',
   ].join('; ');
 }
@@ -172,6 +186,41 @@ export function sessionTokenFromRequest(request) {
 
 export async function hasValidSession(request, sessionSecret, options = {}) {
   return verifySessionToken(sessionTokenFromRequest(request), sessionSecret, options);
+}
+
+/**
+ * Renovación de la sesión larga. Devuelve el encabezado Set-Cookie con una
+ * sesión nueva de 30 días, o '' si no corresponde renovar.
+ *
+ * Solo se renueva una sesión que YA es válida: esto no abre ninguna puerta, la
+ * primera entrada sigue siendo con Windows Hello o con la contraseña.
+ *
+ * Solo se renueva la sesión larga (Windows Hello). El token no guarda con qué
+ * se entró, pero no hace falta: a una sesión de contraseña le quedan como
+ * mucho SESSION_TTL_SECONDS, así que todo lo que tenga más vida que eso nació
+ * de Windows Hello. La sesión de contraseña sigue venciendo a las 8 horas.
+ *
+ * Como mucho una vez por día: si a la sesión todavía le queda casi todo el
+ * plazo, se deja como está en vez de emitir una cookie en cada pedido.
+ *
+ * Cambiar PANEL_PASSWORD sigue cerrando todas las sesiones al instante, las
+ * renovadas incluidas: la llave que las firma se deriva de la contraseña.
+ */
+export async function renewedSessionCookieHeader(request, sessionSecret, {
+  now = Date.now(),
+  crypto: cryptoImpl = globalThis.crypto,
+} = {}) {
+  const token = sessionTokenFromRequest(request);
+  if (!(await verifySessionToken(token, sessionSecret, { now, crypto: cryptoImpl }))) return '';
+
+  const expiresAt = Number(token.split('.')[1]);
+  const remaining = expiresAt - Math.floor(now / 1000);
+  if (remaining <= SESSION_TTL_SECONDS) return '';
+  if (remaining > PASSKEY_SESSION_TTL_SECONDS - SESSION_RENEW_AFTER_SECONDS) return '';
+
+  const ttlSeconds = PASSKEY_SESSION_TTL_SECONDS;
+  const fresh = await createSessionToken(sessionSecret, { now, ttlSeconds, crypto: cryptoImpl });
+  return sessionCookieHeader(fresh, { ttlSeconds });
 }
 
 /**
@@ -215,6 +264,8 @@ export async function clearFailedLogins(kv, ip) {
 export const PANEL_AUTH_CONSTANTS = Object.freeze({
   SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
+  PASSKEY_SESSION_TTL_SECONDS,
+  SESSION_RENEW_AFTER_SECONDS,
   LOGIN_MAX_ATTEMPTS,
   MIN_PASSWORD_LENGTH,
   LOGIN_WINDOW_SECONDS,

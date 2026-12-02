@@ -16,9 +16,18 @@
  *   stock_waitlist.internal_notification_status  pending | sent | failed | skipped
  */
 
-import { fetchCatalog } from './catalog.js';
+import { fetchCatalogRaw as fetchCatalog } from './catalog.js';
 import { loadHealth } from './panel-health.js';
+import {
+  loadCatalogChanges,
+  loadMlSales,
+  loadSearchMisses,
+  loadVintage,
+  loadWhatsappWaitlist,
+} from './panel-insights.js';
 import { isEligibleForFeed } from '../feed.xml.js';
+import { loadDetalle } from './panel-detalle.js';
+import { loadGoogle } from './panel-google.js';
 
 const RECENT_ORDERS_LIMIT = 20;
 const STUCK_LIMIT = 25;
@@ -88,6 +97,7 @@ export async function loadOrdersOverview(db, { now = Date.now() } = {}) {
       `SELECT public_code, status, payment_status, buyer_name, delivery_type,
               payable_total_uyu, created_at, paid_at, fulfilled_at
          FROM orders
+        WHERE archived_at IS NULL
         ORDER BY created_at DESC
         LIMIT ?`,
       [RECENT_ORDERS_LIMIT],
@@ -123,6 +133,7 @@ export async function loadStuck(db, { now = Date.now() } = {}) {
       `SELECT public_code, buyer_name, payable_total_uyu, paid_at
          FROM orders
         WHERE payment_status = 'approved' AND fulfilled_at IS NULL
+          AND status = 'paid' AND archived_at IS NULL
         ORDER BY paid_at ASC
         LIMIT ?`,
       [STUCK_LIMIT],
@@ -132,6 +143,7 @@ export async function loadStuck(db, { now = Date.now() } = {}) {
       `SELECT public_code, buyer_name, payable_total_uyu, created_at
          FROM orders
         WHERE payment_status = 'pending' AND created_at < ?
+          AND status IN ('open','expired') AND archived_at IS NULL
         ORDER BY created_at ASC
         LIMIT ?`,
       [anHourAgo, STUCK_LIMIT],
@@ -270,11 +282,15 @@ export async function loadCatalogSummary(ctx) {
   // El contador ya existía; lo que faltaba era saber CUÁLES para poder actuar.
   const missingImageItems = [];
   const feedBlockers = new Map();
+  // Stock por publicación, para cruzar con los avisos de WhatsApp sin volver
+  // a bajar el catálogo.
+  const stockById = new Map();
 
   for (const item of items) {
     const active = item?.status === 'active';
     const inStock = Number(item?.available_quantity) > 0;
     if (inStock) withStock += 1;
+    if (item?.id) stockById.set(String(item.id), active ? Number(item.available_quantity) || 0 : 0);
     if (!item?.isbn) withoutIsbn += 1;
 
     if (!Array.isArray(item?.pictures) || item.pictures.length === 0) {
@@ -329,9 +345,74 @@ export async function loadCatalogSummary(ctx) {
     // El catálogo real trae `updated_at` (lo escribe buildCatalog en el Worker).
     // Las otras dos formas nunca existieron: por eso el panel mostraba "—".
     generatedAt: catalog?.updated_at || catalog?.generated_at || catalog?.generatedAt || null,
+    stockById,
   };
 }
 
+
+/**
+ * La lista de pedidos con pestañas, como en Shopify o Tiendanube: por
+ * despachar, sin pagar, despachados, archivados y todos. Cada pestaña trae su
+ * cantidad para que se vea de un vistazo qué queda pendiente.
+ */
+export const ORDER_FILTERS = {
+  'por-despachar': {
+    titulo: 'Por despachar',
+    where: "status = 'paid' AND payment_status = 'approved' AND fulfilled_at IS NULL AND archived_at IS NULL",
+    orden: 'paid_at ASC',
+  },
+  'sin-pagar': {
+    titulo: 'Sin pagar',
+    where: "status IN ('open','expired') AND payment_status NOT IN ('approved','refunded') AND archived_at IS NULL",
+    orden: 'created_at DESC',
+  },
+  despachados: {
+    titulo: 'Despachados',
+    where: "status = 'fulfilled' AND archived_at IS NULL",
+    orden: 'fulfilled_at DESC',
+  },
+  archivados: {
+    titulo: 'Archivados',
+    where: 'archived_at IS NOT NULL',
+    orden: 'archived_at DESC',
+  },
+  todos: {
+    titulo: 'Todos',
+    where: 'archived_at IS NULL',
+    orden: 'created_at DESC',
+  },
+};
+const ORDER_LIST_LIMIT = 200;
+
+export async function loadOrdersList(db, filtro = 'por-despachar') {
+  const clave = Object.hasOwn(ORDER_FILTERS, filtro) ? filtro : 'por-despachar';
+  const spec = ORDER_FILTERS[clave];
+  const [rows, counts] = await Promise.all([
+    queryAll(
+      db,
+      `SELECT public_code, status, payment_status, buyer_name, delivery_type,
+              payable_total_uyu, created_at, paid_at, fulfilled_at, archived_at
+         FROM orders
+        WHERE ${spec.where}
+        ORDER BY ${spec.orden}
+        LIMIT ?`,
+      [ORDER_LIST_LIMIT],
+    ),
+    queryAll(
+      db,
+      `SELECT ${Object.entries(ORDER_FILTERS)
+        .map(([key, value]) => `SUM(CASE WHEN ${value.where} THEN 1 ELSE 0 END) AS "${key}"`)
+        .join(', ')}
+         FROM orders`,
+    ),
+  ]);
+  return {
+    filtro: clave,
+    rows,
+    limit: ORDER_LIST_LIMIT,
+    counts: Object.fromEntries(Object.keys(ORDER_FILTERS).map(key => [key, Number(counts[0]?.[key]) || 0])),
+  };
+}
 
 /**
  * Un pedido completo: qué libros, a dónde va y qué le pasó.
@@ -348,8 +429,10 @@ export async function loadOrder(db, publicCode) {
             delivery_type, address, locality, department, delivery_notes,
             requested_delivery_date, requested_delivery_from, requested_delivery_to,
             products_total_uyu, pickup_discount_uyu, shipping_cost_uyu, payable_total_uyu,
+            transfer_products_total_uyu,
             currency, payment_provider, payment_id, paid_amount_uyu,
-            created_at, paid_at, fulfilled_at, cancelled_at
+            created_at, paid_at, fulfilled_at, cancelled_at, archived_at,
+            premio_code, premio_product_id, premio_discount_uyu, premio_transfer_discount_uyu
        FROM orders
       WHERE public_code = ?
       LIMIT 1`,
@@ -397,7 +480,8 @@ export async function loadPanelData(context, { now = Date.now() } = {}) {
     ? section(() => loader(db))
     : Promise.resolve({ ok: false, error: 'ORDERS_DB no está disponible en este entorno.' }));
 
-  const [orders, revenue, stuck, waitlist, crawl, catalog, salud] = await Promise.all([
+  const [orders, revenue, stuck, waitlist, crawl, catalog, salud,
+    mlSales, searchMisses, catalogChanges, whatsapp, vintage, detalle, google] = await Promise.all([
     withDb(database => loadOrdersOverview(database, { now })),
     withDb(database => loadRevenueByMonth(database, { now })),
     withDb(database => loadStuck(database, { now })),
@@ -407,6 +491,16 @@ export async function loadPanelData(context, { now = Date.now() } = {}) {
     // Sync (KV) y reportes automáticos (GitHub, si está encendido). Nunca
     // tira: lo que no se pudo leer se muestra como tal.
     section(() => loadHealth(context, { now: new Date(now) })),
+    withDb(database => loadMlSales(database, { now, months: REVENUE_MONTHS })),
+    withDb(database => loadSearchMisses(database, { now })),
+    withDb(database => loadCatalogChanges(database, { now })),
+    withDb(database => loadWhatsappWaitlist(database)),
+    withDb(database => loadVintage(database, { now })),
+    // ML en detalle, web, compras, rastreo, cuentas y SBS. Cada uno trae su
+    // propio { ok, data | error }.
+    loadDetalle(db, { now }),
+    // GA4 y Search Console: un resumen en KV que deja un workflow.
+    section(() => loadGoogle(context?.env?.AMADO_KV, { now })),
   ]);
 
   return {
@@ -419,5 +513,12 @@ export async function loadPanelData(context, { now = Date.now() } = {}) {
     crawl,
     catalog,
     salud,
+    mlSales,
+    searchMisses,
+    catalogChanges,
+    whatsapp,
+    vintage,
+    detalle,
+    google,
   };
 }

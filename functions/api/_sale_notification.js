@@ -67,10 +67,13 @@ export function buildSaleEmail({ order, items, payment }) {
     `${item.quantity} × ${item.title} — ${formatMoney(item.line_total_uyu)}`
   );
   const delivery = deliveryLines(order);
-  const subject = `Nueva venta web — ${order.public_code}`;
+  const afterCancellation = order.status === 'cancelled' || Boolean(order.cancelled_at);
+  const warning = afterCancellation ? 'Pago recibido sobre un pedido cancelado: revisar el stock y coordinar con el cliente antes de preparar la entrega.' : '';
+  const subject = `${afterCancellation ? 'Revisar stock — pago de pedido cancelado' : 'Nueva venta web'} — ${order.public_code}`;
 
   const text = [
     `Nueva venta web confirmada: ${order.public_code}`,
+    ...(warning ? [warning] : []),
     '',
     `Cliente: ${order.buyer_name}`,
     `Teléfono: ${order.buyer_phone}`,
@@ -78,8 +81,9 @@ export function buildSaleEmail({ order, items, payment }) {
     'Libros:',
     ...itemLines.map(line => `- ${line}`),
     '',
-    `Productos: ${formatMoney(order.products_total_uyu)}`,
+    `Productos: ${formatMoney(Number(order.products_total_uyu) + (Number(order.premio_discount_uyu) || 0))}`,
     `Descuento por retiro: ${formatMoney(order.pickup_discount_uyu)}`,
+    ...(order.premio_code ? [`Premio ${order.premio_code}: −${formatMoney(order.premio_discount_uyu)}`] : []),
     `Envío: ${formatMoney(order.shipping_cost_uyu)}`,
     `Total pagado: ${formatMoney(order.payable_total_uyu)} UYU`,
     `Mercado Pago: aprobado (pago ${payment.id})`,
@@ -102,6 +106,7 @@ export function buildSaleEmail({ order, items, payment }) {
 <html lang="es">
   <body style="font-family:Arial,sans-serif;color:#222;line-height:1.45">
     <h1 style="font-size:22px">Nueva venta web confirmada</h1>
+    ${warning ? `<p><strong>${escapeHtml(warning)}</strong></p>` : ''}
     <p><strong>Pedido:</strong> ${escapeHtml(order.public_code)}</p>
     <p><strong>Cliente:</strong> ${escapeHtml(order.buyer_name)}<br>
        <strong>Teléfono:</strong> ${escapeHtml(order.buyer_phone)}</p>
@@ -116,8 +121,9 @@ export function buildSaleEmail({ order, items, payment }) {
       <tbody>${itemRows}</tbody>
     </table>
     <p>
-      Productos: ${escapeHtml(formatMoney(order.products_total_uyu))}<br>
+      Productos: ${escapeHtml(formatMoney(Number(order.products_total_uyu) + (Number(order.premio_discount_uyu) || 0)))}<br>
       Descuento por retiro: ${escapeHtml(formatMoney(order.pickup_discount_uyu))}<br>
+      ${order.premio_code ? `<strong>Premio ${escapeHtml(order.premio_code)}: −${escapeHtml(formatMoney(order.premio_discount_uyu))}</strong><br>` : ''}
       Envío: ${escapeHtml(formatMoney(order.shipping_cost_uyu))}<br>
       <strong>Total pagado: ${escapeHtml(formatMoney(order.payable_total_uyu))} UYU</strong><br>
       Mercado Pago: aprobado (pago ${escapeHtml(payment.id)})

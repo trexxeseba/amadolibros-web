@@ -2,6 +2,7 @@ import {
     buildWhatsAppMessage,
     whatsappHref as buildWhatsAppHref,
 } from '../../shared/whatsapp-messages.js';
+import { ANALYTICS_BOOTSTRAP_WITH_CONFIG_JS } from '../../shared/analytics-bootstrap.js';
 
 /**
  * functions/_shared/brand.js — GLOBAL-SHELL-1
@@ -36,6 +37,8 @@ export const BRAND = {
     tagline: 'Una librería familiar, atendida por sus dueños. Nos importa ' +
              'recomendarte bien y que disfrutes tu experiencia en Amado Libros.',
     logo: '/images/logo-amado.webp',
+    // Logo de 120 px para encabezados (se muestra a 48-58 px): 4 KB en vez de 23 KB.
+    logoSmall: '/images/logo-amado-120.webp',
     logoAlt: 'Amado Libros',
 };
 
@@ -81,6 +84,8 @@ export const CONTACT = {
 export const FOOTER_LINKS = [
     { href: '/quienes-somos/', label: 'Quiénes somos y cómo trabajamos' },
     { href: '/pedir-libro/', label: '¿No encontraste el libro?' },
+    { href: '/regalos', label: 'Regalos: libros en stock para regalar' },
+    { href: '/liquidacion', label: 'Liquidación de libros en stock' },
     { href: '/libros/biblias', label: 'Biblias en Uruguay' },
     { href: '/libros/biblias/reina-valera', label: 'Biblias Reina-Valera' },
     { href: '/como-identificar-edicion-correcta-isbn/', label: 'Guía para verificar un ISBN' },
@@ -115,8 +120,13 @@ export function faviconHeadHtml() {
         `<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?${v}">`,
         `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?${v}">`,
         `<link rel="manifest" href="/site.webmanifest?${v}">`,
-        '<script src="/whatsapp-messages.js"></script>',
-        '<script src="/analytics-events.js"></script>',
+        '<script src="/whatsapp-messages.js" defer></script>',
+        // Analítica diferida: el arranque inline encola eventos y clics hasta
+        // que llegan /analytics-events.js (defer) y gtag.js (después del
+        // primer pintado). Ver shared/analytics-bootstrap.js.
+        `<script data-analytics-bootstrap>${ANALYTICS_BOOTSTRAP_WITH_CONFIG_JS}</script>`,
+        '<script src="/analytics-events.js" defer></script>',
+        '<script src="/wa-ref.js" defer></script>',
         '<script src="/meta-tracking.js" defer></script>',
     ].join('\n  ');
 }
@@ -135,10 +145,11 @@ export function waFloatHtml(message, page = '/') {
         closing: 'Quisiera hacerles una consulta. ¿Podrían ayudarme? Gracias.',
     });
     const href = waHref(copy);
-    return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" class="wa-float" aria-label="Consultar por WhatsApp">
+    // El botón flotante queda dentro de un landmark propio (axe: region).
+    return `<aside class="wa-float-dock" aria-label="Consulta por WhatsApp"><a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" class="wa-float" aria-label="Consultar por WhatsApp">
   <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${WA_ICON_PATH}"/></svg>
   <span class="wa-float-label">WhatsApp</span>
-</a>`;
+</a></aside>`;
 }
 
 export const WA_FLOAT_STYLES = `
@@ -198,23 +209,26 @@ export function footerHtml(year = new Date().getFullYear(), page = '/') {
 export const FOOTER_STYLES = `
     .site-footer{background:#18120e;color:rgba(248,245,239,.55);
         margin-top:2.5rem;font-size:.85rem;line-height:1.55}
-    /* El padding inferior reserva el alto de la burbuja flotante (56px) mas
-       su separacion, para que no tape la ultima linea del footer. */
+    /* El padding inferior reserva el alto de la burbuja flotante (56px a
+       1rem del borde) mas su separacion, para que no tape la ultima linea
+       del footer. En escritorio la burbuja sigue en la misma esquina que la
+       columna de contacto, asi que la reserva se mantiene. */
     .footer-inner{max-width:1100px;margin:0 auto;
         padding:2rem 1rem calc(5.5rem + env(safe-area-inset-bottom,0px));
         display:grid;gap:1.75rem;grid-template-columns:minmax(0,1fr)}
     @media(min-width:760px){
         .footer-inner{grid-template-columns:2fr 1fr 1fr;gap:2rem;
-            padding-bottom:calc(3rem + env(safe-area-inset-bottom,0px))}
+            padding-bottom:calc(5.5rem + env(safe-area-inset-bottom,0px))}
     }
     .site-footer a{color:rgba(248,245,239,.8);text-decoration:none}
     .site-footer a:hover{text-decoration:underline}
     .site-footer a:focus-visible{outline:2px solid #f8f5ef;outline-offset:2px}
     .footer-name{font-weight:800;font-size:1rem;color:#f8f5ef;margin-bottom:.4rem}
     .footer-tagline{margin-bottom:.75rem;max-width:46ch}
-    .footer-copy{font-size:.78rem;color:rgba(248,245,239,.45)}
+    .footer-copy{font-size:.78rem;color:rgba(248,245,239,.65)}
     .footer-info-title{font-weight:700;color:#f8f5ef;margin-bottom:.5rem}
     .footer-list{list-style:none;padding:0;margin:0;display:grid;gap:.35rem}
+    .footer-list a{display:inline-flex;align-items:center;min-height:44px}
     .footer-contact{display:grid;gap:.4rem;justify-items:start}
     .footer-wa-link{display:inline-flex;align-items:center;gap:.4rem;
         min-height:44px}

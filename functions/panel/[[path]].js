@@ -12,6 +12,14 @@
  *                       retiro o de envío
  *   POST /panel/pedido/<código>/transferencia → marca que la transferencia
  *                       llegó al banco (ver _shared/panel-transfer.js)
+ *   GET  /panel/pedidos?estado=… → lista de pedidos con pestañas (por despachar,
+ *                       sin pagar, despachados, archivados, todos) y acciones
+ *                       en lote
+ *   POST /panel/pedidos → aplica una acción a los pedidos tildados
+ *   POST /panel/pedido/<código>/accion → despachar, deshacer, cancelar (sólo
+ *                       sin cobrar), archivar o desarchivar un pedido
+ *   POST /panel/aviso-whatsapp/<id>/contactado → saca de la lista un aviso de
+ *                       stock por WhatsApp que ya se mandó a mano
  *   GET  /panel/ajustes → datos de retiro que salen en el correo al cliente
  *   POST /panel/ajustes → los guarda en KV
  *   POST /panel/logout  → borra la cookie
@@ -20,7 +28,8 @@
  * - El panel NO toca el catálogo ni Mercado Libre. Precio, stock, título,
  *   slug e imágenes se leen y nunca se escriben. Lo que el panel escribe: los
  *   datos de retiro en KV, una fila de historial por cada aviso que le manda
- *   a un cliente, y la marca «Transferencia recibida», que es lo único que
+ *   a un cliente, la marca «ya le escribí» de un aviso por WhatsApp, y la
+ *   marca «Transferencia recibida», que es lo único que
  *   cambia el estado de un pedido (de pendiente a pagado por transferencia).
  *   Un aviso no despacha el pedido ni le cambia el estado.
  * - Sin secrets configurados responde 503, nunca una versión "abierta".
@@ -50,11 +59,33 @@ import {
   sessionCookieHeader,
   timingSafeEqual,
 } from '../_shared/panel-auth.js';
-import { loadOrder, loadPanelData } from '../_shared/panel-data.js';
+import {
+  base64UrlEncode,
+  issueChallenge,
+  listPasskeys,
+  registerPasskey,
+  removePasskey,
+  verifyPasskeyLogin,
+} from '../_shared/panel-passkey.js';
+import { ORDER_FILTERS, loadOrder, loadOrdersList, loadPanelData } from '../_shared/panel-data.js';
+import {
+  ORDER_ACTION_EVENT_LABEL,
+  applyOrderAction,
+  availableActions,
+} from '../_shared/panel-order-actions.js';
 import { trackTransferPurchase } from '../_shared/purchase-tracking.js';
 import { followUpLinks } from '../_shared/panel-followup.js';
 import { revenueChart, revenueTable } from '../_shared/panel-chart.js';
+import { markWhatsappContacted, mergeRevenue, whatsappRestockLink } from '../_shared/panel-insights.js';
 import { healthSection } from '../_shared/panel-health.js';
+import {
+  accountsAndSupplierSection,
+  crawlDetailSection,
+  mlDetailSection,
+  purchasesSection,
+  webInsightsSection,
+} from '../_shared/panel-detalle.js';
+import { ga4Section, searchConsoleSection } from '../_shared/panel-google.js';
 import { loadPickup, pickupComplete, savePickup } from '../_shared/panel-settings.js';
 import {
   NOTICE_EVENT_TYPE,
@@ -72,6 +103,8 @@ const sendTrackedEmail = createTrackedEmailSender();
 // aceptar un hostname de Preview que el resto del sitio rechaza, ni al revés.
 const PAGES_PREVIEW_HOSTNAME_RE = /^[^.]+\.amadolibros-web\.pages\.dev$/;
 const TURNSTILE_ACTION = 'panel_login';
+// Script del navegador para Windows Hello (entrada y registro de equipos).
+const PANEL_HELLO_SCRIPT = '/assets/panel-hello.js?v=1';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -157,9 +190,16 @@ function sidebar(activo = 'tablero') {
   const items = [
     { id: 'tablero', href: '/panel', texto: 'Tablero', icono: '▦' },
     { id: 'pendientes', href: '/panel#pendientes', texto: 'Para hacer', icono: '◉' },
-    { id: 'pedidos', href: '/panel#pedidos', texto: 'Pedidos', icono: '❑' },
+    { id: 'ml', href: '/panel#ml', texto: 'Mercado Libre', icono: '◈' },
+    { id: 'visitas', href: '/panel#visitas', texto: 'Visitas', icono: '◎' },
+    { id: 'pedidos', href: '/panel/pedidos', texto: 'Pedidos web', icono: '❑' },
     { id: 'catalogo', href: '/panel#catalogo', texto: 'Catálogo', icono: '❏' },
     { id: 'salud', href: '/panel#salud', texto: 'Salud', icono: '✚' },
+    { id: 'busquedas', href: '/panel#busquedas', texto: 'Qué buscan', icono: '⌕' },
+    { id: 'inteligencia', href: '/panel/inteligencia', texto: 'Brújula Amado', icono: '◔' },
+    { id: 'reposicion', href: '/panel/reposicion', texto: 'Reposición', icono: '↻' },
+    { id: 'compras', href: '/panel/compras', texto: 'Compras', icono: '⇩' },
+    { id: 'vintage', href: '/panel/meli-vintage-lote', texto: 'Vintage', icono: '❖' },
     { id: 'ajustes', href: '/panel/ajustes', texto: 'Ajustes', icono: '✧' },
   ];
   return `<nav class="lateral" aria-label="Secciones del panel">
@@ -290,6 +330,13 @@ function layout(title, body, { nav = '' } = {}) {
   .kpi b { font-size:1.75rem; font-weight:650; letter-spacing:-.03em; line-height:1.15; }
   .kpi small { color:var(--tinta-suave); font-size:.8rem; }
   .kpi-alerta { border-color:var(--alerta-borde); }
+  .barrita { display:block; width:100%; min-width:70px; height:.5rem; background:var(--borde-suave);
+    border-radius:99px; overflow:hidden; }
+  .barrita i { display:block; height:100%; background:var(--acento); border-radius:99px; }
+  td.col-barra { width:22%; }
+  .dos-columnas { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:0 1.5rem; }
+  .stat small { display:block; font-size:.75rem; margin-top:.15rem; }
+  .grid + .grid { margin-top:.75rem; }
   .kpi-alerta b { color:var(--alerta); }
 
   /* ── Gráfico ────────────────────────────────────────────────────── */
@@ -302,9 +349,21 @@ function layout(title, body, { nav = '' } = {}) {
   .grilla { stroke:var(--borde-suave); stroke-width:1; }
   .base { stroke:var(--borde); stroke-width:1; }
   .barra { fill:var(--acento); }
+  /* Mercado Libre va abajo en la barra apilada, en el mismo tono más oscuro:
+     es la misma plata, otro canal. */
+  .barra-ml { fill:var(--tinta-media); }
+  .leyenda { display:flex; gap:1rem; font-size:.8rem; color:var(--tinta-media); margin:0 0 .6rem; }
+  .leyenda i { display:inline-block; width:.7rem; height:.7rem; border-radius:3px;
+               margin-right:.35rem; vertical-align:-.05rem; }
+  .leyenda .l-ml { background:var(--tinta-media); }
+  .leyenda .l-web { background:var(--acento); }
+  .dos-col { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+             gap:1.1rem; margin-bottom:1.1rem; }
+  .dos-col > .card { margin:0; }
+  .tarea form { margin:0; flex:none; }
   .blanco { fill:transparent; }
   .mes:hover .barra { filter:brightness(1.15); }
-  .mes:hover .blanco { fill:var(--acento-suave); }
+  .mes:hover .blanco, figure.grafico g:hover > .blanco { fill:var(--acento-suave); }
   .eje { fill:var(--tinta-suave); font-size:10px; text-anchor:middle;
          font-variant-numeric:tabular-nums; }
   .valor { fill:var(--tinta); font-size:11px; font-weight:650; text-anchor:middle; }
@@ -352,6 +411,31 @@ function layout(title, body, { nav = '' } = {}) {
   .err { color:var(--error); }
   .ok { color:var(--ok); }
   .empty { color:var(--tinta-suave); font-size:.875rem; margin:.4rem 0; }
+  /* ── Acciones sobre pedidos ─────────────────────────────────────── */
+  .acciones-pedido { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center;
+                     margin:-.4rem 0 1.1rem; }
+  .acciones-pedido form { margin:0; }
+  .acciones-pedido button, .barra-lote button { margin:0; }
+  .btn-sec { background:var(--tarjeta); color:var(--tinta); border:1px solid var(--borde); }
+  .btn-sec:hover { border-color:var(--tinta-suave); filter:none; }
+  .acciones-pedido details { position:relative; }
+  .acciones-pedido details > summary { list-style:none; cursor:pointer; }
+  .acciones-pedido details > summary::-webkit-details-marker { display:none; }
+  .acciones-pedido details[open] .confirmar { margin-top:.5rem; padding:.8rem 1rem;
+      border:1px solid var(--error); border-radius:10px; background:var(--error-suave); }
+  .acciones-pedido .confirmar p { margin:0 0 .6rem; font-size:.88rem; }
+  .btn-peligro { background:var(--error); }
+  .pestanas { display:flex; flex-wrap:wrap; gap:.4rem; margin:0 0 1rem; }
+  .pestanas a { text-decoration:none; color:var(--tinta-media); border:1px solid var(--borde);
+                border-radius:999px; padding:.35rem .85rem; font-size:.88rem; background:var(--tarjeta); }
+  .pestanas a.aqui { background:var(--acento); border-color:var(--acento); color:#fff; font-weight:600; }
+  .pestanas a b { font-variant-numeric:tabular-nums; margin-left:.25rem; }
+  .barra-lote { position:sticky; top:0; z-index:2; display:flex; flex-wrap:wrap; gap:.5rem;
+                align-items:center; padding:.7rem 0; background:var(--papel); }
+  .barra-lote select { font:inherit; padding:.5rem .6rem; border:1px solid var(--borde);
+                       border-radius:9px; background:var(--tarjeta); color:var(--tinta); }
+  td.check, th.check { width:2.2rem; }
+  td.check input, th.check input { width:1.1rem; height:1.1rem; }
   .tag { border:1px solid var(--borde); border-radius:999px; padding:.25rem .75rem;
          font-size:.78rem; color:var(--tinta-media); white-space:nowrap;
          background:var(--tarjeta); }
@@ -516,17 +600,28 @@ function loginPage({ siteKey, error = '' }) {
        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
     : '<p class="err">Falta configurar Turnstile para el panel.</p>';
 
+  // Primero Windows Hello (PIN o huella del equipo); la contraseña queda plegada
+  // para un equipo nuevo o si Windows Hello falla. El script arranca solo si
+  // este equipo ya entró alguna vez con Windows Hello.
   return layout('Panel — Amado Libros', `
-<form class="login card" method="POST" action="/panel/login">
+<div class="login card">
   <h1>Panel interno</h1>
   <p class="muted">Amado Libros</p>
   ${error ? `<p class="err">${escapeHtml(error)}</p>` : ''}
-  <label for="panel-password">Contraseña</label>
-  <input id="panel-password" name="password" type="password" autocomplete="current-password"
-         required maxlength="200" autofocus>
-  ${widget}
-  <button type="submit">Entrar</button>
-</form>`);
+  <button type="button" id="entrar-hello">Entrar con Windows Hello</button>
+  <p class="muted" id="aviso-hello" role="status">Con el PIN o la huella de este equipo.</p>
+  <details>
+    <summary>Entrar con la contraseña</summary>
+    <form method="POST" action="/panel/login">
+      <label for="panel-password">Contraseña</label>
+      <input id="panel-password" name="password" type="password" autocomplete="current-password"
+             required maxlength="200">
+      ${widget}
+      <button type="submit">Entrar</button>
+    </form>
+  </details>
+</div>
+<script src="${PANEL_HELLO_SCRIPT}" defer></script>`);
 }
 
 function statusList(rows, diccionario = ORDER_STATUS_LABEL, labelKey = 'status') {
@@ -542,6 +637,28 @@ function table(headers, rows, renderRow) {
     <thead><tr>${headers.map(h => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(renderRow).join('')}</tbody>
   </table></div>`;
+}
+
+/** Como sectionOrError, pero una tabla que todavía no existe no es un error. */
+function bloqueOVacio(block, render) {
+  if (block?.empty) return `<p class="muted">${escapeHtml(block.error)}</p>`;
+  return sectionOrError(block, render);
+}
+
+/** Una tarjeta abierta con cabecera, para los bloques nuevos del tablero. */
+function tarjeta(id, titulo, subtitulo, contenido) {
+  return `<section class="card" id="${id}">
+  <div class="card-cabeza"><h2>${escapeHtml(titulo)}</h2><span class="muted">${escapeHtml(subtitulo)}</span></div>
+  ${contenido}
+</section>`;
+}
+
+/** Una tarjeta plegable, para lo que se consulta de vez en cuando. */
+function plegable(id, titulo, resumen, contenido) {
+  return `<details class="card"${id ? ` id="${id}"` : ''}>
+  <summary>${escapeHtml(titulo)}<span class="resumen">${escapeHtml(resumen)}</span></summary>
+  <div class="cuerpo">${contenido}</div>
+</details>`;
 }
 
 function sectionOrError(block, render) {
@@ -588,6 +705,7 @@ const EVENT_LABEL = {
   already_sent: 'Aviso ya enviado',
   [NOTICE_EVENT_TYPE.pickup_ready]: 'Se le avisó que está listo para retirar',
   [NOTICE_EVENT_TYPE.shipping_today]: 'Se le avisó que el envío sale hoy',
+  ...ORDER_ACTION_EVENT_LABEL,
 };
 
 function deliveryWindow(order) {
@@ -687,7 +805,7 @@ function followUpCard(order, items) {
 </section>`;
 }
 
-function orderPage(found, { pickup, flash = null, transferFlash = null } = {}) {
+function orderPage(found, { pickup, flash = null, transferFlash = null, actionFlash = null } = {}) {
   const { order, items, events } = found;
   const units = items.reduce((total, item) => total + Number(item.quantity || 0), 0);
   const esRetiro = order.delivery_type === 'pickup';
@@ -696,12 +814,15 @@ function orderPage(found, { pickup, flash = null, transferFlash = null } = {}) {
   const body = `
 <div class="topbar">
   <div>
-    <a class="back" href="/panel">← Pedidos</a>
+    <a class="back" href="/panel/pedidos">← Pedidos</a>
     <h1>${escapeHtml(order.public_code)}</h1>
     <p class="muted">${escapeHtml(order.buyer_name)} · ${escapeHtml(units)} libro${units === 1 ? '' : 's'} · ${shortDate(order.created_at)}</p>
   </div>
-  <span class="tag ${pending ? 'alerta' : ''}">${pending ? 'Pagado sin despachar' : label(ORDER_STATUS_LABEL, order.status)}</span>
+  <span class="tag ${pending ? 'alerta' : ''}">${pending ? 'Pagado sin despachar' : label(ORDER_STATUS_LABEL, order.status)}${order.archived_at ? ' · archivado' : ''}</span>
 </div>
+
+${accionesPedido(order)}
+${actionFlash ? `<p class="${actionFlash.ok ? 'ok-box' : 'err'}" role="status">${escapeHtml(actionFlash.message)}</p>` : ''}
 
 <section class="card">
   <h2>Qué va en la caja</h2>
@@ -711,11 +832,13 @@ function orderPage(found, { pickup, flash = null, transferFlash = null } = {}) {
         <td>${escapeHtml(row.product_id)}</td>
         <td>${money(row.line_total_uyu)}</td></tr>`)}
   <dl class="totales">
-    <dt>Libros</dt><dd>${money(order.products_total_uyu)}</dd>
+    <dt>Libros</dt><dd>${money(Number(order.products_total_uyu) + (Number(order.premio_discount_uyu) || 0))}</dd>
     ${Number(order.shipping_cost_uyu) ? `<dt>Envío</dt><dd>${money(order.shipping_cost_uyu)}</dd>` : ''}
     ${Number(order.pickup_discount_uyu) ? `<dt>Descuento por retiro</dt><dd>−${money(order.pickup_discount_uyu)}</dd>` : ''}
+    ${order.premio_code ? `<dt>Premio ${escapeHtml(order.premio_code)}</dt><dd>−${money(order.premio_discount_uyu)}</dd>` : ''}
     <dt class="total">Total</dt><dd class="total">${money(order.payable_total_uyu)}</dd>
   </dl>
+  ${order.premio_code ? `<p class="muted">El premio se aplicó a ${escapeHtml(items.find(row => row.product_id === order.premio_product_id)?.title || 'un libro del pedido')}.</p>` : ''}
 </section>
 
 <section class="card">
@@ -763,7 +886,7 @@ ${noticeCard(order, events, pickup, flash)}
  * correo al cliente. Es la unica pantalla del panel que escribe, y escribe
  * solo estos cuatro campos en KV.
  */
-function settingsPage(pickup, { saved = false, error = '' } = {}) {
+function settingsPage(pickup, { saved = false, error = '', passkeys = [] } = {}) {
   const falta = !pickupComplete(pickup);
   return layout('Ajustes - Amado Libros', `
 <div class="topbar">
@@ -798,13 +921,119 @@ ${falta ? '<p class="card alert">Falta completar dirección, barrio u horarios. 
   <p class="muted">Se le dice al cliente en el correo de retiro.</p>
 
   <button type="submit">Guardar</button>
-</form>`);
+</form>
+${passkeySection(passkeys)}`);
+}
+
+function passkeySection(passkeys) {
+  const filas = passkeys.length
+    ? `<ul class="equipos">${passkeys.map(p => `
+      <li><b>${escapeHtml(p.nombre)}</b> <span class="muted">desde ${escapeHtml(String(p.creado || '').slice(0, 10))}</span>
+        <form method="POST" action="/panel/passkey/quitar" style="display:inline">
+          <input type="hidden" name="id" value="${escapeHtml(p.id)}">
+          <button type="submit">Quitar</button>
+        </form></li>`).join('')}</ul>`
+    : '<p class="muted">Todavía no hay equipos registrados.</p>';
+  return `
+<section class="card">
+  <h2>Entrar con Windows Hello</h2>
+  <p class="muted">Registrá cada equipo una vez. Después el panel pide el PIN o la huella de ese equipo, y la sesión dura 30 días, que se renuevan solos cada día que usás el panel.</p>
+  ${filas}
+  <label for="nombre-equipo">Nombre de este equipo</label>
+  <input id="nombre-equipo" type="text" maxlength="60" autocomplete="off" placeholder="PC de Seba">
+  <button type="button" id="registrar-hello">Registrar este equipo</button>
+  <p class="muted" id="aviso-registro" role="status"></p>
+</section>
+<script src="${PANEL_HELLO_SCRIPT}" defer></script>`;
+}
+
+function jsonResponse(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Robots-Tag': 'noindex, nofollow',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
+  });
+}
+
+/**
+ * Rutas de Windows Hello. Entrar no pide sesión (es la entrada); registrar y
+ * quitar equipos sí. Todas son POST y rechazan otro origen.
+ */
+async function handlePasskey(context, config, path) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
+  const origin = request.headers.get('origin');
+  if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 });
+  const kv = env?.AMADO_KV;
+  if (!kv) return jsonResponse({ ok: false, error: 'kv_no_disponible' }, 503);
+  const ip = clientIp(request);
+  const opts = { origin: url.origin, rpId: url.hostname };
+
+  if (path === '/panel/passkey/opciones-entrada') {
+    if (await loginAttemptsExceeded(kv, ip)) return jsonResponse({ ok: false, error: 'demasiados_intentos' }, 429);
+    const ids = (await listPasskeys(kv)).map(p => p.id);
+    if (!ids.length) return jsonResponse({ ok: false, error: 'sin_equipos' }, 404);
+    return jsonResponse({ challenge: await issueChallenge(kv, 'entrada'), rpId: url.hostname, ids });
+  }
+
+  if (path === '/panel/passkey/entrar') {
+    if (await loginAttemptsExceeded(kv, ip)) return jsonResponse({ ok: false, error: 'demasiados_intentos' }, 429);
+    let body;
+    try { body = await request.json(); } catch { return jsonResponse({ ok: false, error: 'datos_invalidos' }, 400); }
+    const result = await verifyPasskeyLogin(kv, body, opts);
+    if (!result.ok) {
+      await recordFailedLogin(kv, ip);
+      return jsonResponse({ ok: false, error: result.error }, 401);
+    }
+    await clearFailedLogins(kv, ip);
+    const ttlSeconds = PANEL_AUTH_CONSTANTS.PASSKEY_SESSION_TTL_SECONDS;
+    const token = await createSessionToken(await deriveSessionSecret(config.password), { ttlSeconds });
+    return jsonResponse({ ok: true }, 200, { 'Set-Cookie': sessionCookieHeader(token, { ttlSeconds }) });
+  }
+
+  // De acá para abajo, con la sesión abierta.
+  if (!(await hasValidSession(request, await deriveSessionSecret(config.password)))) {
+    return jsonResponse({ ok: false, error: 'sin_sesion' }, 401);
+  }
+
+  if (path === '/panel/passkey/opciones-registro') {
+    const ids = (await listPasskeys(kv)).map(p => p.id);
+    return jsonResponse({
+      challenge: await issueChallenge(kv, 'registro'),
+      rpId: url.hostname,
+      userId: base64UrlEncode(crypto.getRandomValues(new Uint8Array(16))),
+      ids,
+    });
+  }
+
+  if (path === '/panel/passkey/registrar') {
+    let body;
+    try { body = await request.json(); } catch { return jsonResponse({ ok: false, error: 'datos_invalidos' }, 400); }
+    const result = await registerPasskey(kv, body, opts);
+    return jsonResponse(result.ok ? { ok: true } : { ok: false, error: result.error }, result.ok ? 200 : 400);
+  }
+
+  if (path === '/panel/passkey/quitar') {
+    const form = await request.formData();
+    await removePasskey(kv, cleanString(form.get('id')));
+    return new Response(null, {
+      status: 303,
+      headers: { Location: '/panel/ajustes', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  return new Response('Not Found', { status: 404 });
 }
 
 async function handleSettingsSave(context) {
   const { request } = context;
-  // La cookie de sesión es SameSite=Strict, así que un POST desde otro sitio
-  // ni siquiera la lleva. El origen se verifica igual, por las dudas.
+  // La cookie de sesión es SameSite=Lax, así que un POST desde otro sitio ni
+  // siquiera la lleva. El origen se verifica igual, por las dudas.
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin) {
     return new Response('Forbidden', { status: 403 });
@@ -821,6 +1050,7 @@ async function handleSettingsSave(context) {
   return htmlResponse(settingsPage(result.pickup, {
     saved: result.ok,
     error: result.ok ? '' : result.error,
+    passkeys: await listPasskeys(context.env?.AMADO_KV),
   }), { status: result.ok ? 200 : 500 });
 }
 
@@ -829,14 +1059,66 @@ async function handleSettingsSave(context) {
  * Reemplaza a las cuatro tablas que había antes. Una tabla con encabezados
  * para mostrar dos filas es un informe; esto es una lista de cosas para hacer.
  */
-function tarea({ urgencia = 'media', que, quien, detalle = '', enlace = null, accion = 'Abrir' }) {
+function tarea({ urgencia = 'media', que, quien, detalle = '', enlace = null, accion = 'Abrir', extra = '' }) {
   return `<li class="tarea t-${urgencia}">
     <div class="tarea-texto">
       <b>${que}</b>
       <span class="muted">${quien}${detalle ? ` · ${detalle}` : ''}</span>
     </div>
     ${enlace ? `<a class="linkbtn" href="${enlace}">${escapeHtml(accion)}</a>` : ''}
+    ${extra}
   </li>`;
+}
+
+/** Un botón que aplica una acción a un pedido y vuelve a donde estaba. */
+function botonAccion(code, accion, texto, { volver = '', clase = 'linkbtn' } = {}) {
+  return `<form method="POST" action="/panel/pedido/${encodeURIComponent(code)}/accion">
+      <input type="hidden" name="accion" value="${escapeHtml(accion)}">
+      ${volver ? `<input type="hidden" name="volver" value="${escapeHtml(volver)}">` : ''}
+      <button class="${clase}" type="submit">${escapeHtml(texto)}</button>
+    </form>`;
+}
+
+const ACCION_TEXTO = {
+  despachar: 'Marcar como despachado',
+  deshacer: 'Deshacer despacho',
+  cancelar: 'Cancelar pedido',
+  archivar: 'Archivar',
+  desarchivar: 'Desarchivar',
+};
+
+/**
+ * La barra de acciones de la ficha, arriba de todo. Cancelar pide una
+ * confirmación (un <details>, sin JavaScript) porque no se deshace desde acá.
+ */
+function accionesPedido(order) {
+  const code = order.public_code;
+  return `<div class="acciones-pedido">
+    ${availableActions(order).map(accion => {
+      if (accion === 'cancelar') {
+        return `<details>
+          <summary class="linkbtn">Cancelar pedido</summary>
+          <div class="confirmar">
+            <p>El pedido no está cobrado. Cancelarlo lo saca de «sin pagar» y no se puede deshacer desde el panel.</p>
+            ${botonAccion(code, 'cancelar', 'Sí, cancelar', { clase: 'btn-peligro' })}
+          </div>
+        </details>`;
+      }
+      const principal = accion === 'despachar';
+      return botonAccion(code, accion, ACCION_TEXTO[accion], { clase: principal ? '' : 'btn-sec' });
+    }).join('')}
+  </div>`;
+}
+
+/**
+ * Avisos por WhatsApp cuyo libro hoy tiene stock. Sin catálogo no se sabe
+ * cuáles: no se inventa ninguno.
+ */
+function whatsappListos(data) {
+  if (!data.whatsapp?.ok || !data.catalog?.ok) return [];
+  const stock = data.catalog.data.stockById;
+  if (!(stock instanceof Map)) return [];
+  return data.whatsapp.data.waiting.filter(row => (stock.get(String(row.product_id)) || 0) > 0);
 }
 
 /**
@@ -857,6 +1139,7 @@ function tareasPendientes(data) {
         detalle: `${money(row.payable_total_uyu)} · pagado ${shortDate(row.paid_at)}`,
         enlace: `/panel/pedido/${encodeURIComponent(row.public_code)}`,
         accion: 'Ver pedido',
+        extra: botonAccion(row.public_code, 'despachar', 'Despachado', { volver: 'tablero' }),
       }));
     }
     for (const row of stuck.waitlistRestocked) {
@@ -883,6 +1166,20 @@ function tareasPendientes(data) {
         detalle: label(WAITLIST_STATUS_LABEL, row.internal_notification_status),
       }));
     }
+  }
+
+  for (const row of whatsappListos(data)) {
+    const enlace = whatsappRestockLink(row);
+    filas.push(`<li class="tarea t-alta">
+    <div class="tarea-texto">
+      <b>Avisar por WhatsApp que llegó</b>
+      <span class="muted">${escapeHtml(row.product_title)} · pedido ${shortDay(row.created_at)}${enlace ? '' : ' · el número no es válido'}</span>
+    </div>
+    ${enlace ? `<a class="linkbtn" href="${escapeHtml(enlace)}" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>` : ''}
+    <form method="POST" action="/panel/aviso-whatsapp/${encodeURIComponent(row.id)}/contactado">
+      <button class="linkbtn" type="submit">Ya le escribí</button>
+    </form>
+  </li>`);
   }
 
   const missing = data.catalog?.ok ? (data.catalog.data.missingImage || { count: 0, items: [] }) : null;
@@ -922,15 +1219,165 @@ function tonoPago(status) {
   return 'neutro';
 }
 
+const VINTAGE_VEREDICTO = {
+  ok: 'publicando', idle: 'en pausa o terminada', stalled: 'sin altas nuevas',
+  supplier_late: 'esperando la lista de SBS', waiting_supplier: 'esperando la lista de SBS',
+  warming_up: 'revisando la lista nueva', unknown: 'sin datos todavía',
+};
+
+function numero(value) {
+  return escapeHtml((Number(value) || 0).toLocaleString('es-UY'));
+}
+
+/** Lo vendido en 30 días, sumando los dos canales. Si ML no cargó, se dice. */
+function ventasKpi(data) {
+  const web = data.orders?.ok ? data.orders.data.paidLast30 : null;
+  const ml = data.mlSales?.ok ? data.mlSales.data.last30 : null;
+  if (!web && !ml) return '';
+  const total = (Number(web?.total_uyu) || 0) + (Number(ml?.total_uyu) || 0);
+  const partes = [
+    ml ? `ML ${money(ml.total_uyu)} · ${numero(ml.orders)} venta${Number(ml.orders) === 1 ? '' : 's'}` : 'ML sin datos',
+    web ? `web ${money(web.total_uyu)} · ${numero(web.total)} pedido${Number(web.total) === 1 ? '' : 's'}` : 'web sin datos',
+  ];
+  return `<article class="kpi">
+    <span>Vendido · 30 días</span>
+    <b>${money(total)}</b>
+    <small>${partes.join(' — ')}</small>
+    ${ml ? `<small>${numero(ml.units)} libros en Mercado Libre${ml.otherCurrencyOrders ? ` · ${numero(ml.otherCurrencyOrders)} en otra moneda, no sumadas` : ''}</small>` : ''}
+  </article>`;
+}
+
+function vintageKpi(data) {
+  if (!data.vintage?.ok) {
+    return `<article class="kpi"><span>Amado Vintage</span><b>—</b>
+      <small>sin datos en este entorno</small></article>`;
+  }
+  const v = data.vintage.data;
+  const trabado = v.verdict === 'stalled' || v.verdict === 'supplier_late';
+  return `<article class="kpi${trabado ? ' kpi-alerta' : ''}">
+    <span>Amado Vintage</span>
+    <b>${numero(v.published)}${v.target ? `<small> / ${numero(v.target)}</small>` : ''}</b>
+    <small>${numero(v.today)} hoy · ${numero(v.week)} en 7 días${v.review ? ` · ${numero(v.review)} para revisar` : ''}</small>
+    <small>${escapeHtml(VINTAGE_VEREDICTO[v.verdict] || v.verdict || '—')} · lista SBS ${v.feedFresh ? 'vigente' : 'vencida'}</small>
+  </article>`;
+}
+
+function busquedasSection(block) {
+  return `<section class="card" id="busquedas">
+  <div class="card-cabeza">
+    <h2>Lo que buscan y no tenemos</h2>
+    <span class="muted">últimos ${block?.ok ? escapeHtml(block.data.days) : 30} días</span>
+  </div>
+  ${sectionOrError(block, misses => `
+    <p class="muted">Búsquedas en la web que no encontraron ningún libro: ${numero(misses.searches)} en total,
+      ${numero(misses.queries)} distintas. Son pistas de qué conseguir o publicar.</p>
+    ${table(['Búsqueda', 'Veces', 'Días', 'Última'], misses.top, row => `
+      <tr><td>${escapeHtml(row.query)}</td><td>${numero(row.total)}</td>
+          <td>${numero(row.days)}</td><td>${shortDay(row.last_seen)}</td></tr>`)}
+  `)}
+</section>`;
+}
+
+function muestras(titulo, filas, render) {
+  if (!filas.length) return '';
+  return `<h3>${escapeHtml(titulo)}</h3><ul class="muestras">${filas.map(render).join('')}</ul>`;
+}
+
+function libroEnlace(row) {
+  const id = /^MLU\d+$/.test(String(row?.id || '')) ? String(row.id) : '';
+  const titulo = escapeHtml(row?.title || id || '(sin título)');
+  return id ? `<a href="https://www.amadolibros.com/libro/${id}">${titulo}</a>` : titulo;
+}
+
+function cambiosCatalogoSection(block) {
+  return `<section class="card" id="cambios">
+  <div class="card-cabeza">
+    <h2>Qué cambió en el catálogo</h2>
+    <span class="muted">últimos ${block?.ok ? escapeHtml(block.data.days) : 7} días</span>
+  </div>
+  ${sectionOrError(block, cambios => {
+    const t = cambios.totals;
+    return `
+    <div class="grid">
+      <div class="stat"><b>${numero(t.added)}</b><span>altas</span></div>
+      <div class="stat${t.removed > 50 ? ' alert' : ''}"><b>${numero(t.removed)}</b><span>bajas</span></div>
+      <div class="stat"><b>${numero(t.out_of_stock)}</b><span>se agotaron</span></div>
+      <div class="stat"><b>${numero(t.back_in_stock)}</b><span>volvieron al stock</span></div>
+      <div class="stat"><b>${numero(t.price_up)}</b><span>subieron de precio</span></div>
+      <div class="stat"><b>${numero(t.price_down)}</b><span>bajaron de precio</span></div>
+    </div>
+    <p class="muted">${numero(cambios.syncs)} syncs en la semana${cambios.lastSync
+      ? ` · el último ${shortDate(cambios.lastSync.synced_at)} UTC, ${numero(cambios.lastSync.available_items)} con stock de ${numero(cambios.lastSync.total_items)}`
+      : ''}.</p>
+    ${cambios.samplesFrom ? `<details class="tabla-datos"><summary>Ejemplos del sync del ${shortDate(cambios.samplesFrom)}</summary>
+      ${muestras('Altas', cambios.samples.added, row => `<li>${libroEnlace(row)}</li>`)}
+      ${muestras('Bajas', cambios.samples.removed, row => `<li>${libroEnlace(row)}</li>`)}
+      ${muestras('Cambios de precio', cambios.samples.price_changes, row => `<li>${libroEnlace(row)}: ${money(row.from)} → ${money(row.to)}</li>`)}
+    </details>` : ''}`;
+  })}
+</section>`;
+}
+
+const LOTE_ACCIONES = {
+  'por-despachar': ['despachar', 'archivar'],
+  'sin-pagar': ['cancelar', 'archivar'],
+  despachados: ['deshacer', 'archivar'],
+  archivados: ['desarchivar'],
+  todos: ['archivar'],
+};
+
+function ordersListPage(list, { flash = null } = {}) {
+  const acciones = LOTE_ACCIONES[list.filtro] || [];
+  const pestanas = Object.entries(ORDER_FILTERS).map(([clave, spec]) => `<a href="/panel/pedidos?estado=${clave}"
+      class="${clave === list.filtro ? 'aqui' : ''}">${escapeHtml(spec.titulo)}<b>${escapeHtml(list.counts[clave])}</b></a>`).join('');
+  const body = `
+<header class="top">
+  <div>
+    <h1>Pedidos web</h1>
+    <p class="muted">Tildá los pedidos y elegí qué hacer con todos juntos. Archivar no borra nada.</p>
+  </div>
+</header>
+<nav class="pestanas" aria-label="Filtrar pedidos">${pestanas}</nav>
+${flash ? `<p class="${flash.ok ? 'ok-box' : 'err'}" role="status">${escapeHtml(flash.message)}</p>` : ''}
+<form method="POST" action="/panel/pedidos">
+  <input type="hidden" name="estado" value="${escapeHtml(list.filtro)}">
+  ${acciones.length && list.rows.length ? `<div class="barra-lote">
+    <select name="accion" aria-label="Acción para los pedidos tildados">
+      ${acciones.map(accion => `<option value="${accion}">${escapeHtml(ACCION_TEXTO[accion])}</option>`).join('')}
+    </select>
+    <button type="submit">Aplicar a los tildados</button>
+    <span class="muted">${list.filtro === 'sin-pagar' ? 'Cancelar sólo aplica a pedidos sin cobrar.' : ''}</span>
+  </div>` : ''}
+  <section class="card">
+    ${table(['', 'Pedido', 'Comprador', 'Entrega', 'Estado', 'Pago', 'Total', 'Creado'], list.rows, row => `
+      <tr><td class="check"><input type="checkbox" name="codigo" value="${escapeHtml(row.public_code)}"
+              aria-label="Elegir ${escapeHtml(row.public_code)}"></td>
+          <td><a href="/panel/pedido/${encodeURIComponent(row.public_code)}">${escapeHtml(row.public_code)}</a></td>
+          <td>${escapeHtml(row.buyer_name)}</td>
+          <td>${label(DELIVERY_LABEL, row.delivery_type)}</td>
+          <td>${pastilla(ORDER_STATUS_LABEL, row.status, tonoPedido(row.status))}</td>
+          <td>${pastilla(PAYMENT_STATUS_LABEL, row.payment_status, tonoPago(row.payment_status))}</td>
+          <td>${money(row.payable_total_uyu)}</td>
+          <td>${shortDay(row.created_at)}</td></tr>`)}
+    ${list.rows.length >= list.limit ? `<p class="muted">Se muestran los ${escapeHtml(list.limit)} primeros.</p>` : ''}
+  </section>
+</form>`;
+  return layout('Pedidos — Amado Libros', body, { nav: sidebar('pedidos') });
+}
+
 function dashboardPage(data) {
   const env = data.environment;
   const { filas, missing } = tareasPendientes(data);
-  const totalTareas = (data.stuck?.ok ? data.stuck.data.total : 0) + (missing?.count || 0);
+  const totalTareas = (data.stuck?.ok ? data.stuck.data.total : 0) + (missing?.count || 0)
+    + whatsappListos(data).length;
   const rotas = [
     !data.stuck?.ok ? data.stuck?.error : null,
     !data.catalog?.ok ? data.catalog?.error : null,
   ].filter(Boolean);
   const pagadosSinDespachar = data.stuck?.ok ? data.stuck.data.paidNotFulfilled.length : null;
+  const det = data.detalle || {};
+  const gaTotals = data.google?.ok && !data.google.data.missing && !data.google.data.ga4?.error
+    ? data.google.data.ga4?.totals : null;
 
   return layout('Panel — Amado Libros', `
 <header class="top">
@@ -948,11 +1395,12 @@ function dashboardPage(data) {
 
 ${sectionOrError(data.orders, orders => `
 <section class="tarjetas">
-  <article class="kpi">
-    <span>Facturado · 30 días</span>
-    <b>${money(orders.paidLast30.total_uyu)}</b>
-    <small>${escapeHtml(orders.paidLast30.total ?? 0)} pedido${Number(orders.paidLast30.total) === 1 ? '' : 's'} cobrado${Number(orders.paidLast30.total) === 1 ? '' : 's'}</small>
-  </article>
+  ${ventasKpi(data)}
+  ${gaTotals ? `<article class="kpi">
+    <span>Personas en la web · 28 días</span>
+    <b>${escapeHtml(Number(gaTotals.activeUsers || 0).toLocaleString('es-UY'))}</b>
+    <small>${escapeHtml(Number(gaTotals.sessions || 0).toLocaleString('es-UY'))} visitas (GA4)</small>
+  </article>` : ''}
   <article class="kpi${pagadosSinDespachar ? ' kpi-alerta' : ''}">
     <span>Pagados sin despachar</span>
     <b>${escapeHtml(pagadosSinDespachar ?? '—')}</b>
@@ -969,20 +1417,10 @@ ${sectionOrError(data.orders, orders => `
     <b>${escapeHtml(catalog.missingImage?.count ?? 0)}</b>
     <small>no salen en Google</small>
   </article>`)}
+  ${vintageKpi(data)}
 </section>`)}
 
 ${sectionOrError(data.salud, salud => healthSection(salud, { catalogo: data.catalog?.ok ? data.catalog.data : null }))}
-
-<section class="card grafico" id="facturacion">
-  <div class="card-cabeza">
-    <h2>Facturación cobrada</h2>
-    <span class="muted">últimos 12 meses</span>
-  </div>
-  ${sectionOrError(data.revenue, revenue => `
-    ${revenueChart(revenue)}
-    ${revenueTable(revenue)}
-  `)}
-</section>
 
 <section class="hoy" id="pendientes">
   <div class="hoy-cabeza">
@@ -992,6 +1430,7 @@ ${sectionOrError(data.salud, salud => healthSection(salud, { catalogo: data.cata
       : '<span class="cuenta cuenta-cero">al día</span>'}
   </div>
   ${rotas.map(mensaje => `<p class="err">No se pudo cargar: ${escapeHtml(mensaje)}</p>`).join('')}
+  ${pagadosSinDespachar ? '<p class="muted mas"><a href="/panel/pedidos?estado=por-despachar">Despachar o archivar varios a la vez →</a></p>' : ''}
   ${filas.length
     ? `<ul class="tareas">${filas.join('')}</ul>`
     : (rotas.length ? '' : '<p class="empty">Nada pendiente. Todo despachado y todas las fichas con foto. 👌</p>')}
@@ -1000,6 +1439,35 @@ ${sectionOrError(data.salud, salud => healthSection(salud, { catalogo: data.cata
        Sin foto no salen en Google: es lo que Search Console reporta como «Falta el campo image».</p>`
     : ''}
 </section>
+
+<section class="card grafico" id="facturacion">
+  <div class="card-cabeza">
+    <h2>Ventas por mes</h2>
+    <span class="muted">últimos 12 meses</span>
+  </div>
+  ${sectionOrError(data.revenue, web => {
+    const revenue = data.mlSales?.ok ? mergeRevenue(web, data.mlSales.data) : web;
+    return `
+    ${data.mlSales?.ok
+      ? '<p class="leyenda"><span><i class="l-ml"></i>Mercado Libre</span><span><i class="l-web"></i>Web</span></p>'
+      : `<p class="muted">Solo la web: las ventas de Mercado Libre no se pudieron cargar (${escapeHtml(data.mlSales?.error || 'sin datos')}).</p>`}
+    ${revenue.mlCoveredFrom ? `<p class="muted">Las ventas de Mercado Libre están cargadas desde el ${escapeHtml(revenue.mlCoveredFrom)}; antes de esa fecha la barra muestra solo la web.</p>` : ''}
+    ${revenueChart(revenue)}
+    ${revenueTable(revenue)}
+  `;
+  })}
+</section>
+
+${tarjeta('ml', 'Mercado Libre en detalle', 'ventas reales de la cuenta', bloqueOVacio(det.ml, mlDetailSection))}
+
+${tarjeta('visitas', 'Visitas a la web', 'GA4 · últimos 28 días', sectionOrError(data.google, ga4Section))}
+
+${tarjeta('google', 'Cómo nos encuentran en Google', 'Search Console · 28 días', sectionOrError(data.google, searchConsoleSection))}
+
+<div class="dos-col">
+${busquedasSection(data.searchMisses)}
+${cambiosCatalogoSection(data.catalogChanges)}
+</div>
 
 ${sectionOrError(data.orders, orders => `
 <section class="card" id="pedidos">
@@ -1016,6 +1484,10 @@ ${sectionOrError(data.orders, orders => `
         <td>${money(row.payable_total_uyu)}</td>
         <td>${shortDay(row.created_at)}</td></tr>`)}
 </section>`)}
+
+${tarjeta('web', 'Web: qué se vende y quién compra', 'pedidos de amadolibros.com', bloqueOVacio(det.web, webInsightsSection))}
+
+${plegable('compras-resumen', 'Compras a proveedores', 'qué entró y de quién', bloqueOVacio(det.compras, purchasesSection))}
 
 <details class="card" id="catalogo">
   <summary>Catálogo y Google Shopping<span class="resumen">qué llega al feed</span></summary>
@@ -1049,6 +1521,9 @@ ${sectionOrError(data.orders, orders => `
   <div class="cuerpo">
   ${sectionOrError(data.waitlist, waitlist => `
     ${statusList(waitlist.byStatus, WAITLIST_STATUS_LABEL)}
+    ${data.whatsapp?.ok
+      ? `<p class="muted">Por WhatsApp: ${numero(data.whatsapp.data.waiting.length)} esperando, ${numero(whatsappListos(data).length)} ya con stock (están en «Para hacer ahora»).</p>`
+      : ''}
     <h3>Libros más esperados</h3>
     ${table(['Libro', 'ID', 'Personas'], waitlist.topProducts, row => `
       <tr><td>${escapeHtml(row.product_title)}</td><td>${escapeHtml(row.product_id)}</td>
@@ -1062,7 +1537,7 @@ ${sectionOrError(data.orders, orders => `
   <div class="cuerpo">
   <p class="muted">
     Esto es Googlebot rastreando el sitio, no visitas de personas. Las visitas reales
-    están en GA4 y necesitan una credencial que el panel todavía no tiene.
+    están en <a href="#visitas">Visitas a la web</a> (GA4).
   </p>
   ${sectionOrError(data.crawl, crawl => table(
     ['Día', 'Requests', 'Errores', 'Googlebot verificado'],
@@ -1071,8 +1546,14 @@ ${sectionOrError(data.orders, orders => `
                 <td>${escapeHtml(row.errors ?? 0)}</td>
                 <td>${escapeHtml(row.verified_googlebot ?? 0)}</td></tr>`,
   ))}
+  ${bloqueOVacio(det.rastreo, crawlDetailSection)}
   </div>
-</details>`, { nav: sidebar('tablero') });
+</details>
+
+${plegable('', 'Cuentas de clientes y proveedor SBS', 'Google Sign-In y lista de stock', accountsAndSupplierSection(
+    det.cuentas?.ok ? det.cuentas.data : null,
+    det.sbs?.ok ? det.sbs.data : null,
+  ) || '<p class="muted">Sin datos todavía en este entorno.</p>')}`, { nav: sidebar('tablero') });
 }
 
 function clientIp(request) {
@@ -1165,6 +1646,8 @@ export async function onRequest(context) {
     return handleLogin(context, config);
   }
 
+  if (path.startsWith('/panel/passkey/')) return handlePasskey(context, config, path);
+
   if (path === '/panel/ajustes') {
     if (!['GET', 'POST'].includes(request.method)) {
       return new Response('Method Not Allowed', { status: 405 });
@@ -1175,10 +1658,50 @@ export async function onRequest(context) {
       }));
     }
     if (request.method === 'POST') return handleSettingsSave(context);
-    return htmlResponse(settingsPage(await loadPickup(context.env)));
+    return htmlResponse(settingsPage(await loadPickup(context.env), {
+      passkeys: await listPasskeys(context.env?.AMADO_KV),
+    }));
   }
 
-  const pedido = /^\/panel\/pedido\/([^/]+)(\/avisar|\/transferencia)?$/.exec(path);
+  const avisoWhatsapp = /^\/panel\/aviso-whatsapp\/([^/]+)\/contactado$/.exec(path);
+  if (avisoWhatsapp) {
+    if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
+    if (!(await hasValidSession(request, await deriveSessionSecret(config.password)))) {
+      return htmlResponse(loginPage({
+        siteKey: cleanString(context.env?.STOCK_WAITLIST_TURNSTILE_SITE_KEY),
+      }));
+    }
+    const origin = request.headers.get('origin');
+    if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 });
+    const db = context.env?.ORDERS_DB;
+    if (db) await markWhatsappContacted(db, decodeURIComponent(avisoWhatsapp[1]));
+    return new Response(null, {
+      status: 303,
+      headers: { Location: '/panel#pendientes', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' },
+    });
+  }
+
+  if (path === '/panel/pedidos') {
+    if (!['GET', 'POST'].includes(request.method)) return new Response('Method Not Allowed', { status: 405 });
+    if (!(await hasValidSession(request, await deriveSessionSecret(config.password)))) {
+      return htmlResponse(loginPage({
+        siteKey: cleanString(context.env?.STOCK_WAITLIST_TURNSTILE_SITE_KEY),
+      }));
+    }
+    const db = context.env?.ORDERS_DB;
+    if (!db) return htmlResponse(layout('Pedidos', '<main class="card"><p class="err">ORDERS_DB no está disponible.</p></main>'), { status: 503 });
+    if (request.method === 'POST') {
+      const origin = request.headers.get('origin');
+      if (origin && origin !== url.origin) return new Response('Forbidden', { status: 403 });
+      const form = await request.formData();
+      const estado = cleanString(form.get('estado'));
+      const flash = await applyOrderAction({ db, action: cleanString(form.get('accion')), codes: form.getAll('codigo') });
+      return htmlResponse(ordersListPage(await loadOrdersList(db, estado), { flash }), { status: flash.ok ? 200 : 422 });
+    }
+    return htmlResponse(ordersListPage(await loadOrdersList(db, cleanString(url.searchParams.get('estado')))));
+  }
+
+  const pedido = /^\/panel\/pedido\/([^/]+)(\/avisar|\/transferencia|\/accion)?$/.exec(path);
   if (pedido) {
     const accion = pedido[2] ? pedido[2].slice(1) : '';
     const avisar = Boolean(accion);
@@ -1202,7 +1725,7 @@ export async function onRequest(context) {
     const found = db ? await loadOrder(db, decodeURIComponent(pedido[1])) : null;
     if (!found) {
       return htmlResponse(
-        layout('Pedido no encontrado', '<main class="card"><a class="back" href="/panel">← Pedidos</a>'
+        layout('Pedido no encontrado', '<main class="card"><a class="back" href="/panel/pedidos">← Pedidos</a>'
           + '<h1>Pedido no encontrado</h1><p class="muted">Revisá el código.</p></main>'),
         { status: 404 },
       );
@@ -1210,6 +1733,21 @@ export async function onRequest(context) {
 
     const pickup = await loadPickup(context.env);
     if (!avisar) return htmlResponse(orderPage(found, { pickup }));
+
+    if (accion === 'accion') {
+      const form = await request.formData();
+      const actionFlash = await applyOrderAction({ db, action: cleanString(form.get('accion')), codes: [found.order.public_code] });
+      // Desde el tablero se vuelve al tablero: despachar varios seguidos sin
+      // entrar y salir de cada ficha.
+      if (cleanString(form.get('volver')) === 'tablero') {
+        return new Response(null, {
+          status: 303,
+          headers: { Location: '/panel#pendientes', 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' },
+        });
+      }
+      const fresh = await loadOrder(db, found.order.public_code) || found;
+      return htmlResponse(orderPage(fresh, { pickup, actionFlash }), { status: actionFlash.ok ? 200 : 422 });
+    }
 
     if (accion === 'transferencia') {
       const transferFlash = await confirmTransfer({ db, order: found.order });

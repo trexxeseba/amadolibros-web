@@ -11,6 +11,7 @@ import {
 import { isProductInShowcaseCohort } from '../_shared/showcase-cohort.js';
 import { PRODUCT_SHOWCASE_OVERRIDES } from '../_shared/product-showcases.js';
 import { applyShowcaseTitleQuality } from '../_shared/showcase-title-quality.js';
+import { displayBookTitle } from '../../shared/book-editorial-identity.js';
 import { getBookEnrichmentByIsbn } from '../_shared/book-enrichment-registry.js';
 import { TAROT_MERCH_TAGS } from '../_shared/tarot-merch-tags.js';
 import { buildTagLookup } from '../_shared/tarot-hub-modules.js';
@@ -26,8 +27,10 @@ const CATALOG_PATH = '/catalogo';
 const ACTIVE_PAGE_MARKER = 'class="badge in-stock"';
 const RELATED_BOOKS_MARKER = '<section class="related-books"';
 const ORDER_BOX_GENERIC_COPY = '<span>Podemos intentar conseguirlo por encargo. Consultanos y verificamos disponibilidad, edición y precio.</span>';
-const ORDER_BOX_LEAD_TIME_COPY = `<span class="order-lead-time"><b>Demora estimada: 15 a 20 días desde la confirmación.</b> Salvo demoras del proveedor, courier o aduana.</span>
-      <span>Antes de avanzar verificamos disponibilidad, edición y precio.</span>`;
+// Sin plazo prometido: el cliente escribe por WhatsApp o deja su correo y lo
+// atendemos una persona. Se mantiene la clase `order-lead-time` (y su estilo)
+// porque la propia página usa esa marca para no enriquecerse dos veces.
+const ORDER_BOX_LEAD_TIME_COPY = `<span class="order-lead-time"><b>Escribinos por WhatsApp y lo consultamos.</b> Si preferís, dejá tu correo más abajo y te avisamos.</span>`;
 const ORDER_LEAD_TIME_STYLE_MARKER = '.order-box .order-lead-time{';
 const SHOWCASE_MARKER = 'class="product-showcase"';
 const SHOWCASE_STYLE_MARKER = '.product-showcase{';
@@ -84,7 +87,8 @@ function showcaseStyles() {
     .product-showcase h2{font-size:1.3rem;line-height:1.3;color:#18120e;margin-bottom:.75rem}
     .product-showcase h3{font-size:1rem;line-height:1.35;color:#1e293b;margin-bottom:.5rem}
     .showcase-intro p:not(.showcase-eyebrow){font-size:.95rem;color:#334155;
-                                             line-height:1.75;margin-top:.7rem}
+                                             line-height:1.75;margin-top:.7rem;
+                                             white-space:pre-line;max-width:68ch}
     .showcase-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
                    gap:0;border-bottom:1px solid #e2e8f0}
     .showcase-card{padding:1.15rem 1.25rem;border-right:1px solid #e2e8f0}
@@ -338,10 +342,10 @@ function renderProductShowcase(config, productId) {
     href: `/pedir-libro/?${requestQuery.toString()}`,
     label: 'Contanos qué buscás',
   };
-  const requestHelpHtml = `<aside class="showcase-help" aria-label="Ayuda para encontrar otro libro">
+  const requestHelpHtml = `<div class="showcase-help">
       <p>${escapeHtml(requestHelp.question)}</p>
       <a href="${escapeHtml(requestHelp.href)}">${escapeHtml(requestHelp.label)} →</a>
-    </aside>`;
+    </div>`;
 
   // FICHAS-QUALITY-GUARD-1: cada tarjeta se emite sólo si tiene contenido
   // real. Una sección vacía o rellenada con frases genéricas ocupa espacio
@@ -532,11 +536,13 @@ export function enrichAutomaticProductShowcaseHtml(html, productId, options = {}
 
   let result = source.replace(
     PRODUCT_H1_RE,
-    `<h1>${escapeHtml(config.h1)}</h1>${config.subtitle ? `\n    <p class="book-subtitle">${escapeHtml(config.subtitle)}</p>` : ''}`,
+    // h1 y miga son para leer en pantalla: sin el ruido de la publicación.
+    // <title>, meta y JSON-LD siguen con config.h1 tal cual.
+    `<h1>${escapeHtml(displayBookTitle(item, config.h1))}</h1>${config.subtitle ? `\n    <p class="book-subtitle">${escapeHtml(config.subtitle)}</p>` : ''}`,
   );
   result = result.replace(
     PRODUCT_NAV_RE,
-    `$1${escapeHtml(config.h1)}$2`,
+    `$1${escapeHtml(displayBookTitle(item, config.h1))}$2`,
   );
   result = replaceTitleMeta(result, config);
   result = replaceDescriptionMeta(result, config);
