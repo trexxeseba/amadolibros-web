@@ -74,12 +74,14 @@ precio_USD = max(precio_minimo_USD, precio_UYU / UYU_por_USD * markup)
 Defaults del workflow:
 
 ```text
-UYU_por_USD = 42
-markup = 1.30
-precio_minimo_USD = 12
+UYU_por_USD = 39.6
+markup = 1.495
+precio_minimo_USD = 13.8
 ```
 
 Esto se puede ajustar al ejecutar el workflow sin tocar código.
+
+Historial de precios de lista en Biblio: hasta el 2/12/2026 el precio salía con 39,6 UYU por USD y markup 1,30 (deducido de los precios publicados: el 42 que figuraba antes en este documento ya no era el vigente). El 2/12/2026 Seba pidió subir 15%: markup 1,30 x 1,15 = 1,495 y mínimo 12 x 1,15 = 13,80.
 
 ## FTP
 
@@ -113,3 +115,13 @@ El exportador detecta el manifest de producción de pausados, pero no los export
 Para una primera carga real en Biblio, correr primero `artifact_only`, revisar `biblio-summary.json` y `biblio-rejected.txt`, y luego correr `ftp_upload`.
 
 Cuando Biblio ya tenga el formato mapeado, el modo normal para mantener inventario sincronizado es `ftp_purge_replace`.
+
+## Suba de precios con piso (2/12/2026)
+
+Para subir el precio de lista 15% sin que baje ningún libro, el workflow tiene el modo `solo_precios=true`. Lee el archivo normal del exportador y lo reduce a los libros que Biblio ya tiene publicados (lista `scripts/biblio/precios-biblio-2026-12-02.txt`, leída de Biblio el 2/12/2026), con:
+
+```text
+precio_nuevo = max(precio_del_exportador, precio_publicado_hoy x 1.15)
+```
+
+No agrega libros nuevos ni toca los que Biblio tiene y la carga no (fichas curadas a mano y agotados). Genera `biblio-amado-precios.txt` (lo que se sube) y `biblio-precios-cambios.csv` (precio de hoy y nuevo de cada libro) como artifact. No se combina con `ftp_purge_replace`. Script: `scripts/biblio/aplicar-piso-precios.mjs`.
