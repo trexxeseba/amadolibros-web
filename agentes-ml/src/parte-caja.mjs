@@ -118,7 +118,7 @@ export function texto(r) {
     const o = r.operador;
     l.push('Lo que hizo el operador, últimos 30 días');
     l.push(`- Bajadas de precio (sin catálogo): ${o.bajadas.publicaciones} publicaciones bajadas; después vendieron ${o.bajadas.unidades} libros, ${pesos(o.bajadas.caja)} de caja.`);
-    l.push(`- Difusión: ${o.difusion.comunicaciones} comunicaciones programadas; los libros comunicados vendieron ${o.difusion.unidades} libros, ${pesos(o.difusion.caja)} de caja.`);
+    l.push(`- Difusión: ${o.difusion.comunicaciones === 1 ? '1 comunicación programada' : `${o.difusion.comunicaciones} comunicaciones programadas`}; los libros comunicados vendieron ${o.difusion.unidades} libros, ${pesos(o.difusion.caja)} de caja.`);
     if (!o.datos) l.push('- Sin datos de la PC hoy: no se pudieron leer los registros del operador.');
     l.push('');
   }
