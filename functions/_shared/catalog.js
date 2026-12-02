@@ -72,16 +72,17 @@ async function fetchJsonCached(ctx, url, maxAge, timingName = 'catalog_fetch', {
         if (parsed.ok) {
             result = parsed.value;
             hasResult = true;
-            if (typeof ctx?.waitUntil === 'function') {
-                const stored = maxAgeSeconds => new Response(buffer.slice(0), {
+            // Un catálogo sin libros no se guarda en ninguna copia: ni pisa
+            // la última buena ni deja la vitrina vacía durante un minuto.
+            if (typeof ctx?.waitUntil === 'function' && isSoundPayload(result)) {
+                const stored = maxAgeSeconds => new Response(buffer, {
                     headers: {
                         'Content-Type': 'application/json',
                         'Cache-Control': `public, max-age=${maxAgeSeconds}`,
                     },
                 });
                 ctx.waitUntil(cache.put(cacheKey, stored(maxAge)));
-                // Un catálogo sin libros no pisa la última copia buena.
-                if (keepsLastGood && isSoundPayload(result)) {
+                if (keepsLastGood) {
                     ctx.waitUntil(cache.put(lastGoodKey(url), stored(LAST_GOOD_MAX_AGE)));
                 }
             }
