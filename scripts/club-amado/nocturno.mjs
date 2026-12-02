@@ -17,7 +17,7 @@
 import { appendFileSync } from 'node:fs';
 import { CLUB_INICIO, fechaMontevideo, normalizarEmail } from '../../functions/_shared/club-logic.js';
 import { acreditarCompra, acreditarCumples, acreditarPedidosWeb, asegurarMiembro } from '../../functions/_shared/club-db.js';
-import { analizarPlanilla, celularesDeHoja } from './planilla.mjs';
+import { analizarPlanilla, celularesDeHoja, historialDePlanilla } from './planilla.mjs';
 
 const D1_PRODUCCION = '6dc8dc3a-2d4f-4045-b428-14323c7b0bcd';
 
@@ -84,7 +84,7 @@ async function llavesExistentes(db, tipo) {
 
 export async function correr({ db, hojas, now = new Date(), dryRun = false, log = console.log }) {
   const desde = fechaMontevideo(new Date(CLUB_INICIO));
-  const resumen = { ventas_acreditadas: 0, amaditos_whatsapp: 0, para_revisar: 0, senas_esperando: 0, web: null, cumples: null, bienvenidas: 0 };
+  const resumen = { ventas_acreditadas: 0, amaditos_whatsapp: 0, para_revisar: 0, senas_esperando: 0, web: null, cumples: null, bienvenidas: 0, historial_nuevo: 0 };
 
   // 1. Planilla de WhatsApp
   const { creditos, revision, pendientes } = analizarPlanilla(hojas, { desde });
@@ -128,6 +128,40 @@ export async function correr({ db, hojas, now = new Date(), dryRun = false, log 
   } else {
     resumen.bienvenidas = nuevosTel.length + nuevosEmail.length;
   }
+
+  // 5. Compras de los 12 meses antes del club: no dan amaditos, cuentan para el nivel.
+  const hace12m = new Date(Date.parse(CLUB_INICIO) - 365 * 86_400_000);
+  const historialWsp = historialDePlanilla(hojas, { desde, hace12m: fechaMontevideo(hace12m) });
+  const { results: pedidosPrevios } = await db.prepare(
+    "SELECT id, buyer_email, paid_at, paid_amount_uyu, payable_total_uyu, shipping_cost_uyu FROM orders WHERE status IN ('paid','fulfilled') " +
+    "AND payment_status = 'approved' AND buyer_email IS NOT NULL AND paid_at >= ? AND paid_at < ?",
+  ).bind(hace12m.toISOString(), CLUB_INICIO).all();
+  if (dryRun) {
+    resumen.historial_nuevo = historialWsp.length + (pedidosPrevios || []).length;
+    return resumen;
+  }
+  const { results: llaves } = await db.prepare('SELECT tipo, valor, miembro_id FROM club_llaves').all();
+  const miembroDe = new Map((llaves || []).map(l => [`${l.tipo}:${l.valor}`, l.miembro_id]));
+  const insertar = (id, miembroId, fecha, monto, canal) => db.prepare(
+    'INSERT OR IGNORE INTO club_historial (id, miembro_id, fecha, monto_uyu, canal, creado_at) VALUES (?, ?, ?, ?, ?, ?)',
+  ).bind(id, miembroId, fecha, monto, canal, now.toISOString()).run();
+  const { results: yaHist } = await db.prepare('SELECT id FROM club_historial').all();
+  const ya = new Set((yaHist || []).map(h => h.id));
+  for (const h of historialWsp) {
+    const id = `hist-wsp:${h.clave}`;
+    const miembroId = miembroDe.get(`tel:${h.tel}`);
+    if (ya.has(id) || !miembroId) continue;
+    if ((await insertar(id, miembroId, `${h.fecha}T15:00:00.000Z`, h.monto, 'whatsapp')).meta.changes > 0) resumen.historial_nuevo++;
+  }
+  for (const o of pedidosPrevios || []) {
+    const id = `hist-web:${o.id}`;
+    const email = normalizarEmail(o.buyer_email);
+    const miembroId = email && miembroDe.get(`email:${email}`);
+    const cobrado = o.paid_amount_uyu == null ? Number(o.payable_total_uyu) : Number(o.paid_amount_uyu);
+    const monto = Math.max(0, cobrado - (Number(o.shipping_cost_uyu) || 0));
+    if (ya.has(id) || !miembroId || !(monto > 0)) continue;
+    if ((await insertar(id, miembroId, o.paid_at, monto, 'web')).meta.changes > 0) resumen.historial_nuevo++;
+  }
   return resumen;
 }
 
@@ -149,6 +183,7 @@ async function main() {
     `- Pedidos web: ${JSON.stringify(resumen.web)}`,
     `- Cumpleaños: ${JSON.stringify(resumen.cumples)}`,
     `- Bienvenidas nuevas: ${resumen.bienvenidas}`,
+    `- Compras de antes del club cargadas para el nivel: ${resumen.historial_nuevo}`,
   ].join('\n');
   console.log(texto);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, texto + '\n');

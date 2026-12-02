@@ -33,6 +33,14 @@ test('la corrida nocturna acredita, deja lo dudoso para revisar y da la bienveni
   assert.equal((await estadoMiembro(db, tel, NOW)).estado.saldo, 100 + 60);
   const vieja = await miembroPorLlave(db, 'email', 'vieja@example.com');
   assert.equal((await estadoMiembro(db, vieja, NOW)).estado.saldo, 100);
+
+  // Las compras de antes del club cuentan para el nivel, sin dar amaditos.
+  assert.equal(r1.historial_nuevo, 2, 'la venta de octubre por WhatsApp y el pedido web de octubre');
+  assert.equal(r2.historial_nuevo, 0);
+  const e = (await estadoMiembro(db, tel, NOW)).estado;
+  assert.equal(e.compras_12m_uyu, 1330 + 2000);
+  assert.equal(e.saldo, 160, 'el historial no suma amaditos');
+  assert.equal((await estadoMiembro(db, tel, NOW)).movimientos.some(m => m.tipo === 'historial'), false, 'no se muestra como movimiento');
 });
 
 test('en modo prueba no escribe nada', async () => {

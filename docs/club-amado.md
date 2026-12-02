@@ -16,8 +16,10 @@ Club de fidelidad de Amado Libros. Decidido por Seba el 2/12/2026.
   el Acertijo: si hay premio, gana el premio y los amaditos quedan guardados.
 - Cuentan la web y WhatsApp. Mercado Libre queda afuera.
 - Niveles: Lector y Coleccionista. Coleccionista desde $12.000 en compras de los
-  últimos 12 meses (`UMBRAL_COLECCIONISTA_UYU`). Los beneficios de cada nivel
-  son de la fase 2.
+  últimos 12 meses (`UMBRAL_COLECCIONISTA_UYU`). Cuentan también las compras de
+  antes del club (tabla `club_historial`, migración 0026): no dan amaditos,
+  sólo pesan en el nivel y salen solas a los 12 meses. Los beneficios de cada
+  nivel son de la fase 2.
 
 ### Por qué $12.000 para Coleccionista
 

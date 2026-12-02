@@ -72,3 +72,15 @@ test('un saldo de diciembre encuentra su seña de noviembre, aunque la seña sea
   assert.deepEqual(r.creditos.map(c => [c.titulo, c.base]), [['Susto', 1464]]);
   assert.equal(r.pendientes.length, 0);
 });
+
+test('historial para el nivel: 12 meses antes del club, sin la web ni lo de después', async () => {
+  const { historialDePlanilla } = await import('../planilla.mjs');
+  const hojas = [
+    { titulo: 'VENTAS ENERO 2026', filas: [['ISBN', 'TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['978', 'A', '5/1/2026', '$2.750', '095895926'], ['978', 'B', '6/1/2026', '$2.400', 'Instagram']] },
+    { titulo: 'Ventas NOVIEMBRE 2026', filas: [ENC, fila('C (WEB)', '5/11/2026', '$1.850', '091048934'), fila('D', '6/11/2026', '$1.000', '099 111 222')] },
+    { titulo: 'Ventas DICIEMBRE 2026', filas: [ENC, fila('E', '5/12/2026', '$1.000', '099 111 222')] },
+    { titulo: 'VENTAS DICIEMBRE', filas: [['ISBN', 'TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['978', 'F', '1/12/2025', '$2.700', '091 891 851']] },
+  ];
+  const h = historialDePlanilla(hojas, { desde: '2026-12-03', hace12m: '2025-12-03' });
+  assert.deepEqual(h.map(x => [x.tel, x.monto]), [['095895926', 2750], ['099111222', 1000]]);
+});

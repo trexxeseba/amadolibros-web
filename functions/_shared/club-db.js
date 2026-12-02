@@ -82,12 +82,19 @@ export async function movimientosDe(db, miembroId, now = new Date()) {
     'WHERE m.miembro_id = ? ORDER BY m.fecha DESC',
   ).bind(miembroId).all();
   const ahora = now.toISOString();
-  return (results || []).map(m => ({
+  let historial = [];
+  try {
+    const h = await db.prepare(
+      "SELECT id, 'historial' AS tipo, 0 AS monto, monto_uyu AS base_uyu, canal, fecha FROM club_historial WHERE miembro_id = ?",
+    ).bind(miembroId).all();
+    historial = (h.results || []).map(x => ({ ...x, cuenta: true, historial: true }));
+  } catch { /* sin tabla de historial todavía: el nivel cuenta lo del club */ }
+  return [...historial, ...(results || []).map(m => ({
     ...m,
     cuenta: m.tipo !== 'uso' || !m.order_id
       ? true
       : m.order_status === 'paid' || (m.order_status === 'open' && String(m.order_expires_at) > ahora),
-  }));
+  }))];
 }
 
 export async function estadoMiembro(db, miembroId, now = new Date()) {
@@ -95,7 +102,8 @@ export async function estadoMiembro(db, miembroId, now = new Date()) {
   if (!miembro) return null;
   const { results: llaves } = await db.prepare('SELECT tipo, valor, verificada_at FROM club_llaves WHERE miembro_id = ?').bind(miembroId).all();
   const movs = await movimientosDe(db, miembroId, now);
-  return { miembro, llaves: llaves || [], movimientos: movs, estado: estadoCuenta(movs, now) };
+  // Al cliente se le muestran los movimientos de amaditos; el historial sólo pesa en el nivel.
+  return { miembro, llaves: llaves || [], movimientos: movs.filter(m => !m.historial), estado: estadoCuenta(movs, now) };
 }
 
 async function comprasPrevias(db, miembroId) {
@@ -180,6 +188,7 @@ export async function fusionarMiembros(db, { deId, aId }) {
     db.prepare('UPDATE club_movimientos SET miembro_id = ? WHERE miembro_id = ?').bind(aId, deId),
     db.prepare('UPDATE club_llaves SET miembro_id = ? WHERE miembro_id = ?').bind(aId, deId),
     db.prepare('UPDATE club_sesiones SET miembro_id = ? WHERE miembro_id = ?').bind(aId, deId),
+    db.prepare('UPDATE club_historial SET miembro_id = ? WHERE miembro_id = ?').bind(aId, deId),
     db.prepare('UPDATE club_miembros SET nombre = COALESCE(nombre, (SELECT nombre FROM club_miembros WHERE id = ?)), ' +
       'cumple = COALESCE(cumple, (SELECT cumple FROM club_miembros WHERE id = ?)) WHERE id = ?').bind(deId, deId, aId),
     db.prepare('UPDATE club_miembros SET fusionado_en = ? WHERE id = ?').bind(aId, deId),

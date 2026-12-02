@@ -152,3 +152,32 @@ export function analizarPlanilla(hojas, { desde }) {
   }
   return { creditos, revision, pendientes: senas.filter(s => !s.usada && !s.previa) };
 }
+
+/**
+ * Compras de antes del club en los 12 meses previos, para el nivel.
+ * No dan amaditos. Cuenta cada fila con celular y monto (sin las de la web,
+ * que salen de los pedidos). Una venta en seña + saldo cuenta las dos filas,
+ * que suman lo que pagó.
+ */
+export function historialDePlanilla(hojas, { desde, hace12m }) {
+  const out = [];
+  const vistos = new Map();
+  for (const hoja of hojas) {
+    if (!mesDeHoja(hoja.titulo)) continue;
+    const col = columnas(hoja.filas);
+    if (!col || col.cel < 0) continue;
+    for (const fila of hoja.filas.slice(col.fila + 1)) {
+      const titulo = String(fila?.[col.titulo] || '').trim();
+      const fecha = fechaDe(fila?.[col.fecha]);
+      if (!titulo || !fecha || fecha >= desde || fecha < hace12m || esDeLaWeb(titulo)) continue;
+      const tel = normalizarTelefono(fila?.[col.cel]);
+      const monto = montoDe(col.cobrado >= 0 ? fila?.[col.cobrado] : null) ?? montoDe(fila?.[col.precio]);
+      if (!tel || !tel.startsWith('09') || !monto) continue;
+      const base = hash('hist', fecha, tel, tituloNormal(titulo), monto);
+      const n = (vistos.get(base) || 0) + 1;
+      vistos.set(base, n);
+      out.push({ clave: `${base}:${n}`, tel, fecha, monto });
+    }
+  }
+  return out;
+}

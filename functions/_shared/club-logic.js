@@ -148,8 +148,9 @@ export function estadoCuenta(movs, now = new Date()) {
   }
 
   const desde12m = ahora - 365 * MS_DIA;
+  // 'historial' = compras de antes del club: no dan amaditos, sí cuentan para el nivel.
   const compras12m = (movs || [])
-    .filter(m => m.tipo === 'compra' && Date.parse(m.fecha) >= desde12m)
+    .filter(m => (m.tipo === 'compra' || m.tipo === 'historial') && Date.parse(m.fecha) >= desde12m)
     .reduce((s, m) => s + (Number(m.base_uyu) || 0), 0);
   const nivel = nivelPara(compras12m);
 
