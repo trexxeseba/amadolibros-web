@@ -18,7 +18,7 @@ on:
       accion:
         description: 'Qué hacer'
         type: choice
-        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, seleccion, ads-gasto]
+        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, seleccion, ads-gasto]
         default: estado
       item:
         description: 'Publicación (MLU... o el número)'

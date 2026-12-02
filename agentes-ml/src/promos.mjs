@@ -44,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer'].includes(ACCION);
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
 
@@ -260,11 +260,24 @@ async function cambiarPrecio() {
 // el precio que deja TOPE_PCT de descuento sobre el precio normal. Si Mercado Libre no acepta ese precio, se
 // vuelve a sumar con el precio que tenía (queda como estaba). Nunca baja un precio.
 const TOPE_PCT = Math.min(50, Math.max(1, Number(env.TOPE_PCT) || 16));
-async function topeUno(id, promo) {
+async function topeUno(id, promo, { reponer = false } = {}) {
   const out = (estado, extra = {}) => ({ item: id, estado, ...extra });
   try {
     if (!ID_RE.test(id)) return out('error', { error: 'item_invalido' });
     const entrada = entradaEnPromo(await leerPromosItem(id), promo);
+    // tope-reponer: la publicación quedó fuera de la promo (candidate) porque falló la vuelta a sumarla.
+    // Se suma de nuevo al tope, sin DELETE. Sólo para los ids que se pasan a mano.
+    if (reponer && String(entrada?.status ?? '').toLowerCase() === 'candidate') {
+      const original = Number(entrada.original_price);
+      if (!(original > 0)) return out('error', { error: 'entrada_sin_precios' });
+      const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+      if (modo !== 'real') return out('haria', { objetivo });
+      try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, objetivo, entrada)); }
+      catch (e) { return out('error', { error: 'post_rechazado', detalle: detalleError(e), objetivo }); }
+      await sleep(5000);
+      const despues = entradaEnPromo(await leerPromosItem(id), promo);
+      return out(Number(despues?.price) === objetivo ? 'repuesto' : 'sin_verificar', { objetivo, despues: Number(despues?.price ?? 0) || null, estado_entrada: despues?.status ?? null });
+    }
     if (!entrada || String(entrada.status).toLowerCase() !== 'started') return out('no_estaba');
     const original = Number(entrada.original_price), antes = Number(entrada.price);
     if (!(original > 0) || !(antes > 0)) return out('error', { error: 'entrada_sin_precios' });
@@ -301,7 +314,7 @@ async function topePromo() {
   imprimir('lote', { promo: resumenPromo(b.promo), tope_pct: TOPE_PCT, items: ids.length, modo });
   const resultados = [];
   for (const id of ids) {
-    const r = await topeUno(id, b.promo);
+    const r = await topeUno(id, b.promo, { reponer: ACCION === 'tope-reponer' });
     resultados.push(r);
     console.log(`- ${id} ${r.estado}${r.antes ? ` ${r.antes}` : ''}${r.objetivo ? ` -> ${r.objetivo}` : ''}${r.error ? ' ' + r.error : ''}`);
   }
@@ -396,7 +409,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
