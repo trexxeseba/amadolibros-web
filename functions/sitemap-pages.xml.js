@@ -3,6 +3,7 @@ import { urlsetXml, xmlResponse } from './_shared/sitemap.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
 import { orderHubPaginationEntries } from './_shared/order-hub.js';
+import { GUIAS, guiaPath } from './_shared/guias-intencion.js';
 
 export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/`,
@@ -14,6 +15,7 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/libros-por-encargo`,
   `${BASE}/liquidacion`,
   `${BASE}/regalos`,
+  ...GUIAS.map(guia => `${BASE}${guiaPath(guia)}`),
   ...SEO_AUTHORS.map(author => `${BASE}${author.path}`),
   `${BASE}/politicas/`,
   `${BASE}/envios/`,
@@ -33,6 +35,7 @@ const SIGNIFICANT_PAGE_UPDATES = Object.freeze({
   [`${BASE}/libros-por-encargo`]: '2026-08-17',
   [`${BASE}/liquidacion`]: '2026-11-04',
   [`${BASE}/regalos`]: '2026-11-21',
+  ...Object.fromEntries(GUIAS.map(guia => [`${BASE}${guiaPath(guia)}`, '2026-12-02'])),
   [`${BASE}/quienes-somos/`]: '2026-08-12',
   ...Object.fromEntries(SEO_AUTHORS.map(author => [`${BASE}${author.path}`, '2026-08-14'])),
 });
