@@ -22,6 +22,9 @@ const ITEMS = [
   { id: 'MLU9', title: 'Terapia de Aceptación y Compromiso para parejas', author: 'Autor ACT', isbn: '9780000000009', price: 3000, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/9.jpg' },
   { id: 'MLU10', title: 'Libro - Terapia De Aceptación Y Compromiso Para Parejas', author: 'Autor ACT', isbn: '9780000000009', price: 3100, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/10.jpg' },
   { id: 'MLU11', title: 'Homestuck, Book 4: Act 5 Act 1', author: 'Hussie', price: 4000, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/11.jpg' },
+  { id: 'MLU12', title: 'Botana: Farmacología Veterinaria', author: 'Botana López, Luis Miguel', isbn: '9780000000012', price: 3500, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/12.jpg' },
+  { id: 'MLU13', title: 'Síndrome Respiratorio Bovino Guía Práctica', author: 'DeDonder, Keith D.', isbn: '9780000000013', price: 2900, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/13.jpg' },
+  { id: 'MLU14', title: 'Libro Infantil Veterinaria: Moruchina Aprende Sobre Animales', author: 'Autora Infantil', isbn: '9780000000014', price: 900, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/14.jpg' },
   { id: 'MLU6', title: 'Cirugía agotada', price: 999, available_quantity: 0, status: 'paused' },
 ];
 
@@ -47,13 +50,13 @@ test.beforeEach(() => {
   };
 });
 
-test('publica siete especialidades fuertes, diferenciadas y sin páginas por país', () => {
-  assert.equal(SEO_SPECIALTIES.length, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.id)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.title)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.h1)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.description)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.intro)).size, 7);
+test('publica ocho especialidades fuertes, diferenciadas y sin páginas por país', () => {
+  assert.equal(SEO_SPECIALTIES.length, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.id)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.title)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.h1)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.description)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.intro)).size, 8);
   for (const item of SEO_SPECIALTIES) {
     assert.ok(item.title.length <= 60, item.id);
     assert.ok(item.description.length >= 135, item.id);
@@ -118,7 +121,7 @@ test('preview, parámetros y slugs no autorizados no crean URLs indexables', asy
   assert.match(await unknown.text(), /noindex, nofollow/);
 });
 
-test('sitemap y landing de encargos enlazan las siete especialidades', async () => {
+test('sitemap y landing de encargos enlazan las ocho especialidades', async () => {
   const { onRequest: renderPillar } = await import('../libros-agotados-importados-uruguay.js');
   const pillar = await (await renderPillar()).text();
   for (const specialty of SEO_SPECIALTIES) {
@@ -150,5 +153,31 @@ test('psicoterapias contextuales: presentación propia, filtro preciso y consult
   assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>Consultar por WhatsApp/);
   assert.equal((html.match(/Terapia de Aceptación y Compromiso para parejas|Terapia De Aceptación Y Compromiso Para Parejas/gi) || []).length >= 1, true);
   assert.doesNotMatch(html, /Homestuck/);
+  assert.ok(html.includes(`href="https://www.amadolibros.com${specialtyPath(specialty.id)}"`));
+});
+
+test('veterinaria: presentación propia, filtro preciso y consulta por WhatsApp', async () => {
+  const specialty = SEO_SPECIALTIES.find(item => item.id === 'veterinaria');
+  assert.ok(specialty);
+  const words = specialty.presentation.join(' ').split(/\s+/).filter(Boolean).length;
+  assert.ok(words >= 150 && words <= 300, `presentación de ${words} palabras`);
+  const copy = [specialty.title, specialty.h1, specialty.description, specialty.intro, ...specialty.presentation, ...specialty.topics].join(' ');
+  assert.doesNotMatch(copy, /únicamente|solo con|sólo|inteligencia artificial|\bIA\b|\$|plazo de entrega/i);
+
+  const matches = ITEMS.filter(item => isSpecialtyMatch(item, specialty));
+  assert.deepEqual(matches.map(item => item.id), ['MLU12', 'MLU13']);
+  assert.equal(isSpecialtyMatch({ title: 'Manual de Suturas en Veterinaria' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Fertilidad y Obstetricia Equina' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Inspección Ante Mortem Post Mortem En Animales De Producción' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Libro Infantil Veterinaria Superstar' }, specialty), false);
+  assert.equal(isSpecialtyMatch({ title: 'Jeringa Antigua Veterinaria Vidrio Metal Coleccion' }, specialty), false);
+  assert.equal(isSpecialtyMatch({ title: 'Patrulla Canina Libro De Colorear' }, specialty), false);
+
+  const html = await (await onRequest(context(specialty.id))).text();
+  assert.ok(html.includes('Para quién es y qué vas a encontrar'));
+  assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>Consultar por WhatsApp/);
+  assert.ok(html.includes('Botana: Farmacología Veterinaria'));
+  assert.ok(html.includes('Síndrome Respiratorio Bovino'));
+  assert.doesNotMatch(html, /Moruchina/);
   assert.ok(html.includes(`href="https://www.amadolibros.com${specialtyPath(specialty.id)}"`));
 });
