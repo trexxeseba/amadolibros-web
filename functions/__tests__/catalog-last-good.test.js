@@ -77,7 +77,7 @@ test('carrito y cobro no usan la última copia buena: sin fuente vigente no vali
     t.expireShortCopy();
     globalThis.fetch = async () => new Response('Error 500', { status: 500 });
     assert.equal(await fetchCheckoutCatalog(t.ctx), null);
-    assert.equal(await fetchCatalogRaw(t.ctx), null, 'panel y feed tampoco, salvo que lo pidan');
+    assert.equal(await fetchCatalogRaw(t.ctx), null, 'la lectura cruda tampoco, salvo que lo pida');
   } finally { t.restore(); }
 });
 
@@ -88,6 +88,55 @@ test('sin copia previa y con R2 caído, la respuesta sigue siendo null (503 en l
     assert.equal(await fetchCatalog(t.ctx), null);
     await t.settle();
     assert.equal(t.writes.length, 0, 'un error de R2 nunca se guarda como copia');
+  } finally { t.restore(); }
+});
+
+test('un 200 con cuerpo ilegible (página de error, JSON cortado) no pisa la copia buena y la vitrina la usa', async () => {
+  for (const broken of ['<html><h1>Error 500</h1></html>', '{"updated_at":"2026-12-01","items":[{"id":"MLU1"']) {
+    const t = setup();
+    globalThis.fetch = async () => Response.json(GOOD);
+    try {
+      await fetchCatalog(t.ctx);
+      await t.settle();
+      t.expireShortCopy();
+      const writesBefore = t.writes.length;
+      globalThis.fetch = async () => new Response(broken, { status: 200 });
+      assert.deepEqual(await fetchCatalog(t.ctx), GOOD);
+      await t.settle();
+      assert.equal(t.writes.length, writesBefore, 'un cuerpo ilegible no se guarda en ninguna copia');
+      assert.equal(await fetchCheckoutCatalog(t.ctx), null, 'el cobro no valida con un cuerpo ilegible');
+    } finally { t.restore(); }
+  }
+});
+
+test('un catálogo sin libros no pisa la última copia buena', async () => {
+  const t = setup();
+  globalThis.fetch = async () => Response.json(GOOD);
+  try {
+    await fetchCatalog(t.ctx);
+    await t.settle();
+    t.expireShortCopy();
+    globalThis.fetch = async () => Response.json({ updated_at: '2026-12-01T13:00:00.000Z', items: [] });
+    assert.deepEqual(await fetchCatalog(t.ctx), GOOD);
+    await t.settle();
+    assert.deepEqual(await t.cache.get(lastGoodKey(CATALOG_URL).url).json(), GOOD);
+  } finally { t.restore(); }
+});
+
+test('la lectura de R2 lleva límite de tiempo y la vitrina marca que usó la copia', async () => {
+  const t = setup();
+  t.ctx.data = {};
+  let signal;
+  globalThis.fetch = async (url, init) => { signal = init?.signal; return Response.json(GOOD); };
+  try {
+    await fetchCatalog(t.ctx);
+    await t.settle();
+    assert.ok(signal instanceof AbortSignal, 'fetch recibe una señal de corte');
+    assert.equal(t.ctx.data.catalogLastGood, undefined);
+    t.expireShortCopy();
+    globalThis.fetch = async () => { throw new DOMException('timeout', 'TimeoutError'); };
+    assert.deepEqual(await fetchCatalog(t.ctx), GOOD);
+    assert.equal(t.ctx.data.catalogLastGood, true);
   } finally { t.restore(); }
 });
 

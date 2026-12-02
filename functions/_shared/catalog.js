@@ -39,65 +39,105 @@ async function fetchJsonCached(ctx, url, maxAge, timingName = 'catalog_fetch', {
     // última copia buena: si R2 falla cuando la copia de 60 segundos venció,
     // el sitio sigue mostrando el catálogo en vez de responder 503.
     const keepsLastGood = maxAge < LAST_GOOD_MAX_AGE;
-    if (!response) {
-        const originStartedAt = perfNow();
-        let fetched = null;
-        let fetchError = null;
+    let result;
+    let hasResult = false;
+    if (response) {
+        const cached = await readJsonBody(ctx, response, timingName, readStartedAt);
+        if (cached.ok) return cached.value;
+        return null;
+    }
+    const originStartedAt = perfNow();
+    let fetched = null;
+    let fetchError = null;
+    try {
+        // Con límite de tiempo en los archivos de vida corta: si R2 se cuelga
+        // en vez de responder con error, la visita no queda esperando.
+        fetched = keepsLastGood
+            ? await fetch(url, { signal: AbortSignal.timeout(ORIGIN_TIMEOUT_MS) })
+            : await fetch(url);
+    } catch (error) {
+        fetchError = error;
+    }
+    recordPerf(ctx, `${timingName}_origin`, originStartedAt);
+    if (fetched?.ok) {
+        // Se lee y se valida antes de guardar: un 200 con el cuerpo cortado o
+        // con una página de error nunca reemplaza una copia que sirve.
+        let buffer = null;
         try {
-            fetched = await fetch(url);
+            buffer = await fetched.arrayBuffer();
         } catch (error) {
             fetchError = error;
         }
-        recordPerf(ctx, `${timingName}_origin`, originStartedAt);
-        if (fetched?.ok) {
-            response = new Response(fetched.body, {
-                status: fetched.status,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Cache-Control': `public, max-age=${maxAge}`,
-                },
-            });
+        const parsed = buffer ? parseJsonBuffer(ctx, buffer, timingName, readStartedAt) : { ok: false };
+        if (parsed.ok) {
+            result = parsed.value;
+            hasResult = true;
             if (typeof ctx?.waitUntil === 'function') {
-                ctx.waitUntil(cache.put(cacheKey, response.clone()));
-                if (keepsLastGood) {
-                    ctx.waitUntil(cache.put(lastGoodKey(url), new Response(response.clone().body, {
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Cache-Control': `public, max-age=${LAST_GOOD_MAX_AGE}`,
-                        },
-                    })));
+                const stored = maxAgeSeconds => new Response(buffer.slice(0), {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Cache-Control': `public, max-age=${maxAgeSeconds}`,
+                    },
+                });
+                ctx.waitUntil(cache.put(cacheKey, stored(maxAge)));
+                // Un catálogo sin libros no pisa la última copia buena.
+                if (keepsLastGood && isSoundPayload(result)) {
+                    ctx.waitUntil(cache.put(lastGoodKey(url), stored(LAST_GOOD_MAX_AGE)));
                 }
             }
-        } else {
-            // Sin copia a la que recurrir, la falla se informa igual que
-            // antes: null si R2 respondió con error, y el error de red tal
-            // cual si fetch lanzó.
-            if (keepsLastGood && lastGood) {
-                const lastGoodStartedAt = perfNow();
-                response = await cache.match(lastGoodKey(url));
-                recordPerf(ctx, `${timingName}_last_good`, lastGoodStartedAt, { cache: response ? 'hit' : 'miss' });
-            }
-            if (!response) {
-                if (fetchError) throw fetchError;
-                return null;
+            if (isSoundPayload(result)) return result;
+        }
+    }
+    // Sin respuesta útil de R2: la vitrina recurre a la última copia buena.
+    if (keepsLastGood && lastGood) {
+        const lastGoodStartedAt = perfNow();
+        const fallback = await cache.match(lastGoodKey(url));
+        recordPerf(ctx, `${timingName}_last_good`, lastGoodStartedAt, { cache: fallback ? 'hit' : 'miss' });
+        if (fallback) {
+            const recovered = await readJsonBody(ctx, fallback, timingName, readStartedAt);
+            if (recovered.ok) {
+                // Sin datos en el registro: el repo es público.
+                console.warn(`catalog: ${timingName} servido desde la última copia buena`);
+                if (ctx?.data && typeof ctx.data === 'object') ctx.data.catalogLastGood = true;
+                return recovered.value;
             }
         }
     }
+    // Sin copia a la que recurrir, la falla se informa igual que antes: lo
+    // que haya llegado (aunque venga vacío), null si R2 respondió con error o
+    // con un cuerpo ilegible, y el error de red tal cual si fetch lanzó.
+    if (hasResult) return result;
+    if (fetchError) throw fetchError;
+    return null;
+}
+
+const ORIGIN_TIMEOUT_MS = 8000;
+
+function isSoundPayload(value) {
+    if (!value || typeof value !== 'object') return false;
+    return !Array.isArray(value.items) || value.items.length > 0;
+}
+
+function parseJsonBuffer(ctx, buffer, timingName, readStartedAt) {
+    recordPerf(ctx, `${timingName}_read`, readStartedAt, { bytes: buffer.byteLength });
+    try {
+        const parseStartedAt = perfNow();
+        const value = JSON.parse(new TextDecoder().decode(buffer));
+        recordPerf(ctx, `${timingName}_parse`, parseStartedAt);
+        return { ok: true, value };
+    } catch {
+        return { ok: false };
+    }
+}
+
+async function readJsonBody(ctx, response, timingName, readStartedAt) {
     try {
         const bodyStartedAt = perfNow();
-        const body = await response.arrayBuffer();
-        recordPerf(ctx, `${timingName}_body`, bodyStartedAt, {
-            bytes: body.byteLength,
-        });
-        recordPerf(ctx, `${timingName}_read`, readStartedAt, {
-            bytes: body.byteLength,
-        });
-        const parseStartedAt = perfNow();
-        const result = JSON.parse(new TextDecoder().decode(body));
-        recordPerf(ctx, `${timingName}_parse`, parseStartedAt);
-        return result;
+        const buffer = await response.arrayBuffer();
+        recordPerf(ctx, `${timingName}_body`, bodyStartedAt, { bytes: buffer.byteLength });
+        return parseJsonBuffer(ctx, buffer, timingName, readStartedAt);
     } catch {
-        return null;
+        return { ok: false };
     }
 }
 
