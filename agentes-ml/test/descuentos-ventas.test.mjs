@@ -21,7 +21,7 @@ test('resumen ponderado por plata y separado por promoción', () => {
   assert.equal(r.pct_total, 13.3);
   assert.equal(r.tramos['21 a 30 %'], 1);
   assert.equal(r.tramos['sin descuento'], 1);
-  assert.equal(r.por_promo['promoción ya terminada'].unidades, 1);
+  assert.equal(r.por_promo['debajo del precio normal, sin promoción identificada'].unidades, 1);
   const t = texto({ horas: 96, desde: 'a', hasta: 'b', resumen: r, ventas: [] });
   assert.match(t, /13,3 %/);
   assert.doesNotMatch(t, /únicamente|sólo/i);

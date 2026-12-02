@@ -46,7 +46,7 @@ export function resumir(ls) {
   for (const k of ['sin descuento', 'hasta 10 %', '11 a 20 %', '21 a 30 %', 'más de 30 %']) tramos[k] = 0;
   for (const l of ls) { const d = descuento(l); tramos[tramo(pct(d.total, d.lista))] += l.unidades; }
   const porPromo = {};
-  for (const l of ls) { const k = l.promos.length ? l.promos.join(' + ') : (descuento(l).promo > 0.5 ? 'promoción ya terminada' : 'sin promoción'); (porPromo[k] ??= []).push(l); }
+  for (const l of ls) { const k = l.promos.length ? l.promos.join(' + ') : (descuento(l).promo > 0.5 ? 'debajo del precio normal, sin promoción identificada' : 'precio normal'); (porPromo[k] ??= []).push(l); }
   return { ...t, pct_promo: pct(t.promo, t.lista), pct_cupon: pct(t.cupon, t.lista), pct_total: pct(t.total, t.lista), tramos,
     por_promo: Object.fromEntries(Object.entries(porPromo).map(([k, v]) => { const s = sum(v); return [k, { unidades: s.unidades, pct_total: pct(s.total, s.lista), descuento: Math.round(s.total) }]; })) };
 }
@@ -64,7 +64,7 @@ export function texto(r) {
   for (const [k, v] of Object.entries(s.por_promo).sort((a, b) => b[1].unidades - a[1].unidades)) l.push(`- ${k}: ${v.unidades} libros, ${coma(v.pct_total)} % de descuento (${pesos(v.descuento)})`);
   l.push('', 'Venta por venta');
   for (const x of r.ventas) l.push(`- ${x.fecha} ${x.titulo}: ${x.unidades} u., lista ${pesos(x.lista_unit)}, cobrado ${pesos(x.precio_unit)}${x.cupon ? `, cupón ${pesos(x.cupon)}` : ''} = ${coma(x.pct_total)} %${x.promos.length ? ` (${x.promos.join(' + ')})` : ''}`);
-  l.push('', 'Ojo: una baja de precio hecha a mano no figura como descuento, porque cambia el precio de lista.');
+  l.push('', 'Cómo se calcula: el precio normal es el de hoy de cada publicación (Mercado Libre, tipo standard). Si el precio normal se cambió después de la venta, el porcentaje de esa venta puede variar. Una baja de precio hecha a mano no figura como descuento.');
   return l.join('\n');
 }
 
@@ -89,13 +89,24 @@ async function main() {
   }
   const ls = lineas(pedidos);
   console.log(`Pedidos leídos: ${ls.length} líneas`);
-  const promosDe = new Map();
+  // En el pedido, Mercado Libre pone el precio con promoción también como full_unit_price. El precio normal
+  // sale de /items/{id}/prices (tipo standard). Las promociones que cuentan son las que estaban corriendo el día
+  // de la venta y cuyo precio coincide con lo cobrado.
+  const promosDe = new Map(), normal = new Map();
   await Promise.all([...new Set(ls.map(l => l.id))].map(async id => {
-    const r = await ml.sonda(`/seller-promotions/items/${id}?${V2}`);
-    const activas = r.ok ? lista(r.json).filter(e => String(e.status) === 'started') : [];
-    promosDe.set(id, [...new Set(activas.map(e => e.type === 'SELLER_CAMPAIGN' && e.name ? `campaña "${e.name}"` : (NOMBRES[e.type] ?? String(e.type).toLowerCase())))]);
+    const [r, p] = await Promise.all([ml.sonda(`/seller-promotions/items/${id}?${V2}`), ml.sonda(`/items/${id}/prices`)]);
+    promosDe.set(id, r.ok ? lista(r.json) : []);
+    const std = (p.ok ? (p.json?.prices ?? []) : []).find(x => x.type === 'standard');
+    if (std?.amount) normal.set(id, Number(std.amount));
   }));
-  for (const l of ls) l.promos = promosDe.get(l.id) ?? [];
+  for (const l of ls) {
+    const std = normal.get(l.id);
+    if (std && std > l.lista) l.lista = std;
+    const entradas = promosDe.get(l.id) ?? [];
+    const delDia = entradas.filter(e => ['started', 'finished'].includes(String(e.status)) && (!e.start_date || String(e.start_date).slice(0, 10) <= l.fecha) && (!e.finish_date || String(e.finish_date).slice(0, 10) >= l.fecha));
+    const usadas = l.lista - l.precio > 0.5 ? delDia.filter(e => !e.price || Math.abs(Number(e.price) - l.precio) <= 1) : [];
+    l.promos = [...new Set(usadas.map(e => e.type === 'SELLER_CAMPAIGN' && e.name ? `campaña "${e.name}"` : (NOMBRES[e.type] ?? String(e.type).toLowerCase())))];
+  }
   const fmt = d => d.toLocaleString('es-UY', { timeZone: 'America/Montevideo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const ventas = ls.map(l => { const d = descuento(l); return { fecha: l.fecha, titulo: l.titulo, id: l.id, unidades: l.unidades, lista_unit: l.lista, precio_unit: l.precio, cupon: Math.round(l.cupon), pct_total: pct(d.total, d.lista), promos: l.promos }; })
     .sort((a, b) => b.pct_total - a.pct_total);
