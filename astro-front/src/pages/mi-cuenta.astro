@@ -63,7 +63,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       <form id="club-form-cumple" class="club-form club-cumple" hidden novalidate>
         <label for="club-cumple">¿Cuándo es tu cumpleaños? Ese día te regalamos 100 amaditos.</label>
         <div class="club-fila">
-          <input id="club-cumple" type="text" inputmode="numeric" placeholder="día/mes, por ejemplo 07/03" maxlength="5" autocomplete="bday-day">
+          <input id="club-cumple" type="text" inputmode="numeric" placeholder="dd/mm" maxlength="5" autocomplete="bday-day">
           <button type="submit" class="club-btn club-btn-sec">Guardar</button>
         </div>
         <p class="club-aviso" id="club-aviso-cumple" role="status" aria-live="polite"></p>
@@ -124,11 +124,11 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
   .club-acciones { margin: 1.25rem 0 0; }
   .club-reglas { padding-left: 1.2rem; color: var(--ink-2); display: grid; gap: .35rem; }
   .club-movs { list-style: none; display: grid; gap: .1rem; }
-  .club-movs li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .95rem; }
-  .club-movs .mas { color: #1a7a3c; font-weight: 700; white-space: nowrap; }
-  .club-movs .menos { color: var(--ink); font-weight: 700; white-space: nowrap; }
-  .club-movs .apagado { color: var(--ink-2); text-decoration: line-through; }
-  .club-movs small { display: block; color: var(--ink-2); font-size: .82rem; }
+  .club-movs :global(li) { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .95rem; }
+  .club-movs :global(.mas) { color: #1a7a3c; font-weight: 700; white-space: nowrap; }
+  .club-movs :global(.menos) { color: var(--ink); font-weight: 700; white-space: nowrap; }
+  .club-movs :global(.apagado) { color: var(--ink-2); text-decoration: line-through; }
+  .club-movs :global(small) { display: block; color: var(--ink-2); font-size: .82rem; }
 </style>
 
 <script is:inline define:vars={{ googleClientId }}>
