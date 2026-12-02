@@ -252,14 +252,15 @@ test('lo saltado por propiedad intelectual, fuente que no ofrece o precio bajo e
   assert.match(src, /anotadoVigente\(publicadas\[f\.producto\]\)/);
 });
 
-test('SBS tiene prioridad: su reserva diaria no se la quitan Arnoia ni GLIC (22/11/2026)', () => {
-  assert.equal(SBS_RESERVA_DIARIA, 2000);
-  // con SBS en 626 se le sigue guardando su reserva de 2.000: los demás tienen 4.000 - 2.000 - lo ya publicado
-  assert.equal(cupoParaOtros(626, 0), TOPE_DIARIO_COMPARTIDO - 2000);
-  assert.equal(cupoParaOtros(626, 1500), 500);
-  assert.equal(cupoParaOtros(626, 2000), 0);
+test('SBS tiene prioridad: su reserva diaria no se la quitan Arnoia ni GLIC (22/11/2026); reapertura a 200 por día (02/12/2026)', () => {
+  assert.equal(TOPE_DIARIO_COMPARTIDO, 200);
+  assert.equal(SBS_RESERVA_DIARIA, 100);
+  // con SBS en 30 se le sigue guardando su reserva de 100: los demás tienen 200 - 100 - lo ya publicado
+  assert.equal(cupoParaOtros(30, 0), 100);
+  assert.equal(cupoParaOtros(30, 60), 40);
+  assert.equal(cupoParaOtros(30, 100), 0);
   // si SBS ya pasó su reserva, cuenta lo real
-  assert.equal(cupoParaOtros(2300, 500), TOPE_DIARIO_COMPARTIDO - 2300 - 500);
+  assert.equal(cupoParaOtros(120, 50), 30);
   assert.equal(cupoParaOtros(0, 9999), 0);
 });
 
