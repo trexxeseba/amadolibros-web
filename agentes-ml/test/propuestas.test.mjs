@@ -15,7 +15,7 @@ test('subir: sin competencia, 2 o más ventas, activa, con stock y sin promoció
 });
 
 test('ads: rinden poco y rinden mucho, sin la campaña fantasma ni las pausadas', () => {
-  const c = (id, cost, amount, status = 'active') => ({ id, name: `C${id}`, status, budget: 100, metrics: { cost, direct_amount: amount } });
+  const c = (id, cost, amount, status = 'active') => ({ id, name: `C${id}`, status, budget: 100, metrics: { cost, total_amount: amount } });
   const r = campanasAds([c(1, 1000, 1000), c(2, 1000, 9000), c(3, 100, 0), c('301999953', 5000, 0), c(4, 2000, 0, 'paused')]);
   assert.deepEqual(r.bajo.map(x => x.nombre), ['C1']);
   assert.deepEqual(r.alto.map(x => x.nombre), ['C2']);

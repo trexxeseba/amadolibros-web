@@ -6,7 +6,7 @@
 //
 // A. Subir precio 5 %: publicaciones sin catálogo que la revisión de la PC marcó sin competencia que entregue
 //    rápido y que vendieron 2 o más en 30 días. No entran las que están en una promoción corriendo.
-// B. Mercado Ads: campañas que en 14 días gastaron $500 o más y vendieron directo menos de 3 veces lo gastado
+// B. Mercado Ads: campañas que en 30 días gastaron $500 o más y vendieron (directo + indirecto) menos de 3 veces lo gastado
 //    (rinden poco), y las que vendieron 8 veces o más (candidatas a más presupuesto).
 // C. Reponer: vendieron 3 o más en 30 días y les queda 1 o ninguno.
 // Además, la semana: caja de los últimos 7 días contra los 7 anteriores.
@@ -37,7 +37,7 @@ export function candidatasSubir(cola, ventas, items, enPromo) {
 // B. Campañas de Ads (función pura). camps = [{ id, name, status, budget, metrics }].
 export function campanasAds(camps) {
   const filas = camps.filter(c => String(c.id) !== FANTASMA && c.status === 'active')
-    .map(c => ({ nombre: c.name ?? String(c.id), presupuesto: num(c.budget), gasto: Math.round(num(c.metrics?.cost)), ventas: Math.round(num(c.metrics?.direct_amount)), unidades: num(c.metrics?.direct_units_quantity) }))
+    .map(c => ({ nombre: c.name ?? String(c.id), presupuesto: num(c.budget), gasto: Math.round(num(c.metrics?.cost)), ventas: Math.round(num(c.metrics?.total_amount) || num(c.metrics?.direct_amount) + num(c.metrics?.indirect_amount)), unidades: num(c.metrics?.units_quantity) }))
     .map(c => ({ ...c, roas: c.gasto > 0 ? Math.round(c.ventas / c.gasto * 10) / 10 : null }));
   return {
     bajo: filas.filter(c => c.gasto >= GASTO_MIN && (c.roas ?? 0) < ROAS_BAJO).sort((a, b) => b.gasto - a.gasto),
@@ -70,11 +70,11 @@ export function texto(r) {
   }
   l.push('');
 
-  l.push('B. Mercado Ads, últimos 14 días');
+  l.push('B. Mercado Ads, últimos 30 días (ventas directas e indirectas)');
   if (!r.ads) l.push('- No se pudo leer Mercado Ads.');
   else {
     if (r.ads.bajo.length) {
-      l.push('Rinden poco (vendieron directo menos de 3 veces lo gastado):');
+      l.push('Rinden poco (vendieron menos de 3 veces lo gastado):');
       for (const c of r.ads.bajo) l.push(`- ${c.nombre}: gastó ${pesos(c.gasto)}, vendió ${pesos(c.ventas)} (${c.roas === null ? 'sin ventas' : `${coma(c.roas)} veces`}), presupuesto diario ${pesos(c.presupuesto)}`);
     } else l.push('- Ninguna campaña rinde poco.');
     if (r.ads.alto.length) {
@@ -147,12 +147,12 @@ async function main() {
   }));
   console.log('Publicaciones leídas');
 
-  // Mercado Ads, 14 días.
+  // Mercado Ads, 30 días. Ventas directas e indirectas: con las directas solas, una campaña que rinde bien parecía rendir poco (2/12/2026).
   let ads = null;
   try {
     const camps = [];
     for (let off = 0; off < 500; off += 50) {
-      const r = await ml.sonda(`/advertising/${SITE}/advertisers/${ADV}/product_ads/campaigns/search?limit=50&offset=${off}&date_from=${sumarDias(fecha, -14)}&date_to=${ayer}&metrics=cost,direct_units_quantity,direct_amount`, H);
+      const r = await ml.sonda(`/advertising/${SITE}/advertisers/${ADV}/product_ads/campaigns/search?limit=50&offset=${off}&date_from=${sumarDias(fecha, -30)}&date_to=${ayer}&metrics=cost,units_quantity,direct_amount,indirect_amount,total_amount`, H);
       if (!r.ok) throw new Error(`ads_http_${r.status}`);
       camps.push(...lista(r.json));
       if (lista(r.json).length < 50) break;
