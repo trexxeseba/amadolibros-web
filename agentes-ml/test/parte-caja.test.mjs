@@ -2,6 +2,20 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lineas, totales, accion, porAccion, sumarDias, texto, registrosOperador } from '../src/parte-caja.mjs';
 import { asunto } from '../src/parte-caja-mail.mjs';
+import { evaluarTopeAds } from '../src/parte-caja.mjs';
+
+test('tope de publicidad: alerta si se gasta más de la caja que dejan los anuncios', () => {
+  const c = (name, cost, total) => ({ name, metrics: { cost, total_amount: total } });
+  const ok = evaluarTopeAds([c('A', 1000, 5000)], [c('A', 2000, 9000), c('B', 1000, 1100)], 0.15);
+  assert.deepEqual([ok.gasto, ok.caja, ok.alerta], [1000, 4250, false]);
+  assert.deepEqual(ok.campanas_en_rojo.map(x => x.nombre), ['B']);
+  const mal = evaluarTopeAds([c('A', 1000, 1100)], [], 0.15);
+  assert.equal(mal.alerta, true);
+  const cero = { compras: 0, unidades: 0, bruto: 0, comision: 0, cupones: 0, caja: 0 };
+  const r = { fecha: '2026-12-02', dia: cero, semana_pasada: cero, promedio_7d: { caja: 0 }, por_accion: {}, ads: null, tope_ads: mal, cupones: { compras: 0, monto: 0 }, liquidacion: null, top: [] };
+  assert.match(texto(r), /ALERTA: se gastó más de lo que entró/);
+  assert.match(asunto(r), /^ALERTA publicidad\. /);
+});
 
 const pedido = (id, fecha, items, extra = {}) => ({ id, status: 'paid', date_closed: `${fecha}T15:00:00.000-03:00`, order_items: items, ...extra });
 const it = (id, precio, lista, cant = 1, fee = 100) => ({ item: { id, title: `Libro ${id}` }, quantity: cant, unit_price: precio, full_unit_price: lista, sale_fee: fee });
