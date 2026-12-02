@@ -1,0 +1,169 @@
+// /panel/club — Club Amado para Gaby y Lola, desde el celular o la compu.
+//
+//   - Buscar a un cliente por celular o correo y ver sus amaditos.
+//   - Sumar al club a un cliente de WhatsApp y generar su enlace personal
+//     (el mensaje queda listo para copiar o abrir en WhatsApp).
+//   - Descontar amaditos de una venta por WhatsApp (tope: 25 % del precio).
+//   - Revisar las filas de la planilla que la corrida nocturna no acreditó sola.
+//
+// Sólo con sesión del panel. Nada de esto toca pedidos de la web ni precios.
+import { deriveSessionSecret, hasValidSession, resolvePanelConfig } from '../_shared/panel-auth.js';
+import { normalizarEmail, normalizarTelefono } from '../_shared/club-logic.js';
+import {
+  acreditarCompra, asegurarMiembro, estadoMiembro, miembroPorLlave, usarEnWhatsapp,
+} from '../_shared/club-db.js';
+import { crearEnlace } from '../_shared/club-enlaces.js';
+import { mensajeWhatsappEnlace } from '../_shared/club-textos.js';
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pesos = n => `$${Math.round(Number(n) || 0).toLocaleString('es-UY')}`;
+const fecha = iso => new Date(iso).toLocaleDateString('es-UY', { timeZone: 'America/Montevideo', day: 'numeric', month: 'short', year: 'numeric' });
+
+function page(body, status = 200) {
+  return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Club Amado · Panel</title>
+<style>body{font:17px system-ui;max-width:620px;margin:3vh auto;padding:16px;line-height:1.5;color:#18120e}input,textarea{font:inherit;width:100%;padding:12px;margin:6px 0 12px;box-sizing:border-box;border:1px solid #c8bdb2;border-radius:8px}textarea{min-height:190px}button,.btn{font:inherit;display:inline-block;padding:12px 18px;margin:4px 6px 4px 0;border-radius:8px;border:1px solid #18120e;background:#18120e;color:#fff;min-height:48px;text-decoration:none;cursor:pointer}button.sec,.btn.sec{background:#fff;color:#18120e}.ok{color:#1a7a3c}.err{color:#b3261e}.card{border:1px solid #d1c8be;border-radius:12px;padding:14px;margin:12px 0}.saldo{font-size:2rem;font-weight:800}small,.muted{color:#5b4f46}table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px 4px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}.inline{display:inline}</style>
+<p><a href="/panel">← Panel</a></p><h1>Club Amado</h1>${body}</html>`, {
+    status,
+    headers: {
+      'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow',
+      'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    },
+  });
+}
+
+const buscarHtml = (valor = '') => `<form method="post" class="card"><input type="hidden" name="accion" value="buscar">
+<label>Celular o correo del cliente<input name="quien" value="${esc(valor)}" placeholder="099 123 456" autocomplete="off" required></label>
+<button>Buscar</button></form>`;
+
+function llaveDe(valor) {
+  const tel = normalizarTelefono(valor);
+  if (tel) return { tipo: 'tel', valor: tel };
+  const email = normalizarEmail(valor);
+  if (email) return { tipo: 'email', valor: email };
+  return null;
+}
+
+function fichaHtml(datos, llave, extra = '') {
+  const { miembro, llaves, movimientos, estado } = datos;
+  const contactos = llaves.map(l => esc(l.valor) + (l.verificada_at ? ' <small class="ok">(confirmado)</small>' : '')).join(' · ');
+  const vence = estado.por_vencer.length
+    ? `<p class="err">Le vencen ${estado.por_vencer[0].monto} amaditos el ${esc(fecha(estado.por_vencer[0].vence_at))}.</p>` : '';
+  const movs = movimientos.slice(0, 10).map(m => `<tr><td>${esc(fecha(m.fecha))}</td><td>${esc(m.detalle || m.tipo)}${m.tipo === 'uso' && !m.cuenta ? ' <small>(no se completó)</small>' : ''}</td><td>${m.monto > 0 ? '+' : ''}${m.monto}</td></tr>`).join('');
+  const tel = llaves.find(l => l.tipo === 'tel');
+  const hidden = `<input type="hidden" name="quien" value="${esc(llave.valor)}">`;
+  return `<div class="card">
+<p><b>${esc(miembro.nombre || 'Sin nombre')}</b> · ${contactos}</p>
+<p class="saldo">${estado.saldo} amaditos</p>
+<p>Nivel: <b>${esc(estado.nivel_nombre)}</b> · compras de 12 meses: ${pesos(estado.compras_12m_uyu)}</p>
+${vence}${extra}
+<form method="post">${hidden}<input type="hidden" name="accion" value="usar">
+<p><b>Descontar en una venta por WhatsApp</b><br><small>Hasta el 25 % del precio del libro y nunca más que el saldo. Escribí el precio y la pantalla te dice cuánto podés descontar.</small></p>
+<label>Libro<input name="libro" maxlength="200" placeholder="Título del libro" autocomplete="off"></label>
+<label>Precio del libro<input name="precio" inputmode="numeric" placeholder="2000" autocomplete="off" required oninput="var p=parseInt(this.value.replace(/\\D/g,''))||0;var m=Math.min(${estado.saldo},Math.floor(p*0.25));document.getElementById('maxuso').textContent=p?('Podés descontar hasta '+m+' amaditos: el cliente paga $'+(p-m)+'.'):'';this.form.monto.value=m||''"></label>
+<p id="maxuso" class="ok"></p>
+<label>Amaditos a descontar<input name="monto" inputmode="numeric" autocomplete="off" required></label>
+<button>Descontar</button></form>
+${tel ? `<form method="post" class="inline">${hidden}<input type="hidden" name="accion" value="enlace"><button class="sec">Generar enlace para WhatsApp</button></form>` : ''}
+${movs ? `<p><b>Últimos movimientos</b></p><table><tbody>${movs}</tbody></table>` : ''}
+</div>`;
+}
+
+async function revisionHtml(db) {
+  let filas = [];
+  try {
+    const r = await db.prepare('SELECT id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo FROM club_revision WHERE resuelto_at IS NULL ORDER BY creado_at DESC LIMIT 40').all();
+    filas = r?.results || [];
+  } catch { return ''; }
+  if (!filas.length) return '<div class="card"><p><b>Planilla: para revisar</b></p><p class="muted">Nada pendiente. Todas las ventas se acreditaron solas.</p></div>';
+  const items = filas.map(f => `<tr><td>${esc(f.hoja)} fila ${f.fila}<br><small>${esc(f.fecha || '')}</small></td><td>${esc(f.titulo || '')}<br><small>${esc(f.telefono || 'sin celular')} · ${f.monto_uyu != null ? pesos(f.monto_uyu) : 'sin monto'}</small><br><small class="err">${esc(f.motivo)}</small></td><td>
+<form method="post" class="inline"><input type="hidden" name="accion" value="rev-acreditar"><input type="hidden" name="id" value="${esc(f.id)}"><button>Acreditar</button></form>
+<form method="post" class="inline"><input type="hidden" name="accion" value="rev-descartar"><input type="hidden" name="id" value="${esc(f.id)}"><button class="sec">Descartar</button></form></td></tr>`).join('');
+  return `<div class="card"><p><b>Planilla: para revisar</b> (${filas.length})</p><p><small>Ventas de la planilla que no se acreditaron solas. Si es una venta real y distinta, «Acreditar». Si es una fila repetida o no corresponde, «Descartar».</small></p><table><tbody>${items}</tbody></table></div>`;
+}
+
+function waUrl(tel, texto) {
+  return `https://wa.me/598${tel.slice(1)}?text=${encodeURIComponent(texto)}`;
+}
+
+export function createClubPanel({ getNow = () => new Date() } = {}) {
+  return async (context) => {
+    const { request, env } = context;
+    const url = new URL(request.url);
+    const config = resolvePanelConfig(env);
+    if (!config.ok || !await hasValidSession(request, await deriveSessionSecret(config.password))) return Response.redirect(`${url.origin}/panel`, 303);
+    const db = env.ORDERS_DB;
+    if (!db) return page('<p class="err">Servicio no disponible.</p>', 503);
+    const now = getNow();
+    if (request.method === 'GET') return page(buscarHtml() + await revisionHtml(db));
+    if (request.method !== 'POST') return page('<p>Método no permitido.</p>', 405);
+    if (request.headers.get('origin') !== url.origin) return page('<p class="err">Origen no válido.</p>', 403);
+
+    const form = await request.formData();
+    const accion = String(form.get('accion') || '');
+
+    if (accion === 'rev-acreditar' || accion === 'rev-descartar') {
+      const id = String(form.get('id') || '');
+      const f = await db.prepare('SELECT * FROM club_revision WHERE id = ? AND resuelto_at IS NULL').bind(id).first();
+      if (!f) return page(`<p class="err card">Esa fila ya estaba resuelta.</p>${buscarHtml()}${await revisionHtml(db)}`);
+      let aviso = 'Fila descartada.';
+      if (accion === 'rev-acreditar') {
+        const tel = normalizarTelefono(f.telefono);
+        if (!tel || !(f.monto_uyu > 0)) return page(`<p class="err card">Para acreditarla hace falta un celular válido y un monto. Corregila en la planilla: la corrida de la noche la vuelve a leer.</p>${buscarHtml()}${await revisionHtml(db)}`);
+        const { id: miembroId } = await asegurarMiembro(db, { tipo: 'tel', valor: tel, origen: 'planilla', now });
+        const fechaVenta = f.fecha ? `${f.fecha}T15:00:00.000Z` : now.toISOString();
+        const sumados = await acreditarCompra(db, {
+          miembroId, id: `wsp:${f.hoja}:${f.fila}`, baseUyu: f.monto_uyu, canal: 'whatsapp', fecha: fechaVenta,
+          detalle: `Compra por WhatsApp: ${f.titulo || ''}`.trim(), creadoPor: 'panel', now,
+        });
+        aviso = `Acreditada: +${sumados} amaditos para ${tel}.`;
+      }
+      await db.prepare('UPDATE club_revision SET resuelto_at = ?, resolucion = ? WHERE id = ?')
+        .bind(now.toISOString(), accion === 'rev-acreditar' ? 'acreditada' : 'descartada', id).run();
+      return page(`<p class="ok card">${esc(aviso)}</p>${buscarHtml()}${await revisionHtml(db)}`);
+    }
+
+    const quien = String(form.get('quien') || '').trim();
+    const llave = llaveDe(quien);
+    if (!llave) return page(`<p class="err card">Escribí un celular uruguayo (099 123 456) o un correo.</p>${buscarHtml(quien)}`, 400);
+    let miembroId = await miembroPorLlave(db, llave.tipo, llave.valor);
+
+    if (accion === 'sumar' || accion === 'enlace') {
+      if (!miembroId) ({ id: miembroId } = await asegurarMiembro(db, { tipo: llave.tipo, valor: llave.valor, origen: 'panel', now }));
+    }
+    if (!miembroId) {
+      return page(`${buscarHtml(quien)}<div class="card"><p>${esc(llave.valor)} todavía no está en el club.</p>
+<form method="post"><input type="hidden" name="quien" value="${esc(llave.valor)}"><input type="hidden" name="accion" value="sumar"><button>Sumarlo al club (recibe 100 de bienvenida)</button></form></div>`);
+    }
+
+    let extra = '';
+    if (accion === 'usar') {
+      const precio = Number(String(form.get('precio') || '').replace(/\D/g, ''));
+      const monto = Number(String(form.get('monto') || '').replace(/\D/g, ''));
+      if (!(precio > 0)) {
+        extra = '<p class="err">Falta el precio del libro.</p>';
+      } else {
+        const r = await usarEnWhatsapp(db, { miembroId, montoPedido: monto, precioUyu: precio, libro: form.get('libro'), creadoPor: 'panel', now });
+        extra = r.ok
+          ? `<p class="ok"><b>Listo: se descontaron ${r.monto} amaditos.</b> El cliente paga ${pesos(precio - r.monto)}${r.recortado ? ` (el máximo para ese precio era ${r.maximo})` : ''}.</p>`
+          : `<p class="err">${esc(r.mensaje)}</p>`;
+      }
+    }
+
+    const datos = await estadoMiembro(db, miembroId, now);
+    if (accion === 'enlace') {
+      const tel = datos.llaves.find(l => l.tipo === 'tel')?.valor;
+      if (tel) {
+        const token = await crearEnlace(db, { tipo: 'whatsapp', valor: tel, creadoPor: 'panel', now });
+        const texto = mensajeWhatsappEnlace({ nombre: datos.miembro.nombre, url: `${url.origin}/mi-cuenta?t=${token}`, saldo: datos.estado.saldo });
+        extra += `<p class="ok"><b>Enlace listo.</b> Vale 7 días y sirve una vez. Copiá el mensaje o abrilo directo en WhatsApp.</p>
+<textarea readonly onclick="this.select()">${esc(texto)}</textarea>
+<a class="btn" href="${esc(waUrl(tel, texto))}" target="_blank" rel="noopener">Abrir en WhatsApp</a>`;
+      }
+    }
+    if (accion === 'sumar') extra += '<p class="ok"><b>Sumado al club</b> con 100 amaditos de bienvenida.</p>';
+    return page(buscarHtml(quien) + fichaHtml(datos, llave, extra));
+  };
+}
+
+export const onRequest = createClubPanel();

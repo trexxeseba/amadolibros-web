@@ -1,0 +1,299 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import WAFloat from '../components/WAFloat.astro';
+
+// CLUB-AMADO-1: "Mi cuenta" del Club Amado. Toda la información llega de
+// /api/club/yo después de cargar: la página en sí no tiene datos de nadie y
+// no se indexa. Se entra con Google o con un enlace al correo; los clientes
+// de WhatsApp, con el enlace personal que les manda Gaby.
+const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
+---
+<BaseLayout title="Mi cuenta | Club Amado" description="Tus amaditos, tu nivel y tus compras en Amado Libros." indexable={false} analytics={false} showSocialProof={false}>
+  <Header />
+  <main class="club">
+    <section class="club-card" id="club-cargando" aria-live="polite">
+      <p class="club-muted">Cargando tu cuenta…</p>
+    </section>
+
+    <!-- Sin sesión -->
+    <section class="club-card" id="club-entrar" hidden>
+      <p class="club-kicker">Club Amado</p>
+      <h1>Entrá a tu cuenta</h1>
+      <p class="club-lead">Cada compra en la web o por WhatsApp te suma <strong>amaditos</strong> para usar en la próxima. 1 amadito = $1.</p>
+      <div class="club-google" id="club-google" hidden>
+        <div id="club-boton-google"></div>
+        <p class="club-o"><span>o</span></p>
+      </div>
+      <form id="club-form-mail" class="club-form" novalidate>
+        <label for="club-email">Tu correo</label>
+        <input id="club-email" type="email" autocomplete="email" inputmode="email" placeholder="nombre@correo.com" required>
+        <button type="submit" class="club-btn">Mandame el enlace</button>
+        <p class="club-aviso" id="club-aviso-mail" role="status" aria-live="polite"></p>
+      </form>
+      <p class="club-muted club-wa">¿Comprás por WhatsApp? Pedinos tu enlace personal y entrás con tu celular.</p>
+    </section>
+
+    <!-- Con sesión -->
+    <section class="club-card" id="club-cuenta" hidden>
+      <div class="club-top">
+        <div>
+          <p class="club-kicker">Club Amado</p>
+          <h1 id="club-saludo">Hola</h1>
+          <p class="club-muted" id="club-contactos"></p>
+        </div>
+        <button type="button" class="club-link" id="club-salir">Salir</button>
+      </div>
+
+      <div class="club-saldo">
+        <p class="club-saldo-label">Tus amaditos</p>
+        <p class="club-saldo-num"><span id="club-saldo">0</span></p>
+        <p class="club-muted">Equivalen a <strong id="club-saldo-pesos">$0</strong> para tu próxima compra.</p>
+      </div>
+
+      <div class="club-vence" id="club-vence" hidden></div>
+
+      <div class="club-nivel">
+        <p><span class="club-chip" id="club-nivel">Lector</span></p>
+        <p class="club-muted" id="club-nivel-texto"></p>
+        <div class="club-barra" aria-hidden="true"><span id="club-barra"></span></div>
+      </div>
+
+      <form id="club-form-cumple" class="club-form club-cumple" hidden novalidate>
+        <label for="club-cumple">¿Cuándo es tu cumpleaños? Ese día te regalamos 100 amaditos.</label>
+        <div class="club-fila">
+          <input id="club-cumple" type="text" inputmode="numeric" placeholder="día/mes, por ejemplo 07/03" maxlength="5" autocomplete="bday-day">
+          <button type="submit" class="club-btn club-btn-sec">Guardar</button>
+        </div>
+        <p class="club-aviso" id="club-aviso-cumple" role="status" aria-live="polite"></p>
+      </form>
+      <p class="club-muted" id="club-cumple-ok" hidden></p>
+
+      <div class="club-acciones">
+        <a class="club-btn" href="/catalogo">Elegir mi próximo libro</a>
+      </div>
+
+      <h2>Cómo usar tus amaditos</h2>
+      <ul class="club-reglas">
+        <li>En la web: al pagar, tildá «Usar mis amaditos» en el carrito.</li>
+        <li>Por WhatsApp: contanos que querés usarlos y los descontamos del precio.</li>
+        <li>En cada compra podés usar hasta el <span id="club-tope">25</span>&nbsp;% del total de libros. Se suman al descuento por transferencia.</li>
+        <li>Tu primera compra suma 3&nbsp;% y desde la segunda, 5&nbsp;%. Los amaditos duran 12 meses.</li>
+      </ul>
+
+      <h2>Movimientos</h2>
+      <ul class="club-movs" id="club-movs"></ul>
+    </section>
+  </main>
+  <Footer />
+  <WAFloat />
+</BaseLayout>
+
+<style>
+  .club { padding: 2rem 1rem 4rem; flex: 1; }
+  .club-card { width: min(100%, 620px); margin: 0 auto; padding: clamp(1.25rem, 4vw, 2.5rem); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+  .club-card h1 { font-family: var(--font-display); font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; margin-bottom: .35rem; }
+  .club-card h2 { font-family: var(--font-display); font-size: 1.2rem; margin: 2rem 0 .75rem; }
+  .club-kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; font-weight: 700; color: var(--action); margin-bottom: .35rem; }
+  .club-lead { color: var(--ink-2); margin-bottom: 1.5rem; }
+  .club-muted { color: var(--ink-2); font-size: .95rem; }
+  .club-wa { margin-top: 1.25rem; }
+  .club-form { display: grid; gap: .5rem; }
+  .club-form label { font-weight: 600; font-size: .95rem; }
+  .club-form input { font: inherit; padding: .8rem .9rem; border: 1px solid var(--border); border-radius: var(--r); background: #fff; min-height: 48px; width: 100%; }
+  .club-fila { display: flex; gap: .5rem; }
+  .club-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .7rem 1.2rem; border: 0; border-radius: var(--r); background: var(--ink); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+  .club-btn[disabled] { opacity: .6; cursor: progress; }
+  .club-btn-sec { background: #fff; color: var(--ink); border: 1px solid var(--ink); white-space: nowrap; }
+  .club-link { background: none; border: 0; color: var(--ink-2); text-decoration: underline; font: inherit; cursor: pointer; padding: .25rem; }
+  .club-aviso { min-height: 1.3rem; font-size: .92rem; color: var(--ink-2); }
+  .club-aviso.is-error { color: var(--error); }
+  .club-o { display: flex; align-items: center; gap: .75rem; color: var(--ink-2); font-size: .85rem; margin: 1rem 0; }
+  .club-o::before, .club-o::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  .club-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+  .club-saldo { margin: 1.5rem 0 1rem; padding: 1.25rem; border-radius: var(--r); background: var(--paper); border: 1px solid var(--border); text-align: center; }
+  .club-saldo-label { font-weight: 600; color: var(--ink-2); }
+  .club-saldo-num { font-family: var(--font-display); font-size: clamp(2.6rem, 9vw, 3.4rem); line-height: 1.1; margin: .2rem 0; }
+  .club-vence { margin: 0 0 1rem; padding: .8rem 1rem; border-radius: var(--r); background: #FFF4E5; color: #6B3E00; font-size: .95rem; }
+  .club-nivel { margin: 1rem 0 1.25rem; }
+  .club-chip { display: inline-block; padding: .25rem .75rem; border-radius: 999px; background: var(--ink); color: #fff; font-size: .85rem; font-weight: 700; letter-spacing: .03em; margin-bottom: .35rem; }
+  .club-barra { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: .5rem; }
+  .club-barra span { display: block; height: 100%; width: 0; background: var(--action); transition: width .4s ease; }
+  .club-cumple { margin: 1rem 0; padding: 1rem; border: 1px dashed var(--border); border-radius: var(--r); }
+  .club-acciones { margin: 1.25rem 0 0; }
+  .club-reglas { padding-left: 1.2rem; color: var(--ink-2); display: grid; gap: .35rem; }
+  .club-movs { list-style: none; display: grid; gap: .1rem; }
+  .club-movs li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--border); font-size: .95rem; }
+  .club-movs .mas { color: #1a7a3c; font-weight: 700; white-space: nowrap; }
+  .club-movs .menos { color: var(--ink); font-weight: 700; white-space: nowrap; }
+  .club-movs .apagado { color: var(--ink-2); text-decoration: line-through; }
+  .club-movs small { display: block; color: var(--ink-2); font-size: .82rem; }
+</style>
+
+<script is:inline define:vars={{ googleClientId }}>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pesos = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 });
+  var numero = new Intl.NumberFormat('es-UY');
+  var fecha = function (iso) { return new Date(iso).toLocaleDateString('es-UY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Montevideo' }); };
+
+  function mostrar(id) {
+    ['club-cargando', 'club-entrar', 'club-cuenta'].forEach(function (s) { $(s).hidden = s !== id; });
+  }
+  function aviso(id, texto, error) {
+    var el = $(id);
+    el.textContent = texto || '';
+    el.className = 'club-aviso' + (error ? ' is-error' : '');
+  }
+  function postJson(url, body) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._ok = r.ok; return d; }); });
+  }
+
+  var DETALLE = { bienvenida: 'Bienvenida al Club Amado', cumple: 'Regalo de cumpleaños', compra: 'Compra', uso: 'Usaste amaditos', ajuste: 'Ajuste' };
+
+  function pintar(c) {
+    $('club-saludo').textContent = c.nombre ? 'Hola, ' + c.nombre.split(' ')[0] : 'Hola';
+    $('club-contactos').textContent = (c.contactos || []).map(function (x) { return x.valor; }).join(' · ');
+    $('club-saldo').textContent = numero.format(c.saldo);
+    $('club-saldo-pesos').textContent = pesos.format(c.saldo);
+    $('club-tope').textContent = c.tope_uso_pct;
+
+    var vence = c.por_vencer || [];
+    if (vence.length) {
+      var p = vence[0];
+      $('club-vence').textContent = 'Tenés ' + numero.format(p.monto) + ' amaditos esperándote hasta el ' + fecha(p.vence_at) + '.';
+      $('club-vence').hidden = false;
+    } else {
+      $('club-vence').hidden = true;
+    }
+
+    $('club-nivel').textContent = c.nivel_nombre;
+    if (c.nivel === 'coleccionista') {
+      $('club-nivel-texto').textContent = 'Sos Coleccionista: gracias por acompañarnos.';
+      $('club-barra').style.width = '100%';
+    } else {
+      $('club-nivel-texto').textContent = 'Con ' + pesos.format(c.falta_para_coleccionista) + ' más en compras durante este año pasás a Coleccionista.';
+      var avance = c.umbral_coleccionista_uyu ? Math.min(100, Math.round(100 * c.compras_12m_uyu / c.umbral_coleccionista_uyu)) : 0;
+      $('club-barra').style.width = avance + '%';
+    }
+
+    $('club-form-cumple').hidden = !!c.cumple;
+    $('club-cumple-ok').hidden = !c.cumple;
+    if (c.cumple) $('club-cumple-ok').textContent = 'Tu cumpleaños: ' + c.cumple + '. Ese día te esperan 100 amaditos de regalo.';
+
+    var lista = $('club-movs');
+    lista.innerHTML = '';
+    (c.movimientos || []).forEach(function (m) {
+      var li = document.createElement('li');
+      var izq = document.createElement('span');
+      izq.textContent = m.detalle || DETALLE[m.tipo] || 'Movimiento';
+      var sub = document.createElement('small');
+      sub.textContent = fecha(m.fecha) + (m.tipo === 'uso' && !m.cuenta ? ' · el pedido no se completó y volvieron a tu saldo' : '');
+      izq.appendChild(sub);
+      var der = document.createElement('span');
+      der.className = m.monto > 0 ? 'mas' : (m.cuenta ? 'menos' : 'menos apagado');
+      der.textContent = (m.monto > 0 ? '+' : '−') + numero.format(Math.abs(m.monto));
+      li.appendChild(izq); li.appendChild(der);
+      lista.appendChild(li);
+    });
+    if (!lista.children.length) lista.innerHTML = '<li><span class="club-muted">Todavía no hay movimientos.</span></li>';
+    mostrar('club-cuenta');
+  }
+
+  function cargar() {
+    return fetch('/api/club/yo', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : { autenticado: false }; })
+      .then(function (c) {
+        if (c && c.autenticado) return pintar(c);
+        mostrar('club-entrar');
+        prepararGoogle();
+      })
+      .catch(function () { mostrar('club-entrar'); });
+  }
+
+  // ── Enlace (mail o WhatsApp): se abre con JS, así un antivirus que visita el enlace no lo gasta.
+  var params = new URLSearchParams(location.search);
+  var token = params.get('t');
+  var inicio = token
+    ? postJson('/api/club/entrar', { t: token }).then(function (d) {
+        history.replaceState(null, '', '/mi-cuenta');
+        if (!d._ok) { mostrar('club-entrar'); aviso('club-aviso-mail', d.error || 'Este enlace ya se usó o venció. Pedí uno nuevo.', true); prepararGoogle(); return; }
+        return cargar();
+      })
+    : cargar();
+  void inicio;
+
+  $('club-form-mail').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('club-email').value.trim();
+    if (!email || email.indexOf('@') < 1) { aviso('club-aviso-mail', 'Escribí tu correo para mandarte el enlace.', true); return; }
+    var btn = e.submitter || this.querySelector('button');
+    btn.disabled = true;
+    aviso('club-aviso-mail', 'Mandando…');
+    postJson('/api/club/enlace', { email: email }).then(function (d) {
+      btn.disabled = false;
+      aviso('club-aviso-mail', d._ok ? d.mensaje : (d.error || 'No pudimos mandarlo. Probá de nuevo.'), !d._ok);
+    }).catch(function () { btn.disabled = false; aviso('club-aviso-mail', 'No pudimos conectar. Probá de nuevo.', true); });
+  });
+
+  $('club-form-cumple').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var valor = $('club-cumple').value.trim();
+    if (!/^\d{1,2}\/\d{1,2}$/.test(valor)) { aviso('club-aviso-cumple', 'Escribí día y mes, por ejemplo 07/03.', true); return; }
+    postJson('/api/club/perfil', { cumple: valor }).then(function (d) {
+      if (!d._ok) { aviso('club-aviso-cumple', d.error || 'No pudimos guardarlo.', true); return; }
+      pintar(d.cuenta);
+    });
+  });
+
+  $('club-salir').addEventListener('click', function () {
+    Promise.all([
+      postJson('/api/club/salir'),
+      fetch('/api/cuenta/salir', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': leerCsrf() } }).catch(function () {}),
+    ]).then(function () { mostrar('club-entrar'); prepararGoogle(); });
+  });
+
+  function leerCsrf() {
+    var m = String(document.cookie || '').match(/(?:^|;\s*)__Host-al_csrf=([^;]+)/);
+    return m ? m[1] : '';
+  }
+
+  // ── Google: el mismo ingreso que ya usa el carrito.
+  var googleListo = false;
+  function prepararGoogle() {
+    if (!googleClientId) return;
+    $('club-google').hidden = false;
+    if (googleListo) return iniciarGoogle();
+    var gs = document.createElement('script');
+    gs.src = 'https://accounts.google.com/gsi/client';
+    gs.async = true; gs.defer = true;
+    gs.onload = function () { googleListo = true; iniciarGoogle(); };
+    document.head.appendChild(gs);
+  }
+  function iniciarGoogle() {
+    if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
+    fetch('/api/cuenta/nonce', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.nonce) { $('club-google').hidden = true; return; }
+        window.google.accounts.id.initialize({
+          client_id: googleClientId, nonce: d.nonce, ux_mode: 'popup', auto_select: false, cancel_on_tap_outside: true,
+          callback: function (resp) {
+            aviso('club-aviso-mail', 'Verificando…');
+            postJson('/api/cuenta/google', { credential: resp.credential, nonce: d.nonce }).then(function (x) {
+              if (!x._ok) { aviso('club-aviso-mail', 'No pudimos verificar tu ingreso con Google. Probá con el enlace al correo.', true); return; }
+              aviso('club-aviso-mail', '');
+              cargar();
+            });
+          },
+        });
+        var cont = $('club-boton-google');
+        cont.innerHTML = '';
+        window.google.accounts.id.renderButton(cont, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: 'es', width: Math.max(220, Math.min(320, Math.floor(cont.getBoundingClientRect().width || 300))) });
+      })
+      .catch(function () { $('club-google').hidden = true; });
+  }
+})();
+</script>

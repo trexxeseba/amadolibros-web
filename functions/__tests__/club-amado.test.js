@@ -10,6 +10,8 @@ import {
   miembroPorLlave, usarEnWhatsapp, usoEnPedidoStmt,
 } from '../_shared/club-db.js';
 import { clubD1, insertarPedido } from './helpers/club-d1.js';
+import { createClubPanel } from '../panel/club.js';
+import { createSessionToken, deriveSessionSecret, sessionCookieHeader } from '../_shared/panel-auth.js';
 
 const NOW = new Date('2026-12-15T12:00:00.000Z');
 
@@ -166,4 +168,44 @@ test('regalo de cumpleaños una vez por año', async () => {
   assert.deepEqual(await acreditarCumples(db, { now: NOW }), { regalados: 1 });
   assert.deepEqual(await acreditarCumples(db, { now: NOW }), { regalados: 0 });
   assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 200);
+});
+
+// ── Panel ────────────────────────────────────────────────────────────────────
+
+const PANEL_ENV = { APP_ENV: 'production', PANEL_PASSWORD: 'una-clave-larga-de-prueba' };
+async function panel(db, campos) {
+  const cookie = sessionCookieHeader(await createSessionToken(await deriveSessionSecret(PANEL_ENV.PANEL_PASSWORD))).split(';')[0];
+  const init = campos
+    ? { method: 'POST', headers: { Cookie: cookie, Origin: 'https://www.amadolibros.com' }, body: new URLSearchParams(campos) }
+    : { headers: { Cookie: cookie } };
+  const res = await createClubPanel({ getNow: () => NOW })({ request: new Request('https://www.amadolibros.com/panel/club', init), env: { ...PANEL_ENV, ORDERS_DB: db } });
+  return { status: res.status, html: await res.text() };
+}
+
+test('panel: sin sesión manda al login', async () => {
+  const res = await createClubPanel()({ request: new Request('https://www.amadolibros.com/panel/club'), env: { ...PANEL_ENV, ORDERS_DB: clubD1() } });
+  assert.equal(res.status, 303);
+});
+
+test('panel: Gaby suma a un cliente, genera el enlace y descuenta en una venta', async () => {
+  const db = clubD1();
+  const buscar = await panel(db, { accion: 'buscar', quien: '094 197 233' });
+  assert.match(buscar.html, /todavía no está en el club/);
+  const enlace = await panel(db, { accion: 'enlace', quien: '094197233' });
+  assert.match(enlace.html, /Enlace listo/);
+  assert.match(enlace.html, /https:\/\/wa\.me\/59894197233\?text=/);
+  assert.match(enlace.html, /\/mi-cuenta\?t=[A-Za-z0-9_-]{43}/);
+  const usar = await panel(db, { accion: 'usar', quien: '094197233', precio: '200', monto: '100', libro: 'Rayuela' });
+  assert.match(usar.html, /se descontaron 50 amaditos/);
+  const id = await miembroPorLlave(db, 'tel', '094197233');
+  assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 50);
+});
+
+test('panel: filas de la planilla para revisar se acreditan o descartan una vez', async () => {
+  const db = clubD1();
+  db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('r1','Ventas DICIEMBRE 2026',5,'Rayuela','2026-12-10',2000,'094 197 233','Parece repetida','2026-12-11T00:00:00Z')").run();
+  const r = await panel(db, { accion: 'rev-acreditar', id: 'r1' });
+  assert.match(r.html, /Acreditada: \+60 amaditos/);
+  const otra = await panel(db, { accion: 'rev-acreditar', id: 'r1' });
+  assert.match(otra.html, /ya estaba resuelta/);
 });

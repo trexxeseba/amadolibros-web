@@ -1390,6 +1390,7 @@ function dashboardPage(data) {
       ${shortDate(data.generatedAt)} UTC
     </p>
   </div>
+  <a class="linkbtn" href="/panel/club">Club Amado</a>
   <a class="linkbtn" href="/panel/ajustes">Ajustes</a>
 </header>
 
