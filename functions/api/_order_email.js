@@ -83,16 +83,14 @@ function whatsappLink(order) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
 
-// Plazos tomados de la página /envios (no se inventan acá): en Montevideo la
-// entrega puede ser en el día; al interior despachamos y llega en 2 a 5 días hábiles.
+// Plazos alineados con la página /envios y con el carrito.
+const SHIPPING_TIME_TEXT = 'Para libros disponibles, en Montevideo podemos entregar en el día, según zona y horario. Al interior, estimamos de 2 a 5 días hábiles desde que confirmamos el pago. Si el libro es por encargo, te confirmamos el plazo por WhatsApp.';
+
 function deliveryTimeText(order) {
   if (order.delivery_type === 'pickup') {
     return 'Te escribimos por WhatsApp apenas tu libro esté listo para retirar.';
   }
-  if (cleanString(order.department).toLowerCase() === 'montevideo') {
-    return 'En Montevideo la entrega puede ser en el día, según zona y horario; lo coordinamos por WhatsApp.';
-  }
-  return 'Al interior despachamos por DAC u otra agencia y llega en 2 a 5 días hábiles.';
+  return SHIPPING_TIME_TEXT;
 }
 
 function accountLines(accounts) {

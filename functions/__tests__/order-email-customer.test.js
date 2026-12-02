@@ -28,13 +28,15 @@ test('correo: plazo según destino y sin cuentas cuando el pago ya es con Mercad
   const interior = buildCustomerOrderEmail({
     order: { ...baseOrder, department: 'Salto' }, items, payment: transferPayment, accounts: TRANSFER_ACCOUNTS,
   });
-  assert.match(interior.text, /2 a 5 días hábiles/);
+  assert.match(interior.text, /2 a 5 días hábiles desde que confirmamos el pago/);
+  assert.match(interior.text, /por encargo, te confirmamos el plazo por WhatsApp/);
   const montevideo = buildCustomerOrderEmail({ order: baseOrder, items, payment: transferPayment, accounts: TRANSFER_ACCOUNTS });
-  assert.match(montevideo.text, /en el día/);
+  assert.match(montevideo.text, /en Montevideo podemos entregar en el día/);
   const pickup = buildCustomerOrderEmail({
     order: { ...baseOrder, delivery_type: 'pickup' }, items, payment: transferPayment, accounts: TRANSFER_ACCOUNTS,
   });
   assert.match(pickup.text, /listo para retirar/);
+  assert.doesNotMatch(pickup.text, /2 a 5 días hábiles/);
   const mp = buildCustomerOrderEmail({
     order: baseOrder, items, payment: { method: 'mercado_pago' }, accounts: TRANSFER_ACCOUNTS,
   });

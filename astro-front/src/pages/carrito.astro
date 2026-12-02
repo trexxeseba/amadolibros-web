@@ -207,7 +207,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                   <option>Florida</option>
                   <option>Lavalleja</option>
                   <option>Maldonado</option>
-                  <option selected>Montevideo</option>
+                  <option>Montevideo</option>
                   <option>Paysandú</option>
                   <option>Río Negro</option>
                   <option>Rivera</option>
@@ -334,8 +334,8 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
             )}
 
             <Fragment set:html={purchaseTrustHtml({ compact: true })} />
-            <p class="checkout-delivery-times">
-              Entrega en el día en Montevideo según zona y horario; al interior, de 2 a 5 días hábiles.
+            <p class="checkout-delivery-times" id="checkout-delivery-times">
+              Para libros disponibles, en Montevideo podemos entregar en el día, según zona y horario. Al interior, estimamos de 2 a 5 días hábiles desde que confirmamos el pago. Si el libro es por encargo, te confirmamos el plazo por WhatsApp.
               <a href="/envios/" target="_blank">Ver envíos</a>
             </p>
             <a class="checkout-help-wa" href={helpWhatsappHref} target="_blank" rel="noopener noreferrer">
@@ -3347,6 +3347,9 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       var shippingSelected = getDeliveryType() === 'shipping';
       shippingFieldsEl.hidden = !shippingSelected;
       shippingFieldsEl.setAttribute('aria-hidden', shippingSelected ? 'false' : 'true');
+      // Con retiro, los plazos de envío no aplican: queda el aviso de WhatsApp.
+      var deliveryTimesEl = document.getElementById('checkout-delivery-times');
+      if (deliveryTimesEl) deliveryTimesEl.hidden = getDeliveryType() === 'pickup';
 
       var controls = shippingFieldsEl.querySelectorAll('input, select, textarea');
       for (var i = 0; i < controls.length; i++) {
