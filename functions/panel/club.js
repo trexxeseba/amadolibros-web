@@ -113,7 +113,7 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
         const { id: miembroId } = await asegurarMiembro(db, { tipo: 'tel', valor: tel, origen: 'planilla', now });
         const fechaVenta = f.fecha ? `${f.fecha}T15:00:00.000Z` : now.toISOString();
         const sumados = await acreditarCompra(db, {
-          miembroId, id: `wsp:${f.hoja}:${f.fila}`, baseUyu: f.monto_uyu, canal: 'whatsapp', fecha: fechaVenta,
+          miembroId, id: `wsp:${String(f.id).replace(/^rev:/, '')}`, baseUyu: f.monto_uyu, canal: 'whatsapp', fecha: fechaVenta,
           detalle: `Compra por WhatsApp: ${f.titulo || ''}`.trim(), creadoPor: 'panel', now,
         });
         aviso = `Acreditada: +${sumados} amaditos para ${tel}.`;

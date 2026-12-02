@@ -1,0 +1,159 @@
+#!/usr/bin/env node
+// Club Amado — corrida nocturna (GitHub Actions, sin IA y sin la PC de Seba).
+//
+//   1. Lee la planilla de ventas de WhatsApp de Gaby y acredita las ventas
+//      pagadas desde que arrancó el club. Lo dudoso queda para revisar en
+//      /panel/club.
+//   2. Acredita los pedidos web pagados que todavía no sumaron.
+//   3. Regalo de cumpleaños de hoy.
+//   4. Bienvenida (100 amaditos) a los clientes de antes: los celulares de
+//      la planilla y los correos de pedidos web pagados.
+//
+// Todo es idempotente: correrla dos veces no suma dos veces.
+//
+// Variables: GOOGLE_ACCESS_TOKEN, CLUB_SHEET_ID, CLOUDFLARE_ACCOUNT_ID,
+// CLOUDFLARE_API_TOKEN, CLUB_D1_DATABASE_ID (por defecto, la de producción),
+// CLUB_DRY_RUN=1 para mirar sin escribir.
+import { appendFileSync } from 'node:fs';
+import { CLUB_INICIO, fechaMontevideo, normalizarEmail } from '../../functions/_shared/club-logic.js';
+import { acreditarCompra, acreditarCumples, acreditarPedidosWeb, asegurarMiembro } from '../../functions/_shared/club-db.js';
+import { analizarPlanilla, celularesDeHoja } from './planilla.mjs';
+
+const D1_PRODUCCION = '6dc8dc3a-2d4f-4045-b428-14323c7b0bcd';
+
+/** Cliente de D1 por la API de Cloudflare con la misma forma que el binding. */
+export function d1Rest({ accountId, token, databaseId, fetchFn = fetch }) {
+  async function query(sql, params) {
+    let ultimo = 'sin_respuesta';
+    for (let intento = 0; intento < 4; intento++) {
+      const res = await fetchFn(`https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql, params }),
+        signal: AbortSignal.timeout(30_000),
+      }).catch(() => null);
+      if (!res) { ultimo = 'transporte'; await new Promise(r => setTimeout(r, 1500 * (intento + 1))); continue; }
+      const body = await res.json().catch(() => null);
+      if (res.ok && body?.success !== false) return body?.result?.[0] ?? { results: [], meta: {} };
+      ultimo = `http_${res.status}: ${JSON.stringify(body?.errors ?? '').slice(0, 300)}`;
+      if (res.status < 500 && res.status !== 429) break;
+      await new Promise(r => setTimeout(r, 1500 * (intento + 1)));
+    }
+    throw new Error(`D1 ${ultimo}`);
+  }
+  const preparar = (sql, params = []) => ({
+    bind: (...args) => preparar(sql, args),
+    first: async () => (await query(sql, params)).results?.[0] ?? null,
+    all: async () => ({ results: (await query(sql, params)).results ?? [] }),
+    run: async () => ({ meta: { changes: Number((await query(sql, params)).meta?.changes) || 0 } }),
+    _sql: sql,
+    _params: params,
+  });
+  return {
+    prepare: sql => preparar(sql),
+    // La API no tiene lotes atómicos con parámetros: se ejecutan en orden.
+    async batch(stmts) {
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    },
+  };
+}
+
+async function leerPlanilla({ sheetId, token, fetchFn = fetch }) {
+  const h = { Authorization: `Bearer ${token}` };
+  const meta = await fetchFn(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`, { headers: h });
+  if (!meta.ok) throw new Error(`Google Sheets respondió ${meta.status}: ${(await meta.text()).slice(0, 300)}`);
+  const titulos = (await meta.json()).sheets.map(s => s.properties.title);
+  const hojas = [];
+  for (let i = 0; i < titulos.length; i += 20) {
+    const tanda = titulos.slice(i, i + 20);
+    const qs = tanda.map(t => `ranges=${encodeURIComponent(`'${t.replace(/'/g, "''")}'!A1:L1000`)}`).join('&');
+    const res = await fetchFn(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?${qs}&valueRenderOption=FORMATTED_VALUE`, { headers: h });
+    if (!res.ok) throw new Error(`Google Sheets respondió ${res.status} al leer las hojas`);
+    const datos = await res.json();
+    datos.valueRanges.forEach((vr, j) => hojas.push({ titulo: tanda[j], filas: vr.values || [] }));
+  }
+  return hojas;
+}
+
+async function llavesExistentes(db, tipo) {
+  const { results } = await db.prepare('SELECT valor FROM club_llaves WHERE tipo = ?').bind(tipo).all();
+  return new Set((results || []).map(r => r.valor));
+}
+
+export async function correr({ db, hojas, now = new Date(), dryRun = false, log = console.log }) {
+  const desde = fechaMontevideo(new Date(CLUB_INICIO));
+  const resumen = { ventas_acreditadas: 0, amaditos_whatsapp: 0, para_revisar: 0, senas_esperando: 0, web: null, cumples: null, bienvenidas: 0 };
+
+  // 1. Planilla de WhatsApp
+  const { creditos, revision, pendientes } = analizarPlanilla(hojas, { desde });
+  resumen.senas_esperando = pendientes.length;
+  for (const c of creditos) {
+    if (dryRun) { resumen.ventas_acreditadas++; continue; }
+    const { id: miembroId } = await asegurarMiembro(db, { tipo: 'tel', valor: c.tel, origen: 'whatsapp', now });
+    const sumados = await acreditarCompra(db, {
+      miembroId, id: `wsp:${c.clave}`, baseUyu: c.base, canal: 'whatsapp', fecha: `${c.fecha}T15:00:00.000Z`,
+      detalle: `Compra por WhatsApp: ${c.titulo}`, creadoPor: 'planilla', now,
+    });
+    if (sumados > 0) { resumen.ventas_acreditadas++; resumen.amaditos_whatsapp += sumados; }
+  }
+  for (const r of revision) {
+    if (dryRun) { resumen.para_revisar++; continue; }
+    const res = await db.prepare(
+      'INSERT OR IGNORE INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(`rev:${r.clave}`, r.hoja, r.fila, r.titulo.slice(0, 200), r.fecha, r.monto, String(r.tel || '').slice(0, 40), r.motivo, now.toISOString()).run();
+    if (res.meta.changes > 0) resumen.para_revisar++;
+  }
+
+  // 2. Pedidos web
+  resumen.web = dryRun ? 'sin escribir' : await acreditarPedidosWeb(db, { now, limite: 500 });
+  // 3. Cumpleaños
+  resumen.cumples = dryRun ? 'sin escribir' : await acreditarCumples(db, { now });
+
+  // 4. Bienvenida a los clientes de antes
+  const tels = new Set(hojas.flatMap(h => celularesDeHoja(h.filas)));
+  const { results: pedidos } = await db.prepare(
+    "SELECT DISTINCT buyer_email FROM orders WHERE status IN ('paid','fulfilled') AND payment_status = 'approved' AND buyer_email IS NOT NULL",
+  ).all();
+  const emails = new Set((pedidos || []).map(p => normalizarEmail(p.buyer_email)).filter(Boolean));
+  const yaTel = await llavesExistentes(db, 'tel');
+  const yaEmail = await llavesExistentes(db, 'email');
+  const nuevosTel = [...tels].filter(t => !yaTel.has(t));
+  const nuevosEmail = [...emails].filter(e => !yaEmail.has(e));
+  log(`Bienvenida: ${nuevosTel.length} celulares y ${nuevosEmail.length} correos nuevos.`);
+  if (!dryRun) {
+    for (const valor of nuevosTel) if ((await asegurarMiembro(db, { tipo: 'tel', valor, origen: 'planilla', now })).nuevo) resumen.bienvenidas++;
+    for (const valor of nuevosEmail) if ((await asegurarMiembro(db, { tipo: 'email', valor, origen: 'web', now })).nuevo) resumen.bienvenidas++;
+  } else {
+    resumen.bienvenidas = nuevosTel.length + nuevosEmail.length;
+  }
+  return resumen;
+}
+
+async function main() {
+  const env = process.env;
+  const faltan = ['GOOGLE_ACCESS_TOKEN', 'CLUB_SHEET_ID', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter(k => !env[k]);
+  if (faltan.length) throw new Error(`Faltan variables: ${faltan.join(', ')}`);
+  const dryRun = env.CLUB_DRY_RUN === '1';
+  const db = d1Rest({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, databaseId: env.CLUB_D1_DATABASE_ID || D1_PRODUCCION });
+  const hojas = await leerPlanilla({ sheetId: env.CLUB_SHEET_ID, token: env.GOOGLE_ACCESS_TOKEN });
+  console.log(`Planilla: ${hojas.length} hojas leídas.`);
+  const resumen = await correr({ db, hojas, dryRun });
+  const texto = [
+    `## Club Amado — corrida ${fechaMontevideo()}${dryRun ? ' (sin escribir)' : ''}`,
+    '',
+    `- Ventas de WhatsApp acreditadas: ${resumen.ventas_acreditadas} (${resumen.amaditos_whatsapp} amaditos)`,
+    `- Filas nuevas para revisar en /panel/club: ${resumen.para_revisar}`,
+    `- Señas esperando su saldo: ${resumen.senas_esperando}`,
+    `- Pedidos web: ${JSON.stringify(resumen.web)}`,
+    `- Cumpleaños: ${JSON.stringify(resumen.cumples)}`,
+    `- Bienvenidas nuevas: ${resumen.bienvenidas}`,
+  ].join('\n');
+  console.log(texto);
+  if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, texto + '\n');
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(error => { console.error(error.message); process.exit(1); });
+}

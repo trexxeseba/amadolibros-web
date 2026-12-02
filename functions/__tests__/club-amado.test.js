@@ -203,9 +203,9 @@ test('panel: Gaby suma a un cliente, genera el enlace y descuenta en una venta',
 
 test('panel: filas de la planilla para revisar se acreditan o descartan una vez', async () => {
   const db = clubD1();
-  db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('r1','Ventas DICIEMBRE 2026',5,'Rayuela','2026-12-10',2000,'094 197 233','Parece repetida','2026-12-11T00:00:00Z')").run();
-  const r = await panel(db, { accion: 'rev-acreditar', id: 'r1' });
+  db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('rev:abc:2','Ventas DICIEMBRE 2026',5,'Rayuela','2026-12-10',2000,'094 197 233','Parece repetida','2026-12-11T00:00:00Z')").run();
+  const r = await panel(db, { accion: 'rev-acreditar', id: 'rev:abc:2' });
   assert.match(r.html, /Acreditada: \+60 amaditos/);
-  const otra = await panel(db, { accion: 'rev-acreditar', id: 'r1' });
+  const otra = await panel(db, { accion: 'rev-acreditar', id: 'rev:abc:2' });
   assert.match(otra.html, /ya estaba resuelta/);
 });

@@ -31,7 +31,7 @@ export const CLUB_INICIO = '2026-12-03T03:00:00.000Z';
  * a Coleccionista. Valor calculado con la planilla de ventas de WhatsApp; ver
  * docs/club-amado.md.
  */
-export const UMBRAL_COLECCIONISTA_UYU = 15000;
+export const UMBRAL_COLECCIONISTA_UYU = 12000;
 
 export const NIVELES = Object.freeze({
   lector: Object.freeze({ id: 'lector', nombre: 'Lector' }),
