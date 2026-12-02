@@ -61,17 +61,40 @@ export function totales(ls) {
   return t;
 }
 
+export const ACCIONES = ['Liquidación', 'Difusión', 'Bajada de precio', 'Otra promoción', 'Precio normal'];
+
 // Acción que trajo cada línea (función pura). liquidadas = Set de ids en la liquidación.
-export function accion(l, liquidadas) {
+// op (2/12/2026) = lo que hizo el operador en la PC: bajadas = Map id -> [{ fecha, precio }] (sin catálogo) y
+// difundidas = Map id -> [fecha] (promoción comunicada en el canal de difusión).
+//   Difusión: el libro se comunicó ese día o hasta 3 días antes.
+//   Bajada de precio: el operador lo bajó en los 30 días anteriores y se vendió a ese precio o menos.
+export function accion(l, liquidadas, op = {}) {
   if (liquidadas.has(l.id)) return 'Liquidación';
+  if ((op.difundidas?.get(l.id) ?? []).some(f => f <= l.fecha && f >= sumarDias(l.fecha, -3))) return 'Difusión';
+  if ((op.bajadas?.get(l.id) ?? []).some(b => b.fecha <= l.fecha && b.fecha >= sumarDias(l.fecha, -30) && l.precio <= b.precio + 1)) return 'Bajada de precio';
   if (l.lista - l.precio > 0.5) return 'Otra promoción';
   return 'Precio normal';
 }
 
-export function porAccion(ls, liquidadas) {
+export function porAccion(ls, liquidadas, op = {}) {
   const g = {};
-  for (const l of ls) { const k = accion(l, liquidadas); (g[k] ??= []).push(l); }
-  return Object.fromEntries(['Liquidación', 'Otra promoción', 'Precio normal'].map(k => [k, totales(g[k] ?? [])]));
+  for (const l of ls) { const k = accion(l, liquidadas, op); (g[k] ??= []).push(l); }
+  return Object.fromEntries(ACCIONES.map(k => [k, totales(g[k] ?? [])]));
+}
+
+// Lo que el operador registró en la PC (función pura): líneas JSONL de registro-cambios y de difusión.
+export function registrosOperador(cambiosJsonl = '', difusionJsonl = '') {
+  const filas = s => String(s).split('\n').map(x => { try { return JSON.parse(x); } catch { return null; } }).filter(Boolean);
+  const fechaUY = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Montevideo' });
+  const bajadas = new Map(), difundidas = new Map(), cupones = [];
+  for (const c of filas(cambiosJsonl)) if (c.id && c.fecha && c.precio_nuevo) (bajadas.get(c.id) ?? bajadas.set(c.id, []).get(c.id)).push({ fecha: fechaUY(c.fecha), precio: Number(c.precio_nuevo) });
+  for (const d of filas(difusionJsonl)) {
+    if (d.estado !== 'programada') continue;
+    const f = /^\d{4}-\d{2}-\d{2}/.test(d.programada_para ?? '') ? d.programada_para.slice(0, 10) : fechaUY(d.fecha);
+    if (d.tipo === 'promocion' && d.item) (difundidas.get(d.item) ?? difundidas.set(d.item, []).get(d.item)).push(f);
+    if (d.tipo === 'cupon') cupones.push(f);
+  }
+  return { bajadas, difundidas, cupones };
 }
 
 const pesos = n => '$' + Math.round(n).toLocaleString('es-UY');
@@ -90,7 +113,15 @@ export function texto(r) {
   for (const [k, v] of Object.entries(r.por_accion)) l.push(`- ${k}: ${v.unidades} libros, ${pesos(v.caja)} de caja.`);
   if (r.ads) l.push(`- Mercado Ads: ${r.ads.unidades} libros vendidos directo desde un anuncio, ${pesos(r.ads.monto)}; gasto del día ${pesos(r.ads.gasto)}${r.ads.gasto > 0 ? ` (vendió ${(r.ads.monto / r.ads.gasto).toFixed(1).replace('.', ',')} veces lo gastado)` : ''}.`);
   else l.push('- Mercado Ads: no se pudo leer hoy.');
-  l.push(`- Cupones: ${r.cupones.compras === 1 ? '1 compra usó' : `${r.cupones.compras} compras usaron`} un cupón, ${pesos(r.cupones.monto)} de descuento.`, '');
+  l.push(`- Cupones: ${r.cupones.compras === 1 ? '1 compra usó' : `${r.cupones.compras} compras usaron`} un cupón, ${pesos(r.cupones.monto)} de descuento${r.cupones.difundido ? ' (había un cupón comunicado en el canal de difusión en los 3 días anteriores)' : ''}.`, '');
+  if (r.operador) {
+    const o = r.operador;
+    l.push('Lo que hizo el operador, últimos 30 días');
+    l.push(`- Bajadas de precio (sin catálogo): ${o.bajadas.publicaciones} publicaciones bajadas; después vendieron ${o.bajadas.unidades} libros, ${pesos(o.bajadas.caja)} de caja.`);
+    l.push(`- Difusión: ${o.difusion.comunicaciones} comunicaciones programadas; los libros comunicados vendieron ${o.difusion.unidades} libros, ${pesos(o.difusion.caja)} de caja.`);
+    if (!o.datos) l.push('- Sin datos de la PC hoy: no se pudieron leer los registros del operador.');
+    l.push('');
+  }
   if (r.liquidacion) {
     l.push(`Liquidación diciembre, desde que arrancó (${r.liquidacion.desde})`);
     l.push(`- ${r.liquidacion.unidades} libros vendidos, ${pesos(r.liquidacion.caja)} de caja estimada.`);
@@ -137,7 +168,7 @@ async function main() {
 
   // Pedidos: desde 7 días antes del día pedido (o desde que arrancó la liquidación, si es antes) hasta ese día.
   const inicioLiq = camp?.start_date ? String(camp.start_date).slice(0, 10) : null;
-  let desde = sumarDias(fecha, -7);
+  let desde = sumarDias(fecha, -30);
   if (inicioLiq && inicioLiq < desde) desde = inicioLiq;
   const pedidos = [];
   for (let off = 0; off < 10000; off += 50) {
@@ -160,6 +191,37 @@ async function main() {
     }));
   }
 
+  // En el pedido, Mercado Libre pone el precio con promoción también como full_unit_price (visto el 2/12/2026):
+  // el precio normal de los libros del día sale de /items/{id}/prices (tipo standard).
+  const normal = new Map();
+  await Promise.all([...new Set(delDia.map(l => l.id))].map(async id => {
+    const p = await ml.sonda(`/items/${id}/prices`);
+    const std = (p.ok ? (p.json?.prices ?? []) : []).find(x => x.type === 'standard');
+    if (std?.amount) normal.set(id, Number(std.amount));
+  }));
+  for (const l of delDia) if ((normal.get(l.id) ?? 0) > l.lista) l.lista = normal.get(l.id);
+
+  // Lo que hizo el operador en la PC (repo privado, operador/): bajadas de precio y difusión.
+  const leerPrivado = async ruta => {
+    if (!process.env.ESTADO_TOKEN) return null;
+    try {
+      const r = await fetch(`https://api.github.com/repos/trexxeseba/amadolibros-privado/contents/${ruta}?ref=estado%2Fdiagnostico`, {
+        headers: { Authorization: `Bearer ${process.env.ESTADO_TOKEN}`, Accept: 'application/vnd.github.raw', 'User-Agent': 'parte-caja' }, signal: AbortSignal.timeout(20000) });
+      return r.ok ? await r.text() : (r.status === 404 ? '' : null);
+    } catch { return null; }
+  };
+  const [cambiosTxt, difusionTxt] = await Promise.all([leerPrivado('operador/registro-cambios.jsonl'), leerPrivado('operador/difusion.jsonl')]);
+  const op = registrosOperador(cambiosTxt ?? '', difusionTxt ?? '');
+  const hace30 = sumarDias(fecha, -29);
+  const ult30 = todas.filter(l => l.fecha >= hace30 && l.fecha <= fecha);
+  const conAccion = k => ult30.filter(l => accion(l, liquidadas, op) === k);
+  const operador = {
+    datos: cambiosTxt !== null && difusionTxt !== null,
+    bajadas: { publicaciones: [...op.bajadas.values()].filter(v => v.some(b => b.fecha >= hace30 && b.fecha <= fecha)).length, ...totales(conAccion('Bajada de precio')) },
+    difusion: { comunicaciones: [...op.difundidas.values()].flat().concat(op.cupones).filter(f => f >= hace30 && f <= fecha).length, ...totales(conAccion('Difusión')) },
+  };
+  console.log('Registros del operador leídos');
+
   const previos = [];
   for (let d = 1; d <= 7; d++) previos.push(totales(todas.filter(l => l.fecha === sumarDias(fecha, -d))));
   const promedio = { caja: Math.round(previos.reduce((a, t) => a + t.caja, 0) / 7), unidades: Math.round(previos.reduce((a, t) => a + t.unidades, 0) / 7 * 10) / 10 };
@@ -180,15 +242,17 @@ async function main() {
 
   const porItem = new Map();
   for (const l of delDia) { const x = porItem.get(l.id) ?? { titulo: l.titulo, unidades: 0, ls: [] }; x.unidades += l.unidades; x.ls.push(l); porItem.set(l.id, x); }
-  const top = [...porItem.entries()].map(([id, x]) => ({ id, titulo: x.titulo, unidades: x.unidades, caja: totales(x.ls).caja, accion: accion(x.ls[0], liquidadas) }))
+  const top = [...porItem.entries()].map(([id, x]) => ({ id, titulo: x.titulo, unidades: x.unidades, caja: totales(x.ls).caja, accion: accion(x.ls[0], liquidadas, op) }))
     .sort((a, b) => b.caja - a.caja).slice(0, 5);
 
   const liq = inicioLiq ? todas.filter(l => l.fecha >= inicioLiq && liquidadas.has(l.id)) : [];
   const r = {
     generado: new Date().toISOString(), fecha,
     dia: totales(delDia), semana_pasada: previos[6], promedio_7d: promedio,
-    por_accion: porAccion(delDia, liquidadas), ads,
-    cupones: { compras: new Set(delDia.filter(l => l.cupon > 0).map(l => l.pack)).size, monto: Math.round(delDia.reduce((a, l) => a + l.cupon, 0)) },
+    por_accion: porAccion(delDia, liquidadas, op), ads,
+    cupones: { compras: new Set(delDia.filter(l => l.cupon > 0).map(l => l.pack)).size, monto: Math.round(delDia.reduce((a, l) => a + l.cupon, 0)),
+      difundido: op.cupones.some(f => f <= fecha && f >= sumarDias(fecha, -3)) },
+    operador,
     liquidacion: camp ? { desde: inicioLiq, publicaciones: enCampana, ...totales(liq) } : null,
     top,
   };
