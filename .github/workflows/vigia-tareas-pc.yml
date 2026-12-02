@@ -1,0 +1,41 @@
+name: Vigía de la Poda y la Difusión (tareas de la PC)
+
+# Seba, 2/12/2026 ("operador senior": darse cuenta solo cuando algo se frena). La Poda de anuncios por la
+# consola (12:25) y la Difusión diaria (09:30) corren como tareas de Claude en la PC. Al terminar, cada una deja
+# latidos/<tarea>-fin.json en el repo privado (rama estado/diagnostico) con estado ok o bloqueada.
+# Este vigía avisa por mail si hoy no terminó, o si terminó bloqueada. Sólo lee. Máximo 1 aviso por problema y día.
+# Precios sin catálogo tiene su propio vigía (latido-sin-catalogo.yml).
+
+on:
+  schedule:
+    # 11:45 y 14:45 de Montevideo: la Difusión arranca 09:30, la Poda 12:25, y cada una puede tardar hasta 50 min.
+    - cron: '45 14,17 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Comprobar Poda y Difusión
+        env:
+          GH_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          PRECIO_GANADOR_EMAIL_TO: undiaes@gmail.com
+          ALARMAS_POR_MAIL: si
+          MAIL_PREFIJO: ALARMA tarea de Claude
+          MAIL_APP: Tarea programada de Claude en la PC
+          MAIL_PROYECTO: Poda de anuncios y Difusión diaria (Amado Libros)
+          MAIL_COMETIDO: Avisar si una tarea de la PC no terminó hoy o terminó bloqueada
+          MAIL_DESACTIVAR: 'Apagar este aviso, desactivar el workflow "Vigía de la Poda y la Difusión (tareas de la PC)" en Actions.|Cambiar las horas en el cron de .github/workflows/vigia-tareas-pc.yml.'
+        run: node scripts/vigia-tareas-pc.mjs
