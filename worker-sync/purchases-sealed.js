@@ -66,6 +66,36 @@ async function alreadyLoaded(db, doc) {
   return [...mine].filter(k => have.has(k)).length >= Math.ceil(mine.size * 0.8);
 }
 
+// Completar (2/12/2026): un pedido ya cargado cuyas líneas entraron sin ISBN o sin precio (por ejemplo
+// Amazon, que no trae ISBN en el mail) no tenía costo. Para cada línea que llega con ISBN y precio:
+//   - si el pedido ya tiene esa ISBN sin precio, se le pone el precio;
+//   - si no la tiene, se usa una línea SIN ISBN de la misma cantidad y se le ponen ISBN y precio.
+// Nunca agrega líneas ni unidades, nunca pisa un precio o un ISBN ya cargado y sólo toca pedidos sin
+// moneda para ponerle la del documento. Devuelve cuántas líneas completó.
+async function completeLoaded(db, doc) {
+  const wanted = digits(doc.document_number ?? doc.supplier_order_id);
+  if (!wanted) return 0;
+  const { results: orders } = await db.prepare('SELECT purchase_id,document_number,supplier_order_id,currency FROM purchase_orders WHERE supplier=? AND substr(purchase_date,1,4)=? AND superseded_by IS NULL').bind(doc.supplier, doc.purchase_date.slice(0, 4)).all();
+  const order = orders.find(r => digits(r.document_number) === wanted || digits(r.supplier_order_id) === wanted);
+  if (!order) return 0;
+  const { results: lines } = await db.prepare('SELECT line_key,isbn,quantity,unit_price FROM purchase_items WHERE purchase_id=?').bind(order.purchase_id).all();
+  const usadas = new Set(); let completed = 0; const now = Date.now();
+  for (const item of doc.items) {
+    if (!item.identity || !(Number(item.unit_price) > 0) || !(item.quantity > 0)) continue;
+    const isbn = item.identity.isbn;
+    let line = lines.find(l => l.isbn === isbn && !usadas.has(l.line_key));
+    if (line && Number(line.unit_price) > 0) continue;
+    if (!line) line = lines.find(l => !l.isbn && Number(l.quantity) === item.quantity && !usadas.has(l.line_key));
+    if (!line) continue;
+    usadas.add(line.line_key);
+    await db.prepare(`UPDATE purchase_items SET isbn=?,unit_price=COALESCE(unit_price,?),discount_pct=COALESCE(discount_pct,?),line_total=COALESCE(line_total,?),match_method=CASE WHEN isbn IS NULL THEN 'completado' ELSE match_method END,match_confidence=CASE WHEN isbn IS NULL THEN 90 ELSE match_confidence END,updated_at=? WHERE purchase_id=? AND line_key=? AND (isbn IS NULL OR isbn=?)`)
+      .bind(isbn, item.unit_price, item.discount_pct ?? null, item.line_total ?? null, now, order.purchase_id, line.line_key, isbn).run();
+    completed++;
+  }
+  if (completed && !order.currency && doc.currency) await db.prepare('UPDATE purchase_orders SET currency=?,updated_at=? WHERE purchase_id=? AND currency IS NULL').bind(doc.currency, now, order.purchase_id).run();
+  return completed;
+}
+
 // Quita compras que cargó este mismo circuito (PDF de un mail): para deshacer un
 // duplicado. Nunca toca lo cargado a mano ni por otro camino.
 async function removeLoaded(db, ids) {
@@ -93,14 +123,14 @@ export async function importSealed(db, sealed, now = Date.now()) {
   await ensurePurchases(db);
   const removed = remove.length ? await removeLoaded(db, remove) : 0;
   const fresh = [], errors = [];
-  let skipped = 0;
+  let skipped = 0, completed = 0;
   for (const [index, raw] of docs.entries()) {
     try {
       const normalized = normalizeDocument(raw);
-      if (await alreadyLoaded(db, normalized)) skipped++; else fresh.push(raw);
+      if (await alreadyLoaded(db, normalized)) { skipped++; completed += await completeLoaded(db, normalized); } else fresh.push(raw);
     } catch (error) { errors.push({ index, error: error instanceof PurchaseError ? error.code : 'internal_error' }); }
   }
   const result = fresh.length || coverage.length ? await importPurchases(db, { documents: fresh, coverage }, now) : { imported: 0, results: [], errors: 0 };
   for (const r of result.results) if (r.status === 'error') errors.push({ index: r.index, error: r.error });
-  return { imported: result.imported, skipped_existing: skipped, removed, errors, review: result.results.reduce((n, r) => n + (r.review?.length ?? 0), 0) };
+  return { imported: result.imported, skipped_existing: skipped, completed_lines: completed, removed, errors, review: result.results.reduce((n, r) => n + (r.review?.length ?? 0), 0) };
 }
