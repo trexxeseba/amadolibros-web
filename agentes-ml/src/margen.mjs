@@ -56,5 +56,5 @@ export async function cobertura(db, ahora = Date.now()) {
     WHERE o.status IN (${COUNTED}) AND o.date_created_ms>=? AND i.isbn IS NOT NULL GROUP BY i.isbn ORDER BY u DESC LIMIT 200`, ahora - 365 * 86400000);
   const model = await loadCostModel(db, top.map(t => String(t.isbn)));
   const sin = top.filter(t => !model.costs.has(String(t.isbn)));
-  return { top: top.length, con_costo: top.length - sin.length, faltan: sin.slice(0, 15).map(t => ({ isbn: String(t.isbn), titulo: String(t.titulo ?? '').slice(0, 70), unidades_12m: Number(t.u) })), faltan_todos: sin.map(t => String(t.isbn)) };
+  return { top: top.length, con_costo: top.length - sin.length, faltan: sin.slice(0, 15).map(t => ({ isbn: String(t.isbn), titulo: String(t.titulo ?? '').slice(0, 70), unidades_12m: Number(t.u) })), faltan_todos: sin.map(t => ({ isbn: String(t.isbn), titulo: String(t.titulo ?? '').slice(0, 120), unidades_12m: Number(t.u) })) };
 }
