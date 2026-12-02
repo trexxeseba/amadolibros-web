@@ -92,6 +92,23 @@ export const SEO_SPECIALTIES = Object.freeze([
     keywords: ['aceptacion y compromiso', 'act terapia', 'terapia act', 'act clinica', 'guia act', 'act en la', 'dialectico comportamental', 'dbt', 'mbsr', 'mindfulness integrado', 'cognitivo conductual con mindfulness', 'analitico funcional', 'terapia contextual', 'terapias contextuales'],
     excludeKeywords: ['homestuck'],
   },
+  {
+    id: 'veterinaria',
+    name: 'Veterinaria',
+    title: 'Libros de Veterinaria: Clínica y Producción Animal | Amado',
+    h1: 'Libros de veterinaria: clínica, medicina equina y producción animal',
+    description: 'Libros de veterinaria, medicina equina, producción bovina y farmacología veterinaria. Títulos en stock en Uruguay y búsqueda de bibliografía profesional por encargo.',
+    audience: 'veterinarias y veterinarios, estudiantes de la carrera, técnicos de campo, productores ganaderos y criadores de caballos',
+    intro: 'Reunimos libros de veterinaria disponibles en Uruguay y buscamos por encargo bibliografía publicada en España, Argentina y otros mercados editoriales. Trabajamos con el autor, el ISBN, la editorial y la edición para distinguir un manual clínico de una guía de campo, y una obra vigente de una simple reimpresión.',
+    presentation: [
+      'La medicina veterinaria abarca la clínica de animales de compañía, la medicina equina y la sanidad de los rodeos y majadas de producción. Esta página reúne en un mismo lugar los libros del área que tenemos en stock: manuales de farmacología, atlas ilustrados, guías de diagnóstico, textos de reproducción y obras sobre el manejo de explotaciones bovinas y ovinas.',
+      'La selección está pensada para veterinarias y veterinarios en ejercicio, estudiantes de la carrera, técnicos de campo, productores ganaderos y criadores de caballos que buscan una fuente confiable de consulta. Vas a encontrar títulos sobre suturas, enfermedades infecciosas de los rumiantes, parasitología, ecografía reproductiva, rehabilitación de lesiones equinas y gestión de una clínica veterinaria.',
+      'Antes de elegir, conviene revisar la especie y el nivel de cada libro: una guía práctica resulta ideal para la consulta diaria y un atlas o un tratado acompaña el estudio más profundo. Cada título enlaza con su ficha en Amado Libros, donde podés revisar la edición. Si el libro de veterinaria que necesitás no figura en la lista, escribinos por WhatsApp y lo buscamos por encargo con el autor, el ISBN o una foto de la tapa.',
+    ],
+    topics: ['clínica y cirugía veterinaria', 'farmacología y parasitología', 'medicina y reproducción equina', 'producción y sanidad bovina', 'enfermedades de rumiantes y porcinos', 'gestión de clínicas e inspección animal'],
+    keywords: ['veterinaria', 'veterinarias', 'veterinario', 'veterinarios', 'bovina', 'bovino', 'bovinos', 'equina', 'equino', 'rumiantes', 'lesiones del caballo', 'masaje del caballo', 'ante mortem'],
+    excludeKeywords: ['infantil', 'infantiles', 'superstar', 'jeringa', 'antigua', 'patrulla', 'moruchina', 'maletin', 'dentista', 'libro negro'],
+  },
 ]);
 
 export const SEO_SPECIALTY_IDS = new Set(SEO_SPECIALTIES.map(item => item.id));
