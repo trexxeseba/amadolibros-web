@@ -17,7 +17,7 @@ import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
 import { crearCliente } from './ml.mjs';
 import { texto, elegir, detalleError } from './sanear.mjs';
 import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, LIMITES } from './guardas.mjs';
-import { buscarPromo, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT } from './promos-logica.mjs';
+import { buscarPromo, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
 
@@ -44,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'relistar'].includes(ACCION);
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
 
@@ -316,7 +316,66 @@ async function topePromo() {
   for (const id of ids) {
     const r = await topeUno(id, b.promo, { reponer: ACCION === 'tope-reponer' });
     resultados.push(r);
-    console.log(`- ${id} ${r.estado}${r.antes ? ` ${r.antes}` : ''}${r.objetivo ? ` -> ${r.objetivo}` : ''}${r.error ? ' ' + r.error : ''}`);
+    console.log(`- ${id} ${r.estado}${r.error ? ' ' + r.error : ''}`);
+  }
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  imprimir('resultados', resultados);
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, por_estado: porEstado });
+  if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
+}
+
+// relistar (Seba, 2/12/2026): publicaciones en una promo que quedaron con el precio de lista bajo (el precio
+// automático de ML las bajó y no las volvió a subir). Para cada una: lee su descuento actual en la promo, la saca,
+// sube el precio de lista al pedido, relee, y la vuelve a sumar con el MISMO porcentaje de descuento que tenía.
+// ITEMS = "MLU1=3950,MLU2=2300". Sólo sube (nunca baja) y como mucho 60 %. Si falla la vuelta, intenta dejarla
+// como estaba (precio y promo anteriores). El log público no lleva precios.
+const SUBA_MAX = 1.6;
+async function relistarUno(id, lista, promo) {
+  const out = (estado, extra = {}) => ({ item: id, estado, ...extra });
+  try {
+    const entrada = entradaEnPromo(await leerPromosItem(id), promo);
+    if (!entrada || String(entrada.status).toLowerCase() !== 'started') return out('no_estaba');
+    const original = Number(entrada.original_price), antes = Number(entrada.price);
+    if (!(original > 0) || !(antes > 0)) return out('error', { error: 'entrada_sin_precios' });
+    if (!(lista > original)) return out('ya_estaba', { original, lista });
+    if (lista > original * SUBA_MAX) return out('error', { error: 'suba_demasiado_grande', original, lista });
+    const pct = Math.round((1 - antes / original) * 1000) / 10;
+    const objetivo = Math.ceil(lista * (1 - pct / 100));
+    if (modo !== 'real') return out('haria', { original, lista, antes, objetivo, pct });
+    try { await ml.delete(`/seller-promotions/items/${id}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}&${V2}`); }
+    catch (e) { return out('error', { error: 'delete_fallo', detalle: detalleError(e), original, antes }); }
+    await sleep(4000);
+    try { await ml.put(`/items/${id}`, { price: lista }); }
+    catch (e) {
+      const cand = entradaEnPromo(await leerPromosItem(id), promo);
+      let vuelta = null; try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, antes, cand)); } catch (e2) { vuelta = detalleError(e2); }
+      return out(vuelta ? 'error' : 'quedo_como_estaba', { error: 'put_fallo', detalle: detalleError(e), original, antes, vuelta });
+    }
+    const leido = await ml.get(`/items/${id}?attributes=id,price`);
+    if (Number(leido?.price) !== lista) return out('error', { error: 'precio_no_verificado', original, antes, lista, leido: Number(leido?.price) || null });
+    await sleep(3000);
+    const cand = entradaEnPromo(await leerPromosItem(id), promo);
+    try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, objetivo, cand)); }
+    catch (e) { return out('error', { error: 'post_rechazado', detalle: detalleError(e), original, antes, lista, objetivo, pct, fuera_de_promo: true }); }
+    await sleep(5000);
+    const despues = entradaEnPromo(await leerPromosItem(id), promo);
+    return out(Number(despues?.price) === objetivo ? 'relistado' : 'sin_verificar', { original, antes, lista, objetivo, pct, estado_entrada: despues?.status ?? null });
+  } catch (e) { return out('error', { error: 'inesperado', detalle: detalleError(e) }); }
+}
+async function relistar() {
+  let pedidos; try { pedidos = parsearRelistar(env.ITEMS); } catch (e) { return fallo(e.message); }
+  if (!pedidos.size) return fallo('sin_items');
+  if (pedidos.size > 100) return fallo('lote_demasiado_grande', { items: pedidos.size });
+  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  if (TIPOS_PROHIBIDOS.has(b.promo.type) || !TIPOS_ESCRIBIBLES.has(b.promo.type)) return fallo('tipo_no_permitido', { tipo: b.promo.type });
+  imprimir('lote', { promo: resumenPromo(b.promo), items: pedidos.size, modo });
+  const resultados = [];
+  for (const [id, lista] of pedidos) {
+    const r = await relistarUno(id, lista, b.promo);
+    resultados.push(r);
+    console.log(`- ${id} ${r.estado}${r.error ? ' ' + r.error : ''}`);
   }
   const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
   imprimir('resultados', resultados);
@@ -409,7 +468,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, relistar, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
