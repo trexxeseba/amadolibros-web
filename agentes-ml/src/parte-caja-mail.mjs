@@ -8,7 +8,9 @@ import { formatoML, avisoUnico } from '../../scripts/lib/mail-ml.mjs';
 const pesos = n => '$' + Math.round(n).toLocaleString('es-UY');
 
 export function asunto(r) {
-  const alerta = r.tope_ads && (r.tope_ads.alerta || r.tope_ads.campanas_en_rojo?.length) ? 'ALERTA publicidad. ' : '';
+  const alertaAds = r.tope_ads && (r.tope_ads.alerta || r.tope_ads.campanas_en_rojo?.length) ? 'ALERTA publicidad. ' : '';
+  const alertaPrecios = r.vigia?.alertas?.length || r.vigia?.corridas_con_error?.some(c => c.url) ? 'ALERTA precios. ' : '';
+  const alerta = alertaPrecios + alertaAds;
   return `${alerta}Parte de caja Mercado Libre ${r.fecha}: ${pesos(r.dia.caja)} de caja, ${r.dia.unidades} libros`;
 }
 

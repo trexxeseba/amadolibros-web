@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ml-parte-caja
@@ -29,7 +30,7 @@ concurrency:
 jobs:
   parte:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
@@ -39,6 +40,7 @@ jobs:
       ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       FECHA: ${{ inputs.fecha }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,7 +49,7 @@ jobs:
         with:
           node-version: '22'
       - name: Tests
-        run: node --test agentes-ml/test/parte-caja.test.mjs
+        run: node --test agentes-ml/test/parte-caja.test.mjs agentes-ml/test/margen-vigia.test.mjs
       - name: Armar el parte
         shell: bash
         run: |
@@ -74,6 +76,8 @@ jobs:
           mkdir -p parte-caja
           f=$(node -e 'console.log(require("../salida/parte-caja.json").fecha)')
           cp ../salida/parte-caja.json "parte-caja/$f.json"
+          if [ -f ../salida/precios-referencia.json ]; then mkdir -p precios && cp ../salida/precios-referencia.json precios/referencia.json; fi
+          if [ -f ../salida/costos-faltantes.json ]; then mkdir -p precios && cp ../salida/costos-faltantes.json precios/costos-faltantes.json; fi
           git add -A
           git commit -q -m "Parte de caja $f [skip ci]" || exit 0
           for i in 1 2 3; do git pull -q --rebase origin "$ESTADO_RAMA" && git push -q origin "HEAD:$ESTADO_RAMA" && { echo Guardado; exit 0; }; sleep 5; done
