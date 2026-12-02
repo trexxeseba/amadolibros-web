@@ -33,7 +33,10 @@ export function resumir(filas, { cuenta, real, inicio, ids, stats, umbral }) {
     sin_costo: filas.filter(f => f.d.accion === 'saltear_piso' && /piso 1000000000000/.test(f.d.motivo)).length,
     otras_salteadas: filas.filter(f => /^saltear_(moneda|variaciones|sin_precio)$/.test(f.d.accion)).length,
     editadas_a_mano: c('liberar_editada'),
-    errores: c('error_consulta') + c('error_aplicar'),
+    // Rechazos 403 de Mercado Libre (PolicyAgent, desde el 23/11/2026): no son errores nuestros ni
+    // cambian precios. Se cuentan aparte para que el mail no los llame "errores" (Seba, 02/12/2026).
+    bloqueos_ml: filas.filter(f => f.d.accion === 'error_consulta' && /http_403/.test(String(f.d.motivo ?? ''))).length,
+    errores: c('error_consulta') + c('error_aplicar') - filas.filter(f => f.d.accion === 'error_consulta' && /http_403/.test(String(f.d.motivo ?? ''))).length,
     cambios_stock: filas.filter(f => Number.isFinite(f.d.stock) && (real ? f.aplicado : true)).length,
   };
   // Cómo está la cuenta en la competencia de catálogo, para contrastar con los
@@ -127,7 +130,10 @@ export function armarReporteDiario({ cuenta, acum, resumen, ayer = null, fecha =
   const porPub = new Map();
   for (const c of cambios) { const v = porPub.get(c.id) ?? { id: c.id, titulo: c.titulo, n: 0, primero: c.antes, ultimo: c.despues }; v.n++; v.ultimo = c.despues; porPub.set(c.id, v); }
   const persegidas = [...porPub.values()].filter(v => v.n >= 3).sort((a, b) => b.n - a.n);
+  const bloqueos = suma('bloqueos_ml');
   const errores = suma('errores');
+  // Cuenta en la que Mercado Libre rechazó todas las lecturas de competencia: no hay dato para ganar.
+  const ciego = bloqueos > 0 && acum.corridas.every(c => !Number(c.compiten));
   const perdiendo = acum.foto?.perdiendo ?? [];
   const porCausa = {};
   for (const p of perdiendo) porCausa[p.causa ?? 'otro'] = (porCausa[p.causa ?? 'otro'] ?? 0) + 1;
@@ -142,8 +148,11 @@ export function armarReporteDiario({ cuenta, acum, resumen, ayer = null, fecha =
   const L = [];
   L.push(`REPORTE DEL DÍA · ${cuenta.nombre} · ${fecha}`, '');
   L.push('1. CÓMO ESTAMOS');
-  L.push(`Ganamos la ficha de catálogo en ${gana} de ${total} publicaciones (${pct ?? '—'} %).${pctAyer !== null ? ` Ayer: ${pctAyer} %.` : ''}`);
-  L.push(`Perdemos ${pierde}. Compartimos el primer lugar en ${est.sharing_first_place ?? 0}.`, '');
+  if (!total && ciego) L.push('Sin dato: Mercado Libre no dejó ver la competencia de ninguna publicación, así que hoy el sistema no pudo comparar precios ni cambiar ninguno.', '');
+  else {
+    L.push(`Ganamos la ficha de catálogo en ${gana} de ${total} publicaciones (${pct ?? '—'} %).${pctAyer !== null ? ` Ayer: ${pctAyer} %.` : ''}`);
+    L.push(`Perdemos ${pierde}. Compartimos el primer lugar en ${est.sharing_first_place ?? 0}.`, '');
+  }
   L.push('2. QUÉ HIZO EL SISTEMA HOY');
   if (!cambios.length) L.push('No cambió ningún precio.');
   else {
@@ -169,12 +178,13 @@ export function armarReporteDiario({ cuenta, acum, resumen, ayer = null, fecha =
   L.push('');
   L.push('6. ¿HUBO PROBLEMAS?');
   L.push(errores ? `Sí: ${errores} errores (revisar). Los precios cambiados se verificaron en Mercado Libre: ${suma('verificadas')} de ${suma('verificadas') + suma('no_verificadas')}.` : `No. ${suma('verificadas')} de ${suma('verificadas') + suma('no_verificadas')} cambios verificados en Mercado Libre, 0 errores.`);
+  if (bloqueos) L.push(`Mercado Libre no dejó ver la competencia de ${bloqueos.toLocaleString('es-UY')} consultas${ciego ? ' (todas las de esta cuenta)' : ''}. Lo rechaza Mercado Libre desde el 23/11; no es un error del sistema y no cambió ningún precio.`);
   L.push(`Corridas del día: ${acum.corridas.length}. Modo: ${acum.corridas.at(-1)?.modo === 'real' ? 'real' : 'prueba (no cambió nada)'}.`);
   const texto = L.join('\n');
   const escH = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const html = '<div style="font-family:sans-serif;font-size:15px;line-height:1.5;max-width:680px">' + L.map(l => !l ? '' : /^\d\. [A-ZÁÉÍÓÚ ]+$/.test(l) ? `<h3 style="margin:18px 0 4px">${escH(l)}</h3>` : l.startsWith('REPORTE') ? `<h2>${escH(l)}</h2>` : l.startsWith('- ') ? `<div style="margin-left:14px">• ${escH(l.slice(2))}</div>` : `<div>${escH(l)}</div>`).join('') + '</div>';
-  const asunto = `${cuenta.nombre}: ganamos ${pct ?? '—'} % de las fichas · ${cambios.length} cambios de precio${errores ? ` · ${errores} errores` : ''}`;
-  return { asunto, texto, html, datos: { gana, pierde, total, pct, cambios: cambios.length, persegidas: persegidas.length, ocultas: ocultas.length, errores } };
+  const asunto = !total && ciego ? `${cuenta.nombre}: sin dato de competencia (Mercado Libre no deja verla) · ${cambios.length} cambios de precio${errores ? ` · ${errores} errores` : ''}` : `${cuenta.nombre}: ganamos ${pct ?? '—'} % de las fichas · ${cambios.length} cambios de precio${errores ? ` · ${errores} errores` : ''}`;
+  return { asunto, texto, html, datos: { gana, pierde, total, pct, cambios: cambios.length, persegidas: persegidas.length, ocultas: ocultas.length, errores, bloqueos } };
 }
 
 export async function enviarResumen({ cuenta, acum, resumen, ayer = null, fetcher = (...a) => globalThis.fetch(...a) }) {

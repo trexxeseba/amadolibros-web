@@ -53,3 +53,22 @@ test('con errores lo dice de frente y el html escapa el texto', () => {
   assert.match(r.html, /Libro &lt;b&gt;raro&lt;\/b&gt; &amp; más/);
   assert.doesNotMatch(r.html, /<b>raro/);
 });
+
+test('los rechazos 403 de Mercado Libre no se llaman errores (Seba, 02/12/2026)', () => {
+  const a = base(); a.corridas[0].bloqueos_ml = 1383; a.corridas[0].compiten = 2800;
+  const r = armarReporteDiario({ cuenta, acum: a, fecha: '2026-12-02' });
+  assert.doesNotMatch(r.asunto, /errores/);
+  assert.doesNotMatch(r.texto, /errores \(revisar\)/);
+  assert.match(r.texto, /Mercado Libre no dejó ver la competencia de 1\.383 consultas\./);
+  assert.match(r.texto, /Ganamos la ficha/);
+});
+
+test('cuenta sin ninguna lectura de competencia: lo dice claro, sin porcentaje vacío', () => {
+  const acum = { corridas: [{ modo: 'real', errores: 0, bloqueos_ml: 14647, compiten: 0, verificadas: 0, no_verificadas: 0 }], cambios: [], foto: { estados: {}, perdiendo: [] } };
+  const r = armarReporteDiario({ cuenta: { nombre: 'Amado Vintage' }, acum, fecha: '2026-12-02' });
+  assert.match(r.asunto, /sin dato de competencia/);
+  assert.doesNotMatch(r.asunto, /errores|—/);
+  assert.match(r.texto, /Sin dato: Mercado Libre no dejó ver la competencia de ninguna publicación/);
+  assert.match(r.texto, /\(todas las de esta cuenta\)/);
+  assert.match(r.texto, /Nada\. Todo en orden\./);
+});
