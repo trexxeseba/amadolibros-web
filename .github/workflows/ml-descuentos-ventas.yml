@@ -11,8 +11,6 @@ on:
       horas:
         description: 'Cuántas horas hacia atrás'
         default: '96'
-  push:
-    branches: [agent/descuentos-ventas]
 
 permissions:
   contents: read
