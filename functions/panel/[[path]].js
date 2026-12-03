@@ -937,7 +937,7 @@ function passkeySection(passkeys) {
   return `
 <section class="card">
   <h2>Entrar con Windows Hello</h2>
-  <p class="muted">Registrá cada equipo una vez. Después el panel pide el PIN o la huella de ese equipo, y la sesión dura 30 días.</p>
+  <p class="muted">Registrá cada equipo una vez. Después el panel pide el PIN o la huella de ese equipo, y la sesión dura 30 días, que se renuevan solos cada día que usás el panel.</p>
   ${filas}
   <label for="nombre-equipo">Nombre de este equipo</label>
   <input id="nombre-equipo" type="text" maxlength="60" autocomplete="off" placeholder="PC de Seba">

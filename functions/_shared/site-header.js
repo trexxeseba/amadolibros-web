@@ -117,6 +117,7 @@ export const SITE_HEADER_STYLES = `
     .site-nav-link:hover{background:#f0e8dc;color:#b4442a}
     .site-nav-link[aria-current="page"]{background:#1b1714;color:#fff8f0}
     .site-nav-link.is-highlight{color:#b4442a}
+    .site-nav-link.is-highlight[aria-current="page"]{color:#fff8f0}
     @media(max-width:760px),(max-height:600px){
       .site-header{position:relative}
     }

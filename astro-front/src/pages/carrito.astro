@@ -5,9 +5,17 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WAFloat from '../components/WAFloat.astro';
 import { createContactValidation } from '../../../shared/contact-validation.js';
+import { buildWhatsAppMessage, whatsappHref } from '../../../shared/whatsapp-messages.js';
 const contactValidationScript = `window.AmadoContactValidation = (${createContactValidation.toString()})();`;
 
 const checkoutEnabled = import.meta.env.PUBLIC_CHECKOUT_ENABLED === 'true';
+
+// Ayuda desde el checkout: mismo número y mismo armado de mensaje que el resto del sitio.
+const helpWhatsappHref = whatsappHref(buildWhatsAppMessage({
+  motive: 'Ayuda con mi compra',
+  page: '/carrito',
+  closing: 'Estoy completando una compra y necesito una mano. ¿Podrían ayudarme? Gracias.',
+}));
 
 // Site key pública de Turnstile y hosts donde puede usarse — inyectadas por
 // ambiente en tiempo de build (nunca hardcodeadas ni derivadas del hostname
@@ -141,21 +149,6 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
               </label>
             </div>
 
-            <!-- PICKUP-CX-1: aviso y aceptación obligatoria. Solo visible con
-                 retiro seleccionado; al pasar a envío se oculta y se limpia. -->
-            <div id="pickup-ack-box" class="pickup-ack" hidden>
-              <p class="pickup-ack-notice">
-                Para evitar que vengas en vano, esperá nuestra confirmación por
-                WhatsApp antes de venir. Te avisaremos apenas tu pedido esté
-                pronto para retirar.
-              </p>
-              <label class="pickup-ack-label" for="pickup-ack">
-                <input type="checkbox" id="pickup-ack" aria-describedby="err-pickup-ack">
-                <span>Entiendo que debo esperar la confirmación por WhatsApp antes de ir a retirar.</span>
-              </label>
-              <span class="field-error" id="err-pickup-ack" role="alert" hidden></span>
-            </div>
-
             <div class="delivery-opts-rest">
               <label class="delivery-opt">
                 <input type="radio" name="delivery" value="shipping">
@@ -166,6 +159,19 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 </span>
               </label>
             </div>
+
+            <!-- PICKUP-CX-1: aviso de retiro. Al elegir retiro queda visible
+                 y el pedido viaja con pickup_ack=true (el servidor lo exige);
+                 la casilla sigue en el DOM, oculta y tildada por el script, para
+                 no cambiar el contrato con /api/orders ni el borrador. -->
+            <div id="pickup-ack-box" class="pickup-ack" hidden>
+              <p class="pickup-ack-notice" id="pickup-ack-notice">
+                Te escribimos por WhatsApp apenas tu libro esté listo para
+                retirar, así venís justo cuando te esperamos.
+              </p>
+              <input type="checkbox" id="pickup-ack" class="sr-only" tabindex="-1" aria-describedby="pickup-ack-notice err-pickup-ack">
+              <span class="field-error" id="err-pickup-ack" role="alert" hidden></span>
+            </div>
             <span class="field-error delivery-error" id="err-delivery" role="alert" hidden></span>
             <div id="shipping-fields" class="shipping-fields" hidden>
               <div class="form-field">
@@ -173,6 +179,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 <input type="text" id="delivery-address" name="shipping-address" class="form-input"
                   placeholder="Ej: Av. Italia 2000, Apto 3"
                   autocomplete="shipping street-address"
+                  autocapitalize="words" enterkeyhint="next"
                   aria-describedby="err-delivery-address">
                 <span class="field-error" id="err-delivery-address" role="alert" hidden></span>
               </div>
@@ -181,6 +188,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 <input type="text" id="delivery-barrio" name="shipping-locality" class="form-input"
                   placeholder="Ej: Pocitos, Centro, Malvín"
                   autocomplete="shipping address-level2"
+                  autocapitalize="words" enterkeyhint="next"
                   aria-describedby="err-delivery-barrio">
                 <span class="field-error" id="err-delivery-barrio" role="alert" hidden></span>
               </div>
@@ -226,31 +234,11 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
             <p class="buyer-note"><strong>Comprá sin crear una cuenta.</strong> Completá tus datos para coordinar el pedido.</p>
             <p class="buyer-note">Tus datos se conservan en esta pestaña mientras completás el pedido.</p>
 
-            <!-- CUENTA-1 · Identificarse es OPCIONAL: el formulario de abajo
-                 está disponible desde el primer momento y la compra como
-                 invitado no cambia. Todo este bloque queda oculto si no hay
-                 Client ID de Google configurado. -->
-            <div class="cuenta-bloque" id="cuenta-bloque" hidden>
-              <div id="cuenta-anonima">
-                <p class="cuenta-nota">¿Ya compraste antes y guardaste tus datos? Podés traerlos.</p>
-                <div id="cuenta-boton-google"></div>
-              </div>
-              <div id="cuenta-identificada" hidden>
-                <p class="cuenta-nota">
-                  Entraste como <strong id="cuenta-email"></strong>.
-                  <button type="button" class="cuenta-enlace" id="cuenta-salir">Salir</button>
-                </p>
-                <div class="cuenta-acciones">
-                  <button type="button" class="cuenta-accion" id="cuenta-usar" hidden>Usar mis datos guardados</button>
-                  <button type="button" class="cuenta-accion" id="cuenta-guardar">Guardar estos datos para la próxima</button>
-                </div>
-              </div>
-              <p class="cuenta-aviso" id="cuenta-aviso" role="status" aria-live="polite"></p>
-            </div>
             <div class="form-grid">
               <div class="form-field">
                 <label for="buyer-name" class="form-label">Nombre <span class="form-req" aria-hidden="true">*</span></label>
                 <input type="text" id="buyer-name" name="name" class="form-input" autocomplete="name"
+                  autocapitalize="words" enterkeyhint="next"
                   aria-describedby="err-buyer-name">
                 <span class="field-error" id="err-buyer-name" role="alert" hidden></span>
               </div>
@@ -259,7 +247,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 <input type="tel" id="buyer-phone" name="tel" class="form-input"
                   placeholder="Ej: 099 123 456"
                   autocomplete="tel"
-                  inputmode="tel"
+                  inputmode="tel" enterkeyhint="next"
                   aria-describedby="buyer-phone-help err-buyer-phone">
                 <span class="field-help" id="buyer-phone-help">Lo usamos para coordinar tu pedido y la entrega.</span>
                 <span class="field-error" id="err-buyer-phone" role="alert" hidden></span>
@@ -269,7 +257,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 <input type="email" id="buyer-email" name="email" class="form-input"
                   placeholder="tu@email.com"
                   autocomplete="email"
-                  inputmode="email"
+                  inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="done"
                   maxlength="254"
                   required
                   aria-describedby="buyer-email-help err-buyer-email">
@@ -346,6 +334,13 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
             )}
 
             <Fragment set:html={purchaseTrustHtml({ compact: true })} />
+            <p class="checkout-delivery-times" id="checkout-delivery-times">
+              Para libros disponibles, en Montevideo podemos entregar en el día, según zona y horario. Al interior, estimamos de 2 a 5 días hábiles desde que confirmamos el pago. Si el libro es por encargo, te confirmamos el plazo por WhatsApp.
+              <a href="/envios/" target="_blank">Ver envíos</a>
+            </p>
+            <a class="checkout-help-wa" href={helpWhatsappHref} target="_blank" rel="noopener noreferrer">
+              ¿Dudas? Escribinos por WhatsApp al 099 841 325
+            </a>
 
             {checkoutEnabled && (
               <>
@@ -380,6 +375,27 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 </p>
               </>
             )}
+            <!-- CUENTA-1 · Identificarse es OPCIONAL: el formulario de abajo
+                 está disponible desde el primer momento y la compra como
+                 invitado no cambia. Todo este bloque queda oculto si no hay
+                 Client ID de Google configurado. -->
+            <div class="cuenta-bloque" id="cuenta-bloque" hidden>
+              <div id="cuenta-anonima">
+                <p class="cuenta-nota">¿Ya compraste antes? Traé tus datos guardados.</p>
+                <div id="cuenta-boton-google"></div>
+              </div>
+              <div id="cuenta-identificada" hidden>
+                <p class="cuenta-nota">
+                  Entraste como <strong id="cuenta-email"></strong>.
+                  <button type="button" class="cuenta-enlace" id="cuenta-salir">Salir</button>
+                </p>
+                <div class="cuenta-acciones">
+                  <button type="button" class="cuenta-accion" id="cuenta-usar" hidden>Usar mis datos guardados</button>
+                  <button type="button" class="cuenta-accion" id="cuenta-guardar">Guardar estos datos para la próxima</button>
+                </div>
+              </div>
+              <p class="cuenta-aviso" id="cuenta-aviso" role="status" aria-live="polite"></p>
+            </div>
           </section>
 
           </div><!-- /.checkout-left -->
@@ -1604,6 +1620,12 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
   }
   /* CUENTA-1 · bloque opcional de cuenta */
   #cuenta-boton-google { width: 100%; min-width: 0; }
+  .checkout-delivery-times { margin: .25rem 0 .5rem; font-size: .9rem; line-height: 1.5; color: #4a3b2f; }
+  .checkout-delivery-times a { color: #86422a; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; margin-left: .25rem; }
+  .checkout-help-wa { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; color: #155b43;
+    text-decoration: underline; text-underline-offset: 3px; }
+  .checkout-help-wa:focus-visible, .checkout-delivery-times a:focus-visible { outline: 3px solid #86422a; outline-offset: 3px; }
+  .cart-pay-section .cuenta-bloque { margin: .75rem 0 0; background: transparent; border-style: dashed; }
   .cuenta-bloque { min-width: 0; margin: 0 0 1.25rem; padding: .9rem 1rem; border: 1px solid #dfe3e8;
     border-radius: .5rem; background: #fafbfc; }
   .cuenta-nota { margin: 0 0 .6rem; font-size: .93rem; color: #444; }
@@ -1999,6 +2021,19 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
     document.querySelectorAll('#checkout-edit-step input, #checkout-edit-step select, #checkout-edit-step textarea').forEach(function (field) {
       field.addEventListener('input', clearCorrectedFieldErrors);
       field.addEventListener('change', clearCorrectedFieldErrors);
+    });
+    // Al salir de un campo que la persona ya tocó, se avisa sólo ese campo
+    // con las mismas reglas que al enviar; nunca se borra lo escrito.
+    ['delivery-address', 'delivery-barrio', 'delivery-departamento', 'buyer-name', 'buyer-phone', 'buyer-email'].forEach(function (id) {
+      var field = document.getElementById(id);
+      if (!field) return;
+      var touched = false;
+      field.addEventListener('input', function () { touched = true; });
+      field.addEventListener('blur', function () {
+        if (!touched && !field.value) return;
+        var error = checkoutFieldErrors(false).filter(function (e) { return e.field === id; })[0];
+        if (error) showFieldError(id, error.message, false);
+      });
     });
 
     // ── Persistencia de la etapa y los datos mínimos ─────────────────────
@@ -2397,9 +2432,10 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
     function syncPickupAck() {
       var isPickup = getDeliveryType() === 'pickup';
       if (pickupAckBox) pickupAckBox.hidden = !isPickup;
-      if (!isPickup && pickupAck) {
-        pickupAck.checked = false;
-        clearPickupAckError();
+      if (pickupAck) {
+        // El aviso de retiro es informativo: se da por leído al elegir retiro.
+        pickupAck.checked = isPickup;
+        if (!isPickup) clearPickupAckError();
       }
     }
 
@@ -3311,6 +3347,9 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       var shippingSelected = getDeliveryType() === 'shipping';
       shippingFieldsEl.hidden = !shippingSelected;
       shippingFieldsEl.setAttribute('aria-hidden', shippingSelected ? 'false' : 'true');
+      // Con retiro, los plazos de envío no aplican: queda el aviso de WhatsApp.
+      var deliveryTimesEl = document.getElementById('checkout-delivery-times');
+      if (deliveryTimesEl) deliveryTimesEl.hidden = getDeliveryType() === 'pickup';
 
       var controls = shippingFieldsEl.querySelectorAll('input, select, textarea');
       for (var i = 0; i < controls.length; i++) {

@@ -13,7 +13,7 @@ test('earlier cases and the official policy words are blocked',()=>{
 });
 
 test('ordinary book titles pass',()=>{
- for(const t of ['Cien años de soledad','El nombre de la rosa','Harry Potter y la piedra filosofal','Manual de cocina uruguaya','Historia de la Banda Oriental','The Great Gatsby','Rayuela','Sapiens: De animales a dioses','La sombra del viento'])assert.equal(ipRisk(t),null,t);
+ for(const t of ['Cien años de soledad','El nombre de la rosa','Manual de cocina uruguaya','Historia de la Banda Oriental','The Great Gatsby','Rayuela','Sapiens: De animales a dioses','La sombra del viento'])assert.equal(ipRisk(t),null,t);
 });
 
 test('accents, case and punctuation do not hide a word',()=>{
@@ -93,4 +93,26 @@ test('digitalización y derivados quedan fuera (23/11/2026: MLU1543811562, subgr
  assert.equal(ipRisk('Digitalizacion en las empresas: distintas perspectivas','x'),'digital');
  assert.equal(ipRisk('La transformación digitalizada','x'),'digital');
  assert.equal(ipRisk('Historia de la ciudad','x'),null);
+});
+
+test('filtro ultra duro del 02/12/2026: falsificación, no oficial, resúmenes, hackeo, franquicias y marcas quedan fuera', () => {
+ assert.equal(ipRisk('El falso inquilino','x'),'falsificacion');
+ assert.equal(ipRisk('Reproducción de láminas antiguas','x'),'falsificacion');
+ assert.equal(ipRisk('Guía no oficial de la Tierra Media','x'),'no_oficial');
+ assert.equal(ipRisk('The Unofficial Guide to Narnia','x'),'no_oficial');
+ assert.equal(ipRisk('Summary of Atomic Habits','x'),'resumen');
+ assert.equal(ipRisk('Hacking ético','x'),'hackeo');
+ assert.equal(ipRisk('Harry Potter y la piedra filosofal','Salamandra'),'franquicia');
+ assert.equal(ipRisk('Excel para dummies','x'),'franquicia');
+ assert.equal(ipRisk('Steve Jobs y Apple','x'),'marca_tecnologia');
+ assert.equal(ipRisk('Ferrari: la historia','x'),'marca_consumo');
+ assert.equal(ipRisk('Cien años de soledad','Sudamericana'),null);
+ assert.equal(ipRisk('El nombre de la rosa','Lumen'),null);
+});
+
+test('filtro ultra duro, segunda tanda: estuches y colecciones completas, textos restringidos y copia ampliada', () => {
+ assert.equal(ipRisk('Estuche SIN DESTINO (saga completa)','x'),'paquete');
+ assert.equal(ipRisk('Economics, Global Edition','x'),'texto_restringido');
+ assert.equal(ipRisk('Respaldo del manual de taller','x'),'copia_ampliada');
+ assert.equal(ipRisk('La sombra del viento','Planeta'),null);
 });

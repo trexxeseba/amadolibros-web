@@ -10,6 +10,15 @@ export function activeBookSitemapEntries(catalog) {
 }
 
 export async function onRequest(ctx) {
-  const catalog = await fetchCatalog(ctx);
-  return xmlResponse(urlsetXml(activeBookSitemapEntries(catalog)));
+  const catalog = await fetchCatalog(ctx).catch(() => null);
+  const entries = activeBookSitemapEntries(catalog);
+  // Sin catálogo no se publica un sitemap vacío: le diría a los buscadores
+  // que la librería se quedó sin fichas. Un 503 les pide volver más tarde.
+  if (entries.length === 0) {
+    return new Response('Catálogo temporalmente no disponible', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '120' },
+    });
+  }
+  return xmlResponse(urlsetXml(entries));
 }
