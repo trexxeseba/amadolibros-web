@@ -9,17 +9,22 @@ import {textoAtributos} from '../worker-sync/ficha-gate.js';
 const ml = crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]), {concurrencia: 2});
 await exigirVintage(ml);
 const yo = await ml.get('/users/me');
-const ids = []; let scroll = null;
-for (let p = 0; p < 2000; p++) {
-  const q = new URLSearchParams({search_type: 'scan', limit: '100'}); if (scroll) q.set('scroll_id', scroll);
-  const r = await ml.get(`/users/${yo.id}/items/search?${q}`);
-  if (!r?.results?.length) break; ids.push(...r.results); scroll = r.scroll_id; if (!scroll) break;
+const ids = [];
+for (const status of ['active', 'paused']) {
+  let scroll = null;
+  for (let p = 0; p < 2000; p++) {
+    const q = new URLSearchParams({search_type: 'scan', limit: '100', status}); if (scroll) q.set('scroll_id', scroll);
+    const r = await ml.get(`/users/${yo.id}/items/search?${q}`);
+    if (!r?.results?.length) break; ids.push(...r.results); scroll = r.scroll_id; if (!scroll) break;
+  }
+  console.log('IDS', status, ids.length);
 }
 console.log('TOTAL_IDS', ids.length);
 const val = (it, id) => (it.attributes ?? []).filter(a => a.id === id).map(a => a.value_name).filter(Boolean).join(' ');
 const ESCOLAR = /\b(escuela|escolar|educacion|educativ\w*|ensenanza|aprendizaje|texto|textos|idioma|idiomas|lengua|lenguas|curso|cursos|didactic\w*|pedagog\w*|baccalaureate|examen|examenes)\b/;
 const cont = {}; let libros = 0, revisadas = 0;
 for (let i = 0; i < ids.length; i += 20) {
+  if (i % 2000 === 0) console.log('AVANCE', i, revisadas);
   const g = ids.slice(i, i + 20);
   let r = null;
   for (let t = 0; t < 6 && !(Array.isArray(r) && r.length === g.length && r.every(e => e?.code === 200)); t++) {
