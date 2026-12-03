@@ -6,12 +6,17 @@ import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B11_2_LOTE_01 } from '..
 import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B11_2_LOTE_02 } from '../_shared/book-enrichment-facts-b11-2-lote-02.js';
 import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B11_2_LOTE_03 } from '../_shared/book-enrichment-facts-b11-2-lote-03.js';
 import { normalizeValidIsbn } from '../_shared/showcase-ranking.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_5 } from '../_shared/book-editorial-seo-fichas-5.js';
 import {
   applyBookEnrichment,
   getBookEnrichmentByIsbn,
   listBookEnrichments,
   validateBookEnrichment,
 } from '../_shared/book-enrichment-registry.js';
+
+// SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
+// editorial; la descripción deja de ser la original a propósito.
+const SEO_EDITORIAL_ISBNS = new Set(BOOK_EDITORIAL_SEO_FICHAS_5.map(record => record.isbn));
 
 // La fusión de lotes hace que el registry devuelva un objeto COMBINADO, no el
 // del módulo: un lote posterior puede completarle campos a la misma edición.
@@ -42,7 +47,7 @@ test('B11.2 lote 03 final resuelve 59 ISBN del pool REVISAR con consenso cruzado
       assert.match(source.url, /^https:\/\//);
     }
   }
-  assert.equal(listBookEnrichments().length, 1900);
+  assert.equal(listBookEnrichments().length, 1903);
 });
 
 test('B11.2 lote 03 no repite ningún ISBN de los lotes 01 y 02', () => {
@@ -159,7 +164,9 @@ test('B11.2 lote 03 no contiene ni modifica títulos o datos comerciales', () =>
 
     assert.notEqual(enriched, original, entry.isbn);
     assert.equal(enriched.title, original.title, entry.isbn);
-    assert.equal(enriched.description, original.description, entry.isbn);
+    if (!SEO_EDITORIAL_ISBNS.has(entry.isbn)) {
+      assert.equal(enriched.description, original.description, entry.isbn);
+    }
     assert.equal(enriched.price, original.price, entry.isbn);
     assert.equal(enriched.currency_id, original.currency_id, entry.isbn);
     assert.equal(enriched.available_quantity, original.available_quantity, entry.isbn);
