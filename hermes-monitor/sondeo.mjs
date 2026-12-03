@@ -21,7 +21,13 @@ const ESCOLAR = /\b(escuela|escolar|educacion|educativ\w*|ensenanza|aprendizaje|
 const cont = {}; let libros = 0, revisadas = 0;
 for (let i = 0; i < ids.length; i += 20) {
   const g = ids.slice(i, i + 20);
-  const r = await ml.get(`/items?ids=${g.join(',')}&attributes=id,title,status,catalog_listing,category_id,seller_custom_field,attributes,sold_quantity`).catch(() => []);
+  let r = null;
+  for (let t = 0; t < 6 && !(Array.isArray(r) && r.length === g.length && r.every(e => e?.code === 200)); t++) {
+    if (t) await new Promise(ok => setTimeout(ok, 1500 * t));
+    r = await ml.get(`/items?ids=${g.join(',')}&attributes=id,title,status,catalog_listing,category_id,seller_custom_field,attributes,sold_quantity`).catch(() => null);
+  }
+  if (!Array.isArray(r)) { console.log('SIN_LEER\t' + g.join(',')); continue; }
+  for (const e of r) if (e?.code !== 200) console.log('SIN_LEER\t' + (e?.body?.id ?? '?') + '\t' + e?.code);
   for (const e of r ?? []) {
     const it = e?.body; if (e?.code !== 200 || !it) continue; revisadas++;
     if (it.catalog_listing === true || !['active', 'paused'].includes(it.status)) continue;
