@@ -16,7 +16,7 @@ import {crearCliente} from '../precio-ganador/src/ml.mjs';
 import {leerFicha} from './chequeo.mjs';
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
 import {brakeOn, blockedIsbns} from '../scripts/vintage-cloud/vigia-pi.mjs';
-import {ipRisk} from '../worker-sync/ip-risk.js';
+import {ipRisk, ipRiskToPublish} from '../worker-sync/ip-risk.js';
 import {normalizarTitulo, normalizarAutor, titulo1, textoNoPermitido} from './lib.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -242,7 +242,7 @@ for (const f of fichas) {
   const isbn = ctx.isbn ?? (prod.attributes ?? []).find(a => a.id === 'GTIN' || a.id === 'ISBN')?.value_name ?? null;
   if (isbn && bloqueados.has(String(isbn))) { filas.push({n: ctx.etiqueta, resultado: 'isbn_bloqueado_por_denuncia'}); console.log(`${ctx.etiqueta}\tsalteada: ISBN bloqueado por denuncia`); continue; }
   const editorial = (prod.attributes ?? []).find(a => ['BOOK_PUBLISHER', 'PUBLISHER'].includes(a.id))?.value_name;
-  const riesgo = ipRisk([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);
+  const riesgo = ipRiskToPublish([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);
   // Libros que Seba aprobó a mano: solo se exime del grupo "copia" (palabras sueltas como pirata, estilo, tipo); el resto de los grupos sigue frenando.
   if (riesgo && !(ctx.aprobado && riesgo === 'copia')) {
     filas.push({n: ctx.etiqueta, resultado: 'riesgo_pi_' + riesgo}); console.log(`${ctx.etiqueta}\tsalteada: riesgo de propiedad intelectual (${riesgo})`);
@@ -282,8 +282,18 @@ for (const f of fichas) {
   try {
     const r = await ml.post('/items', {...payload, shipping: valido});
     // Verificación posterior: si por cualquier razón quedó en otra cuenta, se pausa en el acto y se corta todo.
-    try { exigirItemDeVintage(await ml.get(`/items/${r?.id}`)); }
+    let creado = null;
+    try { creado = await ml.get(`/items/${r?.id}`); exigirItemDeVintage(creado); }
     catch (e) { await ml.put(`/items/${r?.id}`, {status: 'paused'}).catch(() => {}); console.log(`${ctx.etiqueta}\tCORTE: ${e.code} (${r?.id}), se pausó y se frena todo`); process.exit(1); }
+    // Doble control (03/12/2026): el título final lo puede poner la ficha de catálogo. Si lo que quedó publicado no pasa el filtro, se cierra en el acto.
+    const riesgoFinal = ipRiskToPublish(creado?.title, editorial || ctx.editorial);
+    if (riesgoFinal && !(ctx.aprobado && riesgoFinal === 'copia')) {
+      await ml.put(`/items/${r.id}`, {status: 'closed'}).catch(e => console.log(`${ctx.etiqueta}\tno se pudo cerrar ${r.id} (${e.code})`));
+      publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_publicada_' + riesgoFinal, cerrada: r.id, fecha: new Date().toISOString().slice(0, 10)};
+      await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+      filas.push({n: ctx.etiqueta, resultado: 'cerrada_doble_control_' + riesgoFinal}); console.log(`${ctx.etiqueta}\tCERRADA ${r.id}: el título publicado no pasa el filtro (${riesgoFinal})`);
+      continue;
+    }
     if (ctx.descripcion && r?.id) await ml.post(`/items/${r.id}/description`, {plain_text: ctx.descripcion}).catch(e => console.log(`${ctx.etiqueta}\tdescripción no cargada (${e.code})`));
     publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: celesa ? 'celesa' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
     await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
