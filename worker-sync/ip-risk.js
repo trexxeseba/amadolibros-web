@@ -71,6 +71,10 @@ export const IP_RISK_PATTERNS=[
  // Literal de la política de copias de Mercado Libre ("duplicados, copias de seguridad, de respaldo o backup") y
  // de las recomendaciones de Nubimetrics y UpSeller; "distribuidor oficial" es el ejemplo de denuncia de la documentación de ML.
  ['copia_ampliada','\\bbackups?\\b|\\brespaldo\\b|\\bduplicad[oa]s?\\b|\\balternativ[oa]s?\\b|\\baaa\\b|\\b1 1\\b|\\barchivos?\\b|\\blinks?\\b|\\benlaces?\\b|\\bformato electronico\\b|\\benvio por mail\\b|\\bdistribuidor oficial\\b|\\blicenciad[oa]s?\\b|\\bxerox\\b|\\bapostilas?\\b|\\breproducao\\b|\\bsemelhantes?\\b|\\blacrad[oa]s?\\b|\\bprimeira linha\\b|\\bnao oficial\\b|\\barquivos?\\b|\\bcopias? de seguridad\\b'],
+ // 03/12/2026: términos que propusieron las revisiones externas (Gemini y una segunda IA) en portugués, italiano, francés,
+ // alemán e inglés para material escolar, copias y formato digital.
+ ['curso_multilingue','\\bcaderno do professor\\b|\\blivro do aluno\\b|\\bmaterial de apoio\\b|\\bquaderno\\b|\\bguida per l insegnante\\b|\\bmateriale didattico\\b|\\bcahier\\b|\\bguide pedagogique\\b|\\blehrerband\\b|\\bkopiervorlagen\\b|\\bteacher s guide\\b|\\binstructor manual\\b|\\bactivity book\\b|\\bpast papers\\b|\\bmaterial de estudio\\b|\\bfasciculos?\\b|\\bfascicol[oi]\\b|\\bdispensa\\b'],
+ ['digital_multilingue','\\blivre numerique\\b|\\bdigitales buch\\b|\\blivro eletronico\\b|\\bdigital download\\b|\\bbaixar\\b|\\bdescarregar\\b|\\bchave de acesso\\b|\\bsob demanda\\b|\\bedicao internacional\\b|\\bproibida a venda\\b|\\bkopie\\b|\\bphotocopie\\b|\\bresumos?\\b'],
  ['hackeo','\\bhack(s|ing|er|ers)?\\b|\\bcrack(s|ed)?\\b|\\bkeygen\\b|\\bwarez\\b|\\bpirateria\\b|\\bpiracy\\b|\\bpiratear\\b|\\bjailbreak\\b'],
  // Franquicias, tecnología, autos y deportes con marca registrada: los bots de Mercado Libre marcan el nombre de la
  // marca en el título aunque sea un libro sobre ella. Se pierden libros legítimos a propósito.
@@ -89,6 +93,12 @@ export function normalizeText(text){
 // Devuelve el nombre del grupo de riesgo que coincide, o null si el texto está limpio.
 // ipRisk(título, editorial): el título y la editorial se revisan juntos; los nombres cortos de
 // editoriales educativas, sólo en la editorial.
+// Para publicar (03/12/2026, fallar cerrado): un libro sin título no se publica nunca. ipRisk sigue devolviendo null con texto
+// vacío porque el vigía y las auditorías lo usan para comparar publicaciones, no para autorizarlas.
+export function ipRiskToPublish(title,publisher){
+ if(!normalizeText(title))return 'sin_titulo';
+ return ipRisk(title,publisher);
+}
 export function ipRisk(title,publisher){
  // Regla de Seba (20/11/2026): una @ en el título, el autor o la editorial deja el libro fuera, sin limpiar nada.
  if(/@/.test([title,publisher].filter(Boolean).join(' ')))return 'arroba';
