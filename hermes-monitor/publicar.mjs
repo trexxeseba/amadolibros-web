@@ -17,6 +17,7 @@ import {leerFicha} from './chequeo.mjs';
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
 import {brakeOn, blockedIsbns} from '../scripts/vintage-cloud/vigia-pi.mjs';
 import {ipRisk, ipRiskToPublish} from '../worker-sync/ip-risk.js';
+import {fichaRisk, textoAtributos} from '../worker-sync/ficha-gate.js';
 import {normalizarTitulo, normalizarAutor, titulo1, textoNoPermitido} from './lib.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -216,13 +217,15 @@ const resolverArnoia = async f => {
     const payload = armarPayloadTradicional({ean: f.ean, titulo: f.titulo, autor: f.autor, editorial: f.editorial, precio: f.precio, plazoDias: PLAZO_DIAS, usaFamilyName, imagenes: [portada], pesoGramos: f.peso_g});
     return {etiqueta: f.ean, clave, producto: null, prod: {attributes: []}, isbn: f.ean, precio: f.precio, payload, registro: {ean: f.ean, tradicional: true, ...(por.limpiada ? {portada_limpiada: por.limpiada} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, editorial: f.editorial, descripcion: descripcionDe(f), aprobado: f.aprobado_por_seba === true};
   }
+  // Más de una ficha para el mismo ISBN: no se elige ninguna (03/12/2026, filtro ultra forzoso).
+  if ((busq?.paging?.total ?? busq.results.length) !== 1 || busq.results.length !== 1) return {etiqueta: f.ean, clave, saltar: 'ficha_ambigua', marcar: {omitido: 'ficha_ambigua', reintentar_desde: diasDesdeHoy(30)}};
   if (publicadas[id]?.item_id) return {omitir: true}; // esa ficha de catálogo ya la publicó GLIC o Hermes: no se duplica
   if (tradicional) return {omitir: true};
   await pausa(500);
   const prod = await ml.get(`/products/${id}`).catch(() => null);
   if (!prod || prod.status !== 'active') return {etiqueta: f.ean, saltar: 'ficha_inactiva'};
   if ((prod.children_ids ?? []).length) return {etiqueta: f.ean, saltar: 'ficha_con_variantes'};
-  return {etiqueta: f.ean, clave, producto: id, prod, precio: f.precio, categoria: 'MLU1196', registro: {ean: f.ean}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
+  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', registro: {ean: f.ean}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
 };
 
 for (const f of fichas) {
@@ -247,6 +250,13 @@ for (const f of fichas) {
   if (riesgo && !(ctx.aprobado && riesgo === 'copia')) {
     filas.push({n: ctx.etiqueta, resultado: 'riesgo_pi_' + riesgo}); console.log(`${ctx.etiqueta}\tsalteada: riesgo de propiedad intelectual (${riesgo})`);
     if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_' + riesgo, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    continue;
+  }
+  // Control de la ficha (03/12/2026): formato, texto escolar, atributos de texto e ISBN. Toda asociación a catálogo pasa por acá.
+  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial}) : null;
+  if (motivoFicha) {
+    filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
+    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: motivoFicha, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
     continue;
   }
   const precio = ctx.precio;
@@ -286,7 +296,7 @@ for (const f of fichas) {
     try { creado = await ml.get(`/items/${r?.id}`); exigirItemDeVintage(creado); }
     catch (e) { await ml.put(`/items/${r?.id}`, {status: 'paused'}).catch(() => {}); console.log(`${ctx.etiqueta}\tCORTE: ${e.code} (${r?.id}), se pausó y se frena todo`); process.exit(1); }
     // Doble control (03/12/2026): el título final lo puede poner la ficha de catálogo. Si lo que quedó publicado no pasa el filtro, se cierra en el acto.
-    const riesgoFinal = ipRiskToPublish(creado?.title, editorial || ctx.editorial);
+    const riesgoFinal = ipRiskToPublish(creado?.title, editorial || ctx.editorial) ?? ipRisk(textoAtributos(creado), editorial || ctx.editorial);
     if (riesgoFinal && !(ctx.aprobado && riesgoFinal === 'copia')) {
       await ml.put(`/items/${r.id}`, {status: 'closed'}).catch(e => console.log(`${ctx.etiqueta}\tno se pudo cerrar ${r.id} (${e.code})`));
       publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_publicada_' + riesgoFinal, cerrada: r.id, fecha: new Date().toISOString().slice(0, 10)};
