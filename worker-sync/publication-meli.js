@@ -1,5 +1,6 @@
 import { getAccessToken, invalidateAccessToken, MeliAuthError } from './meli-auth.js';
 import {ipRisk} from './ip-risk.js';
+import {fichaRisk} from './ficha-gate.js';
 import {SELLER_ID,PublicationError,canonicalIsbn,normalizedTitle} from './publication-policy.js';
 import {supplierBookMetadata} from './publication-book-metadata.js';
 import {requireVintagePrice,vintageMinimumFor} from './vintage-pricing.js';
@@ -303,6 +304,9 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
    const publisherAttr=(product.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a.id))?.value_name;
    const risk=ipRisk([product.name,product.family_name,found.results[0]?.name].filter(Boolean).join(' '),publisherAttr);
    if(risk)throw new PublicationError('ip_risk_'+risk,422);
+   // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
+   const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher});
+   if(fichaMotivo)throw new PublicationError('ip_risk_'+fichaMotivo,422);
   }
   const binding=/(?:-|–)\s*(HB|PB)\s*$/i.exec(row.title)?.[1]?.toUpperCase();
   const cover=String((product.attributes??[]).find(a=>a.id==='BOOK_COVER')?.value_name??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
