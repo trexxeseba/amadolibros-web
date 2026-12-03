@@ -54,3 +54,11 @@ test('casos de las revisiones externas: los libros comunes pasan',()=>{for(const
 test('las palabras que las revisiones pedían aflojar siguen bloqueando',()=>{
  for(const t of ['La era digital y el futuro de la humanidad','El codigo Da Vinci','Los discos de la memoria'])assert.ok(ipRisk(t),t);
 });
+
+test('Vintage publica siempre en catálogo (03/12/2026): ninguna corrida usa --ambos ni --tradicional y el publicador los rechaza',async()=>{
+ const fs=await import('node:fs');
+ const wf=fs.readFileSync(new URL('../../.github/workflows/hermes-publicar.yml',import.meta.url),'utf8');
+ assert.doesNotMatch(wf,/--ambos|--tradicional/);
+ const pub=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
+ assert.match(pub,/if \(ambos \|\| tradicional\) \{[^}]*process\.exit\(1\)/);
+});
