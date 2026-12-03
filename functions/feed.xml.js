@@ -116,8 +116,12 @@ export async function onRequest(context) {
         const items = (catalog && Array.isArray(catalog.items)) ? catalog.items : [];
 
         if (items.length === 0) {
+            // Sin catálogo no se publica un feed vacío con 200: Merchant lo
+            // leería como que no queda ningún producto. Un 503 conserva el
+            // feed anterior hasta el próximo intento.
             return new Response(generateEmptyFeed(CANONICAL_BASE_URL, SITE_TITLE), {
-                headers: { "content-type": "application/xml;charset=UTF-8", "cache-control": "public, max-age=3600" },
+                status: 503,
+                headers: { "content-type": "application/xml;charset=UTF-8", "cache-control": "no-store", "retry-after": "120" },
             });
         }
 
@@ -179,8 +183,8 @@ export async function onRequest(context) {
     } catch (error) {
         console.error("Error generando el feed GMC (v5):", error);
         return new Response(generateEmptyFeed(CANONICAL_BASE_URL, SITE_TITLE), {
-            status: 500,
-            headers: { "content-type": "application/xml;charset=UTF-8" },
+            status: 503,
+            headers: { "content-type": "application/xml;charset=UTF-8", "cache-control": "no-store", "retry-after": "120" },
         });
     }
 }
