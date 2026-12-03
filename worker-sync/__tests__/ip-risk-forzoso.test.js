@@ -62,3 +62,9 @@ test('Vintage publica siempre en catálogo (03/12/2026): ninguna corrida usa --a
  const pub=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
  assert.match(pub,/if \(ambos \|\| tradicional\) \{[^}]*process\.exit\(1\)/);
 });
+
+test('un error al leer las ofertas de la ficha no se anota como "no ofrece" (03/12/2026)',async()=>{
+ const fs=await import('node:fs');
+ const pub=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
+ assert.ok(pub.indexOf("if (lec.error) return")>0&&pub.indexOf("if (lec.error) return")<pub.indexOf("if (!lec.oferta) return"));
+});
