@@ -422,7 +422,10 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   }catch(error){
    // 404 en /products/{id}/items: nadie vende esa ficha (mismo criterio que el panel de competencia).
    const nobodySells=productNotFoundAsMissing&&error instanceof MercadoLibreError&&error.status===404;
-   if(!nobodySells&&!candidates.length)throw error;
+   // 403 en /products/{id}/items (03/12/2026): Mercado Libre dejó de mostrar las ofertas de otros vendedores. Sin ese dato
+   // se publica al precio propio de la política, sin bajar por competencia; antes el libro iba a revisión y SBS quedaba en 0 altas.
+   const rivalsHidden=error instanceof MercadoLibreError&&error.status===403;
+   if(!nobodySells&&!rivalsHidden&&!candidates.length)throw error;
   }
   if(!candidates.length)return {price:null,at:now(),days:null};
   candidates.sort((x,y)=>x.price-y.price);
