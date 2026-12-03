@@ -26,10 +26,6 @@ on:
         type: choice
         options: [validar, publicar]
         default: validar
-      tradicional:
-        description: 'Solo Arnoia: publicar los libros SIN ficha de catálogo, con su portada'
-        type: boolean
-        default: false
       cantidad:
         description: 'Cuántas fichas procesar'
         default: '1'
@@ -89,21 +85,19 @@ jobs:
           pip install -q opencv-python-headless numpy pillow
       - name: Validar o publicar
         env:
-          TRADICIONAL_IN: ${{ inputs.tradicional || 'false' }}
           FUENTE: ${{ inputs.fuente || 'todo' }}
           CANTIDAD: ${{ inputs.cantidad }}
         run: |
           REAL=""; [ "${{ inputs.modo || 'publicar' }}" = "publicar" ] && REAL="--real"
-          TRADICIONAL=""; [ "$TRADICIONAL_IN" = "true" ] && TRADICIONAL="--tradicional"
           DATOS="$RUNNER_TEMP/datos/publicadas-vintage.json"
           # El segundo valor es el tope de minutos de cada fuente: entre todas tienen que entrar en los 55 de la tanda.
           glic() { node hermes-monitor/publicar.mjs "$RUNNER_TEMP/fichas-glic.json" "$DATOS" --fuente=glic $REAL --max="$1" --minutos="${2:-25}"; }
-          arnoia() { node hermes-monitor/publicar.mjs hermes-monitor/data/arnoia-catalogo-19-11.json "$DATOS" --fuente=arnoia --ambos ${TRADICIONAL} $REAL --max="$1" --minutos="${2:-25}"; }
+          arnoia() { node hermes-monitor/publicar.mjs hermes-monitor/data/arnoia-catalogo-19-11.json "$DATOS" --fuente=arnoia $REAL --max="$1" --minutos="${2:-25}"; }
           # NEIMOD (23/11/2026): va primero en la tanda, por pedido de Seba.
           neimod() { node hermes-monitor/publicar.mjs "$RUNNER_TEMP/fichas-neimod.json" "$DATOS" --fuente=neimod $REAL --max="$1" --minutos="${2:-25}"; }
           # Catálogo ampliado de Arnoia (22/11/2026): 32.567 libros que no estaban en la lista anterior.
-          arnoia2() { node hermes-monitor/publicar.mjs hermes-monitor/data/arnoia-catalogo-22-11.json "$DATOS" --fuente=arnoia --ambos $REAL --max="$1" --minutos="${2:-25}"; }
-          celesa() { node hermes-monitor/publicar.mjs hermes-monitor/data/celesa-catalogo-22-11.json "$DATOS" --fuente=celesa --ambos $REAL --max="$1" --minutos="${2:-25}"; }
+          arnoia2() { node hermes-monitor/publicar.mjs hermes-monitor/data/arnoia-catalogo-22-11.json "$DATOS" --fuente=arnoia $REAL --max="$1" --minutos="${2:-25}"; }
+          celesa() { node hermes-monitor/publicar.mjs hermes-monitor/data/celesa-catalogo-22-11.json "$DATOS" --fuente=celesa $REAL --max="$1" --minutos="${2:-25}"; }
           # Reapertura del 02/12/2026: 7 por corrida para repartir las 100 del día (el techo real está en lib.mjs).
           case "$FUENTE" in
             todo) neimod 2 9 || echo "::warning::la parte de NEIMOD terminó con error; sigue GLIC"; glic 1 5 || echo "::warning::la parte de GLIC terminó con error; sigue Arnoia"; arnoia 1 3 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 2 18 || echo "::warning::la parte de Arnoia ampliado terminó con error; sigue Celesa"; celesa 1 12 ;;

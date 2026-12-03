@@ -52,6 +52,8 @@ const neimod = flags.includes('--fuente=neimod'); // mismo flujo que GLIC, con l
 const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de catálogo que Hermes, pero la oferta de referencia es la de GLIC
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
+// Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
+if (ambos || tradicional) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos y --tradicional están apagados.'); process.exit(1); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
 let max = maxPedido;
 const require_text = await fs.readFile(pubPath, 'utf8').catch(() => '');
