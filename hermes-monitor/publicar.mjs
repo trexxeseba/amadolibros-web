@@ -180,6 +180,9 @@ const resolverHermes = async f => {
   if (conArroba(f)) return {omitir: true}; // arroba en los datos: ni se busca, ni se anota, ni gasta cupo de revisión (regla de Seba)
   if (publicadas[f.producto]?.item_id || f.mi_mlu || descartadas.has(f.producto) || anotadoVigente(publicadas[f.producto])) return {omitir: true};
   const lec = await leerFicha(ml, f.producto, undefined, neimod ? NEIMOD_SELLER_ID : glic ? GLIC_SELLER_ID : undefined);
+  // 403/errores al leer las ofertas de la ficha (Mercado Libre cerró /products/{id}/items el 03/12/2026): no es "no ofrece".
+  // Se saltea sin anotar, para no marcar miles de fichas como si el proveedor no las vendiera.
+  if (lec.error) return {etiqueta: f.n, saltar: 'ofertas_no_legibles_' + lec.error};
   if (!lec.oferta) return {etiqueta: f.n, clave: f.producto, saltar: glic ? 'glic_no_ofrece' : 'hermes_no_ofrece', marcar: {omitido: glic ? 'glic_no_ofrece' : 'hermes_no_ofrece', reintentar_desde: diasDesdeHoy(3)}};
   const precioFicha = glic ? precioDesdeLista({...lec.oferta, original_price: lec.oferta.original_price ?? f.precio_lista}) : precioMio(lec.oferta.price);
   if (glic && (!precioFicha || precioFicha < PRECIO_MINIMO)) return {etiqueta: f.n, clave: f.producto, saltar: 'precio_bajo_minimo', marcar: {omitido: 'precio_bajo_minimo', reintentar_desde: diasDesdeHoy(3)}};
