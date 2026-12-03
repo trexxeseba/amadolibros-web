@@ -18,8 +18,5 @@
 # La línea /api/* /api/:splat 200 fue eliminada en seo-p0-hardening porque era
 # dead code: Functions manejan /api/ antes de que _redirects se evalúe.
 
-/resenas  https://search.google.com/local/writereview?placeid=ChIJAXfnf3iBn5URRLLvVAGc26Q  302
-/resenas/  https://search.google.com/local/writereview?placeid=ChIJAXfnf3iBn5URRLLvVAGc26Q  302
-
 # SPA fallback: cualquier ruta no manejada por Functions sirve index.html (200)
 /*      /index.html  200
