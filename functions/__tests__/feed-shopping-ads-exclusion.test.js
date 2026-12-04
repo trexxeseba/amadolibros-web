@@ -34,3 +34,9 @@ test('Shopping pago: selección de regalables de diciembre', () => {
   assert.equal(shoppingAdsExcluded(book('MLU2', 5000), cats), true);
   assert.equal(shoppingAdsExcluded(book('MLU2', 5000), cats, new Set()), false, 'lista vacía: rige la regla de precio');
 });
+
+test('Shopping pago: vale por ISBN aunque llegue la otra publicación del mismo libro', () => {
+  const maus = { ...book('MLU884315670', 3990), isbn: '9788417910891' };
+  assert.equal(shoppingAdsExcluded(maus, cats), false, 'Maus llega al feed con la otra publicación');
+  assert.equal(shoppingAdsExcluded({ ...book('MLU9', 3990), isbn: '9780000000002' }, cats), true);
+});
