@@ -235,6 +235,9 @@ const SECURITY_HEADERS = Object.freeze({
     'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Content-Type-Options': 'nosniff',
+    // Sin restringir `payment`: el cobro lo necesita.
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), usb=()',
 });
 
 function withSecurityHeaders(response) {

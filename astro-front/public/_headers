@@ -27,6 +27,8 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=()
 
 # Fuentes propias (shared/site-fonts.js). El nombre lleva el hash del
 # contenido: un cambio de archivo es un nombre nuevo, por eso la caché es

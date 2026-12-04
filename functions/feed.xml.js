@@ -1,4 +1,5 @@
 import { googleReadyImage } from './_shared/image-source-policy.js';
+import { SHOPPING_ADS_ALLOWLIST } from './_shared/shopping-ads-allowlist.js';
 import { streamCoverManifest } from './_shared/cover-manifest-stream.js';
 /**
  * functions/feed.xml.js
@@ -116,8 +117,12 @@ export async function onRequest(context) {
         const items = (catalog && Array.isArray(catalog.items)) ? catalog.items : [];
 
         if (items.length === 0) {
+            // Sin catálogo no se publica un feed vacío con 200: Merchant lo
+            // leería como que no queda ningún producto. Un 503 conserva el
+            // feed anterior hasta el próximo intento.
             return new Response(generateEmptyFeed(CANONICAL_BASE_URL, SITE_TITLE), {
-                headers: { "content-type": "application/xml;charset=UTF-8", "cache-control": "public, max-age=3600" },
+                status: 503,
+                headers: { "content-type": "application/xml;charset=UTF-8", "cache-control": "no-store", "retry-after": "120" },
             });
         }
 
@@ -179,8 +184,8 @@ export async function onRequest(context) {
     } catch (error) {
         console.error("Error generando el feed GMC (v5):", error);
         return new Response(generateEmptyFeed(CANONICAL_BASE_URL, SITE_TITLE), {
-            status: 500,
-            headers: { "content-type": "application/xml;charset=UTF-8" },
+            status: 503,
+            headers: { "content-type": "application/xml;charset=UTF-8", "cache-control": "no-store", "retry-after": "120" },
         });
     }
 }
@@ -688,7 +693,10 @@ export const SHOPPING_ADS_MIN_PRICE = 1500;
 export const SHOPPING_ADS_MIN_PRICE_LOW_TICKET = 2500;
 export const SHOPPING_ADS_LOW_TICKET_CATEGORIES = Object.freeze(['infantil-juvenil', 'juegos-actividades', 'otros-productos']);
 
-export function shoppingAdsExcluded(item, categoryData) {
+// Desde el 03/12/2026 el anuncio pago muestra solo la selección de regalables
+// (functions/_shared/shopping-ads-allowlist.js); la regla de precio queda debajo.
+export function shoppingAdsExcluded(item, categoryData, allowlist = SHOPPING_ADS_ALLOWLIST) {
+    if (allowlist instanceof Set && allowlist.size > 0 && !allowlist.has(String(item?.id))) return true;
     const price = Number(item?.price) || 0;
     if (price < SHOPPING_ADS_MIN_PRICE) return true;
     const paths = normalizeCategoryPaths(categoryData?.items?.[item?.id]);

@@ -15,7 +15,15 @@ export function catalogUrlFor() {
     return CATALOG_URL;
 }
 
-async function fetchJsonCached(ctx, url, maxAge, timingName = 'catalog_fetch') {
+// Última copia buena: vive un día, lo que cubre una caída larga de R2 sin
+// mostrar un catálogo de varios días. El stock y el precio de una compra se
+// validan con la fuente vigente: carrito y cobro no usan esta copia.
+export const LAST_GOOD_MAX_AGE = 86400;
+export function lastGoodKey(url) {
+    return new Request(`${url}?ultima-copia-buena=1`);
+}
+
+async function fetchJsonCached(ctx, url, maxAge, timingName = 'catalog_fetch', { lastGood = false } = {}) {
     const readStartedAt = perfNow();
     const cache = caches.default;
     const cacheKey = new Request(url);
@@ -27,37 +35,110 @@ async function fetchJsonCached(ctx, url, maxAge, timingName = 'catalog_fetch') {
     if (storedMaxAge > maxAge) response = null;
     const cacheStatus = response ? 'hit' : 'miss';
     recordPerf(ctx, `${timingName}_cache`, cacheStartedAt, { cache: cacheStatus });
-    if (!response) {
-        const originStartedAt = perfNow();
-        const fetched = await fetch(url);
-        recordPerf(ctx, `${timingName}_origin`, originStartedAt);
-        if (!fetched.ok) return null;
-        response = new Response(fetched.body, {
-            status: fetched.status,
-            headers: {
-                'Content-Type': 'application/json',
-                'Cache-Control': `public, max-age=${maxAge}`,
-            },
-        });
-        if (typeof ctx?.waitUntil === 'function') {
-            ctx.waitUntil(cache.put(cacheKey, response.clone()));
+    // Los archivos de vida corta (catalog.json, manifest) dejan además una
+    // última copia buena: si R2 falla cuando la copia de 60 segundos venció,
+    // el sitio sigue mostrando el catálogo en vez de responder 503.
+    const keepsLastGood = maxAge < LAST_GOOD_MAX_AGE;
+    let result;
+    let hasResult = false;
+    if (response) {
+        const cached = await readJsonBody(ctx, response, timingName, readStartedAt);
+        if (cached.ok) return cached.value;
+        return null;
+    }
+    const originStartedAt = perfNow();
+    let fetched = null;
+    let fetchError = null;
+    try {
+        // Con límite de tiempo en los archivos de vida corta: si R2 se cuelga
+        // en vez de responder con error, la visita no queda esperando.
+        fetched = keepsLastGood
+            ? await fetch(url, { signal: AbortSignal.timeout(ORIGIN_TIMEOUT_MS) })
+            : await fetch(url);
+    } catch (error) {
+        fetchError = error;
+    }
+    recordPerf(ctx, `${timingName}_origin`, originStartedAt);
+    if (fetched?.ok) {
+        // Se lee y se valida antes de guardar: un 200 con el cuerpo cortado o
+        // con una página de error nunca reemplaza una copia que sirve.
+        let buffer = null;
+        try {
+            buffer = await fetched.arrayBuffer();
+        } catch (error) {
+            fetchError = error;
+        }
+        const parsed = buffer ? parseJsonBuffer(ctx, buffer, timingName, readStartedAt) : { ok: false };
+        if (parsed.ok) {
+            result = parsed.value;
+            hasResult = true;
+            // Un catálogo sin libros no se guarda en ninguna copia: ni pisa
+            // la última buena ni deja la vitrina vacía durante un minuto.
+            if (typeof ctx?.waitUntil === 'function' && isSoundPayload(result)) {
+                const stored = maxAgeSeconds => new Response(buffer, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Cache-Control': `public, max-age=${maxAgeSeconds}`,
+                    },
+                });
+                ctx.waitUntil(cache.put(cacheKey, stored(maxAge)));
+                if (keepsLastGood) {
+                    ctx.waitUntil(cache.put(lastGoodKey(url), stored(LAST_GOOD_MAX_AGE)));
+                }
+            }
+            if (isSoundPayload(result)) return result;
         }
     }
+    // Sin respuesta útil de R2: la vitrina recurre a la última copia buena.
+    if (keepsLastGood && lastGood) {
+        const lastGoodStartedAt = perfNow();
+        const fallback = await cache.match(lastGoodKey(url));
+        recordPerf(ctx, `${timingName}_last_good`, lastGoodStartedAt, { cache: fallback ? 'hit' : 'miss' });
+        if (fallback) {
+            const recovered = await readJsonBody(ctx, fallback, timingName, readStartedAt);
+            if (recovered.ok) {
+                // Sin datos en el registro: el repo es público.
+                console.warn(`catalog: ${timingName} servido desde la última copia buena`);
+                if (ctx?.data && typeof ctx.data === 'object') ctx.data.catalogLastGood = true;
+                return recovered.value;
+            }
+        }
+    }
+    // Sin copia a la que recurrir, la falla se informa igual que antes: lo
+    // que haya llegado (aunque venga vacío), null si R2 respondió con error o
+    // con un cuerpo ilegible, y el error de red tal cual si fetch lanzó.
+    if (hasResult) return result;
+    if (fetchError) throw fetchError;
+    return null;
+}
+
+const ORIGIN_TIMEOUT_MS = 8000;
+
+function isSoundPayload(value) {
+    if (!value || typeof value !== 'object') return false;
+    return !Array.isArray(value.items) || value.items.length > 0;
+}
+
+function parseJsonBuffer(ctx, buffer, timingName, readStartedAt) {
+    recordPerf(ctx, `${timingName}_read`, readStartedAt, { bytes: buffer.byteLength });
+    try {
+        const parseStartedAt = perfNow();
+        const value = JSON.parse(new TextDecoder().decode(buffer));
+        recordPerf(ctx, `${timingName}_parse`, parseStartedAt);
+        return { ok: true, value };
+    } catch {
+        return { ok: false };
+    }
+}
+
+async function readJsonBody(ctx, response, timingName, readStartedAt) {
     try {
         const bodyStartedAt = perfNow();
-        const body = await response.arrayBuffer();
-        recordPerf(ctx, `${timingName}_body`, bodyStartedAt, {
-            bytes: body.byteLength,
-        });
-        recordPerf(ctx, `${timingName}_read`, readStartedAt, {
-            bytes: body.byteLength,
-        });
-        const parseStartedAt = perfNow();
-        const result = JSON.parse(new TextDecoder().decode(body));
-        recordPerf(ctx, `${timingName}_parse`, parseStartedAt);
-        return result;
+        const buffer = await response.arrayBuffer();
+        recordPerf(ctx, `${timingName}_body`, bodyStartedAt, { bytes: buffer.byteLength });
+        return parseJsonBuffer(ctx, buffer, timingName, readStartedAt);
     } catch {
-        return null;
+        return { ok: false };
     }
 }
 
@@ -113,16 +194,17 @@ async function fetchGzipJsonCached(ctx, url, maxAge, timingName) {
 
 // Catálogo tal como lo publica Mercado Libre, sin promo web. Para el panel y
 // los análisis internos de margen: ahí el precio tiene que ser el real.
-export async function fetchCatalogRaw(ctx) {
+export async function fetchCatalogRaw(ctx, { lastGood = false } = {}) {
     // Price/stock updates must reach the feed and product pages promptly.
     // Existing one-hour entries are retired by fetchJsonCached above.
-    return fetchJsonCached(ctx, CATALOG_URL, 60, 'catalog');
+    return fetchJsonCached(ctx, CATALOG_URL, 60, 'catalog', { lastGood });
 }
 
 // Catálogo de cara al cliente: aplica la promo web vigente (si hay una) y,
 // desde el 10/11/2026, el precio de liquidación (tope de 25 %, descuentos.js).
-export async function fetchCatalog(ctx) {
-    const catalog = await fetchCatalogRaw(ctx);
+// Si R2 falla, la vitrina sigue con la última copia buena (hasta un día).
+export async function fetchCatalog(ctx, { lastGood = true } = {}) {
+    const catalog = await fetchCatalogRaw(ctx, { lastGood });
     return normalizeStoreCatalog(applyLiquidationToCatalog(applyWebPromoToCatalog(catalog, { env: ctx?.env }), { env: ctx?.env }));
 }
 
@@ -177,7 +259,7 @@ async function fetchPausedManifest(ctx) {
     // con producción — cada request tiene su propio ctx.
     if (!ctx.data || typeof ctx.data !== 'object') ctx.data = {};
     if (!ctx.data.__pausedManifestPromise) {
-        ctx.data.__pausedManifestPromise = fetchJsonCached(ctx, manifestUrl, 60, 'manifest');
+        ctx.data.__pausedManifestPromise = fetchJsonCached(ctx, manifestUrl, 60, 'manifest', { lastGood: true });
     }
     const manifest = await ctx.data.__pausedManifestPromise;
     if (!manifest || manifest.schema_version !== 1 || !validDescriptor(manifest.current)) {
@@ -327,7 +409,7 @@ export async function fetchActiveIndex(ctx) {
 // aparte: su índice activo puede tener varios días y omitir altas recientes.
 // Si la fuente vigente falla, no se recupera stock de ese índice histórico.
 export async function fetchCheckoutCatalog(ctx) {
-    const catalog = await fetchCatalog(ctx);
+    const catalog = await fetchCatalog(ctx, { lastGood: false });
     return catalog && Array.isArray(catalog.items) ? catalog : null;
 }
 

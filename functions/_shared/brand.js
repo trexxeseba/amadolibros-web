@@ -120,6 +120,7 @@ export function faviconHeadHtml() {
         `<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?${v}">`,
         `<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?${v}">`,
         `<link rel="manifest" href="/site.webmanifest?${v}">`,
+        '<meta name="theme-color" content="#1b1714">',
         '<script src="/whatsapp-messages.js" defer></script>',
         // Analítica diferida: el arranque inline encola eventos y clics hasta
         // que llegan /analytics-events.js (defer) y gtag.js (después del
