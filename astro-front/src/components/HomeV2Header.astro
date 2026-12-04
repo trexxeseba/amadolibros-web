@@ -22,15 +22,18 @@ import CartIcon from './CartIcon.astro';
       </span>
     </a>
 
+    <!-- Mismo orden y destinos que el menú del resto del sitio
+         (SITE_HEADER_NAV en functions/_shared/site-header.js).
+         Recomendados e Ideas son secciones de esta página. -->
     <nav class="v2-nav" aria-label="Navegación principal">
       <a href="/catalogo">Libros</a>
+      <a href="/temas">Temas</a>
       <a class="v2-nav-highlight" href="/regalos">Regalos</a>
       <a class="v2-nav-highlight" href="/liquidacion">Liquidación</a>
-      <a href="#v2-temas">Temas</a>
-      <a href="#v2-recomendados">Recomendados</a>
-      <a href="#v2-ideas">Ideas</a>
       <a class="v2-nav-highlight" href="/pedir-libro/?tipo=exacto">Pedir un libro</a>
       <a href="/quienes-somos/">Nosotros</a>
+      <a href="#v2-recomendados">Recomendados</a>
+      <a href="#v2-ideas">Ideas</a>
     </nav>
 
     <div class="v2-actions">
@@ -51,12 +54,13 @@ import CartIcon from './CartIcon.astro';
 
   <nav class="v2-mobile-nav" aria-label="Accesos de portada">
     <a href="/catalogo">Libros</a>
+    <a href="/temas">Temas</a>
     <a href="/regalos">Regalos</a>
     <a href="/liquidacion">Liquidación</a>
-    <a href="#v2-temas">Temas</a>
+    <a href="/pedir-libro/?tipo=exacto">Pedir un libro</a>
+    <a href="/quienes-somos/">Nosotros</a>
     <a href="#v2-recomendados">Recomendados</a>
     <a href="#v2-ideas">Ideas</a>
-    <a href="/pedir-libro/?tipo=exacto">Pedir un libro</a>
   </nav>
 </header>
 

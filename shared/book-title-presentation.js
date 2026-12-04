@@ -80,6 +80,27 @@ export function tidyBookTitle(title) {
   return text.length >= 3 ? text : original;
 }
 
+// "Despertando Al Gigante Interior - Robbins, Anthony - Debolsillo - Tapa
+// Blanda": desde el tramo que repite el autor de la publicación en adelante
+// es cola de Mercado Libre. Se corta cuando ese tramo, separado por
+// guiones, es exactamente el autor (o "De" + autor); un subtítulo nunca lo es.
+const BINDING_TAIL = /\s+[-–—]\s*Tapa\s+(?:Blanda|Dura)\s*$/iu;
+const looseKey = value => String(value ?? '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLocaleLowerCase('es').replace(/[^a-z0-9]+/g, ' ').trim();
+
+export function cutAuthorTail(title, author) {
+  if (title === null || title === undefined) return title;
+  const original = String(title);
+  const authorKey = looseKey(author);
+  if (authorKey.length < 5) return original;
+  const parts = original.replace(BINDING_TAIL, '').split(/\s+[-–—]\s+/u);
+  const index = parts.findIndex((part, i) => i > 0 && (looseKey(part) === authorKey || looseKey(part) === `de ${authorKey}`));
+  if (index < 1) return original;
+  const text = parts.slice(0, index).join(' - ').trim();
+  return text.length >= 3 ? text : original;
+}
+
 const NAME_PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'i', 'da', 'do', 'dos', 'von', 'van', 'der', 'den', 'di', 'le']);
 
 /**

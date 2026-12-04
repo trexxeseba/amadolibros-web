@@ -17,7 +17,7 @@
 // publicación. Si sobra un número de tomo, una palabra de conjunto
 // ("pack", "kit") o algo que no se explica, se muestra el título de siempre.
 
-import { tidyBookTitle, presentBookTitle, presentAuthorName } from './book-title-presentation.js';
+import { tidyBookTitle, presentBookTitle, presentAuthorName, cutAuthorTail } from './book-title-presentation.js';
 import EDITORIAL_IDENTITY from './book-editorial-identity-data.js';
 
 export function identityTokens(value) {
@@ -153,7 +153,9 @@ export function editorialAuthor(item, data = EDITORIAL_IDENTITY) {
  * no, `fallback` (o el título de la publicación) con la limpieza de siempre.
  */
 export function displayBookTitle(item, fallback, data = EDITORIAL_IDENTITY) {
-  return presentBookTitle(editorialTitle(item, data) || (fallback ?? item?.title));
+  const editorial = editorialTitle(item, data);
+  if (editorial) return presentBookTitle(editorial);
+  return presentBookTitle(cutAuthorTail(fallback ?? item?.title, item?.author));
 }
 
 /** Autor para mostrar: el editorial cuando existe; si no, el de la publicación. */
