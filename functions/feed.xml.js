@@ -1,5 +1,5 @@
 import { googleReadyImage } from './_shared/image-source-policy.js';
-import { SHOPPING_ADS_ALLOWLIST } from './_shared/shopping-ads-allowlist.js';
+import { SHOPPING_ADS_ALLOWLIST, SHOPPING_ADS_ALLOWLIST_GTINS } from './_shared/shopping-ads-allowlist.js';
 import { streamCoverManifest } from './_shared/cover-manifest-stream.js';
 /**
  * functions/feed.xml.js
@@ -695,8 +695,11 @@ export const SHOPPING_ADS_LOW_TICKET_CATEGORIES = Object.freeze(['infantil-juven
 
 // Desde el 03/12/2026 el anuncio pago muestra solo la selección de regalables
 // (functions/_shared/shopping-ads-allowlist.js); la regla de precio queda debajo.
-export function shoppingAdsExcluded(item, categoryData, allowlist = SHOPPING_ADS_ALLOWLIST) {
-    if (allowlist instanceof Set && allowlist.size > 0 && !allowlist.has(String(item?.id))) return true;
+export function shoppingAdsExcluded(item, categoryData, allowlist = SHOPPING_ADS_ALLOWLIST, allowGtins = SHOPPING_ADS_ALLOWLIST_GTINS) {
+    if (allowlist instanceof Set && allowlist.size > 0 && !allowlist.has(String(item?.id))) {
+        const gtin = feedGtin(item);
+        if (!(gtin.valid && allowGtins instanceof Set && allowGtins.has(gtin.gtin))) return true;
+    }
     const price = Number(item?.price) || 0;
     if (price < SHOPPING_ADS_MIN_PRICE) return true;
     const paths = normalizeCategoryPaths(categoryData?.items?.[item?.id]);
