@@ -1,5 +1,6 @@
 import { getAccessToken, invalidateAccessToken, MeliAuthError } from './meli-auth.js';
 import {ipRisk} from './ip-risk.js';
+import {fichaRisk} from './ficha-gate.js';
 import {SELLER_ID,PublicationError,canonicalIsbn,normalizedTitle} from './publication-policy.js';
 import {supplierBookMetadata} from './publication-book-metadata.js';
 import {requireVintagePrice,vintageMinimumFor} from './vintage-pricing.js';
@@ -303,6 +304,9 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
    const publisherAttr=(product.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a.id))?.value_name;
    const risk=ipRisk([product.name,product.family_name,found.results[0]?.name].filter(Boolean).join(' '),publisherAttr);
    if(risk)throw new PublicationError('ip_risk_'+risk,422);
+   // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
+   const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher});
+   if(fichaMotivo)throw new PublicationError('ip_risk_'+fichaMotivo,422);
   }
   const binding=/(?:-|–)\s*(HB|PB)\s*$/i.exec(row.title)?.[1]?.toUpperCase();
   const cover=String((product.attributes??[]).find(a=>a.id==='BOOK_COVER')?.value_name??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -422,7 +426,10 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   }catch(error){
    // 404 en /products/{id}/items: nadie vende esa ficha (mismo criterio que el panel de competencia).
    const nobodySells=productNotFoundAsMissing&&error instanceof MercadoLibreError&&error.status===404;
-   if(!nobodySells&&!candidates.length)throw error;
+   // 403 en /products/{id}/items (03/12/2026): Mercado Libre dejó de mostrar las ofertas de otros vendedores. Sin ese dato
+   // se publica al precio propio de la política, sin bajar por competencia; antes el libro iba a revisión y SBS quedaba en 0 altas.
+   const rivalsHidden=error instanceof MercadoLibreError&&error.status===403;
+   if(!nobodySells&&!rivalsHidden&&!candidates.length)throw error;
   }
   if(!candidates.length)return {price:null,at:now(),days:null};
   candidates.sort((x,y)=>x.price-y.price);

@@ -81,6 +81,10 @@ test('competitorPrice lee el ganador de la ficha y nunca nuestro propio precio',
  assert.deepEqual(await mk({'/products/search':search,'/products/MLU111':{buy_box_winner:{price:3000,seller_id:440298103,currency_id:'UYU'}}}).competitorPrice({},'9789502323060'),{price:null,at:1234,days:null});
  assert.deepEqual(await mk({'/products/search':search,'/products/MLU111/items':{results:[{seller_id:440298103,price:2000,currency_id:'UYU'},{seller_id:7,price:3500,currency_id:'UYU'},{seller_id:8,price:3300,currency_id:'UYU',item_id:'MLU888'},{seller_id:9,price:10,currency_id:'USD'}]},'/products/MLU111':{},'/items/MLU888':term(30)}).competitorPrice({},'9789502323060'),{price:3300,at:1234,days:30});
  assert.deepEqual(await mk({'/products/search':{results:[],paging:{total:0}}}).competitorPrice({},'9789502323060'),{price:null,at:1234,days:null});
+ // 403 al listar las ofertas (03/12/2026): sin datos de rivales se publica sin competir, no va a revisión.
+ const forbidden=map=>createPublicationMeli({fetcher:async url=>String(url).includes('/products/MLU111/items')?new Response('{"status":403}',{status:403}):mlFetcher(map)(url),tokenProvider:async()=>'tok',now:at});
+ assert.deepEqual(await forbidden({'/products/search':search,'/products/MLU111':{}}).competitorPrice({},'9789502323060'),{price:null,at:1234,days:null});
+ assert.deepEqual(await forbidden({'/products/search':search,'/products/MLU111':{buy_box_winner:{price:3890,seller_id:555,currency_id:'UYU',item_id:'MLU777'}},'/items/MLU777':term(18)}).competitorPrice({},'9789502323060'),{price:3890,at:1234,days:18});
  await assert.rejects(()=>mk({'/products/search':{results:[{id:'MLU1'},{id:'MLU2'}],paging:{total:2}}}).competitorPrice({},'9789502323060'),/ambiguous_product_metadata/);
 });
 

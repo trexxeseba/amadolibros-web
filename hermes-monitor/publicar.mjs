@@ -16,7 +16,8 @@ import {crearCliente} from '../precio-ganador/src/ml.mjs';
 import {leerFicha} from './chequeo.mjs';
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
 import {brakeOn, blockedIsbns} from '../scripts/vintage-cloud/vigia-pi.mjs';
-import {ipRisk} from '../worker-sync/ip-risk.js';
+import {ipRisk, ipRiskToPublish} from '../worker-sync/ip-risk.js';
+import {fichaRisk, textoAtributos} from '../worker-sync/ficha-gate.js';
 import {normalizarTitulo, normalizarAutor, titulo1, textoNoPermitido} from './lib.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -51,6 +52,8 @@ const neimod = flags.includes('--fuente=neimod'); // mismo flujo que GLIC, con l
 const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de catálogo que Hermes, pero la oferta de referencia es la de GLIC
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
+// Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
+if (ambos || tradicional) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos y --tradicional están apagados.'); process.exit(1); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
 let max = maxPedido;
 const require_text = await fs.readFile(pubPath, 'utf8').catch(() => '');
@@ -177,6 +180,9 @@ const resolverHermes = async f => {
   if (conArroba(f)) return {omitir: true}; // arroba en los datos: ni se busca, ni se anota, ni gasta cupo de revisión (regla de Seba)
   if (publicadas[f.producto]?.item_id || f.mi_mlu || descartadas.has(f.producto) || anotadoVigente(publicadas[f.producto])) return {omitir: true};
   const lec = await leerFicha(ml, f.producto, undefined, neimod ? NEIMOD_SELLER_ID : glic ? GLIC_SELLER_ID : undefined);
+  // 403/errores al leer las ofertas de la ficha (Mercado Libre cerró /products/{id}/items el 03/12/2026): no es "no ofrece".
+  // Se saltea sin anotar, para no marcar miles de fichas como si el proveedor no las vendiera.
+  if (lec.error) return {etiqueta: f.n, saltar: 'ofertas_no_legibles_' + lec.error};
   if (!lec.oferta) return {etiqueta: f.n, clave: f.producto, saltar: glic ? 'glic_no_ofrece' : 'hermes_no_ofrece', marcar: {omitido: glic ? 'glic_no_ofrece' : 'hermes_no_ofrece', reintentar_desde: diasDesdeHoy(3)}};
   const precioFicha = glic ? precioDesdeLista({...lec.oferta, original_price: lec.oferta.original_price ?? f.precio_lista}) : precioMio(lec.oferta.price);
   if (glic && (!precioFicha || precioFicha < PRECIO_MINIMO)) return {etiqueta: f.n, clave: f.producto, saltar: 'precio_bajo_minimo', marcar: {omitido: 'precio_bajo_minimo', reintentar_desde: diasDesdeHoy(3)}};
@@ -216,13 +222,15 @@ const resolverArnoia = async f => {
     const payload = armarPayloadTradicional({ean: f.ean, titulo: f.titulo, autor: f.autor, editorial: f.editorial, precio: f.precio, plazoDias: PLAZO_DIAS, usaFamilyName, imagenes: [portada], pesoGramos: f.peso_g});
     return {etiqueta: f.ean, clave, producto: null, prod: {attributes: []}, isbn: f.ean, precio: f.precio, payload, registro: {ean: f.ean, tradicional: true, ...(por.limpiada ? {portada_limpiada: por.limpiada} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, editorial: f.editorial, descripcion: descripcionDe(f), aprobado: f.aprobado_por_seba === true};
   }
+  // Más de una ficha para el mismo ISBN: no se elige ninguna (03/12/2026, filtro ultra forzoso).
+  if ((busq?.paging?.total ?? busq.results.length) !== 1 || busq.results.length !== 1) return {etiqueta: f.ean, clave, saltar: 'ficha_ambigua', marcar: {omitido: 'ficha_ambigua', reintentar_desde: diasDesdeHoy(30)}};
   if (publicadas[id]?.item_id) return {omitir: true}; // esa ficha de catálogo ya la publicó GLIC o Hermes: no se duplica
   if (tradicional) return {omitir: true};
   await pausa(500);
   const prod = await ml.get(`/products/${id}`).catch(() => null);
   if (!prod || prod.status !== 'active') return {etiqueta: f.ean, saltar: 'ficha_inactiva'};
   if ((prod.children_ids ?? []).length) return {etiqueta: f.ean, saltar: 'ficha_con_variantes'};
-  return {etiqueta: f.ean, clave, producto: id, prod, precio: f.precio, categoria: 'MLU1196', registro: {ean: f.ean}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
+  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', registro: {ean: f.ean}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
 };
 
 for (const f of fichas) {
@@ -242,11 +250,18 @@ for (const f of fichas) {
   const isbn = ctx.isbn ?? (prod.attributes ?? []).find(a => a.id === 'GTIN' || a.id === 'ISBN')?.value_name ?? null;
   if (isbn && bloqueados.has(String(isbn))) { filas.push({n: ctx.etiqueta, resultado: 'isbn_bloqueado_por_denuncia'}); console.log(`${ctx.etiqueta}\tsalteada: ISBN bloqueado por denuncia`); continue; }
   const editorial = (prod.attributes ?? []).find(a => ['BOOK_PUBLISHER', 'PUBLISHER'].includes(a.id))?.value_name;
-  const riesgo = ipRisk([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);
+  const riesgo = ipRiskToPublish([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);
   // Libros que Seba aprobó a mano: solo se exime del grupo "copia" (palabras sueltas como pirata, estilo, tipo); el resto de los grupos sigue frenando.
   if (riesgo && !(ctx.aprobado && riesgo === 'copia')) {
     filas.push({n: ctx.etiqueta, resultado: 'riesgo_pi_' + riesgo}); console.log(`${ctx.etiqueta}\tsalteada: riesgo de propiedad intelectual (${riesgo})`);
     if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_' + riesgo, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    continue;
+  }
+  // Control de la ficha (03/12/2026): formato, texto escolar, atributos de texto e ISBN. Toda asociación a catálogo pasa por acá.
+  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial}) : null;
+  if (motivoFicha) {
+    filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
+    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: motivoFicha, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
     continue;
   }
   const precio = ctx.precio;
@@ -282,8 +297,18 @@ for (const f of fichas) {
   try {
     const r = await ml.post('/items', {...payload, shipping: valido});
     // Verificación posterior: si por cualquier razón quedó en otra cuenta, se pausa en el acto y se corta todo.
-    try { exigirItemDeVintage(await ml.get(`/items/${r?.id}`)); }
+    let creado = null;
+    try { creado = await ml.get(`/items/${r?.id}`); exigirItemDeVintage(creado); }
     catch (e) { await ml.put(`/items/${r?.id}`, {status: 'paused'}).catch(() => {}); console.log(`${ctx.etiqueta}\tCORTE: ${e.code} (${r?.id}), se pausó y se frena todo`); process.exit(1); }
+    // Doble control (03/12/2026): el título final lo puede poner la ficha de catálogo. Si lo que quedó publicado no pasa el filtro, se cierra en el acto.
+    const riesgoFinal = ipRiskToPublish(creado?.title, editorial || ctx.editorial) ?? ipRisk(textoAtributos(creado), editorial || ctx.editorial);
+    if (riesgoFinal && !(ctx.aprobado && riesgoFinal === 'copia')) {
+      await ml.put(`/items/${r.id}`, {status: 'closed'}).catch(e => console.log(`${ctx.etiqueta}\tno se pudo cerrar ${r.id} (${e.code})`));
+      publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_publicada_' + riesgoFinal, cerrada: r.id, fecha: new Date().toISOString().slice(0, 10)};
+      await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+      filas.push({n: ctx.etiqueta, resultado: 'cerrada_doble_control_' + riesgoFinal}); console.log(`${ctx.etiqueta}\tCERRADA ${r.id}: el título publicado no pasa el filtro (${riesgoFinal})`);
+      continue;
+    }
     if (ctx.descripcion && r?.id) await ml.post(`/items/${r.id}/description`, {plain_text: ctx.descripcion}).catch(e => console.log(`${ctx.etiqueta}\tdescripción no cargada (${e.code})`));
     publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: celesa ? 'celesa' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
     await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
