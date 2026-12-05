@@ -41,7 +41,7 @@ export function llmsTxt() {
     '',
     '## Envíos, cambios y condiciones',
     '',
-    link('/envios/', 'Envíos y retiro', `envío a Montevideo y al interior de Uruguay; retiro en Montevideo, ${oneLine(CONTACT.pickupHours).toLowerCase()}`),
+    link('/envios/', 'Envíos y retiro', `envío a Montevideo y al interior de Uruguay; retiro en Montevideo, ${oneLine(CONTACT.pickupHours).toLowerCase()}, coordinado previamente por WhatsApp`),
     link('/devoluciones/', 'Devoluciones y reembolsos'),
     link('/terminos/', 'Términos y cancelaciones'),
     link('/privacidad/', 'Privacidad'),

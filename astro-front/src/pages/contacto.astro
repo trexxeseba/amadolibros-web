@@ -10,12 +10,48 @@ const whatsapp = whatsappHref(buildWhatsAppMessage({
   page: '/contacto',
   closing: 'Quisiera hacerles una consulta. ¿Podrían ayudarme? Gracias.',
 }));
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'OnlineStore',
+      '@id': 'https://www.amadolibros.com/#bookstore',
+      name: 'Amado Libros',
+      url: 'https://www.amadolibros.com/',
+      telephone: '+59899841325',
+      email: 'adm@amadolibros.com',
+      areaServed: { '@type': 'Country', name: 'Uruguay' },
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: 'Rincón 608',
+        addressLocality: 'Ciudad Vieja, Montevideo',
+        addressCountry: 'UY',
+      },
+      contactPoint: {
+        '@type': 'ContactPoint',
+        contactType: 'customer service',
+        telephone: '+59899841325',
+        email: 'adm@amadolibros.com',
+        availableLanguage: 'Spanish',
+      },
+    },
+    {
+      '@type': 'ContactPage',
+      '@id': 'https://www.amadolibros.com/contacto/#webpage',
+      url: 'https://www.amadolibros.com/contacto/',
+      name: 'Contacto y datos comerciales — Amado Libros',
+      inLanguage: 'es-UY',
+      about: { '@id': 'https://www.amadolibros.com/#bookstore' },
+    },
+  ],
+};
 ---
 <TrustPageLayout
   title="Contacto y datos comerciales — Amado Libros"
   description="Punto de retiro coordinado, WhatsApp, correo y horarios de atención de Amado Libros en Montevideo, Uruguay."
   canonical="https://www.amadolibros.com/contacto/"
   heading="Contacto y datos comerciales"
+  jsonLd={jsonLd}
 >
   <h2>Amado Libros</h2>
   <ul>
