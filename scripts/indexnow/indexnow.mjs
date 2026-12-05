@@ -89,7 +89,7 @@ async function main() {
   const dryRun = args.includes('--dry-run');
   const snapshotPath = (args.find(a => a.startsWith('--snapshot=')) || '--snapshot=indexnow-snapshot.json').split('=')[1];
 
-  const key = (await readFile(new URL('../../public/' + KEY_FILE, import.meta.url), 'utf8')).trim();
+  const key = (await readFile(new URL('../../astro-front/public/' + KEY_FILE, import.meta.url), 'utf8')).trim();
   if (!/^[A-Za-z0-9-]{8,128}$/.test(key)) throw new Error('clave IndexNow inválida');
 
   const live = (await getText(`${SITE}/${KEY_FILE}`)).trim();
