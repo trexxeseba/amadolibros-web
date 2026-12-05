@@ -22,6 +22,10 @@ const ITEMS = [
   { id: 'MLU9', title: 'Terapia de Aceptación y Compromiso para parejas', author: 'Autor ACT', isbn: '9780000000009', price: 3000, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/9.jpg' },
   { id: 'MLU10', title: 'Libro - Terapia De Aceptación Y Compromiso Para Parejas', author: 'Autor ACT', isbn: '9780000000009', price: 3100, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/10.jpg' },
   { id: 'MLU11', title: 'Homestuck, Book 4: Act 5 Act 1', author: 'Hussie', price: 4000, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/11.jpg' },
+  { id: 'MLU12', title: 'Manual de EMDR y disociación', author: 'Autora Clínica', isbn: '9780000000012', price: 2500, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/12.jpg' },
+  { id: 'MLU13', title: 'Libro - Manual De Emdr Y Disociación', author: 'Autora Clínica', isbn: '9780000000012', price: 2600, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/13.jpg' },
+  { id: 'MLU14', title: 'El apego: teoría del vínculo', author: 'John Bowlby', isbn: '9780000000014', price: 2300, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/14.jpg' },
+  { id: 'MLU15', title: 'No es un monstruo, es una herida: trauma emocional', author: 'Autora Divulgación', isbn: '9780000000015', price: 1900, available_quantity: 1, status: 'active', thumbnail: 'https://img.example/15.jpg' },
   { id: 'MLU6', title: 'Cirugía agotada', price: 999, available_quantity: 0, status: 'paused' },
 ];
 
@@ -47,13 +51,13 @@ test.beforeEach(() => {
   };
 });
 
-test('publica siete especialidades fuertes, diferenciadas y sin páginas por país', () => {
-  assert.equal(SEO_SPECIALTIES.length, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.id)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.title)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.h1)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.description)).size, 7);
-  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.intro)).size, 7);
+test('publica ocho especialidades fuertes, diferenciadas y sin páginas por país', () => {
+  assert.equal(SEO_SPECIALTIES.length, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.id)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.title)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.h1)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.description)).size, 8);
+  assert.equal(new Set(SEO_SPECIALTIES.map(item => item.intro)).size, 8);
   for (const item of SEO_SPECIALTIES) {
     assert.ok(item.title.length <= 60, item.id);
     assert.ok(item.description.length >= 135, item.id);
@@ -118,7 +122,7 @@ test('preview, parámetros y slugs no autorizados no crean URLs indexables', asy
   assert.match(await unknown.text(), /noindex, nofollow/);
 });
 
-test('sitemap y landing de encargos enlazan las siete especialidades', async () => {
+test('sitemap y landing de encargos enlazan las ocho especialidades', async () => {
   const { onRequest: renderPillar } = await import('../libros-agotados-importados-uruguay.js');
   const pillar = await (await renderPillar()).text();
   for (const specialty of SEO_SPECIALTIES) {
@@ -150,5 +154,30 @@ test('psicoterapias contextuales: presentación propia, filtro preciso y consult
   assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>Consultar por WhatsApp/);
   assert.equal((html.match(/Terapia de Aceptación y Compromiso para parejas|Terapia De Aceptación Y Compromiso Para Parejas/gi) || []).length >= 1, true);
   assert.doesNotMatch(html, /Homestuck/);
+  assert.ok(html.includes(`href="https://www.amadolibros.com${specialtyPath(specialty.id)}"`));
+});
+
+test('trauma, disociación y apego: presentación propia, filtro clínico y consulta por WhatsApp', async () => {
+  const specialty = SEO_SPECIALTIES.find(item => item.id === 'trauma-y-apego');
+  assert.ok(specialty);
+  const words = specialty.presentation.join(' ').split(/\s+/).filter(Boolean).length;
+  assert.ok(words >= 150 && words <= 300, `presentación de ${words} palabras`);
+  const copy = [specialty.title, specialty.h1, specialty.description, specialty.intro, ...specialty.presentation, ...specialty.topics].join(' ');
+  assert.doesNotMatch(copy, /únicamente|solo con|sólo|inteligencia artificial|\bIA\b|\$|plazo de entrega/i);
+
+  const matches = ITEMS.filter(item => isSpecialtyMatch(item, specialty));
+  assert.deepEqual(matches.map(item => item.id), ['MLU12', 'MLU13', 'MLU14']);
+  assert.equal(dedupeSpecialtyItems(matches).length, 2);
+  assert.equal(isSpecialtyMatch({ title: 'Curar El Trauma - Peter A. Levine' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Aplicaciones Clínicas De La Teoría Polivagal' }, specialty), true);
+  assert.equal(isSpecialtyMatch({ title: 'Criar Con Apego Seguro Crianza Respetuosa' }, specialty), false);
+  assert.equal(isSpecialtyMatch({ title: 'Cuando Mamá Lastima: Sanación Del Trauma Maternal' }, specialty), false);
+
+  const html = await (await onRequest(context(specialty.id))).text();
+  assert.ok(html.includes('Para quién es y qué vas a encontrar'));
+  assert.match(html, /href="https:\/\/wa\.me\/[^"]+"[^>]*>Consultar por WhatsApp/);
+  assert.ok(html.includes('href="/libro/MLU14/'));
+  assert.equal((html.match(/Manual de EMDR y disociación|Manual De Emdr Y Disociación/gi) || []).length >= 1, true);
+  assert.doesNotMatch(html, /No es un monstruo/);
   assert.ok(html.includes(`href="https://www.amadolibros.com${specialtyPath(specialty.id)}"`));
 });
