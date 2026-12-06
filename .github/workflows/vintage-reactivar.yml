@@ -1,0 +1,47 @@
+name: Vintage reactivar libros con licencia (10 por semana)
+# Decisión de Seba (06/12/2026): los libros oficiales con licencia (Disney, Marvel, DC, Peppa Pig) que quedaron pausados
+# se reactivan de a 10 por semana, sólo libro puro en catálogo, con ISBN y stock. No corre con el freno del vigía puesto.
+# Nunca toca Amado Libros.
+on:
+  schedule:
+    - cron: '23 15 * * 3'
+  workflow_dispatch:
+    inputs:
+      real:
+        description: 'Reactivar de verdad (sin esto sólo lee e informa)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vintage-reactivar
+  cancel-in-progress: false
+
+jobs:
+  reactivar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test scripts/__tests__/vintage-reactivar.test.mjs
+      - name: Reactivar
+        env:
+          REAL: ${{ github.event_name == 'schedule' && 'true' || inputs.real }}
+        shell: bash
+        run: |
+          ARGS=(--lista scripts/vintage-cloud/reactivar-licencias.txt --max 10)
+          if [ "$REAL" = "true" ]; then ARGS+=(--real); fi
+          node scripts/vintage-cloud/reactivar.mjs "${ARGS[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
