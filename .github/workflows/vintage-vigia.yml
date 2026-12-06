@@ -27,6 +27,9 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       PRECIO_GANADOR_EMAIL_TO: undiaes@gmail.com
+      MAIL_PROYECTO: Vigía de propiedad intelectual de Amado Vintage
+      MAIL_COMETIDO: Avisar apenas aparece una denuncia o una señal de riesgo en la cuenta de Vintage
+      MAIL_DESACTIVAR: 'Apagarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, "Vintage vigía de propiedad intelectual", menú de los tres puntos, Disable workflow.|Cambiar la frecuencia: línea cron de .github/workflows/vintage-vigia.yml.'
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4

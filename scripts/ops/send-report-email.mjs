@@ -119,6 +119,19 @@ export function resolveEmailConfig(env = process.env) {
   return { ok: true, apiKey, from, to: destinatarios };
 }
 
+// Regla de Seba: arriba APP, PROYECTO y COMETIDO en mayúscula y negrita; abajo cómo desactivarlo.
+// El workflow puede afinar el texto con MAIL_PROYECTO, MAIL_COMETIDO y MAIL_DESACTIVAR.
+export function conEncabezado(markdown, { subject = '', env = process.env } = {}) {
+  if (/^\**\s*APP:/i.test(String(markdown ?? '').trimStart())) return markdown;
+  const app = asText(env.MAIL_APP) || 'GitHub Actions de amadolibros-web';
+  const proyecto = asText(env.MAIL_PROYECTO) || 'Informes de la web de Amado Libros';
+  const cometido = asText(env.MAIL_COMETIDO) || asText(subject) || 'Mandar el informe automático';
+  const pie = asText(env.MAIL_DESACTIVAR) || 'Apagarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, abrir la automatización que manda este informe, menú de los tres puntos, Disable workflow.';
+  const cab = [`APP: ${app}`, `PROYECTO: ${proyecto}`, `COMETIDO: ${cometido}`].map(l => `**${l.toUpperCase()}**`).join('\n\n');
+  const lista = pie.split('|').map(l => `- ${l.trim()}`).join('\n');
+  return `${cab}\n\n${markdown}\n\n---\n\nCómo desactivarlo o modificarlo:\n\n${lista}\n`;
+}
+
 export async function sendReportEmail({ subject, markdown, config, fetchFn = globalThis.fetch }) {
   const response = await fetchFn(RESEND_ENDPOINT, {
     method: 'POST',
@@ -178,7 +191,7 @@ export async function main() {
   }
 
   const subject = asText(process.env.REPORT_EMAIL_SUBJECT) || 'Amado Libros — informe diario';
-  const result = await sendReportEmail({ subject, markdown, config });
+  const result = await sendReportEmail({ subject, markdown: conEncabezado(markdown, { subject }), config });
   if (!result.ok) {
     console.error(`Resend rechazó el envío: ${result.code} ${result.detalle || ''}`);
     process.exitCode = 1;
