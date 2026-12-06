@@ -1,38 +1,21 @@
-// Sondeo de LECTURA (no escribe nada en Mercado Libre): muestra qué datos entrega la API oficial
-// para unas pocas fichas de catálogo, para saber de dónde sacar precio y stock de Hermes.
-// Una consulta por vez, con 500 ms de pausa. Sólo imprime datos públicos de las fichas.
-import fs from 'node:fs/promises';
+// Sondeo de LECTURA (06/12/2026): verifica los 30 objetos con personajes o marcas antes de eliminarlos. No escribe nada.
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
 import {CUENTA_HERMES} from './lib.mjs';
-
-const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-const ml=crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]),{concurrencia:1});
-const fichas=JSON.parse(await fs.readFile(process.argv[2],'utf8')).slice(0,Number(process.argv[3]||3));
-const get=async(path)=>{await pausa(500);try{return await ml.get(path);}catch(e){console.log('ERR',path,e.code,JSON.stringify(e.detalle));return null;}};
-const campos=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o?.[k]]));
-
-const vendedores=new Map(); // seller_id -> {nickname, fichas}
-for(const f of fichas){
- console.log('\n=== ficha',f.n,f.producto);
- const lista=await get(`/products/${f.producto}/items?limit=50`);
- const ofertas=lista?.results??[];
- console.log('ofertas',ofertas.length,'de',lista?.paging?.total);
- for(const o of ofertas){
-  if(!vendedores.has(o.seller_id)){
-   const u=await get(`/users/${o.seller_id}`);
-   vendedores.set(o.seller_id,{nickname:u?.nickname??null});
+import {exigirVintage} from './guardia.mjs';
+const ml = crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]), {concurrencia: 1});
+await exigirVintage(ml);
+const yo = await ml.get('/users/me');
+const ids = 'MLU758642988,MLU753448252,MLU801764426,MLU720695874,MLU718833004,MLU649939359,MLU720517686,MLU721944318,MLU722113132,MLU733060424,MLU737105198,MLU737013886,MLU749298230,MLU741288680,MLU742847836,MLU748482094,MLU741314378,MLU753456424,MLU757030512,MLU757395840,MLU756293212,MLU758486912,MLU763804542,MLU758513026,MLU760800722,MLU761472960,MLU957443126,MLU1517259196'.split(',');
+for (const q of ['Kuromi', 'Mjolnir', 'Stitch', 'Disney', 'Batman', 'Peppa', 'Funko', 'Hello Kitty', 'Marvel', 'Pixar', 'Sanrio', 'Lego']) {
+  for (const status of ['active', 'paused']) {
+    const r = await ml.get('/users/' + yo.id + '/items/search?' + new URLSearchParams({q, status, limit: '50'})).catch(e => ({__err: e.code}));
+    console.log('BUSCA', q, status, r.__err ?? '', (r.results ?? []).join(','));
+    for (const id of r.results ?? []) if (!ids.includes(id)) ids.push(id);
   }
- }
- const hermes=ofertas.filter(o=>/hermes/i.test(vendedores.get(o.seller_id)?.nickname??''));
- console.log('ofertas de Hermes:',JSON.stringify(hermes.map(o=>({item:o.item_id,seller:o.seller_id,precio:o.price}))));
- // Para ver qué stock/estado expone un item ajeno: el de Hermes si hay, si no el primero.
- const muestra=hermes[0]??ofertas[0];
- if(muestra){
-  const it=await get(`/items/${muestra.item_id}`);
-  console.log('item',muestra.item_id,JSON.stringify(campos(it,['status','sub_status','price','available_quantity','sold_quantity','seller_id','catalog_listing','condition'])));
- }
 }
-console.log('\nvendedores vistos:',JSON.stringify([...vendedores].map(([id,v])=>[id,v.nickname])));
-console.log('llamadas',JSON.stringify(ml.stats));
+for (let i = 0; i < ids.length; i += 20) {
+  const r = await ml.get('/items?ids=' + ids.slice(i, i + 20).join(',') + '&attributes=id,title,status,sold_quantity,seller_id,price,category_id').catch(() => []);
+  for (const e of r ?? []) { const it = e?.body; console.log('OBJ\t' + [it?.id, it?.status, it?.sold_quantity, it?.price, it?.category_id, String(it?.title ?? '').replace(/\t/g, ' ')].join('\t')); }
+}
