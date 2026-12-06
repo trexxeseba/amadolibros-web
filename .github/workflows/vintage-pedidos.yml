@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: '22'
       - name: Tests de duplicados y preservación de notas
-        run: node --test scripts/vintage-pedidos/core.test.mjs
+        run: node --test scripts/vintage-pedidos/core.test.mjs scripts/vintage-pedidos/run.test.mjs
       - name: Consultar y sincronizar
         env:
           AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN }}

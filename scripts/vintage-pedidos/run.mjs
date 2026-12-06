@@ -60,7 +60,15 @@ export function clients({env=process.env,fetcher=fetch,tokenSource}={}) {
    if(isNew || !row.fields?.[F.detail]){
     // If the process died between ID reservation and initialization, recover it.
     // Discovery rescans from START, so the reserved ID is found by upsert on retry.
-    return at.patch(row.id,fields);
+    try{return await at.patch(row.id,fields);}
+    catch(e){
+     // La lista de Categoría la edita el equipo: si renombran la opción, Airtable
+     // rechaza la fila entera. La venta se carga igual, con la categoría vacía.
+     if(e.code!=='airtable_http_422'||!(F.category in fields))throw e;
+     const {[F.category]:_omitida,...resto}=fields;
+     console.error('Sincronización: categoria_no_disponible');
+     return at.patch(row.id,resto);
+    }
    }
    return row;
   }
