@@ -83,8 +83,8 @@ jobs:
           if [ "${{ inputs.eliminar_lista }}" = "true" ]; then
             if [ "$REAL" != "true" ] || [ "$CONFIRMAR" != "ELIMINAR" ]; then echo "Para eliminar hay que tildar real y escribir ELIMINAR"; exit 1; fi
             ARCH="${{ inputs.archivo_eliminar }}"
-            # Sólo archivos eliminar-AAAA-MM-DD.txt de esa carpeta: nada de rutas libres.
-            if ! [[ "$ARCH" =~ ^eliminar-[0-9]{4}-[0-9]{2}-[0-9]{2}\.txt$ ]]; then echo "Archivo no permitido: $ARCH"; exit 1; fi
+            # Sólo archivos eliminar-AAAA-MM-DD.txt (o eliminar-AAAA-MM-DD-palabra.txt) de esa carpeta: nada de rutas libres.
+            if ! [[ "$ARCH" =~ ^eliminar-[0-9]{4}-[0-9]{2}-[0-9]{2}(-[a-z]+)?\.txt$ ]]; then echo "Archivo no permitido: $ARCH"; exit 1; fi
             node scripts/vintage-cloud/pausar.mjs --eliminar-lista "scripts/vintage-cloud/$ARCH" --real | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
