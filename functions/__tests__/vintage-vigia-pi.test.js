@@ -163,7 +163,7 @@ test('a warning notice (possible sanction) brakes even if it is not about intell
 
 test('a worse reputation level, or cancellations or claims over the reference, brake; a better level does not',async t=>{
  const mails=[],send=async m=>{mails.push(m);return 'enviado';};
- const rep=(level,cancel,claims)=>({level_id:level,metrics:{sales:{completed:150},cancellations:{rate:cancel},claims:{rate:claims},delayed_handling_time:{rate:.007}}});
+ const rep=(level,cancel,claims,nCancel=1,ventas=150)=>({level_id:level,metrics:{sales:{completed:ventas},cancellations:{rate:cancel,value:nCancel},claims:{rate:claims,value:0},delayed_handling_time:{rate:.007}}});
  const d=Date.parse('2026-11-13T12:00:00Z'),day=86400000;
  const q1=d1(t);
  await watchSignals({query:q1,getReputation:async()=>rep('4_light_green',.006,0),send,now:d});
@@ -173,8 +173,15 @@ test('a worse reputation level, or cancellations or claims over the reference, b
  assert.ok(await brakeOn(q1),'bajar de nivel frena');
  const q2=d1(t);
  await watchSignals({query:q2,getReputation:async()=>rep('5_green',.006,0),send,now:d});
- await watchSignals({query:q2,getReputation:async()=>rep('5_green',.03,0),send,now:d+day});
- assert.ok(await brakeOn(q2),'cancelaciones sobre 1,5 % frenan');
+ await watchSignals({query:q2,getReputation:async()=>rep('5_green',.03,0,2),send,now:d+day});
+ assert.ok(await brakeOn(q2),'una cancelación nueva con la tasa sobre 1,5 % frena');
+ // 07/12/2026: ML achicó el período (365 a 120 días) y la misma cancelación vieja pasó de 0,6 % a 2,2 %: no frena.
+ const q3=d1(t);
+ await watchSignals({query:q3,getReputation:async()=>rep('5_green',.0063,0,1,151),send,now:d});
+ await watchSignals({query:q3,getReputation:async()=>rep('5_green',.0222,0,1,44),send,now:d+day});
+ assert.equal(await brakeOn(q3),null,'la misma cancelación con un período más corto no frena');
+ await watchSignals({query:q3,getReputation:async()=>rep('5_green',.044,0,2,45),send,now:d+2*day});
+ assert.ok(await brakeOn(q3),'una cancelación nueva sí frena');
 });
 
 test('an account without permission to sell or list brakes once and mails once',async t=>{

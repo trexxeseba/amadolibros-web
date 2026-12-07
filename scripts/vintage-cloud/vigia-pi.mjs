@@ -178,7 +178,7 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
  let rep=null;try{rep=await getReputation();}catch{rep=null;}
  if(rep){
   const day=uyDay(now),prev=(await query(`SELECT value FROM ${FLAGS} WHERE key='reputacion'`))[0],before=prev?JSON.parse(prev.value):null;
-  const m=rep.metrics??{},snap={day,level:rep.level_id??null,cancelaciones:m.cancellations?.rate??null,reclamos:m.claims?.rate??null,demoras:m.delayed_handling_time?.rate??null,ventas:m.sales?.completed??null};
+  const m=rep.metrics??{},snap={day,level:rep.level_id??null,cancelaciones:m.cancellations?.rate??null,reclamos:m.claims?.rate??null,demoras:m.delayed_handling_time?.rate??null,ventas:m.sales?.completed??null,cancelaciones_n:m.cancellations?.value??null,reclamos_n:m.claims?.value??null,periodo:m.sales?.period??null};
   out.reputacion=snap;
   if(!before||before.day!==day){
    const motivos=[];
@@ -187,7 +187,10 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
    if(snap.reclamos!==null&&snap.reclamos>REP_CLAIMS_ALERT)motivos.push(`los reclamos están en ${(snap.reclamos*100).toFixed(1)} % (referencia 2,5 %)`);
    await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES('reputacion',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[JSON.stringify(snap),now]);
    const peor=before&&levelNumber(before.level)!==null&&levelNumber(snap.level)!==null&&levelNumber(snap.level)<levelNumber(before.level);
-   const umbral=(snap.cancelaciones!==null&&snap.cancelaciones>REP_CANCEL_ALERT)||(snap.reclamos!==null&&snap.reclamos>REP_CLAIMS_ALERT);
+   // 07/12/2026: Mercado Libre achicó el período de 365 a 120 días y la misma cancelación vieja (16/10) pasó de 0,6 % a 2,2 %.
+   // El tasa sola no frena: frena si además hay una cancelación o un reclamo NUEVO (sube la cantidad respecto de la foto anterior).
+   const subio=(a,b)=>a!==null&&a!==undefined&&b!==null&&b!==undefined&&Number(a)>Number(b);
+   const umbral=(snap.cancelaciones!==null&&snap.cancelaciones>REP_CANCEL_ALERT&&subio(snap.cancelaciones_n,before?.cancelaciones_n))||(snap.reclamos!==null&&snap.reclamos>REP_CLAIMS_ALERT&&subio(snap.reclamos_n,before?.reclamos_n));
    if(peor||umbral){out.reputacion_frena=true;await setBrake(query,{motivo:'reputacion',infracciones:[{id:'reputacion',item:null,title:'Reputación de Vintage',subgroup:'REPUTACION',reason:motivos.join('; '),fecha:null}],reaccion:null},now);}
    if(motivos.length)await send({asunto:(peor||umbral?'ALARMA: ':'')+'reputación de Vintage: '+motivos[0]+(peor||umbral?'. Publicador FRENADO':''),texto:`Reputación de Amado Vintage al ${day}: ${motivos.join('; ')}.\n\nNivel ${snap.level}, ventas ${snap.ventas}, cancelaciones ${snap.cancelaciones===null?'sin dato':(snap.cancelaciones*100).toFixed(2)+' %'}, reclamos ${snap.reclamos===null?'sin dato':(snap.reclamos*100).toFixed(2)+' %'}, demoras de despacho ${snap.demoras===null?'sin dato':(snap.demoras*100).toFixed(2)+' %'}.\nLos valores de referencia son los de MercadoLíder: no son umbrales de suspensión, sino una alerta temprana.${runUrl?`\n\nDetalle: ${runUrl}`:''}`});
   }
