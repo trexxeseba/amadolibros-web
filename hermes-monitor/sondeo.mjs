@@ -1,38 +1,18 @@
-// Sondeo de LECTURA (no escribe nada en Mercado Libre): muestra qué datos entrega la API oficial
-// para unas pocas fichas de catálogo, para saber de dónde sacar precio y stock de Hermes.
-// Una consulta por vez, con 500 ms de pausa. Sólo imprime datos públicos de las fichas.
-import fs from 'node:fs/promises';
+// Sondeo de LECTURA (07/12/2026): ventas canceladas y demoradas recientes de Vintage. No escribe nada.
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
 import {CUENTA_HERMES} from './lib.mjs';
-
-const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-const ml=crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]),{concurrencia:1});
-const fichas=JSON.parse(await fs.readFile(process.argv[2],'utf8')).slice(0,Number(process.argv[3]||3));
-const get=async(path)=>{await pausa(500);try{return await ml.get(path);}catch(e){console.log('ERR',path,e.code,JSON.stringify(e.detalle));return null;}};
-const campos=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o?.[k]]));
-
-const vendedores=new Map(); // seller_id -> {nickname, fichas}
-for(const f of fichas){
- console.log('\n=== ficha',f.n,f.producto);
- const lista=await get(`/products/${f.producto}/items?limit=50`);
- const ofertas=lista?.results??[];
- console.log('ofertas',ofertas.length,'de',lista?.paging?.total);
- for(const o of ofertas){
-  if(!vendedores.has(o.seller_id)){
-   const u=await get(`/users/${o.seller_id}`);
-   vendedores.set(o.seller_id,{nickname:u?.nickname??null});
+import {exigirVintage} from './guardia.mjs';
+const ml = crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]), {concurrencia: 1});
+await exigirVintage(ml);
+const yo = await ml.get('/users/me');
+console.log('REP', JSON.stringify(yo.seller_reputation?.metrics ?? null));
+for (const st of ['cancelled', 'paid']) {
+  const r = await ml.get('/orders/search?' + new URLSearchParams({seller: String(yo.id), 'order.status': st, sort: 'date_desc', limit: '30'})).catch(e => ({__err: e.code}));
+  console.log('TOTAL', st, r.__err ?? '', r.paging?.total);
+  for (const o of r.results ?? []) {
+    const it = o.order_items?.[0]?.item ?? {};
+    console.log('ORD\t' + [st, o.id, o.date_created?.slice(0, 16), o.status, o.status_detail?.code ?? o.status_detail ?? '', JSON.stringify(o.cancel_detail ?? null), it.id, it.seller_custom_field ?? '', String(it.title ?? '').slice(0, 60)].join('\t'));
   }
- }
- const hermes=ofertas.filter(o=>/hermes/i.test(vendedores.get(o.seller_id)?.nickname??''));
- console.log('ofertas de Hermes:',JSON.stringify(hermes.map(o=>({item:o.item_id,seller:o.seller_id,precio:o.price}))));
- // Para ver qué stock/estado expone un item ajeno: el de Hermes si hay, si no el primero.
- const muestra=hermes[0]??ofertas[0];
- if(muestra){
-  const it=await get(`/items/${muestra.item_id}`);
-  console.log('item',muestra.item_id,JSON.stringify(campos(it,['status','sub_status','price','available_quantity','sold_quantity','seller_id','catalog_listing','condition'])));
- }
 }
-console.log('\nvendedores vistos:',JSON.stringify([...vendedores].map(([id,v])=>[id,v.nickname])));
-console.log('llamadas',JSON.stringify(ml.stats));
