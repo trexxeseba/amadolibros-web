@@ -7,6 +7,7 @@ import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B11_2_LOTE_02 } from '..
 import { BOOK_FACT_ENRICHMENTS as BOOK_FACT_ENRICHMENTS_B11_2_LOTE_03 } from '../_shared/book-enrichment-facts-b11-2-lote-03.js';
 import { normalizeValidIsbn } from '../_shared/showcase-ranking.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_5 } from '../_shared/book-editorial-seo-fichas-5.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_9 } from '../_shared/book-editorial-seo-fichas-9.js';
 import {
   applyBookEnrichment,
   getBookEnrichmentByIsbn,
@@ -16,7 +17,7 @@ import {
 
 // SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
 // editorial; la descripción deja de ser la original a propósito.
-const SEO_EDITORIAL_ISBNS = new Set(BOOK_EDITORIAL_SEO_FICHAS_5.map(record => record.isbn));
+const SEO_EDITORIAL_ISBNS = new Set([...BOOK_EDITORIAL_SEO_FICHAS_5, ...BOOK_EDITORIAL_SEO_FICHAS_9].map(record => record.isbn));
 
 // La fusión de lotes hace que el registry devuelva un objeto COMBINADO, no el
 // del módulo: un lote posterior puede completarle campos a la misma edición.
