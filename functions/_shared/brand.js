@@ -94,6 +94,7 @@ export const FOOTER_LINKS = [
     { href: '/libros-importados-de-espana-uruguay', label: 'Libros importados de España' },
     { href: '/librerias-libros-por-encargo-montevideo', label: 'Encargos en Montevideo' },
     { href: '/libros-entrega-en-el-dia-montevideo', label: 'Libros con entrega en el día' },
+    { href: '/cuanto-demora-traer-libro-de-espana-uruguay', label: 'Cuánto demora un libro de España' },
     { href: '/envios/',       label: 'Envíos y retiro' },
     { href: '/devoluciones/', label: 'Devoluciones y reembolsos' },
     { href: '/terminos/',     label: 'Términos y cancelaciones' },

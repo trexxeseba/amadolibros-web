@@ -109,3 +109,14 @@ test('sin catálogo la guía igual responde, sin bloque de libros', async () => 
   assert.doesNotMatch(html, /guide-books-title/);
   assert.equal((await renderGuideRoute({ env: {} }, 'no-existe')).status, 404);
 });
+
+test('la guía de plazo y costo dice 12 a 18 días y no publica datos internos', () => {
+  const guide = SEO_GUIDES.find(entry => entry.id === 'plazo-costo-espana');
+  const text = guidePlainText(guide);
+  assert.match(guide.answer, /entre 12 y 18 días/);
+  assert.match(guide.answer, /precio final en pesos uruguayos, con el flete incluido/);
+  for (const other of SEO_GUIDES) {
+    assert.doesNotMatch(guidePlainText(other), /margen de ganancia|ganancia|financiaci[oó]n|comisi[oó]n|Mercado Libre/i, other.id);
+  }
+  assert.ok(text.split(/\s+/).length >= 400);
+});
