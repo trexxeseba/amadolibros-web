@@ -14,6 +14,18 @@ on:
         description: 'Prueba: consulta y reporta, no cambia ningún precio'
         type: boolean
         default: true
+      salir_de_promo:
+        description: 'Si está en una promoción, sacarla antes de poner el precio'
+        type: boolean
+        default: false
+      bajo_competidor:
+        description: 'Verificar que el precio quede justo debajo del competidor más barato de la ficha'
+        type: boolean
+        default: false
+      solo_si_gana:
+        description: 'Tocar sólo las que hoy ganan la ficha'
+        type: boolean
+        default: false
 
 # Misma cola que Precio Ganador de Libros: no pisarse con una corrida programada.
 concurrency:
@@ -46,9 +58,15 @@ jobs:
           IN_CUENTA: libros
           IN_CAMBIOS: ${{ inputs.cambios }}
           IN_PRUEBA: ${{ inputs.prueba }}
+          IN_SALIR: ${{ inputs.salir_de_promo }}
+          IN_BAJO: ${{ inputs.bajo_competidor }}
+          IN_GANA: ${{ inputs.solo_si_gana }}
           DRY_VAR: ${{ vars.PRECIO_GANADOR_DRY_RUN }}
         run: |
           ARGS=(--cuenta "$IN_CUENTA" --cambios "$IN_CAMBIOS")
+          if [ "$IN_SALIR" = "true" ]; then ARGS+=(--salir-de-promo); fi
+          if [ "$IN_BAJO" = "true" ]; then ARGS+=(--bajo-competidor); fi
+          if [ "$IN_GANA" = "true" ]; then ARGS+=(--solo-si-gana); fi
           MODO=$(node -e "console.log(require('./precio-ganador/modo.json')[process.argv[1]] ?? 'dry_run')" "$IN_CUENTA")
           if [ "$MODO" = "real" ] && [ "$DRY_VAR" != "true" ] && [ "$IN_PRUEBA" != "true" ]; then ARGS+=(--real); echo "Modo: REAL"; else echo "Modo: PRUEBA"; fi
           node precio-ganador/src/precio-manual.mjs "${ARGS[@]}"

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planManual, parsearCambios } from '../src/precio-manual.mjs';
+import { planManual, parsearCambios, planPromos, planCompetidor } from '../src/precio-manual.mjs';
 
 const item = (price, o = {}) => ({ id: 'MLU1', price, currency_id: 'UYU', status: 'active', variaciones: false, precio_dinamico: false, original_price: null, ...o });
 
@@ -27,4 +27,20 @@ test('no toca publicaciones pausadas, con promoción, con descuento, administrad
 test('respeta el piso de la cuenta y no repite un precio que ya está', () => {
   assert.match(planManual({ item: item(720), precio: 450, promo: false, minimo: 500 }).motivo, /piso/);
   assert.match(planManual({ item: item(1500), precio: 1500, promo: false, minimo: 500 }).motivo, /ya tiene ese precio/);
+});
+test('salir de promo: saca DEAL, campaña propia y descuento directo; deja cupones; no toca tipos desconocidos', () => {
+  assert.deepEqual(planPromos([{ id: 'P-MLU1', type: 'DEAL', status: 'started' }, { id: 'C-1', type: 'SELLER_COUPON_CAMPAIGN', status: 'started' }, { id: 'P-MLU2', type: 'DEAL', status: 'candidate' }]),
+    { accion: 'seguir', sacar: [{ type: 'DEAL', id: 'P-MLU1' }] });
+  assert.deepEqual(planPromos([{ type: 'PRICE_DISCOUNT', status: 'started' }]).sacar, [{ type: 'PRICE_DISCOUNT', id: null }]);
+  assert.deepEqual(planPromos([]), { accion: 'seguir', sacar: [] });
+  assert.match(planPromos([{ id: 'X', type: 'LIGHTNING', status: 'started' }]).motivo, /no se saca a mano/);
+  assert.match(planPromos([{ type: 'DEAL', status: 'started' }]).motivo, /sin identificador/);
+  assert.match(planPromos(null).motivo, /no se pudo confirmar/);
+});
+test('bajo competidor: Freud a 1270 contra 1277 pasa; sin competidor, por arriba o lejos no', () => {
+  assert.deepEqual(planCompetidor({ objetivo: 1270, precios: [1277, 2550] }), { ok: true, min: 1277 });
+  assert.match(planCompetidor({ objetivo: 1270, precios: [] }).motivo, /sin competidor/);
+  assert.match(planCompetidor({ objetivo: 1270, precios: [1200] }).motivo, /no queda por arriba/);
+  assert.match(planCompetidor({ objetivo: 1270, precios: [1270] }).motivo, /no queda por arriba/);
+  assert.match(planCompetidor({ objetivo: 1270, precios: [1887] }).motivo, /más de 10 %/);
 });
