@@ -5,9 +5,10 @@
 // catálogo y preguntas frecuentes. El render vive en guide-page.js; acá solo
 // están los textos. Sitemap, llms.txt y el pie se arman con esta misma lista.
 //
-// Reglas del copy: todo dato sale del catálogo o de shared/store-facts.js.
-// Sin plazos ni costos de importación inventados: se confirman para cada
-// pedido antes de reservar.
+// Reglas del copy: todo dato sale del catálogo, de shared/store-facts.js o
+// lo confirmó Seba (plazo desde España: 12 a 18 días, 08/12/2026). El precio
+// se explica por lo que ve el cliente, libro y flete; el margen y los costos
+// de financiación son internos y no se publican.
 import { STORE_COPY } from '../../shared/store-facts.js';
 
 const digits = value => String(value ?? '').replace(/\D/g, '');
@@ -62,6 +63,7 @@ const GUIDES = [
     faqs: [
       ['¿Tienen libros de editoriales españolas en stock en Uruguay?', 'Sí. El catálogo muestra los que están disponibles ahora, con su precio en pesos uruguayos y su ISBN.'],
       ['¿Pueden traer un libro que se vende en España y acá no se consigue?', 'Sí. Lo buscamos por encargo en España y también en Estados Unidos, Argentina, Francia y otros países, y te confirmamos edición, precio y plazo antes de reservar.'],
+      ['¿Cuánto demora un libro por encargo desde España?', 'Entre 12 y 18 días desde que confirmás el encargo. Te pasamos el plazo de tu pedido junto con el precio.'],
       ['¿Necesito el ISBN?', 'Ayuda, pero alcanza con el título y el autor. Con eso identificamos la edición.'],
       ['¿Hacen envíos al interior?', 'Sí, a todo el país, con envío gratis desde $1.500.'],
       ['¿Cómo los contacto?', 'Por WhatsApp al 099 841 325 o desde el formulario "Pedir un libro" del sitio.'],
@@ -173,6 +175,65 @@ const GUIDES = [
       closing: 'Necesito un libro para hoy en Montevideo. ¿Me confirman si lo tienen en stock? Gracias.',
     },
     cta: 'Coordinar una entrega para hoy',
+  },
+  {
+    id: 'plazo-costo-espana',
+    path: '/cuanto-demora-traer-libro-de-espana-uruguay',
+    updated: '2026-12-08',
+    label: 'Cuánto demora traer un libro de España',
+    h1: 'Cuánto demora y cuánto cuesta traer un libro de España a Uruguay',
+    title: 'Cuánto demora y cuesta traer un libro de España a Uruguay',
+    description: 'Un libro por encargo desde España llega a Uruguay entre 12 y 18 días. Amado Libros te pasa un precio final en pesos, con el flete incluido, antes de reservar.',
+    answer: 'Con Amado Libros, un libro por encargo desde España llega a Uruguay entre 12 y 18 días. El precio depende del libro y del flete: te pasamos un precio final en pesos uruguayos, con el flete incluido, antes de que reserves. Escribinos por WhatsApp al 099 841 325 con el título, el autor o el ISBN.',
+    stockLine: count => `Antes de encargar, revisá el catálogo: hoy hay ${count} títulos con ISBN de España en stock, con entrega en el día en Montevideo.`,
+    sections: [
+      {
+        title: 'Cuánto demora',
+        paragraphs: [
+          'El plazo habitual de un encargo desde España es de 12 a 18 días, contados desde que confirmás el pedido. En ese tiempo ubicamos el ejemplar, lo traemos a Montevideo y coordinamos la entrega o el envío.',
+          'Junto con el precio te informamos el plazo de tu pedido. Si una edición está agotada en la editorial y hay que buscar otro proveedor, te lo avisamos antes de que reserves, para que decidas con ese dato.',
+        ],
+      },
+      {
+        title: 'Cuánto cuesta',
+        paragraphs: [
+          'El precio de un libro traído de España se arma con dos cosas: el precio del libro en España y el flete hasta Uruguay, que cambia con el peso y el tamaño. Un libro de bolsillo y un manual de tapa dura de mil páginas tienen fletes distintos.',
+          'Te pasamos un precio final en pesos uruguayos, con el flete internacional incluido. Es el precio que pagás: lo conocés antes de reservar y la consulta es gratuita.',
+        ],
+      },
+      {
+        title: 'Qué datos mandar para cotizar',
+        list: [
+          'El título y el autor. Con eso alcanza para empezar.',
+          'El ISBN, si lo tenés: identifica la edición exacta.',
+          'Una foto de la tapa o el enlace donde viste el libro.',
+          'Si buscás una edición puntual: editorial, año, idioma o formato.',
+        ],
+      },
+      { title: 'Cómo es el encargo, paso a paso', steps: ORDER_STEPS },
+      {
+        title: 'Si lo necesitás antes',
+        paragraphs: [
+          'Muchas ediciones españolas ya están en Montevideo. Si el libro figura "En stock" en el catálogo, lo recibís en el día en Montevideo o te lo enviamos a cualquier punto del país, sin esperar el encargo.',
+        ],
+      },
+      PAYMENT_SECTION,
+    ],
+    booksTitle: 'Ediciones españolas que ya están en stock',
+    selectBooks: isSpanishEdition,
+    faqs: [
+      ['¿Cuánto demora en llegar un libro de España a Uruguay?', 'Entre 12 y 18 días desde que confirmás el encargo.'],
+      ['¿El precio incluye el flete desde España?', 'Sí. Te pasamos un precio final en pesos uruguayos con el flete internacional incluido.'],
+      ['¿De qué depende el precio?', 'Del precio del libro en España y del flete, que cambia con el peso y el tamaño del libro.'],
+      ['¿Tengo que pagar para que me coticen?', 'La consulta es gratuita. Te pasamos precio y plazo, y vos decidís si reservás.'],
+      ['¿Puedo pagar en cuotas un libro por encargo?', 'Sí, con 12 cuotas sin recargo, o con 12% de descuento pagando por transferencia.'],
+      ['¿También traen libros de otros países?', 'Sí, de Estados Unidos, Argentina, Francia y otros países. Te confirmamos el plazo y el precio de cada caso.'],
+    ],
+    whatsapp: {
+      motive: 'Cotizar un libro de España',
+      closing: 'Quisiera saber cuánto demora y cuánto cuesta traer un libro de España. Les paso los datos. Gracias.',
+    },
+    cta: 'Pedir precio y plazo por WhatsApp',
   },
 ];
 
