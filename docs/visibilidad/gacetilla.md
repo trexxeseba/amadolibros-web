@@ -30,6 +30,6 @@ Las áreas con más surtido son psicología clínica y psicoanálisis, Biblias, 
 
 ## Antes de enviar
 
-- La frase entre comillas es una propuesta: Seba tiene que aprobarla o cambiarla, porque se publica como dicha por la librería.
+- La frase entre comillas fue aprobada por Seba el 8 de diciembre de 2026.
 - Actualizar los números si pasó más de un mes.
 - Mandarla a un medio por vez, con dos líneas personales arriba; rinde más que un envío masivo.
