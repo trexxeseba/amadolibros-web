@@ -47,8 +47,9 @@ test('cuidados: promoción, promoción sin confirmar, automatización de ML, com
   for (const [p, o] of [[pub({ promo: true }), []], [pub({ promo: null }), []], [pub({ automatizada: true }), []], [pub({ automatizada: null }), []], [pub(), null], [pub(), [of(1200, 'sin_dato')]]])
     assert.equal(decidir(p, o, undefined, HOY).accion, 'nada');
 });
-test('un solo cambio cada 5 días: sin serrucho de precios', () => {
-  assert.equal(decidir(pub(), [], { base: 1000, ultimo_cambio: '2026-12-05' }, HOY).accion, 'nada');
+test('un cambio por día como mucho; al día siguiente puede acompañar al competidor', () => {
+  assert.equal(decidir(pub(), [of(1200, 'inmediato')], { base: 1000, ultimo_cambio: HOY }, HOY).accion, 'nada');
+  assert.equal(decidir(pub(), [of(1200, 'inmediato')], { base: 1000, ultimo_cambio: '2026-12-07' }, HOY).precio, 1188);
 });
 test('un competidor 3 veces más caro (otra edición o usado) no cuenta como segundo', () => {
   assert.equal(decidir(pub({ catalogo: true, gana: true }), [of(3500)], undefined, HOY).accion, 'nada');

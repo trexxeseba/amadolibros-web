@@ -8,8 +8,9 @@
 //   - el escalón siguiente sólo si el libro vendió desde la subida anterior;
 //   - si subió y pasan 21 días sin venta, vuelve al precio anterior;
 //   - arranca en simulacro (3 días de listas a la vista antes de tocar un precio).
-// Cuidados para no molestar a Mercado Libre: un solo cambio por publicación cada 5 días (sin serrucho de
-// precios), nunca tocar una publicación con promoción o descuento a la vista (subir antes de una promo
+// Cuidados para no molestar a Mercado Libre: un cambio por publicación por día como mucho (Seba, 08/12/2026:
+// los precios automáticos de Administrado mueven más seguido sin problema; el freno de 5 días se quitó),
+// nunca tocar una publicación con promoción o descuento a la vista (subir antes de una promo
 // cuenta como precio inflado), tope de subidas por día y nunca más de 30 % de una vez.
 
 export const REGLAS = {
@@ -19,7 +20,7 @@ export const REGLAS = {
   topeSobreBase: 0.40,       // máximo acumulado sobre el precio base
   saltoMaximo: 0.30,         // nunca más de 30 % de una vez
   pasoMinimo: 10,            // no mover por menos de 10 pesos
-  diasEntreCambios: 5,       // un cambio por publicación cada 5 días
+  diasEntreCambios: 1,       // un cambio por publicación por día (la competencia se lee una vez al día)
   diasSinVentaParaVolver: 21,
   maxSubidasPorDia: 60,
   razonMaxima: 3,            // un competidor 3 veces más caro es otra edición o un usado: no cuenta
