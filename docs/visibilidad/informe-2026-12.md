@@ -13,14 +13,38 @@ números.
 
 ## Robots y personas
 
-| Qué | Valor de partida | Fuente |
+Primera medición automática, semana del 1 al 7 de diciembre de 2026.
+
+| Robot | De quién es | Visitas | Respondidas | Frenadas |
+|---|---|---|---|---|
+| GPTBot | OpenAI | 286.183 | 251.065 | 2 |
+| bingbot | Microsoft | 21.749 | 21.488 | 0 |
+| Googlebot | Google | 15.529 | 15.369 | 0 |
+| OAI-SearchBot | OpenAI | 4.850 | 4.781 | 0 |
+| PerplexityBot | Perplexity | 2.047 | 2.045 | 0 |
+| ClaudeBot | Anthropic | 1.653 | 1.622 | 0 |
+| Applebot | Apple | 1.596 | 976 | 0 |
+| ChatGPT-User | OpenAI | 128 | 119 | 0 |
+| Claude-User | Anthropic | 20 | 17 | 0 |
+| Bravebot | Brave | 19 | 17 | 0 |
+| Claude-SearchBot | Anthropic | 0 | 0 | 0 |
+| Perplexity-User | Perplexity | 0 | 0 | 0 |
+
+"Frenadas" son las visitas que alguna protección rechazó. La diferencia entre
+visitas y respondidas son, en su mayoría, páginas que ya no existen.
+
+Lectura: a los robots de los asistentes casi no se les frena nada. El robot
+general de Claude sí pasa por la web; el que usa Claude para buscar
+(Claude-SearchBot) todavía no vino ninguna vez.
+
+| Personas que llegaron desde | Visitas | Personas |
 |---|---|---|
-| Visitas de robots de OpenAI en 7 días | 352 mil | Panel de Cloudflare, dato de Seba |
-| Visitas de robots de Google en 7 días | 15 mil | Panel de Cloudflare, dato de Seba |
-| Visitas de robots de Perplexity en 7 días | 2 mil | Panel de Cloudflare, dato de Seba |
-| Visitas de robots de Claude en 7 días | Sin registro | Panel de Cloudflare, dato de Seba |
-| Personas que llegaron desde asistentes | Sin medir todavía | Sale de la primera corrida semanal |
-| Puesto en Brave y Bing para las ocho preguntas | Sin medir | Desde el servidor de trabajo los buscadores no respondieron; falta la clave de Brave |
+| chatgpt.com | 45 | 32 |
+| gemini.google.com | 1 | 1 |
+| claude.ai, perplexity.ai, copilot | 0 | 0 |
+
+Puesto en Brave y Bing para las ocho preguntas: sin medir. Falta la clave de
+Brave; Bing se controla a mano.
 
 ## Qué se hizo (8 de diciembre de 2026)
 
@@ -50,8 +74,7 @@ responden bien y traen los datos correctos.
 - Seba y Gaby: altas de `donde-figurar.md`, empezando por la ficha de
   Google, Bing, Apple y la Cámara Uruguaya del Libro; enviar la gacetilla.
 - Conseguir la clave de Brave para tener el puesto en buscadores.
-- Ver en la tabla semanal si a algún robot de asistentes se le frenan
-  visitas, y decidir con ese dato qué hacer con el filtro de robots de
-  Cloudflare.
+- Seguir en la tabla semanal cuándo aparece por primera vez el robot de
+  búsqueda de Claude y si suben las visitas desde claude.ai y gemini.
 - Cerrar el rastreo de los dos precios que ChatGPT dio distintos.
 - Repetir el control de las ocho preguntas la primera semana de enero.
