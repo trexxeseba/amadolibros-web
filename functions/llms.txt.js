@@ -9,6 +9,7 @@ import { BASE } from './_shared/catalog.js';
 import { BRAND, CONTACT } from './_shared/brand.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
+import { STORE_COPY } from '../shared/store-facts.js';
 
 const oneLine = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const link = (path, label, note) => `- [${oneLine(label)}](${BASE}${path})${note ? `: ${oneLine(note)}` : ''}`;
@@ -20,6 +21,14 @@ export function llmsTxt() {
     '> Librería online uruguaya especializada en libros importados, agotados, descatalogados y búsquedas por encargo. Envía a Montevideo y al interior de Uruguay y ofrece retiro en Montevideo.',
     '',
     `${BRAND.name} es una librería familiar atendida por sus dueños. Cada libro tiene su ficha con precio en pesos uruguayos, disponibilidad e ISBN. Cuando un título no está en el catálogo, la librería lo busca por encargo a partir del título, el autor o el ISBN. Para títulos descatalogados de libre circulación también ofrece impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas.`,
+    '',
+    '## Datos para comprar',
+    '',
+    `- WhatsApp y teléfono: ${CONTACT.whatsappDisplay} (+${CONTACT.whatsappNumber})`,
+    `- ${STORE_COPY.delivery}`,
+    `- ${STORE_COPY.shipping}. ${STORE_COPY.freeShipping}`,
+    `- ${STORE_COPY.installments} y ${STORE_COPY.transfer}`,
+    `- ${STORE_COPY.pickup}`,
     '',
     '## Comprar y buscar',
     '',
