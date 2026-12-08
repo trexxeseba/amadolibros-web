@@ -126,10 +126,10 @@ async function main() {
     if (plan.accion !== 'cambiar') { omitir(plan.motivo); continue; }
     if (bajoCompetidor) {
       if (!item.catalog_product_id) { omitir('sin ficha de catálogo para verificar al competidor'); continue; }
-      let precios = null;
+      let precios = null, falla = '';
       try { precios = (await ofertasCatalogo(ml, item.catalog_product_id)).filter(o => String(o.seller_id) !== cuenta.sellerId && o.item_id !== id).map(o => o.price); }
-      catch (e) { if (e?.fatal || e?.status === 429) throw e; }
-      if (!precios) { omitir('no se pudo leer la ficha para verificar al competidor'); continue; }
+      catch (e) { if (e?.fatal || e?.status === 429) throw e; falla = String(e?.code ?? e?.name ?? 'error'); }
+      if (!precios) { conteo.omitidas++; console.log(`${id}: omitida (no se pudo leer la ficha para verificar al competidor: ${falla})`); continue; }
       const pc = planCompetidor({ objetivo: plan.objetivo, precios });
       if (!pc.ok) { omitir(pc.motivo); continue; }
     }
