@@ -18,6 +18,7 @@ test('la página institucional publica identidad, método y responsable visibles
   assert.match(page, /7 de diciembre de 2026/);
   assert.match(page, /impresión a pedido/i);
   assert.match(page, /Unibind/);
+  assert.match(page, /descatalogados de libre circulación/);
 });
 
 test('la identidad estructurada conecta OnlineStore, WebSite y AboutPage', () => {
