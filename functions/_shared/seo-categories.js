@@ -35,6 +35,15 @@ export const SEO_CATEGORIES = [
         h1: 'Mazos de tarot y oráculos en Uruguay',
         description: 'Mazos de tarot y oráculos en Uruguay: disponibles y por encargo en una misma selección. Compará cartas, estuches y conjuntos con guía.',
         intro: 'Encontrá mazos de tarot y oráculos disponibles y por encargo en una sola selección. Explorá las cartas o elegí un orden por incorporación al catálogo o por precio.',
+        answer: 'En Amado Libros comprás mazos de tarot y oráculos en Uruguay: hay mazos en stock con entrega en el día en Montevideo y envíos a todo el país, y traemos por encargo los que todavía no llegaron. Consultanos por WhatsApp al 099 841 325.',
+        faqs: [
+            ['¿Qué mazos de tarot y oráculos tienen?', 'El catálogo reúne mazos Rider Waite, Tarot de Marsella, Lenormand y cartas de oráculo, entre otros. Cada ficha muestra el precio en pesos uruguayos y la disponibilidad.'],
+            ['¿Puedo recibir un mazo hoy en Montevideo?', 'Sí, cuando la ficha dice "En stock". Coordinamos la hora y la zona por WhatsApp al 099 841 325.'],
+            ['¿Pueden traer un mazo que no figura en el catálogo?', 'Sí. Lo buscamos por encargo con el nombre del mazo, el autor o el ISBN, y te confirmamos edición, precio y plazo antes de reservar.'],
+            ['¿Cómo sé qué incluye cada edición?', 'Escribinos con el mazo que te interesa y verificamos la edición, el idioma y lo que trae la caja antes de la compra.'],
+            ['¿Hacen envíos al interior?', 'Sí, enviamos a todo el país, con envío gratis desde $1.500.'],
+            ['¿Cómo puedo pagar?', 'Con 12 cuotas sin recargo o con 12% de descuento pagando por transferencia.'],
+        ],
         about: ['Mazo de tarot', 'Cartas de oráculo', 'Lenormand', 'Kipper'],
     },
     {
@@ -120,6 +129,15 @@ export const SEO_CATEGORIES = [
         h1: 'Libros de psicología en Uruguay',
         description: 'Libros de psicología clínica, psicoanálisis, neuropsicología y psicología infantil disponibles en Uruguay. Comprá online o consultá por encargos.',
         intro: 'Reunimos libros de psicología clínica, psicoanálisis, neuropsicología y psicología infantil para estudiantes, profesionales y lectores interesados. También buscamos textos académicos y ediciones agotadas por encargo.',
+        answer: 'En Amado Libros comprás libros de psicología clínica importados en Uruguay: ediciones de España, Argentina y Estados Unidos en stock con entrega en el día en Montevideo, y bibliografía por encargo. Consultanos por WhatsApp al 099 841 325.',
+        faqs: [
+            ['¿Qué temas de psicología tienen?', 'Psicología clínica, psicoanálisis, terapia cognitiva, neuropsicología y psicología infantil, entre otros. Cada ficha muestra el precio en pesos uruguayos, la disponibilidad y el ISBN.'],
+            ['¿De dónde vienen los libros?', 'Trabajamos ediciones importadas de España, Argentina y Estados Unidos, y buscamos por encargo en esos y otros países.'],
+            ['¿Pueden conseguir bibliografía de una materia o un posgrado?', 'Sí. Mandanos el título, el autor o el ISBN y te confirmamos edición, precio y plazo antes de reservar.'],
+            ['¿Puedo recibir un libro hoy en Montevideo?', 'Sí, cuando la ficha dice "En stock". Coordinamos la hora y la zona por WhatsApp al 099 841 325.'],
+            ['¿Hacen envíos al interior?', 'Sí, enviamos a todo el país, con envío gratis desde $1.500.'],
+            ['¿Cómo puedo pagar?', 'Con 12 cuotas sin recargo o con 12% de descuento pagando por transferencia.'],
+        ],
     },
     {
         id: 'psicologia/psicoanalisis',
@@ -225,6 +243,15 @@ export const SEO_CATEGORIES = [
         h1: 'Biblias Reina Valera en Uruguay con entrega hoy en Montevideo',
         description: 'Biblias Reina Valera disponibles en Uruguay con stock real, entrega en el día coordinada en Montevideo, envío a $250 y atención personalizada para comparar ediciones.',
         intro: 'Compará Biblias Reina Valera por revisión, tamaño de letra, ayudas de estudio, encuadernación e ISBN. Coordinamos entrega en el día en Montevideo según zona y horario, y verificamos personalmente la edición antes de la compra.',
+        answer: 'En Amado Libros comprás Biblias Reina Valera en Montevideo con entrega en el día: las ediciones que figuran "En stock" se coordinan por WhatsApp al 099 841 325 y también se envían a todo el país.',
+        faqs: [
+            ['¿Puedo recibir una Biblia Reina Valera hoy en Montevideo?', 'Sí, cuando la ficha dice "En stock". Coordinamos la hora y la zona por WhatsApp al 099 841 325.'],
+            ['¿Qué ediciones Reina Valera tienen?', 'El catálogo reúne ediciones Reina Valera 1960, de letra grande y de estudio, entre otras. Cada ficha indica la revisión, la encuadernación y el ISBN.'],
+            ['¿Me ayudan a elegir el tamaño de letra o la edición?', 'Sí. Escribinos y verificamos personalmente la edición, el tamaño de letra y la encuadernación antes de la compra.'],
+            ['¿Pueden conseguir una edición que no figura en el catálogo?', 'Sí. La buscamos por encargo con el ISBN o la descripción, y te confirmamos precio y plazo antes de reservar.'],
+            ['¿Hacen envíos al interior?', 'Sí, enviamos a todo el país, con envío gratis desde $1.500.'],
+            ['¿Cómo puedo pagar?', 'Con 12 cuotas sin recargo o con 12% de descuento pagando por transferencia.'],
+        ],
     },
 ];
 
