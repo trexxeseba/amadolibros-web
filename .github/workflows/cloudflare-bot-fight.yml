@@ -1,0 +1,42 @@
+name: Cloudflare Bot Fight Mode (prender o apagar)
+# Decisión de Seba (08/12/2026): apagar el Bot Fight Mode de amadolibros.com. Desafiaba todo lo que llega desde
+# servidores (GitHub Actions, avisos de otros servicios) y dejó sin andar el publicador y el control de stock de SBS.
+# En el plan gratuito no se le puede hacer una excepción por ruta: sólo prender o apagar.
+# Las demás protecciones (desafío a China, bloqueo de PetalBot, límite de intentos en /panel) no se tocan.
+on:
+  workflow_dispatch:
+    inputs:
+      estado:
+        description: 'apagar o prender el Bot Fight Mode'
+        type: choice
+        options: [apagar, prender]
+        default: apagar
+
+permissions:
+  contents: read
+
+jobs:
+  bot-fight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      ZONE_NAME: amadolibros.com
+      ESTADO: ${{ inputs.estado }}
+    steps:
+      - name: Cambiar y verificar
+        run: |
+          set -euo pipefail
+          api=https://api.cloudflare.com/client/v4
+          auth="Authorization: Bearer ${CLOUDFLARE_ADMIN_API_TOKEN}"
+          zid=$(curl -sS "$api/zones?name=${ZONE_NAME}" -H "$auth" | jq -r '.result[0].id // empty')
+          [ -n "$zid" ] || { echo "::error::no se pudo leer la zona"; exit 1; }
+          antes=$(curl -sS "$api/zones/$zid/bot_management" -H "$auth" | jq -c '.result | {fight_mode, enable_js}')
+          echo "antes: $antes"
+          valor=false; [ "$ESTADO" = "prender" ] && valor=true
+          resp=$(curl -sS -X PUT "$api/zones/$zid/bot_management" -H "$auth" -H "Content-Type: application/json" --data "{\"fight_mode\": $valor}")
+          echo "$resp" | jq -c '{success, errors}'
+          despues=$(curl -sS "$api/zones/$zid/bot_management" -H "$auth" | jq -r '.result.fight_mode')
+          echo "después: fight_mode=$despues"
+          [ "$despues" = "$valor" ] || { echo "::error::no quedó como se pidió"; exit 1; }
+          echo "Bot Fight Mode: $ESTADO (fight_mode=$despues)" >> "$GITHUB_STEP_SUMMARY"
