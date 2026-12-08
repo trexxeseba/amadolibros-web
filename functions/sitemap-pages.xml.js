@@ -3,6 +3,7 @@ import { urlsetXml, xmlResponse } from './_shared/sitemap.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
 import { orderHubPaginationEntries } from './_shared/order-hub.js';
+import { SEO_GUIDES } from './_shared/seo-guides.js';
 
 export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/`,
@@ -14,6 +15,7 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/libros-por-encargo`,
   `${BASE}/liquidacion`,
   `${BASE}/regalos`,
+  ...SEO_GUIDES.map(guide => `${BASE}${guide.path}`),
   ...SEO_AUTHORS.map(author => `${BASE}${author.path}`),
   `${BASE}/politicas/`,
   `${BASE}/envios/`,
@@ -29,11 +31,12 @@ const SIGNIFICANT_PAGE_UPDATES = Object.freeze({
   [`${BASE}/`]: '2026-11-24',
   [`${BASE}/pedir-libro/`]: '2026-08-12',
   [`${BASE}/como-identificar-edicion-correcta-isbn/`]: '2026-08-12',
-  [`${BASE}/libros-agotados-importados-uruguay`]: '2026-12-07',
+  [`${BASE}/libros-agotados-importados-uruguay`]: '2026-12-08',
   [`${BASE}/libros-por-encargo`]: '2026-08-17',
   [`${BASE}/liquidacion`]: '2026-11-04',
   [`${BASE}/regalos`]: '2026-11-21',
-  [`${BASE}/quienes-somos/`]: '2026-12-07',
+  [`${BASE}/quienes-somos/`]: '2026-12-08',
+  ...Object.fromEntries(SEO_GUIDES.map(guide => [`${BASE}${guide.path}`, guide.updated])),
   ...Object.fromEntries(SEO_AUTHORS.map(author => [`${BASE}${author.path}`, '2026-08-14'])),
 });
 
