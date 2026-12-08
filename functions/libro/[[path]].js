@@ -1085,7 +1085,7 @@ ${siteHeaderHtml()}
     ${!inStock ? moreDetailsHtml : ''}
     ${seoOpportunityHtml}
     <p class="shipping">${inStock
-      ? 'Entrega en el día en Montevideo según zona, horario y confirmación · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
+      ? 'Disponible en Uruguay: en stock, con entrega en el día en Montevideo según zona, horario y confirmación · Envíos a todo el país · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
       : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
     ${otherChannelHtml}
