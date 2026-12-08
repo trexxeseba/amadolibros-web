@@ -31,7 +31,8 @@ Primera medición automática, semana del 1 al 7 de diciembre de 2026.
 | Perplexity-User | Perplexity | 0 | 0 | 0 |
 
 "Frenadas" son las visitas que alguna protección rechazó. La diferencia entre
-visitas y respondidas son, en su mayoría, páginas que ya no existen.
+visitas y respondidas son otras respuestas (por ejemplo, direcciones que ya
+no existen); esta medición todavía no las desglosa.
 
 Lectura: a los robots de los asistentes casi no se les frena nada. El robot
 general de Claude sí pasa por la web; el que usa Claude para buscar
