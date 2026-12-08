@@ -1,12 +1,14 @@
-// Vigía de las tareas de Claude en la PC que no tienen vigía propio: Poda de anuncios por la consola y
-// Difusión diaria (2/12/2026). Lee latidos/<tarea>-fin.json del repo privado y avisa con alarma.mjs.
+// Vigía de las tareas de Claude que no tienen vigía propio: la poda de Mercado Ads (tarea de las 9:13) y la
+// Difusión diaria (2/12/2026; poda cambiada el 8/12/2026). Lee latidos/<tarea>-fin.json del repo privado y avisa con alarma.mjs.
 // El repo es público: el log dice "ok", "sin latido" o "bloqueada", nada más.
 import { enviarAlarma } from '../precio-ganador/src/alarma.mjs';
 
 const REPO = 'trexxeseba/amadolibros-privado', RAMA = 'estado/diagnostico';
 export const TAREAS = [
   { clave: 'difusion', nombre: 'Difusión diaria', desde: 11, como: 'abrir en la app de Claude, Programadas, "Difusión diaria Amado Libros", tocar "Ejecutar ahora" y aprobar con "Permitir siempre" lo que pida' },
-  { clave: 'poda', nombre: 'Poda de anuncios por la consola', desde: 14, como: 'abrir en la app de Claude, Programadas, "Poda de anuncios por la consola", tocar "Ejecutar ahora" y aprobar con "Permitir siempre" lo que pida' },
+  // Desde el 8/12/2026 la poda la aplica la tarea de Claude de las 9:13 (en la nube, con el Chrome de Mercado Ads),
+  // que al terminar deja latidos/poda-fin.json. La tarea vieja de la PC ya no corre.
+  { clave: 'poda', nombre: 'LIBROS - Mercado Ads y precios sin catálogo (Chrome)', desde: 11, como: 'entrar en Claude a Tareas programadas, abrir "LIBROS - Mercado Ads y precios sin catálogo (Chrome)" y tocar "Ejecutar ahora", con la PC prendida y el Chrome de Mercado Ads abierto' },
 ];
 
 const hoyUY = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'America/Montevideo' });
