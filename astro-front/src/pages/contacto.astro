@@ -20,6 +20,8 @@ const jsonLd = {
       name: 'Amado Libros',
       url: 'https://www.amadolibros.com/',
       ...STORE_FACTS,
+      // La dirección comercial figura en esta página y en ninguna otra.
+      address: { ...STORE_FACTS.address, streetAddress: 'Rincón 608' },
     },
     {
       '@type': 'ContactPage',

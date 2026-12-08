@@ -15,7 +15,7 @@ test('los datos compartidos coinciden con el contacto oficial', () => {
   assert.equal(STORE_PHONE, `+${CONTACT.whatsappNumber}`);
   assert.equal(STORE_FACTS.email, CONTACT.email);
   assert.equal(STORE_FACTS.contactPoint.url, `https://wa.me/${CONTACT.whatsappNumber}`);
-  assert.equal(STORE_FACTS.address.streetAddress, 'Rincón 608');
+  assert.equal(STORE_FACTS.address.streetAddress, undefined);
   assert.equal(STORE_FACTS.contactPoint.hoursAvailable.opens, '08:00');
   assert.equal(STORE_FACTS.contactPoint.hoursAvailable.closes, '17:00');
   assert.equal(STORE_COPY.freeShipping, SITE_ANNOUNCEMENT);
@@ -61,4 +61,19 @@ test('robots.txt da permiso explícito a los robots de búsqueda y conserva las 
   }
   assert.match(a, /User-agent: \*\nAllow: \/\nDisallow: \/api\/\nDisallow: \/admin\/\nDisallow: \/panel\n/);
   assert.match(a, /Sitemap: https:\/\/www\.amadolibros\.com\/sitemap\.xml/);
+});
+
+test('la dirección exacta figura en Contacto y en ninguna otra página', () => {
+  assert.match(read('astro-front/src/pages/contacto.astro'), /streetAddress: 'Rincón 608'/);
+  assert.doesNotMatch(llmsTxt(), /Rinc[oó]n 608/);
+  assert.doesNotMatch(footerHtml(2031), /Rinc[oó]n 608/);
+  for (const file of [
+    'shared/store-facts.js',
+    'astro-front/src/pages/index.astro',
+    'astro-front/src/pages/quienes-somos.astro',
+    'astro-front/src/components/Footer.astro',
+    'functions/libros-agotados-importados-uruguay.js',
+  ]) {
+    assert.doesNotMatch(read(file), /Rinc[oó]n 608/, file);
+  }
 });

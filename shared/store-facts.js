@@ -31,7 +31,9 @@ export const STORE_COPY = Object.freeze({
   freeShipping: 'Envío gratis desde $1.500',
   installments: '12 cuotas sin recargo',
   transfer: '12% de descuento pagando por transferencia',
-  pickup: 'Retiro en Rincón 608, Ciudad Vieja, Montevideo, de lunes a viernes de 8 a 17 h, coordinado previamente por WhatsApp',
+  // Sin la dirección exacta: se entrega por WhatsApp cuando el pedido está
+  // pronto, para que nadie venga antes. La dirección comercial vive en /contacto.
+  pickup: 'Retiro en Ciudad Vieja, Montevideo, de lunes a viernes de 8 a 17 h, coordinado previamente por WhatsApp',
 });
 
 /** Campos de schema.org comunes a toda descripción de la librería. */
@@ -46,7 +48,6 @@ export const STORE_FACTS = Object.freeze({
   ],
   address: {
     '@type': 'PostalAddress',
-    streetAddress: 'Rincón 608',
     addressLocality: 'Ciudad Vieja, Montevideo',
     addressRegion: 'Montevideo',
     addressCountry: 'UY',

@@ -30,7 +30,7 @@ test('la identidad estructurada conecta OnlineStore, WebSite y AboutPage', () =>
   assert.match(page, /reviewedBy/);
   // Dirección y perfiles salen de shared/store-facts.js, igual en todo el sitio.
   assert.match(page, /\.\.\.STORE_FACTS/);
-  assert.equal(STORE_FACTS.address.streetAddress, 'Rincón 608');
+  assert.equal(STORE_FACTS.address.addressLocality, 'Ciudad Vieja, Montevideo');
   assert.ok(STORE_FACTS.sameAs.includes('https://www.mercadolibre.com.uy/tienda/amado-libros-libreria-en-linea'));
   assert.ok(STORE_FACTS.sameAs.includes('https://www.instagram.com/amadolibros.uy/'));
 });
