@@ -11,10 +11,11 @@ const read = (rel) => readFileSync(root(rel), 'utf8');
 test('la entidad conecta el sitio con sus perfiles verificables', () => {
   const home = read('astro-front/src/pages/index.astro');
   const about = read('astro-front/src/pages/quienes-somos.astro');
-  for (const page of [home, about]) {
-    assert.match(page, /mercadolibre\.com\.uy\/tienda\/amado-libros-libreria-en-linea/);
-    assert.match(page, /instagram\.com\/amadolibros\.uy/);
-  }
+  // Los perfiles viven en shared/store-facts.js y las dos páginas los toman de ahí.
+  const facts = read('shared/store-facts.js');
+  assert.match(facts, /mercadolibre\.com\.uy\/tienda\/amado-libros-libreria-en-linea/);
+  assert.match(facts, /instagram\.com\/amadolibros\.uy/);
+  for (const page of [home, about]) assert.match(page, /\.\.\.STORE_FACTS/);
 });
 
 test('WebSite declara la búsqueda interna real del catálogo', () => {

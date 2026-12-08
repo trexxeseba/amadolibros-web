@@ -3,6 +3,7 @@ import {
     whatsappHref as buildWhatsAppHref,
 } from '../../shared/whatsapp-messages.js';
 import { ANALYTICS_BOOTSTRAP_WITH_CONFIG_JS } from '../../shared/analytics-bootstrap.js';
+import { STORE_COPY } from '../../shared/store-facts.js';
 
 /**
  * functions/_shared/brand.js — GLOBAL-SHELL-1
@@ -202,6 +203,7 @@ export function footerHtml(year = new Date().getFullYear(), page = '/') {
       <a class="footer-text-link" href="mailto:${CONTACT.email}">${CONTACT.email}</a>
       <a class="footer-text-link" href="/contacto/">${CONTACT.pickupLine}</a>
       <p class="footer-hours">${CONTACT.pickupHours}</p>
+      <p class="footer-delivery">${STORE_COPY.delivery}. ${STORE_COPY.shipping}.</p>
     </div>
   </div>
 </footer>`;

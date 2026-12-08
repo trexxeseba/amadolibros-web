@@ -6,6 +6,7 @@ import { BASE } from './_shared/catalog.js';
 import { BRAND, CONTACT, FOOTER_LINKS, faviconHeadHtml } from './_shared/brand.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { WHATSAPP_NUMBER } from '../shared/whatsapp-messages.js';
+import { STORE_FACTS } from '../shared/store-facts.js';
 import { googleRatingHtml, googleReviewsHtml } from '../shared/google-reviews.js';
 import { purchaseTrustHtml } from '../shared/purchase-trust.js';
 
@@ -44,8 +45,7 @@ export async function onRequest({ request } = {}) {
                 'name': BRAND.name,
                 'url': `${BASE}/`,
                 'logo': `${BASE}/images/logo-amado.webp`,
-                'telephone': `+${WHATSAPP_NUMBER}`,
-                'email': CONTACT.email,
+                ...STORE_FACTS,
             },
             {
                 '@type': 'WebPage',

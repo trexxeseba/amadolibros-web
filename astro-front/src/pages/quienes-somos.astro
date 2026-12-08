@@ -4,6 +4,7 @@ import {
   buildWhatsAppMessage,
   whatsappHref,
 } from '../../../shared/whatsapp-messages.js';
+import { STORE_FACTS, STORE_COPY } from '../../../shared/store-facts.js';
 
 const canonical = 'https://www.amadolibros.com/quienes-somos/';
 const whatsapp = whatsappHref(buildWhatsAppMessage({
@@ -24,29 +25,7 @@ const jsonLd = {
       logo: 'https://www.amadolibros.com/images/logo-amado.webp',
       image: 'https://www.amadolibros.com/images/logo-amado.webp',
       description: 'Librería online uruguaya, familiar y atendida por sus dueños. Vende libros disponibles y realiza búsquedas manuales de títulos agotados, importados o difíciles de conseguir.',
-      telephone: '+59899841325',
-      email: 'adm@amadolibros.com',
-      sameAs: [
-        'https://www.mercadolibre.com.uy/tienda/amado-libros-libreria-en-linea',
-        'https://www.instagram.com/amadolibros.uy/',
-      ],
-      areaServed: {
-        '@type': 'Country',
-        name: 'Uruguay',
-      },
-      address: {
-        '@type': 'PostalAddress',
-        streetAddress: 'Rincón 608',
-        addressLocality: 'Ciudad Vieja, Montevideo',
-        addressCountry: 'UY',
-      },
-      contactPoint: {
-        '@type': 'ContactPoint',
-        contactType: 'customer service',
-        telephone: '+59899841325',
-        email: 'adm@amadolibros.com',
-        availableLanguage: 'Spanish',
-      },
+      ...STORE_FACTS,
       knowsAbout: [
         'Libros importados',
         'Libros agotados y descatalogados',
@@ -102,7 +81,7 @@ const jsonLd = {
   description="Amado Libros es una librería online uruguaya, familiar y atendida por sus dueños. Conocé cómo buscamos y verificamos libros por título, autor, ISBN y edición."
   canonical={canonical}
   heading="Quiénes somos y cómo trabajamos"
-  updated="7 de diciembre de 2026"
+  updated="8 de diciembre de 2026"
   breadcrumbLabel="Quiénes somos"
   breadcrumbHref={null}
   jsonLd={jsonLd}
