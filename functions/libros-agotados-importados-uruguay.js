@@ -12,7 +12,7 @@ import { purchaseTrustHtml } from '../shared/purchase-trust.js';
 const PATH = '/libros-agotados-importados-uruguay';
 const TITLE = 'Libros agotados e importados en Uruguay | Amado Libros';
 const DESCRIPTION = 'Buscamos libros agotados, importados y difíciles de conseguir en Europa y otros mercados. Consultá por título, autor, ISBN o foto desde Uruguay.';
-const LAST_REVIEWED_ISO = '2026-11-24';
+const LAST_REVIEWED_ISO = '2026-12-07';
 const LAST_REVIEWED_LABEL = new Intl.DateTimeFormat('es-UY', {
     dateStyle: 'long',
     timeZone: 'UTC',
@@ -64,6 +64,15 @@ export async function onRequest({ request } = {}) {
                 'name': 'Búsqueda de libros agotados e importados por encargo',
                 'description': DESCRIPTION,
                 'url': canonical,
+                'areaServed': { '@type': 'Country', 'name': 'Uruguay' },
+                'provider': { '@id': `${BASE}/#bookstore` },
+            },
+            {
+                '@type': 'Service',
+                '@id': `${canonical}#impresion-a-pedido`,
+                'name': 'Impresión a pedido de libros descatalogados',
+                'description': 'Impresión a pedido de títulos descatalogados, con encuadernación térmica Unibind y tapas semirrígidas.',
+                'url': `${canonical}#impresion-a-pedido`,
                 'areaServed': { '@type': 'Country', 'name': 'Uruguay' },
                 'provider': { '@id': `${BASE}/#bookstore` },
             },
@@ -390,6 +399,7 @@ export async function onRequest({ request } = {}) {
           <li><h3>Libros importados</h3><p>Consultamos opciones de España, Argentina, Estados Unidos y otros mercados, según el título.</p></li>
           <li><h3>Textos técnicos y universitarios</h3><p>Manuales, bibliografía profesional y ediciones pedidas para estudio.</p></li>
           <li><h3>Ediciones específicas y ejemplares usados</h3><p>Una editorial, un año, un idioma o el formato que querés encontrar.</p></li>
+          <li id="impresion-a-pedido"><h3>Impresión a pedido</h3><p>Para títulos descatalogados ofrecemos impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas.</p></li>
         </ul>
         <div class="specialties">
           <h3>Libros técnicos por especialidad</h3>
@@ -421,6 +431,10 @@ export async function onRequest({ request } = {}) {
         <details>
           <summary>¿Qué pasa si no encuentran el libro? <span aria-hidden="true">+</span></summary>
           <p>Te contamos qué pudimos verificar. Si encontramos una alternativa, te explicamos en qué se diferencia para que puedas decidir.</p>
+        </details>
+        <details>
+          <summary>¿Pueden imprimir un libro descatalogado? <span aria-hidden="true">+</span></summary>
+          <p>Sí. Para títulos descatalogados ofrecemos impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas. Te confirmamos precio y plazo antes de empezar.</p>
         </details>
         <details>
           <summary>¿Hacen envíos al interior? <span aria-hidden="true">+</span></summary>
