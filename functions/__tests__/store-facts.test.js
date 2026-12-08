@@ -77,3 +77,9 @@ test('la dirección exacta figura en Contacto y en ninguna otra página', () => 
     assert.doesNotMatch(read(file), /Rinc[oó]n 608/, file);
   }
 });
+
+test('la ficha en stock dice en texto que el libro está disponible en Uruguay', () => {
+  const source = read('functions/libro/[[path]].js');
+  assert.match(source, /Disponible en Uruguay: en stock, con entrega en el día en Montevideo/);
+  assert.match(source, /Envío \$250 · Gratis desde \$1\.500/);
+});
