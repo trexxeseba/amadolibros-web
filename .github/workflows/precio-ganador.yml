@@ -238,6 +238,23 @@ jobs:
           SALIDA: ${{ steps.correr.outputs.salida }}
         run: node precio-ganador/src/auditoria.mjs --cuenta "$CUENTA" --estado estado/state --salida "$SALIDA" --muestra 10
 
+      # Tanteo de subidas (Seba, 08/12/2026): en las fichas de catálogo que ganamos, sube un escalón chico y
+      # mira en la corrida siguiente si seguimos ganando. Sólo API, sin Chrome. Modo en precio-ganador/tanteo.json
+      # ("simulacro" sólo arma la lista; "real" cambia precios; "off" lo apaga). Corre después de la corrida normal.
+      - name: Tanteo de subidas
+        if: success() && steps.correr.outputs.salida != '' && inputs.accion != 'auditar' && inputs.accion != 'diagnosticar'
+        shell: bash
+        env:
+          SALIDA: ${{ steps.correr.outputs.salida }}
+          REAL: ${{ steps.correr.outputs.real }}
+          SCHEDULE: ${{ github.event.schedule }}
+          IN_CORREO: ${{ inputs.correo }}
+        run: |
+          TARGS=(--cuenta "$CUENTA" --estado estado/state --ganando "$SALIDA/$CUENTA-ganando.json" --salida "$SALIDA")
+          if [ "$REAL" = "si" ]; then TARGS+=(--real); fi
+          if [ "$SCHEDULE" = "0 0 * * *" ] || [ "$IN_CORREO" = "true" ]; then TARGS+=(--correo); fi
+          node precio-ganador/src/tantear.mjs "${TARGS[@]}"
+
       # Siempre, aunque la corrida haya fallado a mitad: lo que se alcanzó a bajar
       # ya está en state/ y tiene que quedar guardado para poder revertirlo.
       - name: Guardar estado (repo privado, rama estado/precio-ganador)
