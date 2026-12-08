@@ -16,6 +16,8 @@
 // Con --bajo-competidor verifica en la ficha, antes de escribir, que el precio pedido quede por
 // debajo del otro vendedor más barato y a no más de 10 % de él; si no, no la toca.
 // Con --solo-si-gana la toca sólo si Mercado Libre dice que hoy gana la ficha (winning).
+// Con --incluir-agotadas (Seba, 08/12/2026: "si está agotado dejale el precio subido") también cambia
+// publicaciones pausadas sin stock, para que cuando se reponga vuelvan con el precio nuevo.
 // Si la publicación estaba en el estado de Precio Ganador, el motor la saca solo en la
 // próxima corrida (precio cambiado a mano): acá no se toca el estado.
 import { CUENTAS } from './config.mjs';
@@ -40,9 +42,10 @@ export function parsearCambios(texto) {
 }
 
 // Parte pura (con tests): decide una publicación con todo lo ya leído.
-export function planManual({ item, precio, promo, minimo = 0 }) {
+export function planManual({ item, precio, promo, minimo = 0, incluirAgotadas = false }) {
   if (!item) return { accion: 'omitir', motivo: 'no se pudo leer la publicación' };
-  if (item.status !== 'active') return { accion: 'omitir', motivo: `no está activa (${item.status})` };
+  const agotada = item.status === 'paused' && Number(item.available_quantity) === 0;
+  if (item.status !== 'active' && !(incluirAgotadas && agotada)) return { accion: 'omitir', motivo: `no está activa (${item.status})` };
   if (item.currency_id !== 'UYU') return { accion: 'omitir', motivo: 'no está en pesos' };
   if (item.variaciones) return { accion: 'omitir', motivo: 'tiene variaciones' };
   if (item.precio_dinamico) return { accion: 'omitir', motivo: 'precio administrado por Mercado Libre' };
@@ -99,7 +102,7 @@ async function main() {
   const cuenta = CUENTAS[opt('cuenta')];
   if (!cuenta) { console.error('Usar --cuenta libros|vintage'); process.exit(2); }
   const real = args.includes('--real');
-  const salirDePromo = args.includes('--salir-de-promo'), bajoCompetidor = args.includes('--bajo-competidor'), soloSiGana = args.includes('--solo-si-gana');
+  const salirDePromo = args.includes('--salir-de-promo'), bajoCompetidor = args.includes('--bajo-competidor'), soloSiGana = args.includes('--solo-si-gana'), incluirAgotadas = args.includes('--incluir-agotadas');
   const cambios = parsearCambios(opt('cambios'));
   if (cambios.size > 50) throw new Error('mas_de_50_cambios');
   // En Actions (repo público) los logs no muestran precios, sólo IDs y resultado.
@@ -123,7 +126,7 @@ async function main() {
       try { if (item) promo = await promocionActiva(ml, id); } catch (e) { if (e?.fatal || e?.status === 429) throw e; }
     }
     // Con promociones por sacar, el descuento a la vista se va con ellas: se vuelve a mirar después.
-    const plan = planManual({ item: item && sacar.length ? { ...item, original_price: null } : item, precio: cambios.get(id), promo, minimo: cuenta.minimo ?? 0 });
+    const plan = planManual({ item: item && sacar.length ? { ...item, original_price: null } : item, precio: cambios.get(id), promo, minimo: cuenta.minimo ?? 0, incluirAgotadas });
     if (plan.accion !== 'cambiar') { omitir(plan.motivo); continue; }
     if (bajoCompetidor || soloSiGana) {
       // Estado en la ficha según Mercado Libre: winning / competing, y el precio del que gana.

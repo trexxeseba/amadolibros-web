@@ -44,3 +44,9 @@ test('bajo competidor: Freud a 1270 contra 1277 pasa; sin competidor, por arriba
   assert.match(planCompetidor({ objetivo: 1270, precios: [1270] }).motivo, /no queda por arriba/);
   assert.match(planCompetidor({ objetivo: 1270, precios: [1887] }).motivo, /más de 10 %/);
 });
+test('agotadas: con la opción cambia una pausada sin stock; nunca una pausada con stock', () => {
+  assert.equal(planManual({ item: item(1264, { status: 'paused', available_quantity: 0 }), precio: 2100, promo: false, minimo: 500, incluirAgotadas: true }).objetivo, 2100);
+  assert.match(planManual({ item: item(1264, { status: 'paused', available_quantity: 0 }), precio: 2100, promo: false, minimo: 500 }).motivo, /no está activa/);
+  assert.match(planManual({ item: item(1264, { status: 'paused', available_quantity: 2 }), precio: 2100, promo: false, incluirAgotadas: true }).motivo, /no está activa/);
+  assert.match(planManual({ item: item(1264, { status: 'closed', available_quantity: 0 }), precio: 2100, promo: false, incluirAgotadas: true }).motivo, /no está activa/);
+});
