@@ -1,0 +1,84 @@
+name: Visibilidad (medición semanal)
+# Cada lunes deja tres tablas: visitas de robots de asistentes y buscadores
+# (Cloudflare, solo lectura), personas que llegaron desde asistentes (analítica)
+# y puesto de la web en Brave para las ocho preguntas del control mensual.
+# No cambia nada del sitio. Explicación: docs/visibilidad/medicion.md
+
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: visibilidad-semanal
+  cancel-in-progress: false
+
+jobs:
+  medir:
+    name: Robots, referidos y buscadores
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VISIBILIDAD_SALIDA: artifacts/visibilidad
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Visitas de robots (Cloudflare, lectura)
+        env:
+          # Es el acceso que ya lee la zona; este paso hace consultas de lectura.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+        run: node scripts/visibilidad/robots-ia.mjs
+
+      - name: Fechas de la semana
+        id: fechas
+        run: |
+          echo "desde=$(date -u -d '7 days ago' +%F)" >> "$GITHUB_OUTPUT"
+          echo "hasta=$(date -u -d '1 day ago' +%F)" >> "$GITHUB_OUTPUT"
+
+      - name: Acceso a la analítica
+        id: google_auth
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: amado-libros-analytics
+          workload_identity_provider: projects/667747565315/locations/global/workloadIdentityPools/github-actions/providers/amadolibros-web
+          service_account: ga4-reporter@amado-libros-analytics.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/analytics.readonly
+          create_credentials_file: false
+
+      - name: Exportar analítica de la semana
+        if: steps.google_auth.outcome == 'success'
+        continue-on-error: true
+        env:
+          GA4_ACCESS_TOKEN: ${{ steps.google_auth.outputs.access_token }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+          GA4_START_DATE: ${{ steps.fechas.outputs.desde }}
+          GA4_END_DATE: ${{ steps.fechas.outputs.hasta }}
+          GA4_OUTPUT_DIR: artifacts/ga4
+        run: node scripts/ga4-export.js
+
+      - name: Personas que llegaron desde asistentes
+        env:
+          GA4_OUTPUT_DIR: artifacts/ga4
+        run: node scripts/visibilidad/referidos-ia.mjs
+
+      - name: Puesto en buscadores (Brave)
+        env:
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+        run: node scripts/visibilidad/posicion-buscadores.mjs
+
+      - name: Guardar las tablas
+        uses: actions/upload-artifact@v4
+        with:
+          name: visibilidad-${{ steps.fechas.outputs.hasta }}
+          path: artifacts/visibilidad/
+          if-no-files-found: error
+          retention-days: 90
