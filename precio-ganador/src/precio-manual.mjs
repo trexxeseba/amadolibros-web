@@ -8,13 +8,21 @@
 //   - sin descuento a la vista ni promoción activa (un PUT de precio los pisa);
 //   - el precio nuevo es un entero, no baja del piso de la cuenta y es distinto al actual.
 // Escribe con PUT, relee y verifica. Sin --real sólo lista lo que haría. El stock no se toca.
+// Con --salir-de-promo (Seba, 08/12/2026: "ganémosle" a un competidor y subir las que ganan lejos):
+// si la publicación está en una promoción, primero la saca (DELETE con promotion_type, nunca sin él),
+// confirma que quedó sin descuento y recién ahí escribe el precio. Los cupones y el descuento por
+// cantidad no se tocan. Para que el motor de promos no la vuelva a adherir, sumar el MLU a
+// agentes-ml/config/exclusiones.json.
+// Con --bajo-competidor verifica en la ficha, antes de escribir, que el precio pedido quede por
+// debajo del otro vendedor más barato y a no más de 10 % de él; si no, no la toca.
+// Con --solo-si-gana la toca sólo si Mercado Libre dice que hoy gana la ficha (winning).
 // Si la publicación estaba en el estado de Precio Ganador, el motor la saca solo en la
 // próxima corrida (precio cambiado a mano): acá no se toca el estado.
 import { CUENTAS } from './config.mjs';
 import { fuenteTokenD1 } from './token.mjs';
 import { crearCliente } from './ml.mjs';
 import { detalle } from './publicaciones.mjs';
-import { promocionActiva } from './competencia.mjs';
+import { promocionActiva, ofertasCatalogo } from './competencia.mjs';
 
 // "MLU1=1500, MLU2=1100" → Map. Rechaza ids repetidos, precios no enteros o no positivos.
 export function parsearCambios(texto) {
@@ -46,12 +54,52 @@ export function planManual({ item, precio, promo, minimo = 0 }) {
   return { accion: 'cambiar', objetivo: precio, motivo: `${item.price} → ${precio}` };
 }
 
+// Promociones de las que se sale para poner un precio a mano, y las que se dejan como están.
+export const PROMOS_QUE_SE_SACAN = ['DEAL', 'SELLER_CAMPAIGN', 'PRICE_DISCOUNT'];
+export const PROMOS_QUE_QUEDAN = ['SELLER_COUPON_CAMPAIGN', 'VOLUME'];
+
+// Parte pura (con tests): qué hacer con las promociones vigentes de una publicación.
+// promos: [{ id, type, status }] tal como las devuelve /seller-promotions/items/{id}.
+export function planPromos(promos) {
+  if (!Array.isArray(promos)) return { accion: 'omitir', motivo: 'no se pudo confirmar la promoción' };
+  const vigentes = promos.filter(p => String(p?.status ?? '').toLowerCase() === 'started');
+  const sacar = [];
+  for (const p of vigentes) {
+    const type = String(p?.type ?? '');
+    if (PROMOS_QUE_QUEDAN.includes(type)) continue;
+    if (!PROMOS_QUE_SE_SACAN.includes(type)) return { accion: 'omitir', motivo: `promoción de un tipo que no se saca a mano (${type || 'sin tipo'})` };
+    if (type !== 'PRICE_DISCOUNT' && !p?.id) return { accion: 'omitir', motivo: `promoción ${type} sin identificador` };
+    sacar.push({ type, id: p?.id ?? null });
+  }
+  return { accion: 'seguir', sacar };
+}
+
+// Parte pura (con tests): el precio pedido tiene que quedar debajo del otro vendedor más barato
+// de la ficha, y cerca (a no más de 10 %): así se comprueba que el dato del pedido es real.
+export function planCompetidor({ objetivo, precios }) {
+  const lista = (precios ?? []).map(Number).filter(n => Number.isFinite(n) && n > 0);
+  if (!lista.length) return { ok: false, motivo: 'sin competidor visible en la ficha' };
+  const min = Math.min(...lista);
+  if (objetivo >= min) return { ok: false, motivo: `el competidor más barato (${min}) no queda por arriba del precio pedido` };
+  if (objetivo < min * 0.9) return { ok: false, motivo: `el competidor más barato (${min}) está más de 10 % arriba del precio pedido` };
+  return { ok: true, min };
+}
+
+const rutaSalida = (id, p) => `/seller-promotions/items/${id}?promotion_type=${encodeURIComponent(p.type)}${p.id ? `&promotion_id=${encodeURIComponent(p.id)}` : ''}&app_version=v2`;
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+
+async function promosDe(ml, id) {
+  try { const d = await ml.get(`/seller-promotions/items/${id}?app_version=v2`); return Array.isArray(d) ? d : Array.isArray(d?.results) ? d.results : []; }
+  catch (e) { if (e?.status === 404) return []; if (e?.fatal || e?.status === 429) throw e; return null; }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (n, d = null) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };
   const cuenta = CUENTAS[opt('cuenta')];
   if (!cuenta) { console.error('Usar --cuenta libros|vintage'); process.exit(2); }
   const real = args.includes('--real');
+  const salirDePromo = args.includes('--salir-de-promo'), bajoCompetidor = args.includes('--bajo-competidor'), soloSiGana = args.includes('--solo-si-gana');
   const cambios = parsearCambios(opt('cambios'));
   if (cambios.size > 50) throw new Error('mas_de_50_cambios');
   // En Actions (repo público) los logs no muestran precios, sólo IDs y resultado.
@@ -64,19 +112,60 @@ async function main() {
   const items = await detalle(ml, ids);
   const conteo = { pedidas: ids.length, cambiadas: 0, omitidas: 0, errores: 0 };
   for (const id of ids) {
-    const item = items.get(id) ?? null;
-    let promo = null;
-    try { if (item) promo = await promocionActiva(ml, id); } catch (e) { if (e?.fatal || e?.status === 429) throw e; }
-    const plan = planManual({ item, precio: cambios.get(id), promo, minimo: cuenta.minimo ?? 0 });
-    if (plan.accion !== 'cambiar') { conteo.omitidas++; log(id, `omitida (${plan.motivo.replace(/\d+/g, 'N')})`, `omitida (${plan.motivo})`); continue; }
-    log(id, real ? 'cambia' : 'cambiaría', plan.motivo);
+    let item = items.get(id) ?? null;
+    const omitir = motivo => { conteo.omitidas++; log(id, `omitida (${motivo.replace(/\d+/g, 'N')})`, `omitida (${motivo})`); };
+    let promo = null, sacar = [];
+    if (item && salirDePromo) {
+      const pp = planPromos(await promosDe(ml, id));
+      if (pp.accion !== 'seguir') { omitir(pp.motivo); continue; }
+      sacar = pp.sacar; promo = false;
+    } else {
+      try { if (item) promo = await promocionActiva(ml, id); } catch (e) { if (e?.fatal || e?.status === 429) throw e; }
+    }
+    // Con promociones por sacar, el descuento a la vista se va con ellas: se vuelve a mirar después.
+    const plan = planManual({ item: item && sacar.length ? { ...item, original_price: null } : item, precio: cambios.get(id), promo, minimo: cuenta.minimo ?? 0 });
+    if (plan.accion !== 'cambiar') { omitir(plan.motivo); continue; }
+    if (bajoCompetidor || soloSiGana) {
+      // Estado en la ficha según Mercado Libre: winning / competing, y el precio del que gana.
+      let ptw = null, falla = '';
+      try { ptw = await ml.get(`/items/${id}/price_to_win?version=v2`); }
+      catch (e) { if (e?.fatal || e?.status === 429) throw e; falla = String(e?.code ?? 'error'); }
+      const estado = String(ptw?.status ?? '');
+      if (!ptw) { conteo.omitidas++; console.log(`${id}: omitida (no se pudo leer la competencia: ${falla})`); continue; }
+      if (soloSiGana && estado !== 'winning') { conteo.omitidas++; console.log(`${id}: omitida (no gana la ficha: ${estado || 'sin dato'})`); continue; }
+      if (bajoCompetidor) {
+        // Primero las ofertas de la ficha; si ML no las deja leer (403), el ganador que informa price_to_win.
+        let precios = null;
+        try { if (item.catalog_product_id) precios = (await ofertasCatalogo(ml, item.catalog_product_id)).filter(o => String(o.seller_id) !== cuenta.sellerId && o.item_id !== id).map(o => o.price); }
+        catch (e) { if (e?.fatal || e?.status === 429) throw e; }
+        if (!precios) {
+          if (estado !== 'competing') { conteo.omitidas++; console.log(`${id}: omitida (sin precio del competidor: ${estado || 'sin dato'})`); continue; }
+          precios = [ptw?.winner?.price ?? ptw?.price_to_win];
+        }
+        const pc = planCompetidor({ objetivo: plan.objetivo, precios });
+        if (!pc.ok) { omitir(pc.motivo); continue; }
+      }
+    }
+    const salida = sacar.length ? ` saliendo de ${sacar.map(p => p.type).join('+')}` : '';
+    log(id, (real ? 'cambia' : 'cambiaría') + salida, plan.motivo + salida);
     if (!real) continue;
     try {
-      await ml.put(`/items/${id}`, { price: plan.objetivo });
+      if (sacar.length) {
+        for (const p of sacar) await ml.delete(rutaSalida(id, p));
+        let limpia = false;
+        for (let i = 0; i < 8 && !limpia; i++) {
+          await dormir(4000);
+          const pp = planPromos(await promosDe(ml, id));
+          item = (await detalle(ml, [id])).get(id) ?? null;
+          limpia = pp.accion === 'seguir' && pp.sacar.length === 0 && item && (item.original_price === null || item.original_price === undefined);
+        }
+        if (!limpia) { conteo.errores++; log(id, 'salió de la promo sin confirmar: precio sin tocar', 'salió de la promo sin confirmar: precio sin tocar'); continue; }
+      }
+      if (Number(item.price) !== plan.objetivo) await ml.put(`/items/${id}`, { price: plan.objetivo });
       const leido = await ml.get(`/items/${id}?attributes=id,price`);
       if (Number(leido?.price) !== plan.objetivo) { conteo.errores++; log(id, 'no se verificó', `no se verificó (ML muestra ${leido?.price})`); continue; }
       conteo.cambiadas++; log(id, 'verificada', `verificada en ${leido.price}`);
-    } catch (err) { conteo.errores++; console.log(`${id}: error ${err?.code ?? 'error'}`); }
+    } catch (err) { conteo.errores++; console.log(`${id}: error ${err?.code ?? 'error'}${err?.detalle?.cause?.length ? ' ' + err.detalle.cause.join(',') : ''}`); }
   }
   console.log(JSON.stringify({ modo: real ? 'real' : 'dry_run', ...conteo }));
   if (conteo.errores) process.exit(1);
