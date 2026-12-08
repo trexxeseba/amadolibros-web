@@ -14,6 +14,9 @@ test('gana la ficha y nunca se tocó: sube un escalón de 5 %', () => {
 test('precio bajo: el escalón mínimo es de 10 pesos', () => {
   assert.equal(d({ item: it({ price: 120 }), piso: null }).precio, 130);
 });
+test('precio con centavos: el nuevo precio queda en pesos enteros', () => {
+  assert.equal(d({ item: it({ price: 3087.5 }) }).precio, 3241);
+});
 test('tope de 40 % sobre el precio base', () => {
   assert.equal(d({ item: it({ price: 1380 }), mem: { base: 1000 } }).precio, 1400);
   assert.equal(d({ item: it({ price: 1400 }), mem: { base: 1000 } }).accion, 'nada');

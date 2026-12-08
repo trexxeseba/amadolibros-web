@@ -24,7 +24,7 @@ import { automatizadaMl } from './automatizada-ml.mjs';
 import { formatoML, avisoUnico } from '../../scripts/lib/mail-ml.mjs';
 import { nextInternalEmailAt } from '../../functions/_shared/internal-email-schedule.js';
 
-export const TANTEO = { escalon: 0.05, pasoMinimo: 10, topeSobreBase: 0.40, diasSinReintento: 7, diasSinVenta: 21, pasosPorDia: 2, maxPorCorrida: 20, maxPorDia: 60, maxRevisar: 120 };
+export const TANTEO = { escalon: 0.05, pasoMinimo: 10, topeSobreBase: 0.40, diasSinReintento: 7, diasSinVenta: 21, pasosPorDia: 2, maxPorCorrida: 20, maxPorDia: 60, maxRevisar: 300, horasPromoVista: 24 };
 const DIA = 86400_000;
 
 // Parte pura (con tests). Decide una publicación que HOY gana su ficha de catálogo.
@@ -58,7 +58,8 @@ export function decidirTanteo({ item, previo, mem, piso = null, excluida = null,
   if (m.dia === fechaMontevideo(new Date(ahora)) && Number(m.pasos_dia ?? 0) >= r.pasosPorDia) return nada('ya subió sus escalones de hoy');
   const tope = Math.floor(base * (1 + r.topeSobreBase));
   if (precio >= tope) return nada('ya está en el tope de 40 % sobre el base');
-  const objetivo = Math.min(precio + Math.max(r.pasoMinimo, Math.floor(precio * r.escalon)), tope);
+  // Pesos enteros (hay publicaciones con centavos, ej. 3087.5).
+  const objetivo = Math.min(Math.floor(precio + Math.max(r.pasoMinimo, Math.floor(precio * r.escalon))), tope);
   if (objetivo - precio < r.pasoMinimo) return nada('queda menos de 10 pesos hasta el tope');
   if (piso !== null && objetivo < piso) return nada(`debajo del piso ${piso}`);
   return { accion: 'subir', precio: objetivo, motivo: `gana la ficha: escalón de ${objetivo - precio}` };
@@ -136,6 +137,9 @@ async function main() {
   for (const { item, d } of planes) {
     if (d.accion === 'subir' && cupo() <= 0) continue;
     if (conteo.revisadas >= TANTEO.maxRevisar) break;
+    // Con promoción vista hace menos de un día: no se vuelve a preguntar (en la primera corrida 107 de 120 la tenían).
+    const vista = mem.publicaciones[item.id]?.promo_vista;
+    if (vista && Date.now() - Date.parse(vista) < TANTEO.horasPromoVista * 3600_000) { conteo.promo_recordada = (conteo.promo_recordada ?? 0) + 1; continue; }
     conteo.revisadas++;
     const id = item.id;
     try {
@@ -145,7 +149,7 @@ async function main() {
         if (ptw !== 'winning') { conteo.ya_no_gana++; continue; }
       }
       const promo = await promocionActiva(ml, id);
-      if (promo !== false) { conteo.promo++; continue; }
+      if (promo !== false) { conteo.promo++; if (promo === true) mem.publicaciones[id] = { ...(mem.publicaciones[id] ?? {}), promo_vista: ahoraIso }; continue; }
       const auto = await automatizadaMl(ml, id);
       if (auto !== false) { conteo.automatizadas++; continue; }
     } catch (e) { if (e?.fatal || e?.status === 429) throw e; conteo.errores++; continue; }
