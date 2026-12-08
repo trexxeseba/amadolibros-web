@@ -6,13 +6,14 @@ import { BASE } from './_shared/catalog.js';
 import { BRAND, CONTACT, FOOTER_LINKS, faviconHeadHtml } from './_shared/brand.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { WHATSAPP_NUMBER } from '../shared/whatsapp-messages.js';
+import { STORE_FACTS } from '../shared/store-facts.js';
 import { googleRatingHtml, googleReviewsHtml } from '../shared/google-reviews.js';
 import { purchaseTrustHtml } from '../shared/purchase-trust.js';
 
 const PATH = '/libros-agotados-importados-uruguay';
 const TITLE = 'Libros agotados e importados en Uruguay | Amado Libros';
 const DESCRIPTION = 'Buscamos libros agotados, importados y difíciles de conseguir en Europa y otros mercados. Consultá por título, autor, ISBN o foto desde Uruguay.';
-const LAST_REVIEWED_ISO = '2026-12-07';
+const LAST_REVIEWED_ISO = '2026-12-08';
 const LAST_REVIEWED_LABEL = new Intl.DateTimeFormat('es-UY', {
     dateStyle: 'long',
     timeZone: 'UTC',
@@ -44,8 +45,7 @@ export async function onRequest({ request } = {}) {
                 'name': BRAND.name,
                 'url': `${BASE}/`,
                 'logo': `${BASE}/images/logo-amado.webp`,
-                'telephone': `+${WHATSAPP_NUMBER}`,
-                'email': CONTACT.email,
+                ...STORE_FACTS,
             },
             {
                 '@type': 'WebPage',
@@ -310,7 +310,7 @@ export async function onRequest({ request } = {}) {
         <p class="kicker hero-kicker">Búsqueda por encargo</p>
         ${googleRatingHtml()}
         <h1 id="titulo">Buscamos libros<br><em>agotados</em> e<br>importados.</h1>
-        <p class="hero-lead">¿Buscás un libro difícil de encontrar en Uruguay? Contanos lo que sabés. Nuestro equipo revisa tu consulta y busca opciones para vos.</p>
+        <p class="hero-lead">Para conseguir un libro agotado o descatalogado en Uruguay, mandanos el título, el autor o el ISBN: una persona de Amado Libros lo busca en España, Estados Unidos, Argentina, Francia y otros países, y te confirma edición, precio y plazo antes de reservar.</p>
         <p class="commitment"><span aria-hidden="true">✓</span> Consultá sin costo ni compromiso.</p>
         <figure class="bookplate">
           <svg aria-hidden="true" viewBox="0 0 156 60" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">

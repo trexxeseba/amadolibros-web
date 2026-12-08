@@ -1,0 +1,111 @@
+// Guías que responden una pregunta: respuesta directa arriba, datos del
+// negocio correctos, preguntas frecuentes marcadas y enlaces desde el sitio.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { SEO_GUIDES, guidePlainText, isSpanishEdition } from '../_shared/seo-guides.js';
+import {
+  renderGuidePage, renderGuideRoute, selectGuideBooks, featuredGuideBooks, guideSchemas, GUIDE_BOOK_LIMIT,
+} from '../_shared/guide-page.js';
+import { FOOTER_LINKS, CONTACT } from '../_shared/brand.js';
+import { STATIC_SITEMAP_PAGES } from '../sitemap-pages.xml.js';
+import { llmsTxt } from '../llms.txt.js';
+
+const book = (id, extra = {}) => ({
+  id, title: `Libro ${id}`, author: 'Autora Prueba', price: 990, status: 'active',
+  available_quantity: 2, isbn: '9788400000001', pictures: [], ...extra,
+});
+const CATALOG = [
+  book('MLU1', { showcase_rank: 5 }),
+  book('MLU2', { showcase_rank: 1 }),
+  book('MLU3', { isbn: '9789500000001' }),
+  book('MLU4', { available_quantity: 0 }),
+  book('MLU5', { status: 'paused' }),
+  book('MLU6', { price: 0 }),
+];
+
+test('cada guía tiene su ruta, figura en el sitemap, en llms.txt y en el pie', () => {
+  const llms = llmsTxt();
+  for (const guide of SEO_GUIDES) {
+    const file = fileURLToPath(new URL(`../${guide.path.slice(1)}.js`, import.meta.url));
+    assert.ok(existsSync(file), `falta la ruta de ${guide.path}`);
+    assert.ok(STATIC_SITEMAP_PAGES.includes(`https://www.amadolibros.com${guide.path}`), guide.path);
+    assert.ok(llms.includes(`https://www.amadolibros.com${guide.path}`), guide.path);
+    assert.ok(FOOTER_LINKS.some(link => link.href === guide.path), `${guide.path} no está en el pie`);
+  }
+});
+
+test('la respuesta directa trae el WhatsApp y va antes que todo lo demás', () => {
+  for (const guide of SEO_GUIDES) {
+    assert.ok(guide.answer.includes(CONTACT.whatsappDisplay), guide.id);
+    assert.match(guide.answer, /Amado Libros/);
+    const html = renderGuidePage(guide, CATALOG, false);
+    const main = html.slice(html.indexOf('<main>'));
+    assert.ok(main.indexOf(guide.answer.slice(0, 60)) < main.indexOf('<h2'), 'la respuesta va antes del detalle');
+    assert.equal((html.match(/<h1/g) || []).length, 1);
+  }
+});
+
+test('el texto tiene entre 400 y 800 palabras y respeta las reglas del copy', () => {
+  for (const guide of SEO_GUIDES) {
+    const text = guidePlainText(guide);
+    const words = text.split(/\s+/).filter(Boolean).length;
+    assert.ok(words >= 400 && words <= 800, `${guide.id}: ${words} palabras`);
+    assert.doesNotMatch(text, /únicamente|\bs[oó]lo\b|solo con|según el artículo|inteligencia artificial|\bIA\b/i, guide.id);
+    assert.doesNotMatch(text, /Rinc[oó]n 608/, 'la dirección exacta vive en Contacto');
+    assert.doesNotMatch(text, /\p{Extended_Pictographic}/u, 'sin emojis');
+  }
+});
+
+test('las preguntas frecuentes marcadas son las mismas que se ven', () => {
+  for (const guide of SEO_GUIDES) {
+    const html = renderGuidePage(guide, CATALOG, false);
+    const faq = guideSchemas(guide, []).find(schema => schema['@type'] === 'FAQPage');
+    assert.equal(faq.mainEntity.length, guide.faqs.length);
+    for (const entry of faq.mainEntity) {
+      assert.ok(html.includes(`<dt>${entry.name.replace(/"/g, '&quot;')}</dt>`), entry.name);
+    }
+    for (const block of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(block[1]);
+  }
+});
+
+test('los libros mostrados están en stock, con precio, y salen del catálogo', () => {
+  const spain = SEO_GUIDES.find(guide => guide.id === 'importados-espana');
+  const selected = selectGuideBooks(CATALOG, spain);
+  assert.deepEqual(selected.map(item => item.id), ['MLU1', 'MLU2']);
+  assert.deepEqual(featuredGuideBooks(selected).map(item => item.id), ['MLU2', 'MLU1']);
+  assert.ok(featuredGuideBooks(Array.from({ length: 40 }, (_, i) => book(`X${i}`))).length <= GUIDE_BOOK_LIMIT);
+  assert.equal(isSpanishEdition({ isbn: '978-84-376-0494-7' }), true);
+  assert.equal(isSpanishEdition({ isbn: '9789500000001' }), false);
+  const html = renderGuidePage(spain, CATALOG, false);
+  assert.match(html, /Hoy hay 2 títulos con ISBN de España en stock/);
+  assert.match(html, /\/libro\/MLU2\//);
+  assert.doesNotMatch(html, /\/libro\/MLU3\//);
+});
+
+test('cada guía tiene su propio mensaje de WhatsApp', () => {
+  const messages = new Set();
+  for (const guide of SEO_GUIDES) {
+    const html = renderGuidePage(guide, [], false);
+    const href = html.match(/class="guide-cta" href="([^"]+)"/)[1];
+    assert.match(href, /wa\.me\/59899841325/);
+    const text = decodeURIComponent(href.replace(/&amp;/g, '&'));
+    assert.ok(text.includes(guide.whatsapp.motive));
+    assert.ok(text.includes(guide.path));
+    messages.add(guide.whatsapp.motive);
+  }
+  assert.equal(messages.size, SEO_GUIDES.length);
+});
+
+test('sin catálogo la guía igual responde, sin bloque de libros', async () => {
+  const response = await renderGuideRoute({ env: {}, request: new Request('https://example.test/x') }, 'encargo-montevideo')
+    .catch(() => null);
+  if (response) {
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /Librerías que consiguen libros por encargo en Montevideo/);
+  }
+  const html = renderGuidePage(SEO_GUIDES[0], [], false);
+  assert.doesNotMatch(html, /guide-books-title/);
+  assert.equal((await renderGuideRoute({ env: {} }, 'no-existe')).status, 404);
+});

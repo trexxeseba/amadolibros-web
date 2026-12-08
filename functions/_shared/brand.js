@@ -3,6 +3,7 @@ import {
     whatsappHref as buildWhatsAppHref,
 } from '../../shared/whatsapp-messages.js';
 import { ANALYTICS_BOOTSTRAP_WITH_CONFIG_JS } from '../../shared/analytics-bootstrap.js';
+import { STORE_COPY } from '../../shared/store-facts.js';
 
 /**
  * functions/_shared/brand.js — GLOBAL-SHELL-1
@@ -90,6 +91,9 @@ export const FOOTER_LINKS = [
     { href: '/libros/biblias/reina-valera', label: 'Biblias Reina-Valera' },
     { href: '/como-identificar-edicion-correcta-isbn/', label: 'Guía para verificar un ISBN' },
     { href: '/libros-agotados-importados-uruguay', label: 'Libros por encargo' },
+    { href: '/libros-importados-de-espana-uruguay', label: 'Libros importados de España' },
+    { href: '/librerias-libros-por-encargo-montevideo', label: 'Encargos en Montevideo' },
+    { href: '/libros-entrega-en-el-dia-montevideo', label: 'Libros con entrega en el día' },
     { href: '/envios/',       label: 'Envíos y retiro' },
     { href: '/devoluciones/', label: 'Devoluciones y reembolsos' },
     { href: '/terminos/',     label: 'Términos y cancelaciones' },
@@ -202,6 +206,7 @@ export function footerHtml(year = new Date().getFullYear(), page = '/') {
       <a class="footer-text-link" href="mailto:${CONTACT.email}">${CONTACT.email}</a>
       <a class="footer-text-link" href="/contacto/">${CONTACT.pickupLine}</a>
       <p class="footer-hours">${CONTACT.pickupHours}</p>
+      <p class="footer-delivery">${STORE_COPY.delivery}. ${STORE_COPY.shipping}.</p>
     </div>
   </div>
 </footer>`;

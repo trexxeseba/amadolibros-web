@@ -3,6 +3,7 @@ import {
   buildWhatsAppMessage,
   whatsappHref,
 } from '../../../shared/whatsapp-messages.js';
+import { STORE_COPY } from '../../../shared/store-facts.js';
 
 const WA_HREF = whatsappHref(buildWhatsAppMessage({
   motive: 'Consulta general',
@@ -36,6 +37,9 @@ const YEAR = new Date().getFullYear();
         <li><a href="/libros/biblias/reina-valera">Biblias Reina-Valera</a></li>
         <li><a href="/como-identificar-edicion-correcta-isbn/">Guía para verificar un ISBN</a></li>
         <li><a href="/libros-agotados-importados-uruguay">Libros por encargo</a></li>
+        <li><a href="/libros-importados-de-espana-uruguay">Libros importados de España</a></li>
+        <li><a href="/librerias-libros-por-encargo-montevideo">Encargos en Montevideo</a></li>
+        <li><a href="/libros-entrega-en-el-dia-montevideo">Libros con entrega en el día</a></li>
         <li><a href="/envios/">Envíos y retiro</a></li>
         <li><a href="/devoluciones/">Devoluciones y reembolsos</a></li>
         <li><a href="/terminos/">Términos y cancelaciones</a></li>
@@ -60,6 +64,7 @@ const YEAR = new Date().getFullYear();
       <a href="mailto:adm@amadolibros.com" class="footer-text-link">adm@amadolibros.com</a>
       <a href="/contacto/" class="footer-text-link">Pick up a pasos de Plaza Matriz</a>
       <p class="footer-hours">Lunes a viernes, de 8 a 17 h</p>
+      <p class="footer-delivery">{STORE_COPY.delivery}. {STORE_COPY.shipping}.</p>
     </div>
 
   </div>
@@ -152,7 +157,7 @@ const YEAR = new Date().getFullYear();
   }
   .footer-wa-link:hover { opacity: 0.8; }
 
-  .footer-text-link, .footer-hours {
+  .footer-text-link, .footer-hours, .footer-delivery {
     font-size: 0.8125rem;
     line-height: 1.45;
     margin-bottom: 0.35rem;

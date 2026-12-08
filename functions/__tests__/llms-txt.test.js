@@ -32,7 +32,9 @@ test('llms.txt lista todas las especialidades y autores, y el contacto oficial',
 });
 
 test('llms.txt no trae precios ni palabras vedadas en el copy', () => {
-    const body = llmsTxt();
+    // El monto del envío gratis es una condición de la tienda, no el precio
+    // de un libro: es el único importe que puede figurar.
+    const body = llmsTxt().replace('Envío gratis desde $1.500', '');
     assert.doesNotMatch(body, /\$\s?\d/);
     assert.doesNotMatch(body, /únicamente|\bs[oó]lo\b/i);
 });
