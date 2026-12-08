@@ -242,6 +242,8 @@ jobs:
       # mira en la corrida siguiente si seguimos ganando. Sólo API, sin Chrome. Modo en precio-ganador/tanteo.json
       # ("simulacro" sólo arma la lista; "real" cambia precios; "off" lo apaga). Corre después de la corrida normal.
       - name: Tanteo de subidas
+        # Mientras esté en simulacro, una falla del tanteo no pone en rojo la corrida de Precio Ganador.
+        continue-on-error: true
         if: success() && steps.correr.outputs.salida != '' && inputs.accion != 'auditar' && inputs.accion != 'diagnosticar'
         shell: bash
         env:
