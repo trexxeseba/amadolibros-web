@@ -1,7 +1,7 @@
 // Publicaciones activas de la cuenta: scan completo + /items/bulk en lotes de 20
 // (/items?ids= quedó dado de baja: responde 403 ResourceDeprecated).
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
-const ATRIBUTOS = 'id,title,seller_custom_field,tags,price,currency_id,catalog_listing,catalog_product_id,available_quantity,sale_terms,variations,status,original_price,deal_ids,permalink,attributes';
+const ATRIBUTOS = 'id,title,seller_custom_field,tags,price,currency_id,catalog_listing,catalog_product_id,available_quantity,sale_terms,variations,status,original_price,deal_ids,permalink,attributes,sold_quantity';
 
 export async function idsActivos(ml, sellerId, { limite = Infinity } = {}) {
   const ids = []; let scroll = null;
@@ -52,6 +52,8 @@ export function normalizar(b) {
     available_quantity: Number(b.available_quantity), variaciones: Array.isArray(b.variations) && b.variations.length > 0,
     demanda: dias !== null, dias_demanda: dias, original_price: b.original_price ?? null,
     deal_ids: Array.isArray(b.deal_ids) ? b.deal_ids : [], permalink: b.permalink ?? null,
+    // Unidades vendidas de la publicación (para el tanteo: saber si vendió desde la última subida).
+    vendidos: Number.isFinite(Number(b.sold_quantity)) && b.sold_quantity !== null && b.sold_quantity !== undefined ? Number(b.sold_quantity) : NaN,
     sale_terms_ids: Array.isArray(b.sale_terms) ? b.sale_terms.map(t => t?.id) : null,
   };
 }
