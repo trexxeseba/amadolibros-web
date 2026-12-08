@@ -15,6 +15,7 @@
 // agentes-ml/config/exclusiones.json.
 // Con --bajo-competidor verifica en la ficha, antes de escribir, que el precio pedido quede por
 // debajo del otro vendedor más barato y a no más de 10 % de él; si no, no la toca.
+// Con --solo-si-gana la toca sólo si Mercado Libre dice que hoy gana la ficha (winning).
 // Si la publicación estaba en el estado de Precio Ganador, el motor la saca solo en la
 // próxima corrida (precio cambiado a mano): acá no se toca el estado.
 import { CUENTAS } from './config.mjs';
@@ -98,7 +99,7 @@ async function main() {
   const cuenta = CUENTAS[opt('cuenta')];
   if (!cuenta) { console.error('Usar --cuenta libros|vintage'); process.exit(2); }
   const real = args.includes('--real');
-  const salirDePromo = args.includes('--salir-de-promo'), bajoCompetidor = args.includes('--bajo-competidor');
+  const salirDePromo = args.includes('--salir-de-promo'), bajoCompetidor = args.includes('--bajo-competidor'), soloSiGana = args.includes('--solo-si-gana');
   const cambios = parsearCambios(opt('cambios'));
   if (cambios.size > 50) throw new Error('mas_de_50_cambios');
   // En Actions (repo público) los logs no muestran precios, sólo IDs y resultado.
@@ -124,14 +125,26 @@ async function main() {
     // Con promociones por sacar, el descuento a la vista se va con ellas: se vuelve a mirar después.
     const plan = planManual({ item: item && sacar.length ? { ...item, original_price: null } : item, precio: cambios.get(id), promo, minimo: cuenta.minimo ?? 0 });
     if (plan.accion !== 'cambiar') { omitir(plan.motivo); continue; }
-    if (bajoCompetidor) {
-      if (!item.catalog_product_id) { omitir('sin ficha de catálogo para verificar al competidor'); continue; }
-      let precios = null, falla = '';
-      try { precios = (await ofertasCatalogo(ml, item.catalog_product_id)).filter(o => String(o.seller_id) !== cuenta.sellerId && o.item_id !== id).map(o => o.price); }
-      catch (e) { if (e?.fatal || e?.status === 429) throw e; falla = String(e?.code ?? e?.name ?? 'error'); }
-      if (!precios) { conteo.omitidas++; console.log(`${id}: omitida (no se pudo leer la ficha para verificar al competidor: ${falla})`); continue; }
-      const pc = planCompetidor({ objetivo: plan.objetivo, precios });
-      if (!pc.ok) { omitir(pc.motivo); continue; }
+    if (bajoCompetidor || soloSiGana) {
+      // Estado en la ficha según Mercado Libre: winning / competing, y el precio del que gana.
+      let ptw = null, falla = '';
+      try { ptw = await ml.get(`/items/${id}/price_to_win?version=v2`); }
+      catch (e) { if (e?.fatal || e?.status === 429) throw e; falla = String(e?.code ?? 'error'); }
+      const estado = String(ptw?.status ?? '');
+      if (!ptw) { conteo.omitidas++; console.log(`${id}: omitida (no se pudo leer la competencia: ${falla})`); continue; }
+      if (soloSiGana && estado !== 'winning') { conteo.omitidas++; console.log(`${id}: omitida (no gana la ficha: ${estado || 'sin dato'})`); continue; }
+      if (bajoCompetidor) {
+        // Primero las ofertas de la ficha; si ML no las deja leer (403), el ganador que informa price_to_win.
+        let precios = null;
+        try { if (item.catalog_product_id) precios = (await ofertasCatalogo(ml, item.catalog_product_id)).filter(o => String(o.seller_id) !== cuenta.sellerId && o.item_id !== id).map(o => o.price); }
+        catch (e) { if (e?.fatal || e?.status === 429) throw e; }
+        if (!precios) {
+          if (estado !== 'competing') { conteo.omitidas++; console.log(`${id}: omitida (sin precio del competidor: ${estado || 'sin dato'})`); continue; }
+          precios = [ptw?.winner?.price ?? ptw?.price_to_win];
+        }
+        const pc = planCompetidor({ objetivo: plan.objetivo, precios });
+        if (!pc.ok) { omitir(pc.motivo); continue; }
+      }
     }
     const salida = sacar.length ? ` saliendo de ${sacar.map(p => p.type).join('+')}` : '';
     log(id, (real ? 'cambia' : 'cambiaría') + salida, plan.motivo + salida);
