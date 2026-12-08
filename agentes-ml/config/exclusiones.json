@@ -1,14 +1,10 @@
 {
   "_nota": "Lista editable de lo que NUNCA entra a una promoción. Se lee en cada corrida. Para sumar un libro a mano, agregar su MLU en 'items'. Para ajustar qué se considera libro médico, editar 'palabras_medicas' (se busca dentro del título, sin tildes ni mayúsculas). Se evitó a propósito 'anatomia', 'clinica', 'terapeutica' y 'cuerpo' solos porque atrapan esoterismo, psicoanálisis y psicología. La primera prueba de 5 días lista qué libros excluye esta lista para que Seba la ajuste.",
-  "_items_nota": "08/12/2026 (Seba): precio puesto a mano fuera de promo. Los 22 primeros: subidas porque ganan la ficha con el siguiente lejos. Los 4 últimos: Freud 40 fichas y Ciencias del comportamiento, para ganarle a Pocho.",
+  "_items_nota": "08/12/2026 (Seba): 9 títulos que ganan la ficha con el siguiente lejos; se sacaron de la promo y se les puso el precio a mano con Precio manual. Están acá para que el motor de promos no los vuelva a adherir.",
   "items": [
     "MLU672583506",
     "MLU673178500",
-    "MLU732060242",
-    "MLU732307030",
     "MLU731774836",
-    "MLU616480816",
-    "MLU651963792",
     "MLU630194450",
     "MLU884183774",
     "MLU661221520",
@@ -17,17 +13,9 @@
     "MLU804559330",
     "MLU1421304746",
     "MLU863292840",
-    "MLU949793266",
-    "MLU953410814",
     "MLU644725123",
-    "MLU644649797",
-    "MLU693502410",
     "MLU635371595",
-    "MLU666903326",
-    "MLU1029309702",
-    "MLU974989858",
-    "MLU1421343556",
-    "MLU1421356530"
+    "MLU666903326"
   ],
   "palabras_medicas": [
     "atlas de anatomia",
