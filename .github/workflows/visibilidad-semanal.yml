@@ -1,7 +1,8 @@
 name: Visibilidad (medición semanal)
 # Cada lunes deja tres tablas: visitas de robots de asistentes y buscadores
 # (Cloudflare, solo lectura), personas que llegaron desde asistentes (analítica)
-# y puesto de la web en Brave para las ocho preguntas del control mensual.
+# puesto de la web en Brave para las ocho preguntas del control mensual, y el
+# control de esas ocho preguntas hecho a Claude con búsqueda web.
 # No cambia nada del sitio. Explicación: docs/visibilidad/medicion.md
 
 on:
@@ -74,6 +75,15 @@ jobs:
         env:
           BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
         run: node scripts/visibilidad/posicion-buscadores.mjs
+
+      - name: Control de las ocho preguntas en Claude
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ]; then
+            npm install --no-save --no-audit --no-fund @anthropic-ai/sdk@1.19.0
+          fi
+          node scripts/visibilidad/control-claude.mjs
 
       - name: Guardar las tablas
         uses: actions/upload-artifact@v4
