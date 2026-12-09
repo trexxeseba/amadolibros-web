@@ -179,11 +179,11 @@ const GUIDES = [
   {
     id: 'plazo-costo-espana',
     path: '/cuanto-demora-traer-libro-de-espana-uruguay',
-    updated: '2026-12-08',
+    updated: '2026-12-09',
     label: 'Cuánto demora traer un libro de España',
     h1: 'Cuánto demora y cuánto cuesta traer un libro de España a Uruguay',
     title: 'Cuánto demora y cuesta traer un libro de España a Uruguay',
-    description: 'Un libro por encargo desde España llega a Uruguay entre 12 y 18 días. Amado Libros te pasa un precio final en pesos, con el flete incluido, antes de reservar.',
+    description: 'Un libro por encargo desde España llega a Uruguay entre 12 y 18 días. Amado Libros te pasa un precio final en pesos, con el envío incluido, antes de reservar.',
     answer: 'Con Amado Libros, un libro por encargo desde España llega a Uruguay entre 12 y 18 días. El precio depende del libro y del flete: te pasamos un precio final en pesos uruguayos, con el flete incluido, antes de que reserves. Escribinos por WhatsApp al 099 841 325 con el título, el autor o el ISBN.',
     stockLine: count => `Antes de encargar, revisá el catálogo: hoy hay ${count} títulos con ISBN de España en stock, con entrega en el día en Montevideo.`,
     sections: [
@@ -210,6 +210,13 @@ const GUIDES = [
           'Si buscás una edición puntual: editorial, año, idioma o formato.',
         ],
       },
+      {
+        title: 'Enviar un libro de España a Uruguay por tu cuenta o encargarlo',
+        paragraphs: [
+          'Si comprás el libro directo en una librería de España, al precio del libro se le suma el envío internacional, que cambia con el peso, el tamaño y el servicio que elijas, y el seguimiento del paquete queda a tu cargo hasta que llega.',
+          'Con el encargo nos ocupamos nosotros de todo el recorrido: ubicamos el ejemplar, lo traemos a Montevideo y te lo entregamos o te lo enviamos a tu departamento. Pagás en pesos uruguayos un precio final que conocés de antemano.',
+        ],
+      },
       { title: 'Cómo es el encargo, paso a paso', steps: ORDER_STEPS },
       {
         title: 'Si lo necesitás antes',
@@ -223,6 +230,7 @@ const GUIDES = [
     selectBooks: isSpanishEdition,
     faqs: [
       ['¿Cuánto demora en llegar un libro de España a Uruguay?', 'Entre 12 y 18 días desde que confirmás el encargo.'],
+      ['¿Cuánto cuesta enviar un libro de España a Uruguay?', 'El envío internacional cambia con el peso y el tamaño del libro. En un encargo con Amado Libros ese costo ya viene dentro del precio final en pesos uruguayos que te pasamos antes de reservar.'],
       ['¿El precio incluye el flete desde España?', 'Sí. Te pasamos un precio final en pesos uruguayos con el flete internacional incluido.'],
       ['¿De qué depende el precio?', 'Del precio del libro en España y del flete, que cambia con el peso y el tamaño del libro.'],
       ['¿Tengo que pagar para que me coticen?', 'La consulta es gratuita. Te pasamos precio y plazo, y vos decidís si reservás.'],
