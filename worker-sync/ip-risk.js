@@ -81,6 +81,14 @@ export const IP_RISK_PATTERNS=[
  ['franquicia','\\bharry potter\\b|\\bhogwarts\\b|\\bfantastic beasts\\b|\\banimales fantasticos\\b|\\bgame of thrones\\b|\\bjuego de tronos\\b|\\bsimpsons?\\b|\\bbluey\\b|\\bsonic\\b|\\bzelda\\b|\\bsuper mario\\b|\\bmy hero academia\\b|\\bdemon slayer\\b|\\bkimetsu\\b|\\bjujutsu\\b|\\battack on titan\\b|\\bshingeki\\b|\\bsailor moon\\b|\\bghibli\\b|\\btotoro\\b|\\btransformers\\b|\\bhot wheels\\b|\\bplaymobil\\b|\\bstar trek\\b|\\bjurassic\\b|\\bscooby\\b|\\bsnoopy\\b|\\bpeanuts\\b|\\bgarfield\\b|\\bmickey\\b|\\bminnie\\b|\\bwinnie\\b|\\bbarney\\b|\\bteletubbies\\b|\\bmonster high\\b|\\bpj masks\\b|\\bcocomelon\\b|\\bsesame street\\b|\\bplaza sesamo\\b|\\bdungeons\\b|\\bwarhammer\\b|\\bmagic the gathering\\b|\\byu gi oh\\b|\\bbts\\b|\\btaylor swift\\b|\\bpara dummies\\b|\\bfor dummies\\b'],
  ['marca_tecnologia','\\bapple\\b|\\biphone\\b|\\bipad\\b|\\bipod\\b|\\bmacbook\\b|\\bmicrosoft\\b|\\bwindows\\b|\\bexcel\\b|\\bphotoshop\\b|\\billustrator\\b|\\badobe\\b|\\bautocad\\b|\\bandroid\\b|\\bgoogle\\b|\\bfacebook\\b|\\binstagram\\b|\\btiktok\\b|\\byoutube\\b|\\bplaystation\\b|\\bxbox\\b|\\bsony\\b|\\bsamsung\\b|\\bxiaomi\\b|\\bnikon\\b|\\bgopro\\b|\\bgo pro\\b|\\bgarmin\\b|\\bchatgpt\\b|\\bopenai\\b'],
  ['marca_consumo','\\bferrari\\b|\\bporsche\\b|\\blamborghini\\b|\\bharley\\b|\\bmercedes benz\\b|\\bbmw\\b|\\baudi\\b|\\bvolkswagen\\b|\\bcoca ?cola\\b|\\bnike\\b|\\badidas\\b|\\basics\\b|\\bpuma\\b|\\blevi s\\b|\\bzara\\b|\\bikea\\b|\\bmcdonald s?\\b|\\bnutella\\b|\\bnespresso\\b|\\bthermomix\\b|\\btupperware\\b|\\bpyrex\\b|\\bnatura\\b|\\bmary kay\\b|\\btom ford\\b|\\bvictorinox\\b|\\bfifa\\b|\\bnba\\b|\\bnfl\\b|\\bmlb\\b|\\buefa\\b|\\breal madrid\\b|\\bmanchester united\\b|\\bboca juniors\\b|\\bpenarol\\b'],
+ // 09/12/2026 (Seba: "aplicalo completo"), investigación sobre material oficial de Mercado Libre, el toolkit del Brand
+ // Protection Program (08/2024), herramientas que traen catálogos de Amazon y lo que denuncian las cámaras del libro
+ // (CADRA, Caniem, ABDR, Cámara Chilena): material de estudio, palabras que prometen calidad de copia, marcas de la
+ // Alianza Anticopias y ediciones autopublicadas o de impresión bajo demanda.
+ ['calidad_de_copia','\\bprimera linea\\b|\\b1ra linea\\b|\\bprimera calidad\\b|\\b1ra calidad\\b|\\bprimeira qualidade\\b|\\boficial(es)?\\b|\\bofficial\\b|\\blicencia oficial\\b|\\bproducto original\\b'],
+ ['marca_alianza','\\bmundial de futbol\\b|\\bcopa mundial\\b|\\bcopa del mundo\\b|\\bworld cup\\b|\\bqatar 2022\\b|\\bmundial 2026\\b|\\bfisher price\\b|\\bpolly pocket\\b|\\buno mattel\\b|\\bduplo\\b|\\bninjago\\b|\\bstranger things\\b|\\bmerlina\\b|\\bwednesday\\b|\\bsquid game\\b|\\bel juego del calamar\\b|\\bla casa de papel\\b|\\bbridgerton\\b'],
+ ['material_estudio','\\bmanual(es)?\\b|\\bhandbooks?\\b|\\bguias? de\\b|\\banalisis de\\b|\\bpreparacion (para )?(el |la |los |las )?(examen(es)?|oposicion(es)?|concursos?|ingreso|selectividad|ebau|pau)\\b|\\boposicion(es)?\\b|\\bexamen(es)?\\b|\\bexams?\\b|\\blibros? de texto\\b|\\btextbooks?\\b|\\bcuadernos? de (trabajo|actividades|ejercicios)\\b|\\bejercicios\\b|\\bpreuniversitari[oa]\\b|\\btoefl\\b|\\bielts\\b|\\bdele\\b'],
+ ['autopublicado','\\bindependently published\\b|\\bcreate ?space\\b|\\bautoedicion\\b|\\bautoeditad[oa]\\b|\\bautopublicad[oa]\\b|\\bself published\\b|\\bkindle direct\\b|\\bkdp\\b|\\blulu\\b|\\bbubok\\b|\\bamazon digital\\b|\\bedicion de autor\\b|\\bedicion del autor\\b'],
 ];
 const COMPILED=IP_RISK_PATTERNS.map(([name,re])=>[name,new RegExp(re)]);
 // Nombres cortos de editoriales educativas que también son palabras comunes ("alma", "eli"): sólo se
@@ -95,8 +103,10 @@ export function normalizeText(text){
 // editoriales educativas, sólo en la editorial.
 // Para publicar (03/12/2026, fallar cerrado): un libro sin título no se publica nunca. ipRisk sigue devolviendo null con texto
 // vacío porque el vigía y las auditorías lo usan para comparar publicaciones, no para autorizarlas.
+// 09/12/2026: tampoco sin editorial. Un ISBN sin editorial es la señal típica de copia que buscan los denunciantes.
 export function ipRiskToPublish(title,publisher){
  if(!normalizeText(title))return 'sin_titulo';
+ if(!normalizeText(publisher))return 'sin_editorial';
  return ipRisk(title,publisher);
 }
 export function ipRisk(title,publisher){

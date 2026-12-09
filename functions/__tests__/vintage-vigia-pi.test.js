@@ -41,7 +41,7 @@ test('image-rights reports (PPPI6) count as IP, and a new open BPP case brakes w
  assert.equal(mails.length,0);
  const r=await watch({query,getInfractions:pages(existing),getCases:async()=>[{id:'c1',current_status:'closed'},{id:'c2',current_status:'pending_seller_response',item_id:'MLU77',due_date:'2026-11-11'}],send});
  assert.equal(r.nuevas_pi,1);assert.equal(r.denuncias_abiertas,1);assert.equal(mails.length,1);
- assert.match(mails[0].texto,/Brand Protection Program/);assert.match(mails[0].texto,/2026-11-11/);
+ assert.match(mails[0].texto,/Brand Protection Program/);assert.match(mails[0].texto,/2026-11-11/);assert.match(mails[0].texto,/CÓMO RESPONDER LA DENUNCIA \(antes de 72 horas\)/);
  assert.ok(await brakeOn(query));
  // Si la consulta de denuncias falla, no se frena por eso, pero se informa.
  await releaseBrake(query);
