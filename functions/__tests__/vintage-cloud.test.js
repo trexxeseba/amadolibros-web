@@ -391,3 +391,31 @@ test('the supplier download asks like a browser coming from the Catalog page, on
  assert.equal(seen[0].headers.Referer,'https://ag.sbs.com.ar/Home/Catalog');assert.match(seen[0].headers['User-Agent'],/Chrome/);assert.equal(seen[0].headers.Cookie,'s=1');
  assert.equal(seen[1].headers.Cookie,undefined,'la cookie no va a otro origen');assert.equal(seen[1].headers.Referer,undefined);
 });
+
+test('SBS no duplica lo que Hermes ya publicó en Vintage: el ISBN queda salteado y nunca se prepara ni se crea (09/12/2026)',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const rows=[{isbn:isbnN(501),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(502),title:'Rayuela',listArs:40000,weightKg:.5,stock:'2'}];
+ const f=await freshEngine(t,{rows});
+ const touched=[];
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('seller_sku='))return {results:[]};throw new Error('unexpected');},
+  async skuItems(env,isbn){touched.push(isbn);return [];},async competitorPrice(env,isbn){touched.push(isbn);return null;},
+  async prepare(env,row,pol,price){touched.push(row.isbn);return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
+ const opts={excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:2,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))};
+ await run(opts);touched.length=0;
+ await run({...opts,duplicateIsbns:new Set([isbnN(501)])});
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db2=openDatabase(path.join(f.dir,'publisher.sqlite'));t.after(()=>db2.close());
+ const row=await db2.prepare('SELECT state,error_code FROM ml_vintage_pub_jobs WHERE isbn=?').bind(isbnN(501)).first();
+ assert.deepEqual({...row},{state:'skipped_duplicate',error_code:'ya_publicado_por_hermes'});
+ assert.ok(!touched.includes(isbnN(501)),'no ML call for the duplicated book');
+});
+
+test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo o con archivo roto, devuelve un conjunto vacío',async t=>{
+ const {hermesIsbns}=await import('../../scripts/vintage-cloud/run.mjs');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'hermes-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'p.json');
+ await fs.writeFile(file,JSON.stringify({'arnoia:9788467978650':{omitido:'ficha_pi'},'arnoia:9788419703910':{item_id:'MLU1',ean:'9788419703910'},'MLU9':{item_id:'MLU2',ean:'9789500000001'},'x':{item_id:'MLU3',ean:'123'}}));
+ assert.deepEqual([...await hermesIsbns(file)].sort(),['9788419703910','9789500000001']);
+ assert.equal((await hermesIsbns(path.join(dir,'no.json'))).size,0);
+ assert.equal((await hermesIsbns('')).size,0);
+});

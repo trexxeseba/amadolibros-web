@@ -176,3 +176,12 @@ export function textoNoPermitido(texto) {
   }
   return null;
 }
+
+// ISBN que SBS ya publicó en Vintage (recibos del publicador y estado del control de stock). Hermes los saltea
+// para no duplicar (09/12/2026). Falla si D1 no responde: quien llama decide no publicar.
+export async function isbnsDeSbs(query, seller) {
+  const out = new Set();
+  for (const r of await query("SELECT isbn FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published'", [String(seller)])) out.add(String(r.isbn));
+  for (const r of await query('SELECT isbn FROM ml_vintage_cloud_stock_sync')) out.add(String(r.isbn));
+  return out;
+}
