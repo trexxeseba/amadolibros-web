@@ -1,38 +1,28 @@
-// Sondeo de LECTURA (no escribe nada en Mercado Libre): muestra qué datos entrega la API oficial
-// para unas pocas fichas de catálogo, para saber de dónde sacar precio y stock de Hermes.
-// Una consulta por vez, con 500 ms de pausa. Sólo imprime datos públicos de las fichas.
+// Sondeo temporal de SOLO LECTURA: estado del control de stock SBS y duplicados en Vintage.
 import fs from 'node:fs/promises';
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
-import {CUENTA_HERMES} from './lib.mjs';
-
-const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-const ml=crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]),{concurrencia:1});
-const fichas=JSON.parse(await fs.readFile(process.argv[2],'utf8')).slice(0,Number(process.argv[3]||3));
-const get=async(path)=>{await pausa(500);try{return await ml.get(path);}catch(e){console.log('ERR',path,e.code,JSON.stringify(e.detalle));return null;}};
-const campos=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o?.[k]]));
-
-const vendedores=new Map(); // seller_id -> {nickname, fichas}
-for(const f of fichas){
- console.log('\n=== ficha',f.n,f.producto);
- const lista=await get(`/products/${f.producto}/items?limit=50`);
- const ofertas=lista?.results??[];
- console.log('ofertas',ofertas.length,'de',lista?.paging?.total);
- for(const o of ofertas){
-  if(!vendedores.has(o.seller_id)){
-   const u=await get(`/users/${o.seller_id}`);
-   vendedores.set(o.seller_id,{nickname:u?.nickname??null});
-  }
- }
- const hermes=ofertas.filter(o=>/hermes/i.test(vendedores.get(o.seller_id)?.nickname??''));
- console.log('ofertas de Hermes:',JSON.stringify(hermes.map(o=>({item:o.item_id,seller:o.seller_id,precio:o.price}))));
- // Para ver qué stock/estado expone un item ajeno: el de Hermes si hay, si no el primero.
- const muestra=hermes[0]??ofertas[0];
- if(muestra){
-  const it=await get(`/items/${muestra.item_id}`);
-  console.log('item',muestra.item_id,JSON.stringify(campos(it,['status','sub_status','price','available_quantity','sold_quantity','seller_id','catalog_listing','condition'])));
- }
-}
-console.log('\nvendedores vistos:',JSON.stringify([...vendedores].map(([id,v])=>[id,v.nickname])));
-console.log('llamadas',JSON.stringify(ml.stats));
+import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
+const q=d1Client();const cuenta=CUENTAS.vintage;const ml=crearCliente(fuenteTokenD1(cuenta),{concurrencia:2});const S=String(cuenta.sellerId);
+const out=(k,v)=>console.log(k,JSON.stringify(v));
+out('stock_estados',await q(`SELECT desired_status,applied_status,last_error,count(*) n,min(next_at) min_next,max(attempts) max_att FROM ml_vintage_cloud_stock_sync GROUP BY 1,2,3 ORDER BY n DESC`));
+out('stock_pendientes_pausa',await q(`SELECT count(*) n,sum(next_at<=?) vencidas FROM ml_vintage_cloud_stock_sync WHERE desired_status='paused' AND (applied_status IS NULL OR applied_status<>'paused')`,[Date.now()]));
+out('stock_falta_desde',await q(`SELECT count(*) n,sum(desired_status IS NULL) sin_decidir FROM ml_vintage_cloud_stock_sync WHERE missing_since>0`));
+// Duplicados marcados por ML
+const dup=await q(`SELECT item_id,subgroup,created FROM ml_vintage_cloud_infractions_seen WHERE subgroup IN ('DUPLIS','DP') ORDER BY created`);
+const hermes=JSON.parse(await fs.readFile(new URL('./hermes-items.json',import.meta.url),'utf8'));
+const receipts=new Map((await q(`SELECT isbn,item_id FROM ml_pub_receipts WHERE seller_id=? AND state='published' AND item_id IS NOT NULL`,[S])).map(r=>[r.item_id,r.isbn]));
+out('recibos_sbs',receipts.size);
+const sbsIsbn=new Map([...receipts].map(([i,isbn])=>[isbn,i]));
+const cruce=Object.entries(hermes).filter(([id,h])=>sbsIsbn.has(String(h.ean))).map(([id,h])=>({hermes:id,sbs:sbsIsbn.get(String(h.ean)),ean:h.ean,fuente:h.fuente,fecha:h.fecha}));
+out('cruce_hermes_sbs_n',cruce.length);out('cruce_muestra',cruce.slice(0,10));
+const eanCount={};for(const h of Object.values(hermes))eanCount[h.ean]=(eanCount[h.ean]||0)+1;
+out('hermes_ean_repetido',Object.entries(eanCount).filter(([,n])=>n>1).length);
+const ids=dup.map(d=>d.item_id).filter(Boolean);
+for(let i=0;i<ids.length;i+=20){const r=await ml.get(`/items?ids=${ids.slice(i,i+20).join(',')}&attributes=id,status,sub_status,title,catalog_product_id,seller_custom_field,catalog_listing,date_created,sold_quantity,attributes`);
+ for(const e of r??[]){const b=e.body||{};const gtin=(b.attributes||[]).find(a=>a.id==='GTIN')?.value_name;
+  out('dup_item',{id:b.id,status:b.status,sub:b.sub_status,title:b.title?.slice(0,60),cat:b.catalog_product_id,cl:b.catalog_listing,sku:b.seller_custom_field,gtin,creado:b.date_created,vendidos:b.sold_quantity,en_recibos:receipts.has(b.id),en_hermes:!!hermes[b.id]});
+  if(b.catalog_product_id){const s=await ml.get(`/users/${S}/items/search?catalog_product_id=${b.catalog_product_id}`).catch(e=>({err:String(e.code||e.message)}));out('  gemelos_cat',{id:b.id,res:s?.results??s});}
+  if(gtin){const s=await ml.get(`/users/${S}/items/search?seller_sku=AMADO-AR-${String(gtin).split(',')[0].trim()}`).catch(e=>({err:String(e.code||e.message)}));out('  gemelos_sku',{id:b.id,res:s?.results??s});}
+ }}
