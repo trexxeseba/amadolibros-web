@@ -82,3 +82,66 @@ test('sin clave de Brave el script deja "sin medir" y no completa posiciones', (
   const fuente = readFileSync(new URL('../visibilidad/posicion-buscadores.mjs', import.meta.url), 'utf8');
   assert.match(fuente, /if \(!clave\) \{\s+filas\.push\(\{ pregunta, medido: false/);
 });
+
+// ── Control de las ocho preguntas en Claude ──────────────────────────────
+const { analizarRespuesta, resumenControl } = await import('../visibilidad/control-analisis.mjs');
+
+const respuestaConAmado = [
+  { type: 'server_tool_use', name: 'web_search', input: { query: 'libros importados España Uruguay' } },
+  { type: 'web_search_tool_result', content: [
+    { type: 'web_search_result', url: 'https://www.buscalibre.com.uy/', title: 'Buscalibre' },
+    { type: 'web_search_result', url: 'https://www.amadolibros.com/libros-importados-de-espana-uruguay', title: 'Amado' },
+  ] },
+  { type: 'text', text: 'Podés probar en Buscalibre. ' },
+  { type: 'text', text: 'También Amado Libros, con entrega en el día en Montevideo y WhatsApp 099 841 325.',
+    citations: [{ type: 'web_search_result_location', url: 'https://www.amadolibros.com/libros-importados-de-espana-uruguay' }] },
+  { type: 'text', text: ' Otra opción es Escaramuza.' },
+];
+
+test('control: detecta nombre, lugar, datos, búsquedas y fuentes', () => {
+  const r = analizarRespuesta(respuestaConAmado);
+  assert.equal(r.nombraAmado, true);
+  assert.equal(r.lugar, 2);
+  assert.equal(r.daWhatsapp, true);
+  assert.equal(r.daEntregaEnElDia, true);
+  assert.equal(r.encontroLaWeb, true);
+  assert.equal(r.citaLaWeb, true);
+  assert.deepEqual(r.otrasTiendas, ['Buscalibre', 'Escaramuza']);
+  assert.deepEqual(r.busquedas, ['libros importados España Uruguay']);
+  assert.deepEqual(r.sitiosLeidos, ['buscalibre.com.uy', 'amadolibros.com']);
+  assert.deepEqual(r.paginasDeAmado, ['https://www.amadolibros.com/libros-importados-de-espana-uruguay']);
+});
+
+test('control: respuesta que no nombra a Amado, y búsqueda con error', () => {
+  const r = analizarRespuesta([
+    { type: 'server_tool_use', name: 'web_search', input: { query: 'librerías Montevideo' } },
+    { type: 'web_search_tool_result', content: { type: 'web_search_tool_result_error', error_code: 'max_uses_exceeded' } },
+    { type: 'text', text: 'Puro Verso y Escaramuza hacen entregas en el día.' },
+  ]);
+  assert.equal(r.nombraAmado, false);
+  assert.equal(r.lugar, null);
+  assert.equal(r.daEntregaEnElDia, false);
+  assert.equal(r.encontroLaWeb, false);
+  assert.deepEqual(r.sitiosLeidos, []);
+  assert.equal(analizarRespuesta(undefined).nombraAmado, false);
+});
+
+test('control: el resumen cuenta sobre las preguntas medidas', () => {
+  const resumen = resumenControl([
+    { medido: true, ...analizarRespuesta(respuestaConAmado) },
+    { medido: true, ...analizarRespuesta([{ type: 'text', text: 'Puro Verso.' }]) },
+    { medido: false, motivo: 'sin clave' },
+  ]);
+  assert.deepEqual(
+    [resumen.preguntas, resumen.medidas, resumen.nombraAmado, resumen.daWhatsapp, resumen.encontroLaWeb],
+    [3, 2, 1, 1, 1],
+  );
+  assert.deepEqual(resumen.sitiosMasCitados, [{ sitio: 'amadolibros.com', veces: 1 }]);
+});
+
+test('control: usa el modelo pedido, búsqueda web y no manda instrucciones extra', () => {
+  const fuente = readFileSync(new URL('../visibilidad/control-claude.mjs', import.meta.url), 'utf8');
+  assert.match(fuente, /'claude-fable-5-2'/);
+  assert.match(fuente, /web_search_20260318/);
+  assert.doesNotMatch(fuente, /\bsystem:/);
+});
