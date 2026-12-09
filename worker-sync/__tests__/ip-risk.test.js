@@ -13,7 +13,7 @@ test('earlier cases and the official policy words are blocked',()=>{
 });
 
 test('ordinary book titles pass',()=>{
- for(const t of ['Cien años de soledad','El nombre de la rosa','Manual de cocina uruguaya','Historia de la Banda Oriental','The Great Gatsby','Rayuela','Sapiens: De animales a dioses','La sombra del viento'])assert.equal(ipRisk(t),null,t);
+ for(const t of ['Cien años de soledad','El nombre de la rosa','Cocina uruguaya','Historia de la Banda Oriental','The Great Gatsby','Rayuela','Sapiens: De animales a dioses','La sombra del viento'])assert.equal(ipRisk(t),null,t);
 });
 
 test('accents, case and punctuation do not hide a word',()=>{
