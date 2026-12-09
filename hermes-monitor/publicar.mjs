@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy} from './lib.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -80,6 +80,9 @@ await exigirVintage(ml);
 const freno = await brakeOn(query);
 if (freno) { console.log('FRENO DEL VIGIA ACTIVO: no se publica nada.', JSON.stringify(freno).slice(0, 200)); process.exit(0); }
 const bloqueados = await blockedIsbns(query);
+// ISBN que SBS ya publicó en Vintage: Hermes no los duplica (09/12/2026, Mercado Libre marca DUPLIS y da de baja una de las dos).
+// Si no se pueden leer, no se publica: sin esta lista no hay forma de evitar el duplicado.
+const yaEnSbs = await isbnsDeSbs(query, seller).catch(e => { console.log('No se pudo leer lo publicado por SBS: no se publica nada.', e.message); process.exit(1); });
 const inicio = inicioDiaUy();
 const hoyHermes = Object.values(publicadas).filter(p => p.item_id && Number(p.ts) >= inicio).length;
 const hoySbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [seller, inicio]))[0]?.n ?? 0);
@@ -248,6 +251,11 @@ for (const f of fichas) {
   }
   const {prod} = ctx;
   const isbn = ctx.isbn ?? (prod.attributes ?? []).find(a => a.id === 'GTIN' || a.id === 'ISBN')?.value_name ?? null;
+  if (isbn && yaEnSbs.has(String(isbn))) {
+    filas.push({n: ctx.etiqueta, resultado: 'ya_publicado_por_sbs'}); console.log(`${ctx.etiqueta}\tsalteada: SBS ya lo tiene publicado`);
+    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'ya_publicado_por_sbs', fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    continue;
+  }
   if (isbn && bloqueados.has(String(isbn))) { filas.push({n: ctx.etiqueta, resultado: 'isbn_bloqueado_por_denuncia'}); console.log(`${ctx.etiqueta}\tsalteada: ISBN bloqueado por denuncia`); continue; }
   const editorial = (prod.attributes ?? []).find(a => ['BOOK_PUBLISHER', 'PUBLISHER'].includes(a.id))?.value_name;
   const riesgo = ipRiskToPublish([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);

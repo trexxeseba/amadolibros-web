@@ -281,3 +281,16 @@ test('Celesa: precio estimado con 15 % de descuento, flete de USD 15 por kilo y 
   assert.match(src, /publicadas\[id\]\?\.item_id\) return \{omitir: true\}/);
   assert.match(src, /fuente: celesa \? 'celesa'/);
 });
+
+test('Hermes no duplica lo que SBS ya publicó en Vintage (09/12/2026)', async () => {
+  const {isbnsDeSbs} = await import('../../hermes-monitor/lib.mjs');
+  const vistas = [];
+  const query = async (sql, params) => { vistas.push([sql, params]); return sql.includes('receipts') ? [{isbn: '9788419703910'}] : [{isbn: 9789500000001}]; };
+  assert.deepEqual([...await isbnsDeSbs(query, 2341378249)].sort(), ['9788419703910', '9789500000001']);
+  assert.deepEqual(vistas[0][1], ['2341378249']);
+  await assert.rejects(isbnsDeSbs(async () => { throw new Error('d1_caido'); }, 1), /d1_caido/);
+  const src = await (await import('node:fs/promises')).readFile(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8');
+  const chequeo = src.indexOf('yaEnSbs.has(String(isbn))'), alta = src.indexOf("ml.post('/items'");
+  assert.ok(chequeo > 0 && alta > chequeo, 'el control de duplicado va antes de crear la publicación');
+  assert.match(src, /isbnsDeSbs\(query, seller\)\.catch\(e => \{[^}]*process\.exit\(1\)/, 'sin la lista de SBS no se publica');
+});
