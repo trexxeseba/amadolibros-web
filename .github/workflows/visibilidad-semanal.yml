@@ -85,6 +85,11 @@ jobs:
           fi
           node scripts/visibilidad/control-claude.mjs
 
+      - name: En qué webs figura la librería
+        env:
+          BRAVE_API_KEY: ${{ secrets.BRAVE_API_KEY }}
+        run: node scripts/visibilidad/figura-en-webs.mjs
+
       - name: Guardar las tablas
         uses: actions/upload-artifact@v4
         with:

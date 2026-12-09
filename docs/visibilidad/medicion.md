@@ -1,6 +1,6 @@
 # Cómo se mide la visibilidad
 
-Cuatro mediciones automáticas, cada lunes, más el control mensual de ocho
+Cinco mediciones automáticas, cada lunes, más el control mensual de ocho
 preguntas que se hace a mano en ChatGPT y Gemini. Ninguna cambia nada del sitio.
 
 ## Qué se mide solo
@@ -61,3 +61,11 @@ da bien el WhatsApp y la entrega en el día.
 Una página por mes en esta carpeta, `informe-AAAA-MM.md`, con el mismo
 esqueleto: qué se hizo, qué cambió, qué sigue. El primero es
 `informe-2026-12.md`.
+
+## En qué webs figura la librería
+
+`scripts/visibilidad/figura-en-webs.mjs` revisa cada lunes las veinte webs de
+`kit-altas.md` y anota "sí", "todavía no" o "sin medir". Lee la lista de socios
+de la Cámara Uruguaya del Libro y consulta Wikidata y Wikipedia sin clave; el
+resto se revisa buscando el nombre dentro de cada sitio con Brave. Una web que
+no dejó leer queda "sin medir", nunca "todavía no".
