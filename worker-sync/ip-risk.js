@@ -103,10 +103,8 @@ export function normalizeText(text){
 // editoriales educativas, sólo en la editorial.
 // Para publicar (03/12/2026, fallar cerrado): un libro sin título no se publica nunca. ipRisk sigue devolviendo null con texto
 // vacío porque el vigía y las auditorías lo usan para comparar publicaciones, no para autorizarlas.
-// 09/12/2026: tampoco sin editorial. Un ISBN sin editorial es la señal típica de copia que buscan los denunciantes.
 export function ipRiskToPublish(title,publisher){
  if(!normalizeText(title))return 'sin_titulo';
- if(!normalizeText(publisher))return 'sin_editorial';
  return ipRisk(title,publisher);
 }
 export function ipRisk(title,publisher){

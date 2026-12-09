@@ -20,11 +20,9 @@ test('marcas de la Alianza Anticopias y series de Netflix', () => {
     assert.ok(ipRiskToPublish(t, 'Planeta'), t);
 });
 
-test('autopublicados y libros sin editorial', () => {
+test('autopublicados', () => {
   for (const ed of ['Independently Published', 'CreateSpace Independent Publishing', 'Lulu.com', 'Bubok', 'Edición de autor'])
     assert.equal(ipRiskToPublish('Mi vida en el campo', ed), 'autopublicado', ed);
-  assert.equal(ipRiskToPublish('Rayuela', ''), 'sin_editorial');
-  assert.equal(ipRiskToPublish('Rayuela', null), 'sin_editorial');
 });
 
 test('lo común sigue pasando', () => {
