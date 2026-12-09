@@ -36,6 +36,9 @@ export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null}={
  const editorial=publisher||attr(product,'BOOK_PUBLISHER')[0]||attr(product,'PUBLISHER')[0]||'';
  const riesgo=ipRiskToPublish(texto,editorial);
  if(riesgo)return 'ficha_pi_'+riesgo;
+ // 09/12/2026: sin editorial (ni en la ficha ni en el proveedor) no se publica: un ISBN sin editorial es la señal de copia
+ // que buscan los denunciantes. Toda alta real pasa por esta ficha.
+ if(!normalizeText(editorial))return 'ficha_pi_sin_editorial';
  const isbns=fichaIsbns(product,searchResult);
  if(!isbns.length)return 'ficha_sin_isbn';
  if(isbn&&!isbns.includes(digits(isbn)))return 'ficha_isbn_distinto';

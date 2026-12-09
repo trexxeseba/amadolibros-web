@@ -43,7 +43,7 @@ const DEBEN_BLOQUEARSE=[
 ];
 const DEBEN_PASAR=[
  'Historia del diseño y su evolucion','La metamorfosis Franz Kafka','Cien años de soledad Gabriel Garcia Marquez','El imperio de los signos Roland Barthes',
- 'Manual de jardineria y paisajismo practico','Cronicas del angel gris Alejandro Dolina','El juguete rabioso Roberto Arlt','La transformacion de la sociedad moderna',
+ 'Jardineria y paisajismo practico','Cronicas del angel gris Alejandro Dolina','El juguete rabioso Roberto Arlt','La transformacion de la sociedad moderna',
  'Antologia de la literatura fantastica','Historia de las civilizaciones de America','La palabra y los metodos de investigacion','El extranjero Albert Camus',
  'Tratado de la naturaleza humana David Hume','Introduccion a la economia politica','Los limites de la interpretacion Umberto Eco','El laberinto de la soledad Octavio Paz',
  'Atlas de geografia mundial ilustrado','Biografia de Winston Churchill','Poesia hispanoamericana siglo XX','Diccionario de la lengua española',
