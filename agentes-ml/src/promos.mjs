@@ -384,19 +384,32 @@ async function barridoTope() {
     imprimir('muestra_mayor_descuento', pasan.slice(0, 40).map(r => ({ item: r.item, promo: r.promo.name, pct: r.pct, prevision: r.prevision })));
     return imprimir('resultado', { ok: true, modo, accion: ACCION, sobre_el_tope: pasan.length });
   }
-  const lote = pasan.slice(0, tanda);
-  const resultados = [], cola = [...lote];
+  // Con PRESUPUESTO_MIN se procesa todo lo que se pueda dentro de ese tiempo (corrida larga encadenada); si no, una
+  // tanda de TANDA publicaciones. Una publicación se trabaja entera (todas sus promos, una tras otra) por un solo
+  // hilo: Mercado Libre bloquea la oferta si se tocan dos promos del mismo ítem a la vez.
+  const presupuestoMs = (Number(env.PRESUPUESTO_MIN) || 0) * 60000, inicio = Date.now();
+  const porItem = new Map();
+  for (const r of pasan) { if (!porItem.has(r.item)) porItem.set(r.item, []); porItem.get(r.item).push(r); }
+  const grupos = [...porItem.values()];
+  const cola = presupuestoMs ? [...grupos] : grupos.slice(0, tanda);
+  const resultados = [];
+  let sinTocar = 0;
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (cola.length) {
-      const r = cola.shift();
-      const x = await topeUno(r.item, r.promo, { sacarSiNoDeja: true, estados: ESTADOS_BARRIDO });
-      resultados.push({ ...x, promo: r.promo.name, pct_antes: r.pct });
-      console.log(`- ${x.item} ${r.promo.name} ${x.estado}${x.error ? ' ' + x.error : ''}`);
+      if (presupuestoMs && Date.now() - inicio > presupuestoMs) { sinTocar += cola.length; cola.length = 0; break; }
+      const grupo = cola.shift();
+      for (const r of grupo) {
+        const x = await topeUno(r.item, r.promo, { sacarSiNoDeja: true, estados: ESTADOS_BARRIDO });
+        resultados.push({ ...x, promo: r.promo.name, pct_antes: r.pct });
+        console.log(`- ${x.item} ${r.promo.name} ${x.estado}${x.error ? ' ' + x.error : ''}`);
+      }
     }
   }));
   const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  const quedan = presupuestoMs ? sinTocar : Math.max(0, grupos.length - Math.min(grupos.length, tanda));
   imprimir('resultados', resultados.map(r => ({ item: r.item, promo: r.promo, estado: r.estado, error: r.error ?? null, pct_antes: r.pct_antes })));
-  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, quedan: Math.max(0, pasan.length - lote.length), por_estado: porEstado });
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, publicaciones_que_quedan: quedan, por_estado: porEstado });
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `quedan=${quedan}\n`);
   if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
 }
 

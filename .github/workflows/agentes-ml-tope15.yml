@@ -1,0 +1,67 @@
+name: Agentes ML — barrido del tope de 15 % (Amado Libros)
+
+# Pedido de Seba (10/12/2026): dejar las promos de Amado Libros en máximo 15 %; bajar y, si Mercado Libre
+# no deja, sacar la publicación de la promo. Recorre NAVIDAD Y REYES, FECHA DOBLE y las demás promos
+# escribibles (no la liquidación de diciembre). Corre hasta agotar el tiempo (5 h 30) y, si quedan
+# publicaciones, se vuelve a lanzar solo hasta terminar.
+# Para pararlo: cancelar la corrida en curso o desactivar este workflow en la pestaña Actions.
+# El log es público: ids, nombre de promo y estado; nunca montos ni ventas.
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'prueba = sólo cuenta · real = escribe (sólo desde main)'
+        type: choice
+        options: [real, prueba]
+        default: real
+      presupuesto_min:
+        description: 'Minutos de trabajo por corrida (máx. 330)'
+        required: false
+        default: '330'
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: agentes-ml-promos
+  cancel-in-progress: false
+
+jobs:
+  tope15:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ACCION: barrido-tope
+      PEDIDO_SEBA: 'true'
+      PRESUPUESTO_MIN: ${{ inputs.presupuesto_min }}
+    steps:
+      - name: Modo real sólo desde main
+        if: inputs.modo == 'real' && github.ref != 'refs/heads/main'
+        run: |
+          echo "El modo real sólo corre desde main (rama actual: $GITHUB_REF)."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests
+        run: node --test agentes-ml/test/*.test.mjs
+      - name: Correr
+        id: correr
+        env:
+          AGENTES_ML_MODO: ${{ inputs.modo == 'real' && 'real' || 'prueba' }}
+        run: node agentes-ml/src/promos.mjs
+      - name: Seguir si quedan publicaciones
+        if: always() && inputs.modo == 'real' && steps.correr.outputs.quedan != '' && steps.correr.outputs.quedan != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Quedan ${{ steps.correr.outputs.quedan }} publicaciones: se lanza la corrida siguiente."
+          gh workflow run agentes-ml-tope15.yml --repo "$GITHUB_REPOSITORY" --ref main -f modo=real -f presupuesto_min="${{ inputs.presupuesto_min }}"
