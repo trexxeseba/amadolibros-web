@@ -380,13 +380,13 @@ export const BOOK_EDITORIAL_SEO_FICHAS_4 = Object.freeze([
     isbn: '9781496438317',
     listing: 'MLU740027020',
     editorial: {
-      eyebrow: 'Biblia en español · edición verificada',
+      eyebrow: 'Biblia en español · edición de referencia',
       heading: 'Qué ofrece la Santa Biblia NTV, edición clásica en letra gigante',
       paragraphs: [
-        'Esta edición clásica de la Nueva Traducción Viviente (NTV) combina el aspecto de una Biblia tradicional con un lenguaje claro y cercano. Trae una introducción antes de cada libro bíblico, las palabras de Cristo impresas en rojo, concordancia y mapas a todo color.',
-        'Es la edición de Tyndale Español, en sentipiel negro y de 1.704 páginas. Según la ficha de la editorial, su letra gigante la hace cómoda tanto para leer desde el púlpito como para la lectura devocional personal.',
+        'La edición clásica de la Nueva Traducción Viviente (NTV) combina el aspecto de una Biblia tradicional con un lenguaje claro y cercano. Trae una introducción antes de cada libro bíblico, las palabras de Cristo impresas en rojo, concordancia y mapas a todo color.',
+        'La edición de referencia de Tyndale Español tiene 1.704 páginas y cubierta de sentipiel negro. La letra gigante facilita la lectura en voz alta y la lectura personal. La impresión disponible se confirma con el proveedor.',
       ],
-      highlights_heading: 'Características comprobadas',
+      highlights_heading: 'Características de la edición de referencia',
       highlights: [
         'Texto de la Nueva Traducción Viviente.',
         'Palabras de Cristo en rojo.',
@@ -395,7 +395,7 @@ export const BOOK_EDITORIAL_SEO_FICHAS_4 = Object.freeze([
         '1.704 páginas en letra gigante.',
       ],
       decision_heading: '¿Qué experiencia de lectura ofrece?',
-      decision_copy: 'Está pensada para quien busca una Biblia NTV de letra grande, tanto para la lectura personal como para el servicio en la iglesia. Antes de comprar, compará el ISBN 9781496438317, que identifica esta edición clásica de Tyndale.',
+      decision_copy: 'Está pensada para quien busca una Biblia NTV de letra grande, tanto para la lectura personal como para el servicio en la iglesia. Si necesitás una edición o impresión específica, consultanos antes de comprar con el ISBN 9781496438317.',
       meta_description: 'Santa Biblia NTV edición clásica, letra gigante, ISBN 9781496438317: sentipiel negro, 1.704 páginas, mapas y concordancia. Tyndale Español.',
     },
     facts: {
@@ -408,6 +408,18 @@ export const BOOK_EDITORIAL_SEO_FICHAS_4 = Object.freeze([
     provenance: [
       publisher('Tyndale Español', 'https://www.tyndale.com/p/santa-biblia-ntv-edicion-clasica-letra-gigante/9781496438317/', '9781496438317',
         ['description', 'publisher', 'pages', 'format', 'edition', 'contents']),
+      Object.freeze({
+        type: 'commercial_reference', provider: 'CLC Chile',
+        url: 'https://www.clcchile.com/producto/biblia-ntv-edicion-clasica-letra-gigante--tapa-imitacion-piel--9781496438317',
+        relationship: 'exact_edition', isbn: '9781496438317', verified_at: '2026-12-10',
+        fields: Object.freeze(['pages', 'format']),
+      }),
+      Object.freeze({
+        type: 'commercial_reference', provider: 'Claramente',
+        url: 'https://claramente.com/Santa-Biblia-Letra-Gigante-Nueva-Traduccion-Viviente-NTV-imitacion-piel-negro-9781496438317',
+        relationship: 'exact_edition', isbn: '9781496438317', verified_at: '2026-12-10',
+        fields: Object.freeze(['pages', 'format']),
+      }),
     ],
   }),
   ficha({
