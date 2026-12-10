@@ -6,8 +6,8 @@
 //
 // Reglas de Seba (consigna del 09/11/2026):
 //   - Descuento a cargo nuestro de 15 % o menos. Precio visible (sale_price) nunca
-//     más de 16 % debajo del regular; después de cada escritura se relee y, si pasa
-//     de 16 %, se saca el ítem.
+//     más de 15 % debajo del regular (Seba, 10/12/2026: antes 16 %); después de cada escritura se relee y, si pasa
+//     de 15 %, se saca el ítem.
 //   - Promo + cupón: no más de $750 por libro.
 //   - Nunca subir precios. Nunca "Amado Liquidacion 40/30/20". Nunca crear "Amado Week".
 //   - Fuera de promo: stock 1 o 2, libros médicos, ítems con menos de 90 días,
@@ -29,14 +29,14 @@
 //   (1) Un ítem sin dato de competencia porque no es de catálogo (price_to_win
 //       responde not_listed) entra como candidato. Una lectura que falla no se estima.
 //   (2) Relámpago compartido (SMART_LIGHTNING): solo si lo que pone el vendedor es
-//       15 % o menos; el visible total (con el aporte de ML) sigue limitado a 16 %.
+//       15 % o menos; el visible total (con el aporte de ML) queda limitado a 15 % desde el 10/12/2026.
 //   (3) Cupón para el tope de $750: el monto real más alto entre los cupones vigentes
 //       de la API; si no se pudo leer, la fila cupones|hecho más reciente de Airtable;
 //       si tampoco hay, $500.
 
 export const LIMITES = Object.freeze({
   descuentoMaxPct: 15,
-  visibleMaxPct: 16,
+  visibleMaxPct: 15,
   promoMasCuponMaxUyu: 750,
   cuponPorDefectoUyu: 500,
   stockMinimoParaPromo: 3,
@@ -233,7 +233,7 @@ export function evaluarGastoAds(gastoMes, tope = LIMITES.adsMensualMaxUyu) {
 }
 
 // ── Después de cada escritura ───────────────────────────────────────────────
-// Se relee sale_price: si el visible quedó más de 16 % bajo el regular, se saca el ítem.
+// Se relee sale_price: si el visible quedó más de 15 % bajo el regular, se saca el ítem.
 export function verificarPostEscritura(venta) {
   const regular = num(venta?.regular_amount), amount = num(venta?.amount);
   if (amount === null) return { ok: false, accion: 'sacar', motivo: 'No se pudo releer sale_price: se saca por seguridad.', visiblePct: null };
