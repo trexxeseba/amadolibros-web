@@ -354,7 +354,10 @@ async function entradasDePromo(promo) {
 async function barridoTope() {
   if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
   const tanda = Math.min(600, Math.max(1, Number(env.TANDA) || 150));
-  const promos = (await leerPromosCuenta()).filter(p => p?.id && TIPOS_ESCRIBIBLES.has(p.type) && !TIPOS_PROHIBIDOS.has(p.type) && ESTADOS_BARRIDO.includes(String(p.status ?? '').toLowerCase()));
+  // La liquidación de diciembre y "Amado Week" no entran: las maneja liquidacion.mjs con su propia lista y su propio
+  // tope (decisión del 26/11); cambiarlas es otra decisión de Seba, no parte de este barrido.
+  const esLiquidacion = p => /liquidacion|amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const promos = (await leerPromosCuenta()).filter(p => p?.id && TIPOS_ESCRIBIBLES.has(p.type) && !TIPOS_PROHIBIDOS.has(p.type) && !esLiquidacion(p) && ESTADOS_BARRIDO.includes(String(p.status ?? '').toLowerCase()));
   imprimir('promos_a_recorrer', promos.map(resumenPromo));
   const pasan = [];
   const porPromo = {};
