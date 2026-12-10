@@ -21,9 +21,10 @@ test('elegirTanda agrupa por ISBN y ordena por caja', () => {
   assert.deepEqual(t.map(x => [x.isbn, x.pubs.length, x.caja]), [['9780000000002', 1, 5000], ['9780000000001', 2, 2000]]);
 });
 
-test('30 % visible, pero con el cupón el total nunca pasa el 40 %', () => {
+test('liquidación: el visible queda en 15 % máximo aunque se pida 30 (Seba, 10/12/2026), y con cupón el total nunca pasa el 40 %', () => {
   const topes = topesLiquidacion(30);
-  assert.equal(precioConTopes({ regular: 2000, techo: 2000, cupones: [], topes }).precio, 1400);
-  // Cupón de $500 sin mínimo: 1400 - 500 = 900 (55 % off) no entra; tiene que quedar en 1700 (40 % total).
+  assert.equal(topes.visibleMaxPct, 15);
+  assert.equal(precioConTopes({ regular: 2000, techo: 2000, cupones: [], topes }).precio, 1700);
+  // Cupón de $500 sin mínimo: 1700 - 500 = 1200 (40 % off) entra justo.
   assert.equal(precioConTopes({ regular: 2000, techo: 2000, cupones: [{ fijo: 500, pct: null, tope: null, minimo: null }], topes }).precio, 1700);
 });
