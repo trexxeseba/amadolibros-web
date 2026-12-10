@@ -718,6 +718,13 @@ for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS
   }
   const bibliographic = { ...(existing.facts?.bibliographic || {}), ...(record.facts?.bibliographic || {}) };
   const facts = { ...(existing.facts || {}), ...(record.facts || {}), bibliographic };
+  // Una edición de referencia describe la obra, pero el ISBN puede abarcar
+  // varias tiradas. No asociar a la ficha el año o las páginas de otra tirada.
+  if (record.editorial.edition_is_reference) {
+    delete bibliographic.edition;
+    delete bibliographic.publication_year;
+    delete facts.pages;
+  }
   const provenance = [...(existing.provenance || [])];
   const seen = new Set(provenance.map(source => `${source.url}|${(source.fields || []).join(',')}`));
   for (const source of record.provenance || []) {
@@ -752,8 +759,12 @@ export function applyBookEnrichment(item) {
   // esa clave vacía tape el hecho verificado; sólo el ítem gana cuando su
   // propio valor es real, igual que ya hacen publisher/pages/dimensions.
   const factsBibliography = facts.bibliographic || {};
+  // Los atributos del catálogo tampoco confirman qué tirada enviará el proveedor.
+  // Evitar afirmaciones en la ficha técnica y en los datos estructurados.
+  const referenceOnly = enrichment.editorial?.edition_is_reference === true;
   const mergedBibliography = {};
   for (const key of new Set([...Object.keys(factsBibliography), ...Object.keys(bibliography)])) {
+    if (referenceOnly && (key === 'edition' || key === 'publication_year')) continue;
     const original = bibliography[key];
     const hasRealValue = Array.isArray(original) ? original.length > 0 : clean(original) !== '';
     mergedBibliography[key] = hasRealValue ? original : factsBibliography[key];
@@ -765,7 +776,7 @@ export function applyBookEnrichment(item) {
     // El enriquecimiento masivo completa ausencias: nunca reemplaza un dato
     // bibliográfico que ya llegó confirmado en la publicación original.
     publisher: item.publisher || facts.publisher,
-    pages: item.pages || facts.pages,
+    pages: referenceOnly ? undefined : item.pages || facts.pages,
     dimensions_text: item.dimensions_text || facts.dimensions_text,
     bibliographic: mergedBibliography,
     // Metadatos internos para el render SSR. No contienen precio, stock,
