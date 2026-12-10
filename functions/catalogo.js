@@ -632,7 +632,82 @@ function catalogUnavailableResponse() {
     });
 }
 
+// CATALOGO-EDGE-HTML-1: la página armada se guarda en la caché de Cloudflare.
+// Antes cada visita a /catalogo volvía a leer el catálogo y a armar el HTML
+// (0,5 a 0,7 s de servidor, medido con Server-Timing): Cloudflare lo servía
+// como DYNAMIC. Ahora una copia de la página vive como máximo 60 segundos,
+// la misma regla que ya tienen las cachés mutables del catálogo (ver
+// ESTADO-ACTUAL: copias de una hora mostraban ofertas retiradas y precios
+// viejos). Las lecturas internas ya vencen a los 60 s, así que lo más viejo que
+// puede verse es una página armada con datos de hace 60 s, guardada otros 60 s.
+//
+// Sólo se guarda lo que es seguro compartir entre visitantes:
+//   - GET en el dominio de producción (Preview nunca);
+//   - sólo los parámetros de navegación conocidos: cualquier otro (búsqueda
+//     ?q=, utm_*, fbclid, el canary ?_card_variants) arma la página normal;
+//   - sólo respuestas 200 con max-age. El max-age ya viene recortado al
+//     próximo cambio de promo (promoAwareCacheControl), y nunca se pasa de 60 s;
+//   - sin Set-Cookie ni no-store.
+// Apagado de emergencia: CATALOGO_PAGE_CACHE_OFF=1.
+export const EDGE_HTML_MAX_TTL_SECONDS = 60;
+const EDGE_HTML_HOSTS = new Set(['amadolibros.com', 'www.amadolibros.com']);
+const EDGE_HTML_PARAMS = new Set(['categoria', 'subcategoria', 'disponibilidad', 'orden', 'page']);
+
+export function edgeHtmlCacheKey(request, env = {}) {
+    if (!request || request.method !== 'GET') return null;
+    if (String(env?.CATALOGO_PAGE_CACHE_OFF || '') === '1') return null;
+    const url = new URL(request.url);
+    if (!EDGE_HTML_HOSTS.has(url.hostname)) return null;
+    const pairs = [];
+    for (const [name, value] of url.searchParams) {
+        if (!EDGE_HTML_PARAMS.has(name)) return null;
+        pairs.push([name, value]);
+    }
+    pairs.sort((a, b) => (a[0] + '=' + a[1]).localeCompare(b[0] + '=' + b[1]));
+    const qs = pairs.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join('&');
+    return new Request(`https://${url.hostname}/__edge-html/catalogo${qs ? `?${qs}` : ''}`);
+}
+
+export function edgeHtmlTtlSeconds(response) {
+    if (!response || response.status !== 200) return 0;
+    if (response.headers.get('set-cookie')) return 0;
+    const cc = response.headers.get('cache-control') || '';
+    if (/no-store|no-cache|private/i.test(cc)) return 0;
+    const max = Number(cc.match(/(?:^|[,\s])max-age=(\d+)/i)?.[1] || 0);
+    return Math.max(0, Math.min(max, EDGE_HTML_MAX_TTL_SECONDS));
+}
+
 export async function onRequest(ctx) {
+    const key = edgeHtmlCacheKey(ctx.request, ctx.env);
+    const cache = key && typeof caches !== 'undefined' ? caches.default : null;
+    if (cache) {
+        try {
+            const hit = await cache.match(key);
+            if (hit) {
+                const response = new Response(hit.body, hit);
+                response.headers.set('x-edge-html-cache', 'HIT');
+                return response;
+            }
+        } catch { /* si la caché falla, se arma la página como siempre */ }
+    }
+    const response = await renderCatalogo(ctx);
+    if (!cache) return response;
+    const ttl = edgeHtmlTtlSeconds(response);
+    if (!ttl) {
+        response.headers.set('x-edge-html-cache', 'BYPASS');
+        return response;
+    }
+    try {
+        const stored = new Response(response.clone().body, response);
+        // La copia vence a los ttl segundos aunque el navegador reciba otro max-age.
+        stored.headers.set('cache-control', `public, max-age=${ttl}`);
+        if (typeof ctx.waitUntil === 'function') ctx.waitUntil(cache.put(key, stored));
+    } catch { /* guardar es opcional */ }
+    response.headers.set('x-edge-html-cache', 'MISS');
+    return response;
+}
+
+async function renderCatalogo(ctx) {
     const requestStartedAt = perfNow();
     ensurePerf(ctx);
     const url  = new URL(ctx.request.url);
