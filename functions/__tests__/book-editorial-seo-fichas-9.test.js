@@ -71,11 +71,11 @@ test('aplicar la ficha no toca título, precio, stock ni imágenes', () => {
 test('las fichas en espera no se publican hasta comprobar su fuente', async () => {
   const lotes = await Promise.all([4, 6, 7, 8, 9].map(async n => (await import(`../_shared/book-editorial-seo-fichas-${n}.js`))[`BOOK_EDITORIAL_SEO_FICHAS_${n}`]));
   const todas = lotes.flat();
-  assert.equal(SEO_FICHAS_EN_ESPERA.size, 24);
+  assert.equal(SEO_FICHAS_EN_ESPERA.size, 6);
   for (const isbn of SEO_FICHAS_EN_ESPERA) {
     const ficha = todas.find(record => record.isbn === isbn);
     assert.ok(ficha, `${isbn}: en espera pero no está en ningún lote`);
     assert.notEqual(getBookEnrichmentByIsbn(isbn)?.editorial?.heading, ficha.editorial.heading, isbn);
   }
-  assert.equal(todas.filter(record => !SEO_FICHAS_EN_ESPERA.has(record.isbn)).length, 48);
+  assert.equal(todas.filter(record => !SEO_FICHAS_EN_ESPERA.has(record.isbn)).length, 66);
 });
