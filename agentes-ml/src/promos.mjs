@@ -9,7 +9,7 @@
 //
 // Modo: AGENTES_ML_MODO=real escribe (sólo sumar y sacar); si no, prueba: muestra qué
 // haría. Toda escritura pasa por evaluarEscritura; después de escribir se relee
-// sale_price y, si el visible pasa del 16 %, se saca el ítem. Product Ads: sólo GET.
+// sale_price y, si el visible pasa del 15 %, se saca el ítem. Product Ads: sólo GET.
 // El log de Actions es público: se imprimen ids, títulos, precios y promos propios
 // (ya visibles en Mercado Libre); nunca unidades vendidas, visitas ni montos de Ads.
 import { readFileSync, appendFileSync } from 'node:fs';
@@ -44,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'relistar'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar'].includes(ACCION);
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
 
@@ -259,8 +259,8 @@ async function cambiarPrecio() {
 // (NEW_FINAL_PRICE_GREATER_THAN_CURRENT), así que por cada título: se saca de la promo y se vuelve a sumar con
 // el precio que deja TOPE_PCT de descuento sobre el precio normal. Si Mercado Libre no acepta ese precio, se
 // vuelve a sumar con el precio que tenía (queda como estaba). Nunca baja un precio.
-const TOPE_PCT = Math.min(50, Math.max(1, Number(env.TOPE_PCT) || 16));
-async function topeUno(id, promo, { reponer = false } = {}) {
+const TOPE_PCT = Math.min(50, Math.max(1, Number(env.TOPE_PCT) || 15));
+async function topeUno(id, promo, { reponer = false, sacarSiNoDeja = false, estados = ['started'] } = {}) {
   const out = (estado, extra = {}) => ({ item: id, estado, ...extra });
   try {
     if (!ID_RE.test(id)) return out('error', { error: 'item_invalido' });
@@ -278,7 +278,7 @@ async function topeUno(id, promo, { reponer = false } = {}) {
       const despues = entradaEnPromo(await leerPromosItem(id), promo);
       return out(Number(despues?.price) === objetivo ? 'repuesto' : 'sin_verificar', { objetivo, despues: Number(despues?.price ?? 0) || null, estado_entrada: despues?.status ?? null });
     }
-    if (!entrada || String(entrada.status).toLowerCase() !== 'started') return out('no_estaba');
+    if (!entrada || !estados.includes(String(entrada.status).toLowerCase())) return out('no_estaba');
     const original = Number(entrada.original_price), antes = Number(entrada.price);
     if (!(original > 0) || !(antes > 0)) return out('error', { error: 'entrada_sin_precios' });
     const pctHoy = Math.round((1 - antes / original) * 1000) / 10;
@@ -292,6 +292,14 @@ async function topeUno(id, promo, { reponer = false } = {}) {
     const cand = entradaEnPromo(await leerPromosItem(id), promo);
     const sumarCon = async precio => { try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, precio, cand)); return null; } catch (e) { return detalleError(e); } };
     const err = await sumarCon(objetivo);
+    if (err && sacarSiNoDeja) {
+      // Seba, 10/12/2026: "bajar a 15 % y si no deja, sacar". Mercado Libre no aceptó el precio del tope: la
+      // publicación queda fuera de la promo (ya se hizo el DELETE) y no se vuelve a sumar al descuento alto.
+      await sleep(3000);
+      const quedo = entradaEnPromo(await leerPromosItem(id), promo);
+      const sigue = ['started', 'pending'].includes(String(quedo?.status ?? '').toLowerCase());
+      return out(sigue ? 'error' : 'sacado', { error: sigue ? 'sigue_en_la_promo' : null, detalle: err, antes, objetivo, pct_hoy: pctHoy, estado_entrada: quedo?.status ?? null });
+    }
     if (err) {
       const errVuelta = await sumarCon(antes);
       return out(errVuelta ? 'error' : 'quedo_como_estaba', { error: 'post_rechazado', detalle: err, antes, objetivo, rango: { min: cand?.min_discounted_price ?? null, max: cand?.max_discounted_price ?? null }, vuelta: errVuelta });
@@ -321,6 +329,71 @@ async function topePromo() {
   const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
   imprimir('resultados', resultados);
   imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, por_estado: porEstado });
+  if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
+}
+
+// barrido-tope (Seba, 10/12/2026: "dejar como máximo el 15 % de promos, fijate si deja bajar, sino elimina"):
+// recorre TODAS las promociones escribibles de la cuenta (empezadas y programadas; nunca cupones ni relámpago
+// LIGHTNING) y, por cada publicación cuyo descuento visible pasa de TOPE_PCT, aplica topeUno con
+// sacarSiNoDeja: baja al tope y, si Mercado Libre no lo acepta, la saca de esa promo. En prueba sólo lista.
+// El log es público: ids, título no, promo y porcentajes (ya visibles en Mercado Libre).
+const ESTADOS_BARRIDO = ['started', 'pending'];
+async function entradasDePromo(promo) {
+  const out = [];
+  for (const st of ESTADOS_BARRIDO) {
+    let token = null;
+    for (let i = 0; i < 400; i++) {
+      const r = await ml.get(`/seller-promotions/promotions/${encodeURIComponent(promo.id)}/items?promotion_type=${promo.type}&status=${st}&${V2}&limit=50${token ? `&search_after=${encodeURIComponent(token)}` : ''}`);
+      const res = lista(r); out.push(...res.map(e => ({ ...e, status: e.status ?? st })));
+      token = r?.paging?.searchAfter ?? r?.paging?.search_after ?? null;
+      if (!res.length || !token) break;
+    }
+  }
+  return out;
+}
+async function barridoTope() {
+  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  const tanda = Math.min(600, Math.max(1, Number(env.TANDA) || 150));
+  const promos = (await leerPromosCuenta()).filter(p => p?.id && TIPOS_ESCRIBIBLES.has(p.type) && !TIPOS_PROHIBIDOS.has(p.type) && ESTADOS_BARRIDO.includes(String(p.status ?? '').toLowerCase()));
+  imprimir('promos_a_recorrer', promos.map(resumenPromo));
+  const pasan = [];
+  const porPromo = {};
+  for (const promo of promos) {
+    const entradas = await entradasDePromo(promo);
+    let alto = 0;
+    for (const e of entradas) {
+      const original = Number(e.original_price), precio = Number(e.price);
+      if (!(original > 0) || !(precio > 0)) continue;
+      const pct = Math.round((1 - precio / original) * 1000) / 10;
+      if (pct <= TOPE_PCT + 0.05) continue;
+      alto++;
+      const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+      const max = Number(e.max_discounted_price);
+      pasan.push({ item: e.id, promo, pct, objetivo, prevision: Number.isFinite(max) && max > 0 ? (objetivo <= max ? 'baja' : 'saca') : 'intenta' });
+    }
+    porPromo[`${promo.name ?? promo.id} (${promo.type}, ${promo.status})`] = { entradas: entradas.length, sobre_el_tope: alto };
+  }
+  pasan.sort((a, b) => b.pct - a.pct);
+  const previsiones = pasan.reduce((a, r) => ({ ...a, [r.prevision]: (a[r.prevision] ?? 0) + 1 }), {});
+  imprimir('barrido', { tope_pct: TOPE_PCT, modo, por_promo: porPromo, entradas_sobre_el_tope: pasan.length, publicaciones_distintas: new Set(pasan.map(r => r.item)).size, prevision: previsiones, tanda });
+  resumen(`### Barrido del tope de ${TOPE_PCT} % (${modo})\n\n| Promoción | Entradas | Sobre el tope |\n|---|---|---|\n` + Object.entries(porPromo).map(([k, v]) => `| ${texto(k)} | ${v.entradas} | ${v.sobre_el_tope} |`).join('\n') + `\n\nPrevisión (según el rango que acepta cada promo): ${JSON.stringify(previsiones)}`);
+  if (modo !== 'real') {
+    imprimir('muestra_mayor_descuento', pasan.slice(0, 40).map(r => ({ item: r.item, promo: r.promo.name, pct: r.pct, prevision: r.prevision })));
+    return imprimir('resultado', { ok: true, modo, accion: ACCION, sobre_el_tope: pasan.length });
+  }
+  const lote = pasan.slice(0, tanda);
+  const resultados = [], cola = [...lote];
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (cola.length) {
+      const r = cola.shift();
+      const x = await topeUno(r.item, r.promo, { sacarSiNoDeja: true, estados: ESTADOS_BARRIDO });
+      resultados.push({ ...x, promo: r.promo.name, pct_antes: r.pct });
+      console.log(`- ${x.item} ${r.promo.name} ${x.estado}${x.error ? ' ' + x.error : ''}`);
+    }
+  }));
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  imprimir('resultados', resultados.map(r => ({ item: r.item, promo: r.promo, estado: r.estado, error: r.error ?? null, pct_antes: r.pct_antes })));
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, quedan: Math.max(0, pasan.length - lote.length), por_estado: porEstado });
   if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
 }
 
@@ -468,7 +541,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, relistar, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
