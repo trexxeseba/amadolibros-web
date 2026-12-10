@@ -10,7 +10,8 @@ const migration = readFileSync(path.join(ROOT, 'migrations/0006_orders_buyer_ema
 
 test('email-compra-2: checkout pide correo con ayuda y error accesible', () => {
   assert.match(carrito, /id="buyer-email"[^>]*type="email"|type="email"[^>]*id="buyer-email"/);
-  assert.match(carrito, /id="buyer-email"[^>]*\brequired\b/);
+  // CHECKOUT-SIMPLE: el correo es opcional, no lleva required.
+  assert.doesNotMatch(carrito, /id="buyer-email"[^>]*\brequired\b/);
   assert.match(carrito, /id="buyer-email-help"/);
   assert.match(carrito, /aria-describedby="buyer-email-help err-buyer-email"/);
   assert.match(carrito, /id="err-buyer-email"[^>]*role="alert"/);

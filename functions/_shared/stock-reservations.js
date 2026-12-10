@@ -39,6 +39,11 @@ const NOT_CANCELLED = "o.status <> 'cancelled' AND o.cancelled_at IS NULL";
 // Comparar instantes también cubre esos registros sin reescribir la base.
 const FIRM = "((o.payment_status = 'pending' AND o.updated_at > ?) OR (o.payment_status = 'approved' AND julianday(o.paid_at) > julianday(?)))";
 const HOLD = "(o.status = 'open' AND o.cancelled_at IS NULL AND o.payment_status NOT IN ('approved','pending') AND o.expires_at > ?)";
+// CHECKOUT-SIMPLE: sin correo, la comparación por correo no puede dar que dos
+// personas distintas son la misma. Se compara con un valor que ningún pedido
+// tiene y la identidad queda sólo por teléfono.
+export const NO_EMAIL_KEY = '\u0000sin-correo';
+const emailKey = buyer => (buyer && buyer.email) || NO_EMAIL_KEY;
 const OTHER_BUYER = "(COALESCE(o.buyer_email,'') <> ? AND COALESCE(o.buyer_phone,'') <> ?)";
 const SAME_BUYER = "(COALESCE(o.buyer_email,'') = ? OR COALESCE(o.buyer_phone,'') = ?)";
 // Todo lo comprometido de un producto: ventas firmes y pedidos abiertos de
@@ -96,7 +101,7 @@ export function loadFirmSold(db, productIds, windows) {
 /** Unidades reservadas por pedidos abiertos de otras personas. */
 export function loadHeldByOthers(db, productIds, windows, buyer) {
   return sumByProduct(db, SUM_SQL(`${HOLD} AND ${OTHER_BUYER}`), productIds,
-    [windows.nowIso, buyer.email || '', buyer.phone || '']);
+    [windows.nowIso, emailKey(buyer), buyer.phone || '']);
 }
 
 /**
@@ -112,7 +117,7 @@ export async function loadOwnOpen(db, productIds, windows, buyer) {
       'FROM order_items oi JOIN orders o ON o.id = oi.order_id ' +
       `WHERE oi.product_id IN (${chunk.map(() => '?').join(',')}) AND ${NOT_CANCELLED} AND ${HOLD} AND ${SAME_BUYER} ` +
       'GROUP BY o.id, oi.product_id'
-    ).bind(...chunk, windows.nowIso, buyer.email || '', buyer.phone || '').all();
+    ).bind(...chunk, windows.nowIso, emailKey(buyer), buyer.phone || '').all();
     for (const row of Array.isArray(result?.results) ? result.results : []) rows.push(row);
   }
   return rows;
@@ -157,7 +162,7 @@ export function ownOrdersToSupersede({ lines, firm, heldByOthers, ownOpen }) {
  * no puede pedir link de pago ni confirmarse por transferencia.
  */
 export function supersedeStatements(db, { orderId, at, lines, windows, buyer }) {
-  const email = buyer.email || '';
+  const email = emailKey(buyer);
   const phone = buyer.phone || '';
   const payload = JSON.stringify({ replaced_by: orderId });
   const statements = [];
