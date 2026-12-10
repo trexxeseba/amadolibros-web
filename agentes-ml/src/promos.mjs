@@ -45,7 +45,8 @@ function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_ST
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
 const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar'].includes(ACCION);
-const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
+const HILOS = Math.min(16, Math.max(1, Number(env.HILOS) || 4)); // el barrido largo sube a 12; un 429 pausa a todos
+const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: HILOS, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
 
 async function leerItems(ids) {
@@ -394,7 +395,7 @@ async function barridoTope() {
   const cola = presupuestoMs ? [...grupos] : grupos.slice(0, tanda);
   const resultados = [];
   let sinTocar = 0;
-  await Promise.all(Array.from({ length: 4 }, async () => {
+  await Promise.all(Array.from({ length: HILOS }, async () => {
     while (cola.length) {
       if (presupuestoMs && Date.now() - inicio > presupuestoMs) { sinTocar += cola.length; cola.length = 0; break; }
       const grupo = cola.shift();

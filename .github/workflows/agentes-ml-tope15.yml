@@ -39,6 +39,7 @@ jobs:
       ACCION: barrido-tope
       PEDIDO_SEBA: 'true'
       PRESUPUESTO_MIN: ${{ inputs.presupuesto_min }}
+      HILOS: '12'
     steps:
       - name: Modo real sólo desde main
         if: inputs.modo == 'real' && github.ref != 'refs/heads/main'
