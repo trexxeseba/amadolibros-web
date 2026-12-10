@@ -1,34 +1,23 @@
 // Fichas editoriales escritas pero todavía sin publicar.
 //
 // El 9/12/2026 se revisaron los lotes 4, 6, 7, 8 y 9 abriendo la fuente de cada
-// ficha. En estas 24 la web de la editorial (Desclée De Brouwer y Tyndale)
-// frena las visitas automáticas y no se pudo comprobar el ISBN ni las páginas.
-// El registro las saltea hasta que alguien las cruce con otra fuente que
-// muestre el mismo ISBN. Para publicar una, se borra su línea de esta lista.
+// ficha. En 24 la web de la editorial (Desclée De Brouwer y Tyndale) frena las
+// visitas automáticas y no se pudo comprobar el ISBN ni las páginas.
+//
+// El 10/12/2026 se cruzaron con la ficha de Agapea (agapea.com), que muestra
+// ISBN, título, autores, editorial, fecha y páginas. 18 coincidieron en todo lo
+// que afirma la ficha y salieron de esta lista. Quedan 6:
+//   - Tyndale: Agapea no informa páginas (la ficha dice 1.704) y la web de
+//     Tyndale no se pudo leer.
+//   - 5 de Desclée cuya edición o año no coincide con Agapea (detalle en cada
+//     línea). Hay que corregir el dato o confirmarlo con el libro en la mano.
+// El registro las saltea. Para publicar una, se borra su línea de esta lista.
 
 export const SEO_FICHAS_EN_ESPERA = Object.freeze(new Set([
-  '9781496438317', // lote 4, Tyndale Español
-  '9788433032829', // lote 6, Desclée De Brouwer
-  '9788433024831', // lote 6, Desclée De Brouwer
-  '9788433032256', // lote 6, Desclée De Brouwer
-  '9788433032423', // lote 6, Desclée De Brouwer
-  '9788433030894', // lote 8, Desclée De Brouwer
-  '9788433031648', // lote 8, Desclée De Brouwer
-  '9788433031969', // lote 8, Desclée De Brouwer
-  '9788433032041', // lote 8, Desclée De Brouwer
-  '9788433032720', // lote 8, Desclée De Brouwer
-  '9788433039682', // lote 8, Desclée De Brouwer
-  '9788433031501', // lote 8, Desclée De Brouwer
-  '9788433028068', // lote 8, Desclée De Brouwer
-  '9788433025371', // lote 8, Desclée De Brouwer
-  '9788433026521', // lote 8, Desclée De Brouwer
-  '9788433026798', // lote 8, Desclée De Brouwer
-  '9788433026958', // lote 8, Desclée De Brouwer
-  '9788433027375', // lote 8, Desclée De Brouwer
-  '9788433029508', // lote 8, Desclée De Brouwer
-  '9788433015600', // lote 8, Desclée De Brouwer
-  '9788433023551', // lote 9, Desclée De Brouwer
-  '9788433020185', // lote 9, Desclée De Brouwer
-  '9788433026088', // lote 9, Desclée De Brouwer
-  '9788433030498', // lote 9, Desclée De Brouwer
+  '9781496438317', // lote 4, Tyndale Español: páginas sin segunda fuente
+  '9788433024831', // lote 6, Desclée: ficha 3ª ed. 2022, Agapea 1ª ed. 2011
+  '9788433026958', // lote 8, Desclée: ficha 2.ª ed., Agapea 1ª ed. 2014
+  '9788433027375', // lote 8, Desclée: ficha 2.ª ed., Agapea 1ª ed. 2014
+  '9788433015600', // lote 8, Desclée: ficha 2.ª ed., Agapea 1ª ed. 13ª imp. 2005
+  '9788433020185', // lote 9, Desclée: ficha 2.ª ed. 2006, Agapea 1ª ed. 4ª imp. 2008
 ]));
