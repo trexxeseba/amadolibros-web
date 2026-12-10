@@ -175,16 +175,19 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
             <span class="field-error delivery-error" id="err-delivery" role="alert" hidden></span>
             <div id="shipping-fields" class="shipping-fields" hidden>
               <div class="form-field">
-                <label for="delivery-address" class="form-label">Dirección <span class="form-req" aria-hidden="true">*</span></label>
+                <label for="delivery-address" class="form-label">Dirección y barrio <span class="form-req" aria-hidden="true">*</span></label>
                 <input type="text" id="delivery-address" name="shipping-address" class="form-input"
-                  placeholder="Ej: Av. Italia 2000, Apto 3"
+                  placeholder="Ej: Av. Italia 2000, Apto 3, Pocitos"
                   autocomplete="shipping street-address"
                   autocapitalize="words" enterkeyhint="next"
                   aria-describedby="err-delivery-address">
                 <span class="field-error" id="err-delivery-address" role="alert" hidden></span>
               </div>
-              <div class="form-field">
-                <label for="delivery-barrio" class="form-label">Barrio / Localidad <span class="form-req" aria-hidden="true">*</span></label>
+              <!-- CHECKOUT-SIMPLE: el barrio se escribe junto con la dirección. El campo queda
+                   oculto y opcional para conservar el barrio de perfiles guardados; el servidor
+                   usa el departamento cuando viene vacío. -->
+              <div class="form-field" hidden style="display:none">
+                <label for="delivery-barrio" class="form-label">Barrio / Localidad</label>
                 <input type="text" id="delivery-barrio" name="shipping-locality" class="form-input"
                   placeholder="Ej: Pocitos, Centro, Malvín"
                   autocomplete="shipping address-level2"
@@ -253,15 +256,14 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
                 <span class="field-error" id="err-buyer-phone" role="alert" hidden></span>
               </div>
               <div class="form-field">
-                <label for="buyer-email" class="form-label">Correo electrónico <span class="form-req" aria-hidden="true">*</span></label>
+                <label for="buyer-email" class="form-label">Correo electrónico (opcional)</label>
                 <input type="email" id="buyer-email" name="email" class="form-input"
                   placeholder="tu@email.com"
                   autocomplete="email"
                   inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="done"
                   maxlength="254"
-                  required
                   aria-describedby="buyer-email-help err-buyer-email">
-                <span class="field-help" id="buyer-email-help">Ahí te enviamos la confirmación y el número de pedido.</span>
+                <span class="field-help" id="buyer-email-help">Si querés el comprobante por correo, escribilo acá. Te confirmamos el pedido por WhatsApp.</span>
                 <span class="field-error" id="err-buyer-email" role="alert" hidden></span>
               </div>
             </div>
@@ -1969,15 +1971,14 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       }
       if (deliveryType === 'shipping') {
         missing('delivery-address', 'Por favor ingresá la dirección de entrega.');
-        missing('delivery-barrio', 'Por favor ingresá la localidad.');
         missing('delivery-departamento', 'Por favor seleccioná el departamento.');
       }
       missing('buyer-name', 'Por favor ingresá tu nombre.');
       if (!window.AmadoContactValidation.validPhone(value('buyer-phone'))) {
         errors.push({ field: 'buyer-phone', message: 'Ingresá un teléfono o WhatsApp válido. Si es del exterior, agregá el código de país.' });
       }
-      if (!window.AmadoContactValidation.validEmail(value('buyer-email'))) {
-        errors.push({ field: 'buyer-email', message: 'Ingresá un correo válido para recibir la confirmación.' });
+      if (value('buyer-email') && !window.AmadoContactValidation.validEmail(value('buyer-email'))) {
+        errors.push({ field: 'buyer-email', message: 'Revisá el correo: parece incompleto. Podés dejarlo vacío.' });
       }
       if (includePayment && !getPaymentMethod()) errors.push({ field: 'payment-method', message: 'Elegí cómo querés pagar.' });
       return errors;

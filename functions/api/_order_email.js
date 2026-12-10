@@ -173,7 +173,7 @@ export function buildInternalTransferEmail({ order, items, payment }) {
     '',
     `Cliente: ${order.buyer_name}`,
     `Teléfono: ${order.buyer_phone}`,
-    `Correo: ${order.buyer_email}`,
+    `Correo: ${cleanString(order.buyer_email) || 'sin correo'}`,
     '',
     ...itemText(items).map(line => `- ${line}`),
     '',
@@ -183,7 +183,7 @@ export function buildInternalTransferEmail({ order, items, payment }) {
   const html = `<!doctype html><html lang="es"><body style="font-family:Arial,sans-serif;color:#222;line-height:1.5">
     <h1 style="font-size:22px">Pedido por transferencia pendiente</h1>
     <p><strong>${escapeHtml(order.public_code)}</strong> — pendiente de comprobante y confirmación.</p>
-    <p><strong>Cliente:</strong> ${escapeHtml(order.buyer_name)}<br><strong>Teléfono:</strong> ${escapeHtml(order.buyer_phone)}<br><strong>Correo:</strong> ${escapeHtml(order.buyer_email)}</p>
+    <p><strong>Cliente:</strong> ${escapeHtml(order.buyer_name)}<br><strong>Teléfono:</strong> ${escapeHtml(order.buyer_phone)}<br><strong>Correo:</strong> ${escapeHtml(cleanString(order.buyer_email) || 'sin correo')}</p>
     <ul>${itemText(items).map(line => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
     <p>${totals.map(line => escapeHtml(line)).join('<br>')}</p>
     <p><strong>Entrega:</strong> ${escapeHtml(deliveryText(order))}</p>
