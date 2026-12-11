@@ -57,4 +57,7 @@ conector Airtable. No se crean credenciales ni se amplían permisos automáticam
 - Actualmente es sondeo horario de API; no hay webhook de Mercado Libre
   ni un segundo importador de correo compitiendo por las mismas filas.
 
-Validación: node --test scripts/vintage-pedidos/core.test.mjs
+- Si el equipo renombra o quita la opción de Categoría, la venta se carga igual
+  con la categoría vacía (pasó el 28/11/2026: 11 ventas quedaron a medio cargar).
+
+Validación: node --test scripts/vintage-pedidos/core.test.mjs scripts/vintage-pedidos/run.test.mjs
