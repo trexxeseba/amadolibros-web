@@ -6,11 +6,12 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SEO_GUIDES, guidePlainText, isSpanishEdition } from '../_shared/seo-guides.js';
 import {
-  renderGuidePage, renderGuideRoute, selectGuideBooks, featuredGuideBooks, guideSchemas, GUIDE_BOOK_LIMIT,
+  renderGuidePage, renderGuideRoute, selectGuideBooks, guideStockBooks, featuredGuideBooks, guideSchemas, GUIDE_BOOK_LIMIT,
 } from '../_shared/guide-page.js';
 import { FOOTER_LINKS, CONTACT } from '../_shared/brand.js';
 import { STATIC_SITEMAP_PAGES } from '../sitemap-pages.xml.js';
 import { llmsTxt } from '../llms.txt.js';
+import { dedupeCatalogResults } from '../catalogo.js';
 
 const book = (id, extra = {}) => ({
   id, title: `Libro ${id}`, author: 'Autora Prueba', price: 990, status: 'active',
@@ -18,7 +19,7 @@ const book = (id, extra = {}) => ({
 });
 const CATALOG = [
   book('MLU1', { showcase_rank: 5 }),
-  book('MLU2', { showcase_rank: 1 }),
+  book('MLU2', { showcase_rank: 1, isbn: '9788400000002' }),
   book('MLU3', { isbn: '9789500000001' }),
   book('MLU4', { available_quantity: 0 }),
   book('MLU5', { status: 'paused' }),
@@ -82,6 +83,37 @@ test('los libros mostrados están en stock, con precio, y salen del catálogo', 
   assert.match(html, /Hoy hay 2 títulos con ISBN de España en stock/);
   assert.match(html, /\/libro\/MLU2\//);
   assert.doesNotMatch(html, /\/libro\/MLU3\//);
+});
+
+test('la cifra de la guía cuenta lo mismo que "Disponibles ahora" del catálogo', () => {
+  const entrega = SEO_GUIDES.find(guide => guide.id === 'entrega-hoy-montevideo');
+  const catalog = [
+    book('A1', { isbn: '9788400000010' }),
+    book('A2', { isbn: '978-84-0000-001-0' }),
+    book('A3', { isbn: '9788400000010', condition: 'used' }),
+    book('A4', { isbn: '', title: 'Sin ISBN', author: 'Autora' }),
+    book('A5', { isbn: '', title: 'Sin ISBN', author: 'Autora' }),
+    book('A6', { isbn: '9788400000099', status: 'paused' }),
+    book('A7', { isbn: '9788400000098', available_quantity: 0 }),
+    book('A1', { isbn: '9788400000010' }),
+  ];
+  const disponiblesAhora = dedupeCatalogResults(
+    catalog.filter(b => b.status === 'active' && Number(b.available_quantity) > 0),
+  );
+  assert.equal(guideStockBooks(catalog, entrega).length, disponiblesAhora.length);
+  assert.equal(guideStockBooks(catalog, entrega).length, 3);
+  assert.match(renderGuidePage(entrega, catalog, false), /Hoy hay 3 títulos en stock listos para entregar/);
+});
+
+test('la guía de entrega en el día lleva a los libros disponibles, no al catálogo general', () => {
+  const entrega = SEO_GUIDES.find(guide => guide.id === 'entrega-hoy-montevideo');
+  const html = renderGuidePage(entrega, CATALOG, false);
+  assert.match(html, /<a href="\/catalogo\?disponibilidad=disponibles">Ver libros disponibles para entrega hoy<\/a>/);
+  assert.match(html, /<a href="\/catalogo\?disponibilidad=disponibles">Ver todos los disponibles para entrega hoy<\/a>/);
+  const guideBody = html.slice(html.indexOf('<main>'), html.indexOf('</main>'));
+  assert.doesNotMatch(guideBody, /href="\/catalogo"/);
+  const otra = renderGuidePage(SEO_GUIDES.find(guide => guide.id === 'importados-espana'), CATALOG, false);
+  assert.match(otra, /<a href="\/catalogo">Ver el catálogo<\/a>/);
 });
 
 test('cada guía tiene su propio mensaje de WhatsApp', () => {
