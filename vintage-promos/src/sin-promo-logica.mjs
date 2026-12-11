@@ -33,8 +33,19 @@ export function cuponesDeDetalle(detalles) {
   })).filter(c => c.fijo !== null || c.pct !== null);
 }
 
-// Los cupones que Seba pidió sacar: los de monto fijo de $200.
-export const cuponesASacar = cupones => cupones.filter(c => c.fijo === CUPON_A_SACAR_UYU);
+// Los cupones a sacar. criterio '200' (por defecto): el "cupón de $200" de Seba, que puede ser de monto
+// fijo $200 o un porcentaje con tope de $200. 'todos': todos. 'ninguno': ninguno. Si no, ids separados por coma.
+export function cuponesASacar(cupones, criterio = '200') {
+  const k = String(criterio ?? '200').trim().toLowerCase();
+  if (k === 'ninguno') return [];
+  if (k === 'todos') return [...cupones];
+  if (k === '200') return cupones.filter(c => c.fijo === CUPON_A_SACAR_UYU || (c.fijo === null && c.tope === CUPON_A_SACAR_UYU));
+  const ids = new Set(k.split(/[\s,;]+/).filter(Boolean).map(s => s.toUpperCase()));
+  return cupones.filter(c => ids.has(String(c.id).toUpperCase()));
+}
+
+// Texto de un cupón para el log (sin datos de clientes).
+export const describirCupon = c => `${c.id} "${c.nombre ?? ''}": ${c.fijo !== null ? `$${c.fijo}` : `${c.pct} %`}${c.tope !== null ? ` tope $${c.tope}` : ''}${c.minimo !== null ? ` compra mínima $${c.minimo}` : ''}`;
 
 // Descuento del cupón más fuerte que se le aplicaría a una compra de `precio`.
 export function cuponMaximo(precio, cupones) {
