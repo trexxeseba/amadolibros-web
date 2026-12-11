@@ -9,6 +9,26 @@ import { nextInternalEmailAt } from '../../functions/_shared/internal-email-sche
 //   node scripts/vintage-cloud/aviso.mjs --reporte <reporte.json> --run-url <url> [--fallo]
 import fs from 'node:fs/promises';
 import {d1Client} from './d1.mjs';
+import {formatoML} from '../lib/mail-ml.mjs';
+
+// Regla de Seba: todo mail automático dice arriba de qué APP y PROYECTO salió y cuál es su COMETIDO,
+// y abajo cómo desactivarlo o modificarlo. Una ficha por prefijo; el workflow puede pisarla con
+// MAIL_APP, MAIL_PROYECTO, MAIL_COMETIDO y MAIL_DESACTIVAR (separadas por "|").
+const APP='GitHub Actions de amadolibros-web';
+const apagar=(nombre,archivo)=>[`Apagarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, "${nombre}", menú de los tres puntos, Disable workflow.`,`Cambiar horario o contenido: archivo .github/workflows/${archivo}.`];
+export const FICHAS={
+ 'Vintage nube':{proyecto:'Publicador de Amado Vintage en la nube',cometido:'Avisar el cierre del día y cuando el publicador se tranca',desactivar:apagar('Vintage publicador (nube)','vintage-nube.yml')},
+ 'Vintage parte':{proyecto:'Parte corto de Amado Vintage',cometido:'Resumir cada mañana cómo viene la campaña de Vintage',desactivar:apagar('Vintage parte corto','vintage-parte.yml')},
+ 'Guardián':{proyecto:'Guardián de las publicaciones de Vintage',cometido:'Vigilar las publicaciones de Vintage y avisar si hay algo para mirar',desactivar:apagar('Guardián de las publicaciones de Vintage','guardian.yml')},
+ 'Competencia ML':{proyecto:'Competencia de catálogo en Mercado Libre',cometido:'Avisar cuando la foto de la competencia falla o trae novedades',desactivar:apagar('Competencia catálogo (foto semanal)','competencia-catalogo.yml')},
+ 'Amado Vintage':{proyecto:'Avisos puntuales',cometido:'Mandar un aviso pedido a mano',desactivar:apagar('Mandar un aviso por mail','avisar.yml')},
+};
+export function fichaMail(prefijo,env=process.env){
+ const base=FICHAS[prefijo]??{proyecto:prefijo,cometido:`Aviso automático de ${prefijo}`,desactivar:['Apagarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, abrir la automatización que manda este aviso, menú de los tres puntos, Disable workflow.']};
+ return {app:env.MAIL_APP||APP,proyecto:env.MAIL_PROYECTO||base.proyecto,cometido:env.MAIL_COMETIDO||base.cometido,desactivar:env.MAIL_DESACTIVAR?String(env.MAIL_DESACTIVAR).split('|'):base.desactivar};
+}
+// Un texto que ya trae su propio encabezado (Limpieza de canales) no se envuelve dos veces.
+export const yaTieneEncabezado=texto=>/^\**\s*APP:/i.test(String(texto??'').trimStart());
 
 export const SELLER='2341378249';
 export const THROTTLE_MS=3*3600000;
@@ -34,8 +54,10 @@ export function decide({report,failed,now=Date.now()}){
 export async function sendMail({asunto,texto,prefijo='Vintage nube',fetcher=fetch,env=process.env}){
  const apiKey=env.RESEND_API_KEY,to=String(env.VINTAGE_EMAIL_TO||env.PRECIO_GANADOR_EMAIL_TO||'').split(',').map(s=>s.trim()).filter(Boolean);
  if(!apiKey||!to.length)return 'sin_credenciales';
+ const armado=yaTieneEncabezado(texto)?null:formatoML({...fichaMail(prefijo,env),texto});
+ const cuerpo=armado?{text:armado.texto,html:armado.html}:{text:texto};
  const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),
-  body:JSON.stringify({ scheduled_at: nextInternalEmailAt(),from:env.REPORT_EMAIL_FROM||'Amado Libros <web@notificaciones.amadolibros.com>',to,subject:`${prefijo}: ${asunto}`,text:texto})}).catch(()=>null);
+  body:JSON.stringify({ scheduled_at: nextInternalEmailAt(),from:env.REPORT_EMAIL_FROM||'Amado Libros <web@notificaciones.amadolibros.com>',to,subject:`${prefijo}: ${asunto}`,...cuerpo})}).catch(()=>null);
  return res?.ok?'enviado':'error';
 }
 
