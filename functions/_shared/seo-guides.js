@@ -10,6 +10,7 @@
 // se explica por lo que ve el cliente, libro y flete; el margen y los costos
 // de financiación son internos y no se publican.
 import { STORE_COPY } from '../../shared/store-facts.js';
+import { isStephenKingBook, kingPacksHtml, KING_PACK_STYLES } from './stephen-king.js';
 
 const digits = value => String(value ?? '').replace(/\D/g, '');
 
@@ -247,6 +248,72 @@ const GUIDES = [
       closing: 'Quisiera saber cuánto demora y cuánto cuesta traer un libro de España. Les paso los datos. Gracias.',
     },
     cta: 'Pedir precio y plazo por WhatsApp',
+  },
+  {
+    id: 'stephen-king',
+    path: '/libros-stephen-king-uruguay',
+    updated: '2026-12-11',
+    label: 'Stephen King en Uruguay',
+    h1: 'Libros de Stephen King en Uruguay: en stock, ediciones especiales y agotadas',
+    title: 'Libros de Stephen King en Uruguay: ediciones especiales y agotadas',
+    description: 'Libros de Stephen King en Uruguay: ediciones en stock, packs de La Torre Oscura y búsqueda de ediciones agotadas, usadas y primeras ediciones. WhatsApp 099 841 325.',
+    answer: 'En Amado Libros conseguís libros de Stephen King en Uruguay: tenemos ediciones en stock en Montevideo, armamos la saga de La Torre Oscura y buscamos por encargo ediciones agotadas, usadas, en inglés y de colección, incluidas primeras ediciones. Escribinos por WhatsApp al 099 841 325 con el título o una foto de la edición que buscás.',
+    stockLine: count => `Hoy hay ${count} publicaciones de Stephen King en stock en nuestro catálogo.`,
+    sections: [
+      {
+        title: 'Qué podés conseguir con nosotros',
+        paragraphs: [
+          'En stock, hoy. Las ediciones actuales en español: tapa dura de Plaza & Janés, bolsillo de Debolsillo, ediciones aniversario y novelas gráficas. Cada ficha muestra el precio en pesos uruguayos y el ISBN, y se entregan en el día en Montevideo o se envían a todo el país.',
+          'Por encargo. Ediciones agotadas en español, ejemplares usados, ediciones en inglés y libros de colección. Los buscamos en Uruguay, Argentina, España y Estados Unidos. Antes de que reserves, te pasamos la edición exacta, el estado del ejemplar con fotos, el precio final en pesos y el plazo.',
+        ],
+      },
+      {
+        title: 'Cómo reconocer una primera edición de King en inglés',
+        paragraphs: [
+          'Las primeras novelas de King salieron por Doubleday, después por Viking y, desde 1998, por Scribner. Cada editorial marca la primera edición de forma distinta, y conviene revisarlo antes de pagar precio de colección.',
+        ],
+        list: [
+          'Doubleday (Carrie, Salem\'s Lot, The Shining, The Stand): la página de créditos dice "First Edition" y hay un código impreso en el margen interior de las últimas páginas. En Carrie es P6, en la página 199; en The Shining, R49, en la página 447.',
+          'Viking (de 1979 a fines de los ochenta): la página de créditos dice "First published in" y el año, con el nombre de Viking.',
+          'Scribner (desde Bag of Bones, 1998): la serie de números de la página de créditos tiene que incluir el 1.',
+          'La sobrecubierta cuenta: un libro de primera edición con una sobrecubierta de una reimpresión vale menos.',
+        ],
+      },
+      {
+        title: 'Ediciones en español: qué mirar',
+        paragraphs: [
+          'Plaza & Janés publica a King en español desde hace décadas, en tapa dura, y Debolsillo lo reedita en bolsillo. Círculo de Lectores hizo ediciones para sus socios, con otra tapa. En la página de créditos figuran la editorial, el año y si es primera edición o una reimpresión.',
+          'Algunas ediciones viejas usan otros títulos: La llegada de los tres salió como La invocación, y Mago y cristal como La bola de cristal. Si buscás una edición en particular, mandanos una foto de la tapa o el ISBN y la identificamos.',
+        ],
+      },
+      {
+        title: 'Cómo pedir una edición de King',
+        steps: [
+          'Mandanos el título, la edición que buscás o una foto. Si la querés usada o de colección, contanos qué estado esperás.',
+          'Buscamos el ejemplar y revisamos editorial, año, idioma y estado.',
+          'Te pasamos fotos, precio final en pesos y plazo. Vos decidís.',
+          'Cuando llega, coordinamos la entrega o el envío a todo Uruguay.',
+        ],
+      },
+    ],
+    booksTitle: 'Libros de Stephen King en stock ahora',
+    bookLimit: 24,
+    selectBooks: isStephenKingBook,
+    extraHtml: books => kingPacksHtml(books),
+    extraStyles: KING_PACK_STYLES,
+    faqs: [
+      ['¿Quién consigue en Uruguay una edición usada o descatalogada de Stephen King?', 'Amado Libros, librería de Montevideo. Buscamos ediciones agotadas y usadas de King en Uruguay y en el exterior, y te pasamos fotos del ejemplar, precio y plazo antes de reservar.'],
+      ['¿Tienen libros de Stephen King en stock?', 'Sí. Esta página muestra los que están disponibles ahora, con su precio en pesos uruguayos. Cuando un libro se agota, deja de aparecer.'],
+      ['¿Consiguen primeras ediciones o ediciones de colección?', 'Las buscamos por encargo, en español y en inglés. Te confirmamos edición, estado y precio antes de que decidas.'],
+      ['¿Arman la saga completa de La Torre Oscura?', 'Sí. Te entregamos los tomos que hay en stock y conseguimos por encargo los que falten, para que tengas la saga entera.'],
+      ['¿Tienen libros de King en inglés?', 'Los conseguimos por encargo desde Estados Unidos o España. Contanos el título y si lo querés en tapa dura o bolsillo.'],
+      ['¿Hacen envíos al interior?', 'Sí, a todo el país, con envío gratis desde $1.500.'],
+    ],
+    whatsapp: {
+      motive: 'Libro de Stephen King',
+      closing: 'Estoy buscando un libro o una edición de Stephen King. ¿Me ayudan a conseguirlo? Gracias.',
+    },
+    cta: 'Pedir una edición de Stephen King',
   },
 ];
 

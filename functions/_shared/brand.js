@@ -95,6 +95,7 @@ export const FOOTER_LINKS = [
     { href: '/librerias-libros-por-encargo-montevideo', label: 'Encargos en Montevideo' },
     { href: '/libros-entrega-en-el-dia-montevideo', label: 'Libros con entrega en el día' },
     { href: '/cuanto-demora-traer-libro-de-espana-uruguay', label: 'Cuánto demora un libro de España' },
+    { href: '/libros-stephen-king-uruguay', label: 'Stephen King: ediciones especiales y agotadas' },
     { href: '/envios/',       label: 'Envíos y retiro' },
     { href: '/devoluciones/', label: 'Devoluciones y reembolsos' },
     { href: '/terminos/',     label: 'Términos y cancelaciones' },
