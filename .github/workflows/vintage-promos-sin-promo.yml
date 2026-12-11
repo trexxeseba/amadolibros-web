@@ -13,6 +13,9 @@ on:
         type: choice
         options: [prueba, real]
         default: prueba
+      sacar_cupones:
+        description: '200 = el cupón de $200 (fijo o con tope $200) · todos · ninguno · o ids separados por coma'
+        default: '200'
       items:
         description: 'Opcional: publicaciones MLU separadas por coma para probar con pocas'
         default: ''
@@ -34,6 +37,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       MODO: ${{ inputs.modo }}
       ITEMS: ${{ inputs.items }}
+      SACAR_CUPONES: ${{ inputs.sacar_cupones }}
     steps:
       - name: Modo real sólo desde main
         if: inputs.modo == 'real' && github.ref != 'refs/heads/main'

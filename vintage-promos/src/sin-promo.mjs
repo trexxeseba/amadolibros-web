@@ -19,13 +19,13 @@ import { crearCliente } from '../../precio-ganador/src/ml.mjs';
 import { idsActivos, detalle } from '../../precio-ganador/src/publicaciones.mjs';
 import { exigirVintage, exigirItemDeVintage } from '../../hermes-monitor/guardia.mjs';
 import { cargarPisos, origenDe } from './costos.mjs';
-import { TOPES, tienePromo, cuponesDeDetalle, cuponesASacar, precioPromo, cuerpoCampana, buscarCampana, contar } from './sin-promo-logica.mjs';
+import { TOPES, tienePromo, cuponesDeDetalle, cuponesASacar, describirCupon, precioPromo, cuerpoCampana, buscarCampana, contar } from './sin-promo-logica.mjs';
 
 const V2 = 'app_version=v2';
 const CUENTA = CUENTAS.vintage;
 const real = process.env.MODO === 'real';
 const salida = process.argv[2] ?? 'vintage-sin-promo.json';
-const LIMITE = Number(process.env.LIMITE_ITEMS) || 5000;
+const LIMITE = Number(process.env.LIMITE_ITEMS) || 20000;
 const SOLO = String(process.env.ITEMS ?? '').split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(s => /^MLU\d{6,15}$/.test(s));
 const lista = j => Array.isArray(j) ? j : Array.isArray(j?.results) ? j.results : [];
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -51,7 +51,9 @@ async function leerCupones() {
   return cuponesDeDetalle(det);
 }
 let cupones = await leerCupones();
-const sacar = cuponesASacar(cupones);
+const sacar = cuponesASacar(cupones, process.env.SACAR_CUPONES || '200');
+for (const c of cupones) decir(`Cupón ${describirCupon(c)}${sacar.includes(c) ? ' (A SACAR)' : ''}.`);
+const todosLosCupones = [...cupones];
 decir(`Cupones vigentes: ${cupones.length} (${cupones.map(c => c.fijo !== null ? `$${c.fijo}` : `${c.pct} %`).join(', ') || 'ninguno'}). A sacar ($200): ${sacar.length}.`);
 const cuponesSacados = [];
 if (real) {
@@ -79,6 +81,13 @@ let campana = buscarCampana(promos);
 const filas = [];
 const cola = [...items.values()];
 const planes = [];
+// Escenarios para decidir qué cupones sacar: cuántos libros entran y con qué descuento si se saca cada cupón.
+const escenarios = { ninguno_sacado: [], ...Object.fromEntries(todosLosCupones.map(c => [`sin_${c.id}`, []])), todos_sacados: [] };
+function escenario(precio, piso) {
+  escenarios.ninguno_sacado.push(precioPromo({ precio, piso, cupones: todosLosCupones }));
+  for (const c of todosLosCupones) escenarios[`sin_${c.id}`].push(precioPromo({ precio, piso, cupones: todosLosCupones.filter(x => x !== c) }));
+  escenarios.todos_sacados.push(precioPromo({ precio, piso, cupones: [] }));
+}
 await Promise.all(Array.from({ length: 3 }, async () => {
   while (cola.length) {
     const it = cola.shift();
@@ -92,6 +101,7 @@ await Promise.all(Array.from({ length: 3 }, async () => {
       if (tienePromo(it, entradas)) { filas.push({ ...base, estado: 'ya_tiene_promo' }); continue; }
       const piso = pisoDe(it);
       const p = precioPromo({ precio: it.price, piso, cupones });
+      escenario(it.price, piso);
       if (p.error) { filas.push({ ...base, estado: p.error }); continue; }
       planes.push({ ...base, piso, ...p });
     } catch (e) { if (e?.fatal) throw e; filas.push({ ...base, estado: 'error', detalle: codigo(e) }); }
@@ -99,6 +109,10 @@ await Promise.all(Array.from({ length: 3 }, async () => {
 }));
 function num(v) { return v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); }
 decir(`Sin promo y con precio armado: ${planes.length}.`);
+for (const [k, rs] of Object.entries(escenarios)) {
+  const ok = rs.filter(r => !r.error).map(r => r.pct).sort((a, b) => a - b);
+  decir(`Escenario ${k}: entran ${ok.length} de ${rs.length}${ok.length ? `, descuento mediano ${ok[ok.length >> 1]} %` : ''}.`);
+}
 
 // 3) Escribir (sólo en real).
 if (!real) {
