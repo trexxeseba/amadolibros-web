@@ -372,7 +372,11 @@ async function barridoTope() {
       alto++;
       const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
       const max = Number(e.max_discounted_price);
-      pasan.push({ item: e.id, promo, pct, objetivo, prevision: Number.isFinite(max) && max > 0 ? (objetivo <= max ? 'baja' : 'saca') : 'intenta' });
+      const min = Number(e.min_discounted_price);
+      // Rango de descuento que acepta la promo para esta publicación, en % (sin montos: el log es público).
+      const pctDe = v => Number.isFinite(v) && v > 0 ? Math.round((1 - v / original) * 1000) / 10 : null;
+      const detalle = { estado: e.status ?? null, descMinPct: pctDe(max), descMaxPct: pctDe(min), meliPct: Number.isFinite(Number(e.meli_percentage)) ? Number(e.meli_percentage) : null, vendedorPct: Number.isFinite(Number(e.seller_percentage)) ? Number(e.seller_percentage) : null };
+      pasan.push({ item: e.id, promo, pct, objetivo, detalle, prevision: Number.isFinite(max) && max > 0 ? (objetivo <= max ? 'baja' : 'saca') : 'intenta' });
     }
     porPromo[`${promo.name ?? promo.id} (${promo.type}, ${promo.status})`] = { entradas: entradas.length, sobre_el_tope: alto };
   }
@@ -381,6 +385,9 @@ async function barridoTope() {
   imprimir('barrido', { tope_pct: TOPE_PCT, modo, por_promo: porPromo, entradas_sobre_el_tope: pasan.length, publicaciones_distintas: new Set(pasan.map(r => r.item)).size, prevision: previsiones, tanda });
   resumen(`### Barrido del tope de ${TOPE_PCT} % (${modo})\n\n| Promoción | Entradas | Sobre el tope |\n|---|---|---|\n` + Object.entries(porPromo).map(([k, v]) => `| ${texto(k)} | ${v.entradas} | ${v.sobre_el_tope} |`).join('\n') + `\n\nPrevisión (según el rango que acepta cada promo): ${JSON.stringify(previsiones)}`);
   if (modo !== 'real') {
+    // Lista completa (hasta 300) en el resumen de la corrida: los logs largos de Actions se truncan y no se pueden leer.
+    const cel = v => v === null || v === undefined ? '' : String(v);
+    resumen(`\n#### Entradas sobre el tope (${Math.min(pasan.length, 300)} de ${pasan.length})\n\n| Publicación | Promoción | Tipo | Estado | Descuento % | Rango que acepta la promo % | Aporta ML % | Aporta vendedor % | Previsión |\n|---|---|---|---|---|---|---|---|---|\n` + pasan.slice(0, 300).map(r => `| ${r.item} | ${texto(r.promo.name ?? r.promo.id)} | ${r.promo.type} | ${cel(r.detalle.estado)} | ${r.pct} | ${r.detalle.descMinPct !== null || r.detalle.descMaxPct !== null ? `${cel(r.detalle.descMinPct)} a ${cel(r.detalle.descMaxPct)}` : 'sin rango'} | ${cel(r.detalle.meliPct)} | ${cel(r.detalle.vendedorPct)} | ${r.prevision} |`).join('\n'));
     imprimir('muestra_mayor_descuento', pasan.slice(0, 40).map(r => ({ item: r.item, promo: r.promo.name, pct: r.pct, prevision: r.prevision })));
     return imprimir('resultado', { ok: true, modo, accion: ACCION, sobre_el_tope: pasan.length });
   }
