@@ -3,13 +3,19 @@
 //
 // Todo sale del catálogo en vivo: un tomo figura "En stock" cuando hay una
 // publicación activa, con stock y con precio; si no, figura "Por encargo".
-// Un pack muestra el total cuando todos sus tomos están en stock, y ese total
-// es la suma de los precios de cada libro: no hay precio de pack propio.
+// Un pack muestra el total cuando todos sus tomos están en stock: la suma de
+// los precios de cada libro con 10% de descuento (decisión de Seba,
+// 11/12/2026). El pack se pide por WhatsApp; el carrito no cambia.
 import { BASE } from './catalog.js';
 import { slugify } from './slug.js';
 import { buildWhatsAppMessage, whatsappHref } from '../../shared/whatsapp-messages.js';
 
 export const KING_GUIDE_PATH = '/libros-stephen-king-uruguay';
+export const PACK_DISCOUNT = 0.10;
+
+export function packPrice(sum) {
+  return Math.round(sum * (1 - PACK_DISCOUNT));
+}
 
 export function normalizeText(value) {
   return String(value ?? '')
@@ -87,8 +93,9 @@ export function packStatus(pack, kingBooks) {
     return { label: volume.label, book: matches[0] || null, editions: matches.length };
   });
   const complete = volumes.every(volume => volume.book);
-  const total = complete ? volumes.reduce((sum, volume) => sum + Number(volume.book.price), 0) : null;
-  return { ...pack, volumes, complete, total, inStock: volumes.filter(volume => volume.book).length };
+  const listTotal = complete ? volumes.reduce((sum, volume) => sum + Number(volume.book.price), 0) : null;
+  const total = complete ? packPrice(listTotal) : null;
+  return { ...pack, volumes, complete, listTotal, total, inStock: volumes.filter(volume => volume.book).length };
 }
 
 export function packWhatsAppMessage(status) {
@@ -98,7 +105,7 @@ export function packWhatsAppMessage(status) {
     page: `${BASE}${KING_GUIDE_PATH}`,
     situation: missing.length
       ? `Me faltan por encargo: ${missing.join(', ')}`
-      : 'Quiero el pack completo en stock',
+      : `Quiero el pack completo en stock, con 10% de descuento: ${money(status.total)} UYU`,
     closing: 'Quisiera armar este pack. ¿Me confirman precio y plazo? Gracias.',
   });
 }
@@ -124,8 +131,8 @@ export function packHtml(status) {
     return `<li class="king-vol king-vol-stock"><a href="${escapeHtml(href)}">${escapeHtml(volume.label)}</a><span class="king-vol-state">En stock · ${escapeHtml(money(volume.book.price))}${escapeHtml(editions)}</span></li>`;
   }).join('');
   const summary = status.complete
-    ? `Todos los tomos en stock. Total del pack: ${money(status.total)} UYU, la suma de cada libro.`
-    : `${status.inStock} de ${status.volumes.length} en stock hoy. Los demás te los conseguimos por encargo.`;
+    ? `Todos los tomos en stock. Pack completo con 10% de descuento: ${money(status.total)} UYU (por separado, ${money(status.listTotal)}).`
+    : `${status.inStock} de ${status.volumes.length} en stock hoy. Los demás te los conseguimos por encargo, y el pack completo lleva 10% de descuento.`;
   const cta = status.complete ? 'Pedir el pack completo' : 'Completar el pack por encargo';
   return `<article class="king-pack" id="pack-${escapeHtml(status.id)}">
       <h3>${escapeHtml(status.name)}</h3>
@@ -141,7 +148,7 @@ export function kingPacksHtml(kingBooks) {
   const packs = KING_PACKS.map(pack => packStatus(pack, kingBooks));
   return `<section class="guide-section king-packs" aria-labelledby="king-packs-title">
       <h2 id="king-packs-title">Packs y sagas de Stephen King</h2>
-      <p>Cada pack muestra qué tomos hay en stock ahora. Si falta alguno, lo buscamos por encargo y te lo entregamos junto con el resto.</p>
+      <p>Llevando el pack completo tenés 10% de descuento sobre la suma de los libros. Cada pack muestra qué tomos hay en stock ahora; si falta alguno, lo buscamos por encargo y te lo entregamos junto con el resto.</p>
       ${packs.map(packHtml).join('\n      ')}
     </section>`;
 }

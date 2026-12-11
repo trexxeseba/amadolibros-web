@@ -36,7 +36,8 @@ test('cada tomo de La Torre Oscura cae en su lugar', () => {
   const status = packStatus(torre, SAGA);
   assert.deepEqual(status.volumes.map(volume => volume.book?.id), ['T1', 'T2', 'T3', 'T4', 'T45', 'T5', 'T6', 'T7']);
   assert.equal(status.complete, true);
-  assert.equal(status.total, 8000);
+  assert.equal(status.listTotal, 8000);
+  assert.equal(status.total, 7200);
 });
 
 test('un tomo sin stock, pausado o en cómic queda por encargo y el pack no muestra total', () => {
@@ -69,7 +70,8 @@ test('la guía muestra los libros de King en stock y los packs', () => {
   const html = renderGuidePage(guide, catalog, false);
   assert.match(html, /Hoy hay 8 publicaciones de Stephen King en stock/);
   assert.match(html, /Packs y sagas de Stephen King/);
-  assert.match(html, /Total del pack: \$8\.000 UYU/);
+  assert.match(html, /Pack completo con 10% de descuento: \$7\.200 UYU \(por separado, \$8\.000\)/);
+  assert.match(decodeURIComponent(html.match(/class="king-pack-cta" href="([^"]+)"/)[1].replace(/&amp;/g, '&')), /10% de descuento: \$7\.200 UYU/);
   assert.doesNotMatch(html, /\/libro\/X\//);
   const empty = renderGuidePage(guide, [], false);
   assert.match(empty, /0 de 8 en stock hoy/);
