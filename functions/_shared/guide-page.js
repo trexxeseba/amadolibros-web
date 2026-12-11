@@ -149,7 +149,7 @@ export function guideSchemas(guide, featured) {
 export function renderGuidePage(guide, items, useCloudflareImages = true) {
   const canonical = `${BASE}${guide.path}`;
   const books = selectGuideBooks(items, guide);
-  const featured = featuredGuideBooks(books);
+  const featured = featuredGuideBooks(books, guide.bookLimit || GUIDE_BOOK_LIMIT);
   const waMessage = guideWhatsAppMessage(guide);
   const waLink = whatsappHref(waMessage);
   const pageTitle = `${guide.title} | ${BRAND.name}`;
@@ -207,6 +207,7 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
     .guide-links a{display:inline-flex;min-height:44px;align-items:center;padding:.5rem .85rem;border-radius:999px;background:#f5f0ea;text-decoration:none;font-size:.85rem;font-weight:700}
     .guide-updated{color:#6b6157;font-size:.8rem;margin-top:.5rem}
     @media(min-width:640px){.guide-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    ${guide.extraStyles || ''}
     ${SITE_HEADER_STYLES}
     ${FOOTER_STYLES}
     ${WA_FLOAT_STYLES}
@@ -224,6 +225,7 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
       <span class="guide-phone">WhatsApp 099 841 325 · <a href="/catalogo">Ver el catálogo</a> · <a href="/pedir-libro/">Pedir un libro</a></span>
     </section>
     ${guide.sections.map(sectionHtml).join('\n    ')}
+    ${typeof guide.extraHtml === 'function' ? guide.extraHtml(books) : ''}
     ${featured.length ? `<section class="guide-books" aria-labelledby="guide-books-title">
       <h2 id="guide-books-title">${escapeHtml(guide.booksTitle)}</h2>
       <div class="guide-grid">
