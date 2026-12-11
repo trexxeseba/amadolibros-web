@@ -75,11 +75,13 @@ import { deriveBookDisplayTitle } from './_shared/book-display-title.js';
 import {
     RANK,
     matchCatalogQuery,
-    normalizeText,
-    onlyDigits,
     relevanceRank,
 } from './_shared/catalog-search.js';
 import { displayBookTitle, displayBookAuthor } from '../shared/book-editorial-identity.js';
+import { dedupeCatalogResults } from './_shared/catalog-dedupe.js';
+
+// Se re-exporta para temas.js y los tests que ya la importan desde acá.
+export { dedupeCatalogResults };
 
 const MAX_RESULTS = 48;
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
@@ -94,19 +96,6 @@ function escapeHtml(str) {
         .replace(/'/g,  '&#39;');
 }
 
-function validIsbnKey(value = '') {
-    const digits = onlyDigits(value);
-    return digits.length === 10 || digits.length === 13 ? digits : '';
-}
-
-/**
- * Evita repetir la misma obra/edición en la grilla pública sin confundir
- * variantes reales. ISBN identifica edición y formato; el estado comercial
- * mantiene separadas una oferta disponible y otra que solo puede encargarse.
- * Cuando falta ISBN, solo agrupamos coincidencias exactas de título+autor.
- * El array ya llega ordenado por relevancia/criterio comercial, por eso se
- * conserva siempre el primer representante.
- */
 // Selector de categorías: orden alfabético para encontrar un tema de un
 // vistazo; «Otros productos» va al final y las categorías sin libros no se
 // ofrecen. «Otros libros» no es un tema: no se ofrece salvo que ya venga
@@ -123,27 +112,6 @@ export function sortCategoriesForSelect(categories, selectedId = '') {
             if (catchAll !== 0) return catchAll;
             return String(a.name).localeCompare(String(b.name), 'es');
         });
-}
-
-export function dedupeCatalogResults(items) {
-    const seen = new Set();
-    return items.filter(item => {
-        const isbn = validIsbnKey(item.isbn);
-        const status = item.status === 'paused' ? 'paused' : 'active';
-        const condition = normalizeText(item.condition || 'unknown');
-        let key = '';
-        if (isbn) {
-            key = `isbn:${isbn}|${status}|${condition}`;
-        } else {
-            const title = normalizeText(item.title).replace(/[^a-z0-9]+/g, ' ').trim();
-            const author = normalizeText(item.author).replace(/[^a-z0-9]+/g, ' ').trim();
-            if (title && author) key = `title-author:${title}|${author}|${status}|${condition}`;
-        }
-        if (!key) return true;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
 }
 
 // CF-CATEGORÍAS-2D punto 3.4: el estado comercial solo desempata — a

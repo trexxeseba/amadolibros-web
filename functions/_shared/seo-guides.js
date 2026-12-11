@@ -130,6 +130,11 @@ const GUIDES = [
     description: 'Libros en stock con entrega en el día en Montevideo, coordinada por WhatsApp al 099 841 325. Catálogo con precio y disponibilidad, 12 cuotas sin recargo.',
     answer: 'En Amado Libros los libros que figuran "En stock" se entregan en el día en Montevideo, coordinando la hora por WhatsApp al 099 841 325. Elegís el libro en el catálogo, pagás online y lo recibís hoy en tu casa o en tu trabajo.',
     stockLine: count => `Hoy hay ${count} títulos en stock listos para entregar.`,
+    catalogLink: {
+      href: '/catalogo?disponibilidad=disponibles',
+      label: 'Ver libros disponibles para entrega hoy',
+      allLabel: 'Ver todos los disponibles para entrega hoy',
+    },
     sections: [
       {
         title: 'Cómo recibir un libro hoy',

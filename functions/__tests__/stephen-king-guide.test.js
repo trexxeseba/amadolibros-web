@@ -10,7 +10,7 @@ import { renderGuidePage, selectGuideBooks } from '../_shared/guide-page.js';
 
 const book = (id, title, extra = {}) => ({
   id, title, author: 'Stephen King', price: 1000, status: 'active',
-  available_quantity: 1, isbn: '9788400000001', pictures: [], ...extra,
+  available_quantity: 1, isbn: null, pictures: [], ...extra,
 });
 
 const torre = KING_PACKS.find(pack => pack.id === 'torre-oscura');

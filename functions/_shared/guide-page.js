@@ -14,6 +14,7 @@ import { slugify } from './slug.js';
 import { promoAwareCacheControl } from './web-promo.js';
 import { bookCoverUrl, CARD_IMAGE_SIZES, responsiveImage } from './cloudflare-images.js';
 import { guideById, SEO_GUIDES } from './seo-guides.js';
+import { dedupeCatalogResults } from './catalog-dedupe.js';
 import { buildWhatsAppMessage, whatsappHref } from '../../shared/whatsapp-messages.js';
 import { displayBookTitle } from '../../shared/book-editorial-identity.js';
 
@@ -37,17 +38,28 @@ function fallbackCover(item) {
   return String(source).replace('http://', 'https://');
 }
 
-/** Libros en stock que cumplen el criterio de la guía, sin repetir. */
-export function selectGuideBooks(items, guide) {
+/**
+ * Libros en stock que cumplen el criterio de la guía, contados igual que la
+ * pestaña "Disponibles ahora" del catálogo: publicación activa con stock y la
+ * misma deduplicación por ISBN (o título y autor). Así la cifra que anuncia la
+ * guía coincide con los libros que el comprador encuentra al tocar el enlace.
+ */
+export function guideStockBooks(items, guide) {
   if (!Array.isArray(items) || !guide) return [];
   const seen = new Set();
-  return items.filter(item => {
+  const inStock = items.filter(item => {
     if (!item?.id || !item?.title || item.status !== 'active') return false;
     if ((Number(item.available_quantity) || 0) <= 0) return false;
-    if (!(Number(item.price) > 0) || seen.has(item.id) || !guide.selectBooks(item)) return false;
+    if (seen.has(item.id) || !guide.selectBooks(item)) return false;
     seen.add(item.id);
     return true;
   });
+  return dedupeCatalogResults(inStock);
+}
+
+/** Libros para mostrar en la guía: los del conteo que además tienen precio. */
+export function selectGuideBooks(items, guide) {
+  return guideStockBooks(items, guide).filter(item => Number(item.price) > 0);
 }
 
 /** Los mejor ubicados de la vitrina primero; el resto, en el orden del catálogo. */
@@ -148,15 +160,17 @@ export function guideSchemas(guide, featured) {
 
 export function renderGuidePage(guide, items, useCloudflareImages = true) {
   const canonical = `${BASE}${guide.path}`;
-  const books = selectGuideBooks(items, guide);
+  const stockBooks = guideStockBooks(items, guide);
+  const books = stockBooks.filter(item => Number(item.price) > 0);
   const featured = featuredGuideBooks(books, guide.bookLimit || GUIDE_BOOK_LIMIT);
+  const catalogLink = guide.catalogLink || { href: '/catalogo', label: 'Ver el catálogo', allLabel: 'Ver todo el catálogo' };
   const waMessage = guideWhatsAppMessage(guide);
   const waLink = whatsappHref(waMessage);
   const pageTitle = `${guide.title} | ${BRAND.name}`;
   const updatedLabel = new Intl.DateTimeFormat('es-UY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(guide.updated));
   const others = SEO_GUIDES.filter(other => other.id !== guide.id);
-  const stockLine = books.length ? guide.stockLine(books.length.toLocaleString('es-UY')) : '';
+  const stockLine = stockBooks.length ? guide.stockLine(stockBooks.length.toLocaleString('es-UY')) : '';
 
   return `<!DOCTYPE html>
 <html lang="es-UY">
@@ -222,7 +236,7 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
       <p class="guide-answer">${escapeHtml(guide.answer)}</p>
       ${stockLine ? `<p class="guide-stock">${escapeHtml(stockLine)}</p>` : ''}
       <a class="guide-cta" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(guide.cta)}</a>
-      <span class="guide-phone">WhatsApp 099 841 325 · <a href="/catalogo">Ver el catálogo</a> · <a href="/pedir-libro/">Pedir un libro</a></span>
+      <span class="guide-phone">WhatsApp 099 841 325 · <a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.label)}</a> · <a href="/pedir-libro/">Pedir un libro</a></span>
     </section>
     ${guide.sections.map(sectionHtml).join('\n    ')}
     ${typeof guide.extraHtml === 'function' ? guide.extraHtml(books) : ''}
@@ -231,7 +245,7 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
       <div class="guide-grid">
     ${featured.map(item => bookCardHtml(item, useCloudflareImages)).join('\n    ')}
       </div>
-      <div class="guide-links"><a href="/catalogo">Ver todo el catálogo</a><a href="/temas">Buscar por tema</a></div>
+      <div class="guide-links"><a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.allLabel)}</a><a href="/temas">Buscar por tema</a></div>
     </section>` : ''}
     <section class="guide-faq" aria-labelledby="guide-faq-title">
       <h2 id="guide-faq-title">Preguntas frecuentes</h2>
