@@ -31,7 +31,8 @@ export const IP_RISK_PATTERNS=[
  // Kits y paquetes con componentes no físicos
  // Ejemplares de muestra o no destinados a la venta (motivo propio en el Brand Protection Program).
  ['muestra','\\bsaggio\\b|\\bcopia saggio\\b|\\bcampione\\b|\\bcampione gratuito\\b|\\bfuori commercio\\b|\\binspection copy\\b|\\bnot for resale\\b|\\bnot for sale\\b|\\bspecimen\\b|\\bsample copy\\b|\\bmuestra gratis\\b|\\bmuestra gratuita\\b|\\bejemplar de muestra\\b|\\bventa prohibida\\b|\\bprohibida su venta\\b'],
- ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b|\\blote\\b|\\bsaga completa\\b|\\bcoleccion completa\\b|\\bbox ?set\\b|\\bx ?\\d+ libros\\b|\\b\\d+ libros\\b'],
+ // 12/12/2026: sólo 1 o 2 cifras antes de "libros": un año seguido de la editorial ("2025 Libros del Asteroide") no es un paquete.
+ ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b|\\blote\\b|\\bsaga completa\\b|\\bcoleccion completa\\b|\\bbox ?set\\b|\\bx ?\\d{1,2} libros\\b|\\b\\d{1,2} libros\\b'],
  // Material de curso y de estudio (el de IB Diploma fue marcado como "contenido de curso", 08/11/2026):
  // suelen venir con códigos o plataformas y las editoriales los denuncian.
  ['material_de_curso','\\bdiploma\\b|\\bib\\b|\\bcourse ?books?\\b|\\bcourse\\b|\\bcurso\\b|\\bstudent s book\\b|\\bstudents book\\b|\\bstudent book\\b|\\bworkbook\\b|\\bwork book\\b|\\bteacher s\\b|\\bteachers\\b|\\bteacher\\b|\\blibro del alumno\\b|\\blibro del profesor\\b|\\bcuaderno de ejercicios\\b|\\bguia docente\\b|\\bexam practice\\b|\\bpractice tests?\\b|\\btest prep\\b|\\bsolucionario\\b|\\bsolutions manual\\b|\\bpearson\\b|\\bkerboodle\\b|\\bmylab\\b'],
