@@ -23,7 +23,7 @@ import {syncStock} from '../vintage-local/stock-sync.mjs';
 import {openDatabase} from '../vintage-local/db.mjs';
 import {campaignNumbers} from './numbers.mjs';
 import {d1Client,loadStockState,saveStockState,STOCK_COLUMNS} from './d1.mjs';
-import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns} from './vigia-pi.mjs';
+import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
 
 export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno'];
 // Techo duro del día: el mismo VINTAGE_DAILY_CAP del servidor (functions/_shared/meli-vintage-bulk.js).
@@ -108,7 +108,8 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
  if(action==='publicar'){
   // Freno puesto, o no se pudo mirar: no se publica (falla cerrada).
   const brake=await brakeOn(dq);
-  if(brake)return {...report,estado:'frenado_por_infraccion_pi',freno:brake};
+  // Freno de lectura (el vigía no pudo leer / datos incompletos): sin datos. Freno de denuncia o de cierre: lo libera Seba.
+  if(brake)return {...report,estado:brake.tipo==='lectura'?'vigia_sin_datos':'frenado_por_infraccion_pi',freno:brake};
   if(!vigiaOk)return {...report,estado:'vigia_sin_datos'};
  }
  if(action==='keepalive')return {...report,estado:'token_vigente'};
@@ -150,7 +151,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.freno={altas_hoy:status.daily_created,tope_diario:settings.tope_diario,tanda:n};
   if(n===0)return {...report,estado:'tope_diario_alcanzado'};
   let result;
-  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),blockedIsbns:await blockedIsbns(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
+  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:x=>blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
   const after=await (deps.broker??makeBroker)(c)('status');
   // Con el total de la campaña y no con las altas del día: el contador del día vuelve a 0 a la
   // medianoche y una corrida que la cruza parecía no haber publicado nada.
@@ -188,6 +189,7 @@ async function main(){
  try{
   const campaign=JSON.parse(await fs.readFile(CAMPAIGN,'utf8'));
   report=await cloudRun({action,directory,campaign,overrides:{tanda:get('--tanda'),tope:get('--tope')}});
+  if(report.estado==='stopped_close_failed')process.exitCode=1;
  }catch(error){
   const code=[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'fallo_nube';
   // Dónde falló: fase y primeras líneas de la pila con rutas del repo (sin valores ni claves).
