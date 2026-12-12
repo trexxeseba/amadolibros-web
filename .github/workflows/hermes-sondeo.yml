@@ -18,7 +18,7 @@ permissions:
 jobs:
   sondeo:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
@@ -31,9 +31,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Leer el Excel
-        run: |
-          pip install -q openpyxl
-          python3 hermes-monitor/leer_excel.py hermes-monitor/data/hermes-top149-17-11.xlsx "$RUNNER_TEMP/fichas.json"
       - name: Sondear
-        run: node hermes-monitor/sondeo.mjs "$RUNNER_TEMP/fichas.json" "${{ inputs.cantidad }}"
+        run: node hermes-monitor/sondeo.mjs
