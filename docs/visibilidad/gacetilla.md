@@ -16,7 +16,7 @@ Amado Libros es una librería online uruguaya, familiar y atendida por sus dueñ
 
 "Agotado en Uruguay no quiere decir imposible", explican desde la librería. Cada encargo lo atiende una persona, que identifica la edición exacta por título, autor o ISBN, la busca en España, Estados Unidos, Argentina, Francia y otros países, y confirma precio y plazo antes de que el cliente reserve. Un libro traído de España llega entre 12 y 18 días.
 
-Las áreas con más surtido son psicología clínica y psicoanálisis, Biblias, tarot y oráculos, libros infantiles y medicina. La librería hace envíos a todo el país y tiene una calificación de 4,9 sobre 5 en Google, con 87 reseñas.
+Las áreas con más surtido son psicología clínica y psicoanálisis, Biblias, tarot y oráculos, libros infantiles y medicina. La librería hace envíos a todo el país y tiene una calificación de 4,9 sobre 5 en Google, con 92 reseñas.
 
 **Datos**
 

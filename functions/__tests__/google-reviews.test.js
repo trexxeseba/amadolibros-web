@@ -20,8 +20,8 @@ test('reseñas: hay suficientes y cada una trae nombre abreviado y texto', () =>
 
 test('reseñas: puntaje y cantidad declarados', () => {
   assert.equal(GOOGLE_RATING.rating, '4,9');
-  assert.equal(GOOGLE_RATING.count, 87);
-  assert.equal(GOOGLE_RATING.fiveStarCount, 84);
+  assert.equal(GOOGLE_RATING.count, 92);
+  assert.equal(GOOGLE_RATING.fiveStarCount, 89);
 });
 
 test('reseñas: pickReviews es estable por semilla y respeta el límite', () => {
@@ -50,7 +50,7 @@ test('el resumen visible distingue la media de las reseñas de cinco estrellas y
   for (const dark of [true, false]) {
     const html = googleRatingHtml({ dark });
     assert.ok(html.includes('4,9/5 en Google'));
-    assert.ok(html.includes('87 reseñas · 84 de 5 estrellas'));
+    assert.ok(html.includes('92 reseñas · 89 de 5 estrellas'));
     assert.ok(html.includes(`href="${GOOGLE_REVIEWS_URL}"`));
     assert.doesNotMatch(html, /<script|aggregateRating|5\/5 en Google/i);
   }
@@ -60,4 +60,12 @@ test('las reseñas destacadas se pueden mostrar completas sin JavaScript', () =>
   const html = googleReviewsHtml({ limit: 3, animate: false });
   assert.equal((html.match(/<li class="gr-card">/g) || []).length, 3);
   assert.doesNotMatch(html, /<script>/);
+});
+
+test('reseñas: se pueden fijar reseñas por nombre al principio', () => {
+  const html = googleReviewsHtml({ limit: 3, names: ['Monica H.'], animate: false });
+  const first = html.indexOf('<li class="gr-card">');
+  assert.ok(html.indexOf('Monica H.') > first);
+  assert.ok(html.indexOf('Monica H.') < html.indexOf('<li class="gr-card">', first + 1));
+  assert.equal((html.match(/<li class="gr-card">/g) || []).length, 3);
 });

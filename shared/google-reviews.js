@@ -2,7 +2,8 @@
 // clientes (se recortan solo en límite de oración; sin editar el contenido).
 //
 // Fuente: ficha de Google Maps de Amado Libros | Librería Online.
-// Relevadas en Google Maps el 24/11/2026: 4,9 de 5 con 87 reseñas (84 de 5 estrellas).
+// Relevadas en Google el 12/12/2026: 4,9 de 5 con 92 reseñas (89 de 5 estrellas;
+// ordenadas por valoración más baja hay una de 1 y dos de 4).
 // Para actualizar: cambiar GOOGLE_RATING y sumar o reemplazar entradas de
 // GOOGLE_REVIEWS. Nombre abreviado a nombre + inicial.
 //
@@ -12,9 +13,9 @@
 
 export const GOOGLE_RATING = Object.freeze({
   rating: '4,9',
-  count: 87,
-  fiveStarCount: 84,
-  asOf: '2026-11-24',
+  count: 92,
+  fiveStarCount: 89,
+  asOf: '2026-12-12',
 });
 
 export const GOOGLE_REVIEWS_URL = 'https://maps.google.com/?cid=11879259971653710404';
@@ -133,8 +134,13 @@ export function googleReviewsHtml({
   title = 'Lo que cuentan quienes ya compraron',
   withAssets = true,
   animate = true,
+  names = [],
 } = {}) {
-  const items = pickReviews(limit, seed);
+  // `names` fija primero esas reseñas (por nombre abreviado) y completa con el resto.
+  const pinned = names.map(n => GOOGLE_REVIEWS.find(r => r.name === n)).filter(Boolean);
+  const items = pinned.length
+    ? [...pinned, ...pickReviews(GOOGLE_REVIEWS.length, seed).filter(r => !pinned.includes(r))].slice(0, Math.max(limit, pinned.length))
+    : pickReviews(limit, seed);
   const cols = columns === 1 ? '' : columns === 2 ? ' gr-cols-2' : ' gr-cols-3';
   const cards = items
     .map(
