@@ -25,4 +25,3 @@ test('esos nombres en el título no frenan el libro',()=>{
   assert.equal(ipRisk('La ley del corazón','Anagrama'), null);
   assert.equal(ipRisk('Viaje a la Antártica','Tusquets'), null);
 });
-
