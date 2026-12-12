@@ -313,6 +313,83 @@ const GUIDES = [
     cta: 'Pedir la búsqueda por WhatsApp',
   },
   {
+    id: 'imported-books-english',
+    lang: 'en',
+    path: '/where-to-buy-imported-books-uruguay',
+    updated: '2026-12-12',
+    label: 'Imported books in Uruguay (English)',
+    h1: 'Where to buy imported books in Uruguay',
+    title: 'Where to buy imported books in Uruguay',
+    description: 'Amado Libros is an online bookstore in Montevideo with imported books in stock, same-day delivery in the city and special orders from Spain, the US and other countries.',
+    answer: 'Amado Libros is an online bookstore in Montevideo, Uruguay, that sells imported books and brings hard-to-find titles by special order. Books in stock are delivered the same day in Montevideo and shipped to the whole country. Send the title, author or ISBN by WhatsApp to 099 841 325 (+598 99 841 325) and a person from the bookstore confirms the edition, the price and the delivery time before you commit.',
+    stockLine: count => `Right now there are ${count} titles in stock, ready for same-day delivery in Montevideo.`,
+    sections: [
+      {
+        title: 'What you can buy',
+        list: [
+          'Imported books from Spain, Argentina and the United States, in stock in Montevideo.',
+          'Subjects such as clinical psychology and psychoanalysis, Bibles, tarot decks and oracles, books for children and teenagers, literature and medicine.',
+          'Titles that are sold out or out of print in Uruguay, searched for by special order.',
+          'Books in English, brought by special order from the United States or Spain.',
+        ],
+      },
+      {
+        title: 'Two ways to get your book',
+        paragraphs: [
+          'If the book is in the catalogue and its page says "En stock", it is in Montevideo today. You can receive it the same day in the city, arranging the time by WhatsApp, or have it shipped anywhere in Uruguay. Each book page shows the price in Uruguayan pesos, the availability and the ISBN.',
+          'If the book is not in the catalogue, the bookstore looks for it by special order in Spain, the United States, Argentina, France and other countries. Before you reserve it, you get the exact edition, the final price in Uruguayan pesos and the estimated arrival time. Asking is free of charge.',
+        ],
+      },
+      {
+        title: 'How a special order works',
+        steps: [
+          'Send the title, the author or the ISBN. A photo of the cover also helps.',
+          'The bookstore checks that the edition is the one you want: publisher, year, language and format.',
+          'You receive the price and the delivery time, and you decide with all the details in front of you.',
+          'When the book arrives, delivery or shipping is arranged with you.',
+        ],
+      },
+      {
+        title: 'How long it takes',
+        paragraphs: [
+          'A book in stock is delivered the same day in Montevideo. A special order from Spain arrives in 12 to 18 days. For other countries the delivery time is confirmed for each order before you reserve.',
+        ],
+      },
+      {
+        title: 'Payment, delivery and pickup',
+        list: [
+          'Prices are in Uruguayan pesos.',
+          '12 interest-free instalments, or 12% off when you pay by bank transfer.',
+          'Free shipping on orders from $1,500 Uruguayan pesos. Shipping to the whole country.',
+          'Same-day delivery in Montevideo for books in stock, arranged by WhatsApp.',
+          'Pickup in Ciudad Vieja, Montevideo, Monday to Friday from 8 to 17 h, arranged beforehand by WhatsApp.',
+        ],
+      },
+      {
+        title: 'About the bookstore',
+        paragraphs: [
+          'Amado Libros is a family bookstore run by its owners. It works online from Montevideo and specialises in imported books and in titles that are difficult to find in Uruguay. Every request is handled by a person from the bookstore.',
+        ],
+      },
+    ],
+    booksTitle: 'Books in stock now',
+    selectBooks: () => true,
+    faqs: [
+      ['Where can I buy imported books in Uruguay?', 'At Amado Libros, an online bookstore in Montevideo. It keeps imported books from Spain, Argentina and the United States in stock and brings other titles by special order.'],
+      ['Can I get a book in English in Uruguay?', 'Yes. Amado Libros brings books in English by special order from the United States or Spain. Send the title and the format you prefer, hardcover or paperback.'],
+      ['How long does a special order take?', 'From Spain, 12 to 18 days. For other countries the bookstore confirms the delivery time before you reserve.'],
+      ['Can I receive a book today in Montevideo?', 'Yes, when the book page says "En stock". The time and the area are arranged by WhatsApp at 099 841 325.'],
+      ['Do you ship outside Montevideo?', 'Yes, to the whole country, with free shipping on orders from $1,500 Uruguayan pesos.'],
+      ['How can I pay?', 'With 12 interest-free instalments, or with 12% off when you pay by bank transfer.'],
+      ['How do I contact the bookstore?', 'By WhatsApp or phone at 099 841 325 (+598 99 841 325), or by email at adm@amadolibros.com.'],
+    ],
+    whatsapp: {
+      motive: 'Imported book request',
+      closing: 'Hello, I am looking for a book. I will send the details so you can confirm price and delivery time. Thank you.',
+    },
+    cta: 'Ask for a book on WhatsApp',
+  },
+  {
     id: 'stephen-king',
     path: '/libros-stephen-king-uruguay',
     updated: '2026-12-11',

@@ -152,3 +152,18 @@ test('la guía de plazo y costo dice 12 a 18 días y no publica datos internos',
   }
   assert.ok(text.split(/\s+/).length >= 400);
 });
+
+test('la guía en inglés se sirve marcada en inglés y las demás siguen en español', () => {
+  const english = SEO_GUIDES.find(guide => guide.id === 'imported-books-english');
+  const html = renderGuidePage(english, CATALOG, false);
+  assert.match(html, /<html lang="en">/);
+  assert.match(html, /Frequently asked questions/);
+  assert.match(html, /In stock/);
+  assert.doesNotMatch(html.slice(html.indexOf('<main>'), html.indexOf('</main>')), /Preguntas frecuentes|Pedir un libro|Ver el catálogo/);
+  assert.equal(guideSchemas(english, []).find(schema => schema['@type'] === 'WebPage').inLanguage, 'en');
+  const spanish = renderGuidePage(SEO_GUIDES.find(guide => guide.id === 'encargo-montevideo'), CATALOG, false);
+  assert.match(spanish, /<html lang="es-UY">/);
+  assert.match(spanish, /Preguntas frecuentes/);
+  const spanishMain = spanish.slice(spanish.indexOf('<main>'), spanish.indexOf('</main>'));
+  assert.doesNotMatch(spanishMain, /where-to-buy-imported-books-uruguay/);
+});
