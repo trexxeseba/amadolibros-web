@@ -15,7 +15,7 @@ import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
 import {leerFicha} from './chequeo.mjs';
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
-import {brakeOn, blockedIsbns, registrarCierreFallido} from '../scripts/vintage-cloud/vigia-pi.mjs';
+import {brakeOn, blockedIsbns, blockedCatalogIds, blockItems, registrarCierreFallido} from '../scripts/vintage-cloud/vigia-pi.mjs';
 import {ipRiskToPublish} from '../worker-sync/ip-risk.js';
 import {fichaRisk} from '../worker-sync/ficha-gate.js';
 import {postCreateControl, closeAndVerify} from '../worker-sync/post-control.js';
@@ -100,6 +100,7 @@ if (real) {
 const freno = await brakeOn(query);
 if (freno) { console.log('FRENO DEL VIGIA ACTIVO: no se publica nada.', JSON.stringify(freno).slice(0, 200)); process.exit(0); }
 const bloqueados = await blockedIsbns(query);
+const catalogosBloqueados = await blockedCatalogIds(query);
 // ISBN que SBS ya publicó en Vintage: Hermes no los duplica (09/12/2026, Mercado Libre marca DUPLIS y da de baja una de las dos).
 // Si no se pueden leer, no se publica: sin esta lista no hay forma de evitar el duplicado.
 const yaEnSbs = await isbnsDeSbs(query, seller).catch(e => { console.log('No se pudo leer lo publicado por SBS: no se publica nada.', e.message); process.exit(1); });
@@ -286,7 +287,7 @@ for (const f of fichas) {
     continue;
   }
   // Control de la ficha (03/12/2026): formato, texto escolar, atributos de texto e ISBN. Toda asociación a catálogo pasa por acá.
-  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial, title: ctx.titulo ?? null}) : null;
+  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial, title: ctx.titulo ?? null, blockedCatalogIds: catalogosBloqueados}) : null;
   if (motivoFicha) {
     filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
     if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: motivoFicha, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
@@ -342,6 +343,7 @@ for (const f of fichas) {
       item: creado, itemId: r.id, isbn, publisher: editorial || ctx.editorial,
       put: (i, b) => ml.put(`/items/${i}`, b), get: i => ml.get(`/items/${i}`), wait: pausa,
       exempt: riesgo => ctx.aprobado && riesgo === 'copia', // libro aprobado a mano: solo se exime del grupo "copia"
+      onClosed: x => blockItems(query, [{item_id: x.itemId, isbn: x.isbn, catalog_id: x.catalogId, motivo: 'post_control_' + x.motivo}]), // la ficha de catálogo cerrada queda bloqueada
       onCloseFailed: async x => { cierreFallo = x; await registrarCierreFallido(query, {...x, origen: 'Hermes'}); },
     });
     if (control.riesgo) {

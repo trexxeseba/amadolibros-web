@@ -18,14 +18,14 @@ const nuevaPI=(id='n1')=>inf(id,'COPIAS_REPLICAS','propiedad intelectual','MLU99
 
 // ---------- 1. Retener antes del alta ----------
 test('1. caso histórico Digitalización en las empresas (Aranzadi) queda retenido aun siendo de papel',()=>{
- const f=ficha([A('GTIN','9788410855816'),A('BOOK_TITLE','Digitalización en las empresas: distintas perspectivas'),A('BOOK_PUBLISHER','Aranzadi'),A('BOOK_FORMAT','Físico'),A('BOOK_COVER','Tapa blanda')],{name:'Digitalización en las empresas: distintas perspectivas'});
- const motivo=fichaRisk(f,{isbn:'9788410855816',publisher:'Aranzadi'});
+ const f=ficha([A('GTIN','9780000000011'),A('BOOK_TITLE','Digitalización en las empresas: distintas perspectivas'),A('BOOK_PUBLISHER','Aranzadi'),A('BOOK_FORMAT','Físico'),A('BOOK_COVER','Tapa blanda')],{name:'Digitalización en las empresas: distintas perspectivas'});
+ const motivo=fichaRisk(f,{isbn:'9780000000011',publisher:'Aranzadi'});
  assert.match(motivo,/^ficha_pi_/,'se retiene por la palabra, sin excepción por formato físico');
 });
 
 test('1. Dieci y Arriviamo siguen retenidos',()=>{
- assert.ok(fichaRisk(ficha([A('BOOK_TITLE','Dieci A1 - Libro + Ebook Interattivo'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Alma'),A('GTIN','9788861826762')],{name:'Dieci A1'}),{isbn:'9788861826762'}));
- assert.ok(fichaRisk(ficha([A('BOOK_TITLE','ARRIVIAMO! 3'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Otra'),A('BOOK_GENRE','Escuela y educación'),A('GTIN','9788853643636')],{name:'Arriviamo 3'}),{isbn:'9788853643636'}));
+ assert.ok(fichaRisk(ficha([A('BOOK_TITLE','Dieci A1 - Libro + Ebook Interattivo'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Alma'),A('GTIN','9780000000028')],{name:'Dieci A1'}),{isbn:'9780000000028'}));
+ assert.ok(fichaRisk(ficha([A('BOOK_TITLE','ARRIVIAMO! 3'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Otra'),A('BOOK_GENRE','Escuela y educación'),A('GTIN','9780000000035')],{name:'Arriviamo 3'}),{isbn:'9780000000035'}));
 });
 
 test('1. un libro físico limpio pasa; con tapa reconocida y sin BOOK_FORMAT también',()=>{
@@ -81,14 +81,14 @@ function mlSimulado({cierraBien=true,putFalla=false,relecturaFalla=false}={}){
 
 test('2. cierre aceptado: se cierra y se relee; queda confirmado',async()=>{
  const ml=mlSimulado(),alertas=[],cerradas=[];
- const r=await postCreateControl({item:creada({title:'Digitalización en las empresas: distintas perspectivas'}),itemId:'MLU500',isbn:'9788410855816',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push(x),onClosed:x=>cerradas.push(x)});
+ const r=await postCreateControl({item:creada({title:'Digitalización en las empresas: distintas perspectivas'}),itemId:'MLU500',isbn:'9780000000011',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push(x),onClosed:x=>cerradas.push(x)});
  assert.equal(r.cerrada,true);assert.deepEqual(alertas,[]);assert.equal(cerradas.length,1);
  assert.deepEqual(ml.calls,['PUT MLU500 {"status":"closed"}','GET MLU500']);
 });
 
 test('2. cierre rechazado: el PUT "funciona" pero la relectura sigue activa -> se registra, se avisa y se frena',async()=>{
  const ml=mlSimulado({cierraBien:false}),alertas=[];
- const r=await postCreateControl({item:creada({title:'Dieci A1 - Libro + Ebook Interattivo'}),itemId:'MLU501',isbn:'9788861826762',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push(x)});
+ const r=await postCreateControl({item:creada({title:'Dieci A1 - Libro + Ebook Interattivo'}),itemId:'MLU501',isbn:'9780000000028',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push(x)});
  assert.equal(r.cerrada,false);
  assert.equal(alertas.length,1);assert.equal(alertas[0].itemId,'MLU501');assert.equal(alertas[0].estado,'active');
  assert.equal(ml.calls.filter(c=>c.startsWith('PUT')).length,3,'reintenta el cierre');
@@ -118,12 +118,12 @@ test('2. closeAndVerify: un PUT con error pero relectura cerrada cuenta como cer
 
 test('2. registrarCierreFallido: registra el MLU, bloquea, frena con freno de DENUNCIA y avisa (también al reintentar)',async t=>{
  const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
- await registrarCierreFallido(query,{itemId:'MLU501',isbn:'9788861826762',motivo:'ebook',estado:'active',send,now:1e12});
+ await registrarCierreFallido(query,{itemId:'MLU501',isbn:'9780000000028',motivo:'ebook',estado:'active',send,now:1e12});
  assert.ok((await blockedIds(query)).has('MLU501'));
  const freno=await brakeOn(query,{now:1e12});
  assert.equal(freno.tipo,'denuncia');assert.equal(freno.motivo,'cierre_no_comprobado');
  assert.equal(mails.length,1);assert.match(mails[0].asunto,/MLU501/);assert.match(mails[0].texto,/Cerrar publicación/);
- await registrarCierreFallido(query,{itemId:'MLU501',isbn:'9788861826762',motivo:'ebook',estado:'active',send,now:1e12+1});
+ await registrarCierreFallido(query,{itemId:'MLU501',isbn:'9780000000028',motivo:'ebook',estado:'active',send,now:1e12+1});
  assert.equal(mails.length,2,'el reintento avisa de nuevo');
  // Una lectura limpia del vigía NO levanta este freno.
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12+2});
@@ -209,4 +209,41 @@ test('3. si el vigía deja de correr (sin lectura válida hace más de 90 minuto
 test('3. Hermes mira el freno durante la tanda y también falla cerrado si no puede leerlo',()=>{
  const hermes=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
  assert.match(hermes,/ultimoFreno/);assert.match(hermes,/freno_no_legible/);
+});
+
+// ---------- 4. Catálogo no es garantía: la ficha con denuncia o cierre queda bloqueada ella misma ----------
+import {blockItems,blockedCatalogIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
+
+test('4. una ficha de catálogo limpia pasa; la misma ficha ya denunciada o cerrada queda bloqueada aunque el libro se vea limpio',async t=>{
+ const limpia=ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')],{id:'MLU11111111'});
+ assert.equal(fichaRisk(limpia,{isbn:'9788497592208'}),null);
+ const query=d1(t);
+ await blockItems(query,[{item_id:'MLU2000000001',isbn:'9780000000011',catalog_id:'MLU11111111',motivo:'reaccion_denuncia'}],1e12);
+ const bloqueados=await blockedCatalogIds(query);
+ assert.ok(bloqueados.has('MLU11111111'));
+ assert.equal(fichaRisk(limpia,{isbn:'9788497592208',blockedCatalogIds:bloqueados}),'ficha_bloqueada_por_denuncia');
+ assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_FORMAT','Físico')],{id:'MLU99999999'}),{isbn:'9788497592208',blockedCatalogIds:bloqueados}),null,'otra ficha sigue pasando');
+ // También si la ficha llega por el resultado de la búsqueda.
+ assert.equal(fichaRisk(limpia,{isbn:'9788497592208',searchResult:{id:'MLU11111111'},blockedCatalogIds:new Set(['MLU11111111'])}),'ficha_bloqueada_por_denuncia');
+});
+
+test('4. un cierre por el control posterior bloquea el ISBN y la ficha de catálogo; una tabla vieja sin la columna se migra sola',async t=>{
+ const query=d1(t);
+ // Tabla de antes (sin catalog_id) con una fila vieja.
+ await query('CREATE TABLE ml_vintage_cloud_ip_blocked (item_id TEXT PRIMARY KEY,isbn TEXT,motivo TEXT,at INTEGER NOT NULL)');
+ await query("INSERT INTO ml_vintage_cloud_ip_blocked(item_id,isbn,motivo,at) VALUES('MLU1','9780000000001','viejo',1)");
+ const ml=mlSimulado();
+ await postCreateControl({item:creada({title:'Dieci A1 - Libro + Ebook Interattivo',catalog_product_id:'MLU555'}),itemId:'MLU600',isbn:'9780000000028',put:ml.put,get:ml.get,
+  onClosed:x=>blockItems(query,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}])});
+ assert.ok((await blockedCatalogIds(query)).has('MLU555'));
+ assert.ok((await blockedIsbns(query)).has('9780000000028'));
+ assert.ok((await blockedIsbns(query)).has('9780000000001'),'la fila vieja se conserva');
+});
+
+test('4. los dos motores reciben las fichas bloqueadas',()=>{
+ const read=f=>fs.readFileSync(new URL('../../'+f,import.meta.url),'utf8');
+ assert.match(read('hermes-monitor/publicar.mjs'),/blockedCatalogIds: catalogosBloqueados/);
+ assert.match(read('worker-sync/publication-meli.js'),/title:row\.title,blockedCatalogIds/);
+ assert.match(read('scripts/vintage-cloud/run.mjs'),/blockedCatalogIds:await blockedCatalogIds\(q\)/);
+ assert.match(read('scripts/vintage-local/engine.mjs'),/catalogOnly,blockedCatalogIds,tokenProvider/);
 });

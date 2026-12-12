@@ -32,8 +32,11 @@ export function fichaIsbns(...sources){
 
 // Devuelve el motivo para retener el libro, o null si la ficha pasa. isbn es el nuestro (puede faltar en Hermes,
 // donde la ficha es el origen: entonces la ficha tiene que traer su propio ISBN).
-export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,title=null}={}){
+export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,title=null,blockedCatalogIds=null}={}){
  if(!product||typeof product!=='object')return 'ficha_ilegible';
+ // 12/12/2026: estar en el catálogo no es garantía de nada. Una ficha de catálogo que ya tuvo una denuncia o un cierre queda bloqueada ella
+ // misma (no sólo el ISBN): nadie la vuelve a publicar por otra vía.
+ if(blockedCatalogIds?.size&&[product.id,searchResult?.id,searchResult?.catalog_product_id].some(id=>id&&blockedCatalogIds.has(String(id))))return 'ficha_bloqueada_por_denuncia';
  if(product.status!==undefined&&product.status!=='active')return 'ficha_inactiva';
  if(product.domain_id!=='MLU-BOOKS')return 'ficha_no_libro';
  const formatos=attr(product,'BOOK_FORMAT').map(normalizeText);

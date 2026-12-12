@@ -20,9 +20,15 @@ const SEEN='ml_vintage_cloud_infractions_seen',FLAGS='ml_vintage_cloud_flags';
 // Publicaciones pausadas por riesgo de propiedad intelectual (por el vigía o por la pausa masiva):
 // la sincronización de stock nunca las reactiva y el publicador nunca las vuelve a dar de alta.
 export const BLOCKED='ml_vintage_cloud_ip_blocked';
-export async function blockedSchema(query){await query(`CREATE TABLE IF NOT EXISTS ${BLOCKED} (item_id TEXT PRIMARY KEY,isbn TEXT,motivo TEXT,at INTEGER NOT NULL)`);}
-export async function blockItems(query,rows,now=Date.now()){await blockedSchema(query);for(const r of rows)await query(`INSERT INTO ${BLOCKED}(item_id,isbn,motivo,at) VALUES(?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET motivo=excluded.motivo`,[r.item_id,r.isbn??null,r.motivo??'',now]);}
+export async function blockedSchema(query){
+ await query(`CREATE TABLE IF NOT EXISTS ${BLOCKED} (item_id TEXT PRIMARY KEY,isbn TEXT,motivo TEXT,at INTEGER NOT NULL,catalog_id TEXT)`);
+ // Tablas viejas sin catalog_id (12/12/2026: se bloquea también la ficha de catálogo): se agrega la columna una sola vez.
+ const cols=await query(`SELECT name FROM pragma_table_info('${BLOCKED}')`);
+ if(!cols.some(c=>c.name==='catalog_id'))await query(`ALTER TABLE ${BLOCKED} ADD COLUMN catalog_id TEXT`);
+}
+export async function blockItems(query,rows,now=Date.now()){await blockedSchema(query);for(const r of rows)await query(`INSERT INTO ${BLOCKED}(item_id,isbn,motivo,at,catalog_id) VALUES(?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET motivo=excluded.motivo,catalog_id=COALESCE(excluded.catalog_id,${BLOCKED}.catalog_id)`,[r.item_id,r.isbn??null,r.motivo??'',now,r.catalog_id??null]);}
 export async function blockedIds(query){await blockedSchema(query);return new Set((await query(`SELECT item_id FROM ${BLOCKED}`)).map(r=>String(r.item_id)));}
+export async function blockedCatalogIds(query){await blockedSchema(query);return new Set((await query(`SELECT catalog_id FROM ${BLOCKED} WHERE catalog_id IS NOT NULL AND catalog_id<>''`)).map(r=>String(r.catalog_id)));}
 export async function blockedIsbns(query){await blockedSchema(query);return new Set((await query(`SELECT isbn FROM ${BLOCKED} WHERE isbn IS NOT NULL AND isbn<>''`)).map(r=>String(r.isbn)));}
 
 // Qué publicaciones activas se parecen a una denunciada: misma editorial, o mismo patrón del filtro
@@ -95,8 +101,8 @@ export async function failClosed(query,{fuente='denuncias',que,detalle,send=send
 }
 // Un cierre que no se pudo comprobar deja una publicación riesgosa a la vista: se registra el MLU, se bloquea su ISBN y se frena
 // con un freno de DENUNCIA (lo libera Seba). Si ya hay otro freno de denuncia, se conserva ese. Avisa en cada intento, también al reintentar.
-export async function registrarCierreFallido(query,{itemId,isbn=null,motivo,estado=null,error=null,send=sendMail,now=Date.now(),runUrl=null,origen=''}){
- try{await blockItems(query,[{item_id:itemId,isbn,motivo:'cierre_no_comprobado_'+String(motivo??'').slice(0,60)}]);}catch{}
+export async function registrarCierreFallido(query,{itemId,isbn=null,catalogId=null,motivo,estado=null,error=null,send=sendMail,now=Date.now(),runUrl=null,origen=''}){
+ try{await blockItems(query,[{item_id:itemId,isbn,catalog_id:catalogId,motivo:'cierre_no_comprobado_'+String(motivo??'').slice(0,60)}]);}catch{}
  try{
   await schema(query);
   const before=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG]))[0];
@@ -180,12 +186,12 @@ export async function watch(options){
 }
 
 // Cliente real: lecturas, y la reacción (pausar la denunciada y las parecidas: PUT status paused).
-const ITEM_FIELDS='id,title,status,seller_id,seller_custom_field,attributes';
+const ITEM_FIELDS='id,title,status,seller_id,seller_custom_field,attributes,catalog_product_id';
 const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??null;
 export function makeReact(ml,query){
  return async items=>{
   const pausadas=[],errores=[];
-  const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,'')});}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
+  const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,''),catalog_id:it.catalog_product_id??null});}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
   for(const i of items){
    if(!i.item)continue;
    let den;try{den=await ml.get(`/items/${i.item}?attributes=${ITEM_FIELDS}`);}catch{continue;}
@@ -196,7 +202,7 @@ export function makeReact(ml,query){
    for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=${ITEM_FIELDS}`);}catch{continue;}const cands=(r??[]).filter(e=>e?.code===200&&e.body).map(e=>({...e.body,publisher:publisherOf(e.body)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
   }
   const unique=[...new Map(pausadas.map(p=>[p.id,p])).values()];
-  await blockItems(query,unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia'})));
+  await blockItems(query,unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia',catalog_id:p.catalog_id})));
   return {pausadas:unique,errores};
  };
 }
