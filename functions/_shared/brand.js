@@ -96,6 +96,7 @@ export const FOOTER_LINKS = [
     { href: '/libros-entrega-en-el-dia-montevideo', label: 'Libros con entrega en el día' },
     { href: '/cuanto-demora-traer-libro-de-espana-uruguay', label: 'Cuánto demora un libro de España' },
     { href: '/como-conseguir-libro-agotado-descatalogado-uruguay', label: 'Cómo conseguir un libro agotado' },
+    { href: '/where-to-buy-imported-books-uruguay', label: 'Imported books in Uruguay (English)' },
     { href: '/libros-stephen-king-uruguay', label: 'Stephen King: ediciones especiales y agotadas' },
     { href: '/envios/',       label: 'Envíos y retiro' },
     { href: '/devoluciones/', label: 'Devoluciones y reembolsos' },

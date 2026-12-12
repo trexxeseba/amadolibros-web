@@ -20,6 +20,29 @@ import { displayBookTitle } from '../../shared/book-editorial-identity.js';
 
 export const GUIDE_BOOK_LIMIT = 12;
 
+// Textos fijos de la plantilla. Una guía con `lang: 'en'` se sirve en inglés
+// para quien busca en ese idioma; la cabecera y el pie siguen en español.
+const TEXTS = Object.freeze({
+  es: Object.freeze({
+    htmlLang: 'es-UY', ogLocale: 'es_UY', dateLocale: 'es-UY', home: 'Inicio', crumbs: 'Migas de pan',
+    inStock: 'En stock', coverOf: 'Portada de', orderBook: 'Pedir un libro', byTopic: 'Buscar por tema',
+    faq: 'Preguntas frecuentes', more: 'Más ayuda para encontrar tu libro',
+    outOfPrint: 'Libros agotados e importados', shipping: 'Envíos y retiro', about: 'Quiénes somos',
+    reviewed: (time) => `Contenido revisado el ${time} por el equipo de Amado Libros.`,
+    catalogLink: Object.freeze({ href: '/catalogo', label: 'Ver el catálogo', allLabel: 'Ver todo el catálogo' }),
+  }),
+  en: Object.freeze({
+    htmlLang: 'en', ogLocale: 'en_US', dateLocale: 'en-GB', home: 'Home', crumbs: 'Breadcrumb',
+    inStock: 'In stock', coverOf: 'Cover of', orderBook: 'Request a book', byTopic: 'Browse by subject',
+    faq: 'Frequently asked questions', more: 'More help finding your book',
+    outOfPrint: 'Out-of-print and imported books', shipping: 'Shipping and pickup', about: 'About us',
+    reviewed: (time) => `Content reviewed on ${time} by the Amado Libros team.`,
+    catalogLink: Object.freeze({ href: '/catalogo', label: 'Browse the catalogue', allLabel: 'See the full catalogue' }),
+  }),
+});
+
+const guideTexts = guide => TEXTS[guide?.lang] || TEXTS.es;
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -77,7 +100,7 @@ function sectionHtml(section) {
   return `<section class="guide-section"><h2>${escapeHtml(section.title)}</h2>${paragraphs}${list}${steps}</section>`;
 }
 
-function bookCardHtml(item, useCloudflareImages) {
+function bookCardHtml(item, useCloudflareImages, texts = TEXTS.es) {
   const href = `/libro/${encodeURIComponent(item.id)}/${slugify(item.title)}`;
   const image = responsiveImage(useCloudflareImages ? bookCoverUrl(item.id) : fallbackCover(item), {
     widths: [240, 360, 480],
@@ -89,11 +112,11 @@ function bookCardHtml(item, useCloudflareImages) {
     : '';
   const price = Number(item.price).toLocaleString('es-UY');
   return `<article class="guide-book">
-      <a class="guide-book-cover" href="${escapeHtml(href)}">${image.src ? `<img src="${escapeHtml(image.src)}"${responsiveAttrs} alt="Portada de ${escapeHtml(item.title)}" loading="lazy" decoding="async" width="180" height="270">` : ''}</a>
+      <a class="guide-book-cover" href="${escapeHtml(href)}">${image.src ? `<img src="${escapeHtml(image.src)}"${responsiveAttrs} alt="${texts.coverOf} ${escapeHtml(item.title)}" loading="lazy" decoding="async" width="180" height="270">` : ''}</a>
       <div class="guide-book-body">
         <h3><a href="${escapeHtml(href)}">${escapeHtml(displayBookTitle(item))}</a></h3>
         ${item.author ? `<p class="guide-book-author">${escapeHtml(item.author)}</p>` : ''}
-        <p class="guide-book-price">$${escapeHtml(price)} UYU · En stock</p>
+        <p class="guide-book-price">$${escapeHtml(price)} UYU · ${texts.inStock}</p>
       </div>
     </article>`;
 }
@@ -117,7 +140,7 @@ export function guideSchemas(guide, featured) {
       'name': guide.h1,
       'description': guide.description,
       'dateModified': guide.updated,
-      'inLanguage': 'es-UY',
+      'inLanguage': guideTexts(guide).htmlLang,
       'isPartOf': { '@id': `${BASE}/#website` },
       'publisher': { '@id': `${BASE}/#bookstore` },
       'reviewedBy': { '@id': `${BASE}/#bookstore` },
@@ -136,7 +159,7 @@ export function guideSchemas(guide, featured) {
       '@context': 'https://schema.org',
       '@type': 'BreadcrumbList',
       'itemListElement': [
-        { '@type': 'ListItem', 'position': 1, 'name': 'Inicio', 'item': `${BASE}/` },
+        { '@type': 'ListItem', 'position': 1, 'name': guideTexts(guide).home, 'item': `${BASE}/` },
         { '@type': 'ListItem', 'position': 2, 'name': guide.label },
       ],
     },
@@ -163,17 +186,18 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
   const stockBooks = guideStockBooks(items, guide);
   const books = stockBooks.filter(item => Number(item.price) > 0);
   const featured = featuredGuideBooks(books, guide.bookLimit || GUIDE_BOOK_LIMIT);
-  const catalogLink = guide.catalogLink || { href: '/catalogo', label: 'Ver el catálogo', allLabel: 'Ver todo el catálogo' };
+  const texts = guideTexts(guide);
+  const catalogLink = guide.catalogLink || texts.catalogLink;
   const waMessage = guideWhatsAppMessage(guide);
   const waLink = whatsappHref(waMessage);
   const pageTitle = `${guide.title} | ${BRAND.name}`;
-  const updatedLabel = new Intl.DateTimeFormat('es-UY', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  const updatedLabel = new Intl.DateTimeFormat(texts.dateLocale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(guide.updated));
-  const others = SEO_GUIDES.filter(other => other.id !== guide.id);
+  const others = SEO_GUIDES.filter(other => other.id !== guide.id && (other.lang || 'es') === (guide.lang || 'es'));
   const stockLine = stockBooks.length ? guide.stockLine(stockBooks.length.toLocaleString('es-UY')) : '';
 
   return `<!DOCTYPE html>
-<html lang="es-UY">
+<html lang="${texts.htmlLang}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -188,7 +212,7 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
   <meta property="og:title" content="${escapeHtml(pageTitle)}">
   <meta property="og:description" content="${escapeHtml(guide.description)}">
   <meta property="og:image" content="${BASE}/images/logo-amado.png">
-  <meta property="og:locale" content="es_UY">
+  <meta property="og:locale" content="${texts.ogLocale}">
   ${guideSchemas(guide, featured).map(schema => `<script type="application/ld+json">${safeJson(schema)}</script>`).join('\n  ')}
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
@@ -229,37 +253,37 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
 </head>
 <body>
   ${siteHeaderHtml()}
-  <nav class="crumbs" aria-label="Migas de pan"><a href="/">Inicio</a> › ${escapeHtml(guide.label)}</nav>
+  <nav class="crumbs" aria-label="${texts.crumbs}"><a href="/">${texts.home}</a> › ${escapeHtml(guide.label)}</nav>
   <main>
     <section class="guide-intro">
       <h1>${escapeHtml(guide.h1)}</h1>
       <p class="guide-answer">${escapeHtml(guide.answer)}</p>
       ${stockLine ? `<p class="guide-stock">${escapeHtml(stockLine)}</p>` : ''}
       <a class="guide-cta" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(guide.cta)}</a>
-      <span class="guide-phone">WhatsApp 099 841 325 · <a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.label)}</a> · <a href="/pedir-libro/">Pedir un libro</a></span>
+      <span class="guide-phone">WhatsApp 099 841 325 · <a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.label)}</a> · <a href="/pedir-libro/">${texts.orderBook}</a></span>
     </section>
     ${guide.sections.map(sectionHtml).join('\n    ')}
     ${typeof guide.extraHtml === 'function' ? guide.extraHtml(books) : ''}
     ${featured.length ? `<section class="guide-books" aria-labelledby="guide-books-title">
       <h2 id="guide-books-title">${escapeHtml(guide.booksTitle)}</h2>
       <div class="guide-grid">
-    ${featured.map(item => bookCardHtml(item, useCloudflareImages)).join('\n    ')}
+    ${featured.map(item => bookCardHtml(item, useCloudflareImages, texts)).join('\n    ')}
       </div>
-      <div class="guide-links"><a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.allLabel)}</a><a href="/temas">Buscar por tema</a></div>
+      <div class="guide-links"><a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.allLabel)}</a><a href="/temas">${texts.byTopic}</a></div>
     </section>` : ''}
     <section class="guide-faq" aria-labelledby="guide-faq-title">
-      <h2 id="guide-faq-title">Preguntas frecuentes</h2>
+      <h2 id="guide-faq-title">${texts.faq}</h2>
       <dl>${guide.faqs.map(([question, reply]) => `<dt>${escapeHtml(question)}</dt><dd>${escapeHtml(reply)}</dd>`).join('')}</dl>
     </section>
     <section class="guide-more" aria-labelledby="guide-more-title">
-      <h2 id="guide-more-title">Más ayuda para encontrar tu libro</h2>
+      <h2 id="guide-more-title">${texts.more}</h2>
       <div class="guide-links">
         ${others.map(other => `<a href="${escapeHtml(other.path)}">${escapeHtml(other.label)}</a>`).join('')}
-        <a href="/libros-agotados-importados-uruguay">Libros agotados e importados</a>
-        <a href="/envios/">Envíos y retiro</a>
-        <a href="/quienes-somos/">Quiénes somos</a>
+        <a href="/libros-agotados-importados-uruguay">${texts.outOfPrint}</a>
+        <a href="/envios/">${texts.shipping}</a>
+        <a href="/quienes-somos/">${texts.about}</a>
       </div>
-      <p class="guide-updated">Contenido revisado el <time datetime="${escapeHtml(guide.updated)}">${escapeHtml(updatedLabel)}</time> por el equipo de Amado Libros.</p>
+      <p class="guide-updated">${texts.reviewed(`<time datetime="${escapeHtml(guide.updated)}">${escapeHtml(updatedLabel)}</time>`)}</p>
     </section>
   </main>
   ${footerHtml(undefined, canonical)}
