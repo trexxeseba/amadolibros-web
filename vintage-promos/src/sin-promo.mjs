@@ -127,8 +127,13 @@ if (!real) {
     } catch (e) { decir(`No se pudo crear la campaña: ${codigo(e)}. No se cargó ningún libro.`); for (const p of planes) filas.push({ ...p, estado: 'sin_campana' }); campana = null; }
   } else decir(`Campaña existente: ${campana.id} (${campana.status}).`);
   if (campana) {
+    // De a 3 en paralelo (como la promo masiva de agentes-ml): con 17.000 libros, de a uno no entra en 3 horas.
+    // Frena si se juntan 5 rechazos seguidos con el mismo código.
     let seguidos = 0, ultimo = null;
-    for (const p of planes) {
+    const pendientes = [...planes];
+    await Promise.all(Array.from({ length: Number(process.env.PARALELO) || 3 }, async () => {
+    while (pendientes.length) {
+      const p = pendientes.shift();
       if (seguidos >= 5) { filas.push({ ...p, estado: 'frenado' }); continue; }
       try {
         const it = await ml.get(`/items/${p.id}?attributes=id,seller_id,status`);
@@ -147,6 +152,7 @@ if (!real) {
       }
       await pausa(250);
     }
+    }));
   }
 }
 
