@@ -10,7 +10,7 @@
 // cupón puesto: el total igual queda en 16 % o menos.
 //
 // Uso: node vintage-promos/src/sin-promo.mjs <archivo-detalle.json>
-// Variables: MODO, LIMITE_ITEMS (5000), ITEMS (lista MLU para probar con pocos).
+// Variables: MODO, SACAR_CUPONES (200), LIMITE_ITEMS (50000), ITEMS (lista MLU para probar con pocos).
 // El log lleva sólo conteos; el detalle por libro va al archivo (no se imprime).
 import fs from 'node:fs/promises';
 import { CUENTAS, fechaMontevideo } from '../../precio-ganador/src/config.mjs';
@@ -25,7 +25,7 @@ const V2 = 'app_version=v2';
 const CUENTA = CUENTAS.vintage;
 const real = process.env.MODO === 'real';
 const salida = process.argv[2] ?? 'vintage-sin-promo.json';
-const LIMITE = Number(process.env.LIMITE_ITEMS) || 20000;
+const LIMITE = Number(process.env.LIMITE_ITEMS) || 50000;
 const SOLO = String(process.env.ITEMS ?? '').split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(s => /^MLU\d{6,15}$/.test(s));
 const lista = j => Array.isArray(j) ? j : Array.isArray(j?.results) ? j.results : [];
 const pausa = ms => new Promise(r => setTimeout(r, ms));
