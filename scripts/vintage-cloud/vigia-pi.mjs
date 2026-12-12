@@ -20,9 +20,15 @@ const SEEN='ml_vintage_cloud_infractions_seen',FLAGS='ml_vintage_cloud_flags';
 // Publicaciones pausadas por riesgo de propiedad intelectual (por el vigía o por la pausa masiva):
 // la sincronización de stock nunca las reactiva y el publicador nunca las vuelve a dar de alta.
 export const BLOCKED='ml_vintage_cloud_ip_blocked';
-export async function blockedSchema(query){await query(`CREATE TABLE IF NOT EXISTS ${BLOCKED} (item_id TEXT PRIMARY KEY,isbn TEXT,motivo TEXT,at INTEGER NOT NULL)`);}
-export async function blockItems(query,rows,now=Date.now()){await blockedSchema(query);for(const r of rows)await query(`INSERT INTO ${BLOCKED}(item_id,isbn,motivo,at) VALUES(?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET motivo=excluded.motivo`,[r.item_id,r.isbn??null,r.motivo??'',now]);}
+export async function blockedSchema(query){
+ await query(`CREATE TABLE IF NOT EXISTS ${BLOCKED} (item_id TEXT PRIMARY KEY,isbn TEXT,motivo TEXT,at INTEGER NOT NULL,catalog_id TEXT)`);
+ // Tablas viejas sin catalog_id (12/12/2026: se bloquea también la ficha de catálogo): se agrega la columna una sola vez.
+ const cols=await query(`SELECT name FROM pragma_table_info('${BLOCKED}')`);
+ if(!cols.some(c=>c.name==='catalog_id'))await query(`ALTER TABLE ${BLOCKED} ADD COLUMN catalog_id TEXT`);
+}
+export async function blockItems(query,rows,now=Date.now()){await blockedSchema(query);for(const r of rows)await query(`INSERT INTO ${BLOCKED}(item_id,isbn,motivo,at,catalog_id) VALUES(?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET motivo=excluded.motivo,catalog_id=COALESCE(excluded.catalog_id,${BLOCKED}.catalog_id)`,[r.item_id,r.isbn??null,r.motivo??'',now,r.catalog_id??null]);}
 export async function blockedIds(query){await blockedSchema(query);return new Set((await query(`SELECT item_id FROM ${BLOCKED}`)).map(r=>String(r.item_id)));}
+export async function blockedCatalogIds(query){await blockedSchema(query);return new Set((await query(`SELECT catalog_id FROM ${BLOCKED} WHERE catalog_id IS NOT NULL AND catalog_id<>''`)).map(r=>String(r.catalog_id)));}
 export async function blockedIsbns(query){await blockedSchema(query);return new Set((await query(`SELECT isbn FROM ${BLOCKED} WHERE isbn IS NOT NULL AND isbn<>''`)).map(r=>String(r.isbn)));}
 
 // Qué publicaciones activas se parecen a una denunciada: misma editorial, o mismo patrón del filtro
@@ -51,15 +57,62 @@ async function schema(query){
  await query(`CREATE TABLE IF NOT EXISTS ${SEEN} (id TEXT PRIMARY KEY,item_id TEXT,subgroup TEXT,ip INTEGER NOT NULL,created TEXT,seen_at INTEGER NOT NULL)`);
  await query(`CREATE TABLE IF NOT EXISTS ${FLAGS} (key TEXT PRIMARY KEY,value TEXT NOT NULL,at INTEGER NOT NULL)`);
 }
-export async function brakeOn(query){
+// Dos clases de freno, separadas a propósito (12/12/2026):
+//  - de DENUNCIA (clave freno_pi): una infracción, denuncia, aviso grave, reputación o un cierre que no se pudo comprobar.
+//    Sólo lo levanta Seba (liberar_freno). Una lectura limpia nunca lo toca.
+//  - de LECTURA (clave freno_lectura): el vigía no pudo leer, recibió datos incompletos o no pudo registrar. Es transitorio:
+//    se levanta solo, pero sólo con una lectura válida y completa. Si el vigía deja de correr, lo cubre el vencimiento de vigia_ok.
+export const FLAG_LECTURA='freno_lectura',OK_FLAG='vigia_ok',STALE_MS=90*60000;
+const problem=(code,detail={})=>Object.assign(new Error(code),{code,detail});
+export const errCode=e=>[e?.code,e?.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'vigia_fallo';
+export async function brakeOn(query,{now=Date.now(),staleMs=STALE_MS}={}){
  await schema(query);
  const row=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG]))[0];
- return row?{...JSON.parse(row.value),at:row.at}:null;
+ if(row)return {...JSON.parse(row.value),at:row.at,tipo:'denuncia'};
+ const lect=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]))[0];
+ if(lect)return {...JSON.parse(lect.value),at:lect.at,tipo:'lectura'};
+ // Vigía armado pero sin una lectura válida reciente (no corre, o falla siempre): no se publica.
+ const armed=(await query(`SELECT value FROM ${FLAGS} WHERE key='vigia_armado'`))[0];
+ if(armed){
+  const ok=(await query(`SELECT at FROM ${FLAGS} WHERE key=?`,[OK_FLAG]))[0];
+  if(!ok||now-Number(ok.at)>staleMs)return {motivo:'vigia_desactualizado',tipo:'lectura',ultima_lectura:ok?Number(ok.at):null,at:now};
+ }
+ return null;
 }
 export async function releaseBrake(query){await schema(query);await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG]);}
+// Lectura válida y completa de `fuente` ('denuncias' o 'senales'): anota la hora y levanta el freno de lectura de esa fuente.
+export async function markReadOk(query,now=Date.now(),fuente='denuncias'){
+ await schema(query);
+ if(fuente==='denuncias')await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[OK_FLAG,'1',now]);
+ const row=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]))[0];
+ let stored=null;try{stored=JSON.parse(row?.value??'null');}catch{}
+ if(row&&(stored?.fuente??'denuncias')===fuente)await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]);
+}
+// El vigía no pudo leer o recibió datos incompletos: freno de lectura (si no hay uno) y un solo mail por falla nueva.
+export async function failClosed(query,{fuente='denuncias',que,detalle,send=sendMail,now=Date.now(),runUrl=null}){
+ let nuevo=false;
+ try{
+  await schema(query);
+  const before=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]))[0];
+  if(!before){await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[FLAG_LECTURA,JSON.stringify({motivo:'vigia_sin_lectura',fuente,que,detalle:String(detalle??'').slice(0,100)}),now]);nuevo=true;}
+ }catch{nuevo=true;}
+ if(nuevo)try{await send({asunto:`ALARMA: el vigía no pudo leer ${que}. Publicadores FRENADOS`,texto:`El vigía de Amado Vintage no consiguió una lectura válida de ${que} (${String(detalle??'sin detalle').slice(0,100)}).\n\nHasta que haya una lectura completa no se publica nada, ni por SBS ni por Hermes. El freno se levanta solo con la próxima lectura válida; no hace falta liberarlo a mano.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});}catch{}
+ return nuevo;
+}
+// Un cierre que no se pudo comprobar deja una publicación riesgosa a la vista: se registra el MLU, se bloquea su ISBN y se frena
+// con un freno de DENUNCIA (lo libera Seba). Si ya hay otro freno de denuncia, se conserva ese. Avisa en cada intento, también al reintentar.
+export async function registrarCierreFallido(query,{itemId,isbn=null,catalogId=null,motivo,estado=null,error=null,send=sendMail,now=Date.now(),runUrl=null,origen=''}){
+ try{await blockItems(query,[{item_id:itemId,isbn,catalog_id:catalogId,motivo:'cierre_no_comprobado_'+String(motivo??'').slice(0,60)}]);}catch{}
+ try{
+  await schema(query);
+  const before=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG]))[0];
+  if(!before)await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?)`,[FLAG,JSON.stringify({motivo:'cierre_no_comprobado',infracciones:[{id:'cierre:'+itemId,item:itemId,title:null,subgroup:'POST_CONTROL',reason:`riesgo ${motivo}; la publicación quedó en estado ${estado??'sin dato'}${error?` (${String(error).slice(0,60)})`:''}`,fecha:null}],reaccion:null}),now]);
+ }catch{}
+ try{await send({asunto:`ALARMA: no se pudo cerrar ${itemId} (riesgo ${motivo}). Publicadores FRENADOS`,texto:`El control posterior de Amado Vintage (${origen||'motor de altas'}) encontró que la publicación ${itemId} no pasa el filtro de propiedad intelectual (${motivo}), intentó cerrarla y la relectura mostró que sigue en estado ${estado??'sin dato'}${error?` (${String(error).slice(0,60)})`:''}.\n\nQué hacer: cerrala a mano desde Publicaciones (Cerrar publicación). El publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});}catch{}
+}
 
 // Revisa las infracciones. getInfractions(offset) devuelve una página (10) de las más nuevas primero.
-export async function watch({query,getInfractions,getItemTitle=async()=>null,getCases=async()=>[],react=null,send=sendMail,now=Date.now(),runUrl=null,maxPages=80}){
+async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCases=async()=>[],react=null,send=sendMail,now=Date.now(),runUrl=null,maxPages=80}){
  await schema(query);
  // Primera corrida: se aprende lo que hay y no se avisa. Se marca con una bandera, no contando
  // filas: en una cuenta sin infracciones la primera corrida no guarda nada y la siguiente volvería
@@ -68,35 +121,44 @@ export async function watch({query,getInfractions,getItemTitle=async()=>null,get
  const baseline=!armed;
  if(baseline)await query(`INSERT OR IGNORE INTO ${FLAGS}(key,value,at) VALUES('vigia_armado','1',?)`,[now]);
  const fresh=[];
- for(let page=0;page<maxPages;page++){
-  const list=await getInfractions(page*10);
-  if(!list.length)break;
-  for(const inf of list){
-   const id=String(inf.id??'');if(!id)continue;
-   const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
-   if(seen)continue;
-   const ip=isSerious(inf)?1:0;
-   await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,inf.element_id??inf.related_item_id??null,inf.filter_subgroup??null,ip,inf.date_created??null,now]);
-   if(ip&&!baseline)fresh.push(inf);
+ // Fallas de lectura o de registro: no cortan la reacción a lo ya leído (una denuncia leída se atiende primero) pero la corrida
+ // termina como lectura NO válida (freno de lectura) en finish().
+ let lectura=null;const falla=c=>{lectura??=c;};
+ try{
+  for(let page=0;page<maxPages;page++){
+   const list=await getInfractions(page*10);
+   if(!Array.isArray(list))throw problem('respuesta_invalida');
+   if(!list.length)break;
+   for(const inf of list){
+    const id=String(inf?.id??'');if(!id){falla('infracciones_incompletas');continue;}
+    const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
+    if(seen)continue;
+    const ip=isSerious(inf)?1:0;
+    try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,inf.element_id??inf.related_item_id??null,inf.filter_subgroup??null,ip,inf.date_created??null,now]);}
+    catch{falla('registro_fallido');}
+    if(ip&&!baseline)fresh.push(inf);
+   }
+   // Se recorren todas las páginas (no se confía en el orden): son pocas llamadas por hora.
+   if(list.length<10)break;
   }
-  // Se recorren todas las páginas (no se confía en el orden): son pocas llamadas por hora.
-  if(list.length<10)break;
- }
+ }catch(e){falla(errCode(e));}
  // Denuncias abiertas del Brand Protection Program: tienen plazo (due_date) y las responde el vendedor
  // en la publicación. Una denuncia abierta nueva frena igual que una infracción.
- let cases=[];try{cases=await getCases();}catch{cases=null;}
+ let cases=[];try{cases=await getCases();if(!Array.isArray(cases))throw problem('respuesta_invalida');}catch(e){cases=null;falla(errCode(e));}
  // La respuesta de Mercado Libre puede traer un bloque de paginación ({total,offset,limit}) en lugar de casos: no es un caso.
  const openCases=(cases??[]).filter(c=>(c?.id??c?.case_id)!==undefined&&!/^(REJECTED|DISCARDED|DOCUMENTATION_APPROVED|MEMBER_NOT_RESPOND)|closed|finished|resolved/i.test(String(c?.current_status??c?.status??'')));
  for(const c of openCases){
   const id='case:'+String(c.id??c.case_id??'');if(id==='case:')continue;
   const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
   if(seen)continue;
-  await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,c.item_id??c.element_id??null,'BPP_'+String(c.current_status??c.status??''),1,c.date_created??c.due_date??null,now]);
+  try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,c.item_id??c.element_id??null,'BPP_'+String(c.current_status??c.status??''),1,c.date_created??c.due_date??null,now]);}catch{falla('registro_fallido');}
   // Una denuncia vieja que recién ahora se alcanza a leer se anota sin alarma: sólo reaccionan las de los últimos 3 días.
   const edad=now-Date.parse(c.date_created??'');
   if(!baseline&&!(edad>3*86400000))fresh.push({id,element_id:c.item_id??c.element_id??null,filter_subgroup:'DENUNCIA_BPP',reason:`Denuncia del Brand Protection Program (${c.current_status??c.status??''}). Vence: ${c.due_date??'sin dato'}.`,date_created:c.date_created??null});
  }
- if(!fresh.length)return {baseline,nuevas_pi:0,denuncias_abiertas:cases===null?null:openCases.length,freno:await brakeOn(query)};
+ // Cierre de la corrida: sólo una lectura completa y bien registrada cuenta como válida y levanta el freno de lectura.
+ const finish=async result=>{if(lectura)throw problem(lectura);await markReadOk(query,now,'denuncias');return {...result,freno:await brakeOn(query,{now})};};
+ if(!fresh.length)return finish({baseline,nuevas_pi:0,denuncias_abiertas:cases===null?null:openCases.length});
  const items=[];
  for(const inf of fresh){const item=inf.element_id??inf.related_item_id??null;items.push({id:inf.id,item,title:item?await getItemTitle(item):null,subgroup:inf.filter_subgroup??null,reason:inf.reason??'',fecha:inf.date_created??null});}
  // Reacción: pausar la denunciada y lo parecido, y dejarlas bloqueadas para siempre.
@@ -110,16 +172,26 @@ export async function watch({query,getInfractions,getItemTitle=async()=>null,get
  // 09/12/2026: guía para responder la denuncia a tiempo (toolkit del Brand Protection Program: 3 a 4 días; si el titular la retira, se borra del historial).
  const guia=items.some(i=>i.subgroup==='DENUNCIA_BPP')?'\n\nCÓMO RESPONDER LA DENUNCIA (antes de 72 horas):\n1. Entrá a la publicación denunciada desde Publicaciones y abrí la denuncia.\n2. Respondé con la factura de la distribuidora (SBS, Arnoia o Celesa) que prueba que el libro es original y nuevo.\n3. Escribile al titular pidiéndole que retire la denuncia: si la retira, la sanción se borra del historial.\nSi no se responde a tiempo, Mercado Libre la da de baja sola y cuenta como infracción.':'';
  const mail=await send({asunto:`ALARMA: ${items.length} infracción${items.length>1?'es':''} de propiedad intelectual. Publicador FRENADO`,texto:`Mercado Libre marcó ${items.length===1?'una publicación':`${items.length} publicaciones`} de Amado Vintage por propiedad intelectual.\n\n${lines}\n\n${reaccionTexto}${guia}\n\nEl publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});
- return {baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,freno:value,reaccion,mail};
+ const done=await finish({baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,reaccion,mail});
+ return {...done,freno:value};
+}
+
+
+// Revisa las infracciones y las denuncias. Falla cerrada: cualquier lectura inválida, dato incompleto o registro fallido deja el freno
+// de lectura (ambos motores se frenan) y el error sube a quien llamó. Sólo una lectura completa lo levanta.
+export async function watch(options){
+ const {query,send=sendMail,now=Date.now(),runUrl=null}=options;
+ try{return await watchInner(options);}
+ catch(error){await failClosed(query,{fuente:'denuncias',que:'infracciones y denuncias',detalle:errCode(error),send,now,runUrl});throw error;}
 }
 
 // Cliente real: lecturas, y la reacción (pausar la denunciada y las parecidas: PUT status paused).
-const ITEM_FIELDS='id,title,status,seller_id,seller_custom_field,attributes';
+const ITEM_FIELDS='id,title,status,seller_id,seller_custom_field,attributes,catalog_product_id';
 const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??null;
 export function makeReact(ml,query){
  return async items=>{
   const pausadas=[],errores=[];
-  const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,'')});}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
+  const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,''),catalog_id:it.catalog_product_id??null});}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
   for(const i of items){
    if(!i.item)continue;
    let den;try{den=await ml.get(`/items/${i.item}?attributes=${ITEM_FIELDS}`);}catch{continue;}
@@ -130,7 +202,7 @@ export function makeReact(ml,query){
    for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=${ITEM_FIELDS}`);}catch{continue;}const cands=(r??[]).filter(e=>e?.code===200&&e.body).map(e=>({...e.body,publisher:publisherOf(e.body)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
   }
   const unique=[...new Map(pausadas.map(p=>[p.id,p])).values()];
-  await blockItems(query,unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia'})));
+  await blockItems(query,unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia',catalog_id:p.catalog_id})));
   return {pausadas:unique,errores};
  };
 }
@@ -151,7 +223,8 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
  await schema(query);
  const out={avisos_nuevos:0,avisos_pi:0,reputacion:null};
  // Avisos
- let notices=null;try{notices=await getNotices();}catch{notices=null;}
+ let notices=null,leyoSenales=true;
+ try{notices=await getNotices();if(notices!=null&&!Array.isArray(notices))throw problem('respuesta_invalida');}catch(e){notices=null;leyoSenales=false;await failClosed(query,{fuente:'senales',que:'los avisos del panel',detalle:errCode(e),send,now,runUrl});}
  if(notices){
   const armed=(await query(`SELECT value FROM ${FLAGS} WHERE key='avisos_armado'`))[0];
   if(!armed)await query(`INSERT OR IGNORE INTO ${FLAGS}(key,value,at) VALUES('avisos_armado','1',?)`,[now]);
@@ -199,7 +272,7 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
  }
 
  // Estado de la cuenta: si Mercado Libre le sacó la venta o la publicación, es un problema real.
- let cuenta=null;try{cuenta=await getAccountStatus();}catch{cuenta=null;}
+ let cuenta=null;try{cuenta=await getAccountStatus();}catch(e){cuenta=null;leyoSenales=false;await failClosed(query,{fuente:'senales',que:'el estado de la cuenta',detalle:errCode(e),send,now,runUrl});}
  if(cuenta&&(cuenta.vender===false||cuenta.publicar===false)){
   out.cuenta_restringida=true;
   const nuevo=await setBrake(query,{motivo:'cuenta_restringida',infracciones:[{id:'cuenta',item:null,title:'Estado de la cuenta',subgroup:'CUENTA',reason:`vender: ${cuenta.vender}, publicar: ${cuenta.publicar}, códigos: ${(cuenta.codigos??[]).join(', ')||'sin dato'}`,fecha:null}],reaccion:null},now);
@@ -220,6 +293,7 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
    if(antes!==null&&ahora<antes)await send({asunto:'catálogo de Vintage: cambió el estado de competencia',texto:`Competencia en catálogo al ${day}: de ${snap.total} publicaciones de la muestra, ${(ahora*100).toFixed(0)} % siguen con razón "vendedor no confiable" (antes ${(antes*100).toFixed(0)} %).\n\nDetalle: ${JSON.stringify(snap.por_razon)}${runUrl?`\n\nDetalle de la corrida: ${runUrl}`:''}`});
   }
  }
+ if(leyoSenales)await markReadOk(query,now,'senales');
  return out;
 }
 
@@ -227,11 +301,11 @@ export function mlReaders(query){
  const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1});
  return {
   react:query?makeReact(ml,query):null,
-  getInfractions:async offset=>{const r=await ml.get(`/moderations/infractions/${SELLER}?offset=${offset}&limit=10`);return Array.isArray(r?.infractions)?r.infractions:[];},
+  getInfractions:async offset=>{const r=await ml.get(`/moderations/infractions/${SELLER}?offset=${offset}&limit=10`);if(!Array.isArray(r?.infractions))throw problem('respuesta_invalida');return r.infractions;},
   getItemTitle:async id=>{try{return (await ml.get(`/items/${id}?attributes=title`))?.title??null;}catch{return null;}},
-  getNotices:async()=>{const r=await ml.get('/communications/notices?limit=50&offset=0');return Array.isArray(r?.results)?r.results:[];},
+  getNotices:async()=>{const r=await ml.get('/communications/notices?limit=50&offset=0');if(!Array.isArray(r?.results))throw problem('respuesta_invalida');return r.results;},
   getReputation:async()=>(await ml.get(`/users/${SELLER}`))?.seller_reputation??null,
-  getAccountStatus:async()=>{const u=await ml.get(`/users/${SELLER}`);return {vender:u?.status?.sell?.allow??null,publicar:u?.status?.list?.allow??null,codigos:[...(u?.status?.sell?.codes??[]),...(u?.status?.list?.codes??[])]};},
+  getAccountStatus:async()=>{const u=await ml.get(`/users/${SELLER}`);if(!u||typeof u!=='object'||!u.status)throw problem('respuesta_invalida');return {vender:u?.status?.sell?.allow??null,publicar:u?.status?.list?.allow??null,codigos:[...(u?.status?.sell?.codes??[]),...(u?.status?.list?.codes??[])]};},
   getCompetencia:async()=>{
    if(!query)return null;
    const ids=(await query("SELECT item_id FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND item_id IS NOT NULL ORDER BY RANDOM() LIMIT 20",[SELLER])).map(r=>r.item_id);
@@ -239,6 +313,6 @@ export function mlReaders(query){
    for(const id of ids){try{const r=await ml.get(`/items/${id}/price_to_win?siteId=MLU&version=v2`);if(r?.status==='not_listed')continue;total++;const k=`${r?.status??'?'}|${[].concat(r?.reason??[]).join('+')||'sin_razon'}`;por_razon[k]=(por_razon[k]??0)+1;}catch{}}
    return {total,por_razon};
   },
-  getCases:async()=>{const r=await ml.get('/moderations/pppi/cases?offset=0&date_created=&status=');const list=Array.isArray(r?.results)?r.results:Array.isArray(r?.cases)?r.cases:Array.isArray(r)?r:[];return list;},
+  getCases:async()=>{const r=await ml.get('/moderations/pppi/cases?offset=0&date_created=&status=');const list=Array.isArray(r?.results)?r.results:Array.isArray(r?.cases)?r.cases:Array.isArray(r)?r:null;if(!list)throw problem('respuesta_invalida');return list;},
  };
 }
