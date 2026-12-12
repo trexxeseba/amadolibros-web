@@ -32,9 +32,14 @@ test('el cupón respeta la compra mínima y el tope', () => {
   assert.equal(cuponMaximo(2000, [{ fijo: null, pct: 10, tope: 150, minimo: null }]), 150);
 });
 
-test('sólo se saca el cupón de $200', () => {
+test('el cupón de $200 es el fijo de $200 o el porcentaje con tope $200', () => {
   const c = cuponesDeDetalle([{ id: 'A', status: 'started', fixed_amount: 200 }, { id: 'B', status: 'started', fixed_amount: 300 }, { id: 'D', status: 'finished', fixed_amount: 200 }]);
   assert.deepEqual(cuponesASacar(c).map(x => x.id), ['A']);
+  const p = cuponesDeDetalle([{ id: 'P', status: 'started', fixed_percentage: 10, max_purchase_amount: 200 }, { id: 'Q', status: 'started', fixed_percentage: 14 }]);
+  assert.deepEqual(cuponesASacar(p).map(x => x.id), ['P']);
+  assert.deepEqual(cuponesASacar(p, 'todos').map(x => x.id), ['P', 'Q']);
+  assert.deepEqual(cuponesASacar(p, 'q').map(x => x.id), ['Q']);
+  assert.deepEqual(cuponesASacar(p, 'ninguno'), []);
 });
 
 test('qué cuenta como tener promo', () => {
