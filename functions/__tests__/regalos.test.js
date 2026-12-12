@@ -123,6 +123,7 @@ test('regalos: arriba responde "libro para regalar hoy en Montevideo" sin promet
   assert.equal(HOY_CATALOG_HREF, '/catalogo?disponibilidad=disponibles');
   const box = entregaHoyHtml();
   assert.match(box, /barrio/);
+  assert.match(box, /hasta las 17 h/);
   assert.match(box, /Te confirmamos por WhatsApp si llega hoy/);
   assert.match(box, /Ciudad Vieja/);
   assert.match(box, /lunes a viernes, de 8 a 17 h/);
