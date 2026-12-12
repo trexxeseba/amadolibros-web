@@ -98,7 +98,7 @@ export function payloadPolicyMismatch(payload,policy){
 // tradicional con los datos verificados del proveedor y sin ganador para comparar.
 // catalogOnly (Vintage en la nube, decisión de Seba 08/11/2026): sin ficha de catálogo no se publica.
 // Las altas tradicionales usaban la foto y los datos de SBS y generaron cientos de moderaciones.
-export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>globalThis.fetch(...args),tokenProvider=getAccessToken,tokenInvalidator=invalidateAccessToken,now=Date.now,timeouts={},trustPreparedMs=0,productNotFoundAsMissing=false,catalogOnly=false}={}){
+export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>globalThis.fetch(...args),tokenProvider=getAccessToken,tokenInvalidator=invalidateAccessToken,now=Date.now,timeouts={},trustPreparedMs=0,productNotFoundAsMissing=false,catalogOnly=false,blockedCatalogIds=null}={}){
  const verifiedTokens=new Map();
  if(!['440298103','2341378249'].includes(sellerId))throw new PublicationError('unsupported_seller',403);
  if(sellerId!==SELLER_ID&&tokenProvider===getAccessToken)throw new PublicationError('seller_token_provider_required',503);
@@ -305,7 +305,7 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
    const risk=ipRisk([product.name,product.family_name,found.results[0]?.name].filter(Boolean).join(' '),publisherAttr);
    if(risk)throw new PublicationError('ip_risk_'+risk,422);
    // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
-   const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher,title:row.title});
+   const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher,title:row.title,blockedCatalogIds});
    if(fichaMotivo)throw new PublicationError('ip_risk_'+fichaMotivo,422);
   }
   const binding=/(?:-|–)\s*(HB|PB)\s*$/i.exec(row.title)?.[1]?.toUpperCase();
