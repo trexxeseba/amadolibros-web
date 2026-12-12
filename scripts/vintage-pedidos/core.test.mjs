@@ -131,7 +131,7 @@ test('unknown item identity fails before writes',async()=>{
 test('historical delivered orders are not reopened as pending',async()=>{
  const t=fixture(),get=t.ml.get;t.ml.get=async p=>p.startsWith('/shipments/')?{status:'delivered'}:get(p);
  await syncSales({...t,real:true});assert.equal(t.records[0].fields[F.state],'entregado');
- assert.equal(t.records[0].fields[F.category],'Por encargo');
+ assert.equal(t.records[0].fields[F.category],undefined); // 'Por encargo' ya no existe en Airtable
 });
 test('delayed note visibility retries reads without another POST',async()=>{
  const t=fixture(),get=t.ml.get;let hidden=2,waits=0;
