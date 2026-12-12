@@ -9,7 +9,7 @@ export const F = {
  shipping:'Estado envío ML', follow:'Seguimiento para ML', sync:'Sincronización ML',
  noteId:'Nota ML ID', noteText:'Nota ML sincronizada', synced:'Última sincronización ML',
  category:'Categoría', title:'Título', date:'Fecha consulta', state:'Estado', channel:'Canal',
- detail:'Detalle canal', price:'Precio de venta', payment:'Medio de pago',
+ detail:'Detalle canal', price:'Precio', payment:'Medio de pago',
  notes:'NOTAS', responsible:'Responsable', supplier:'Pedido en', bought:'Fecha compra',
  eta:'Entrega estimada', seen:'Visto'
 };
