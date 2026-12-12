@@ -43,10 +43,10 @@ test('image-rights reports (PPPI6) count as IP, and a new open BPP case brakes w
  assert.equal(r.nuevas_pi,1);assert.equal(r.denuncias_abiertas,1);assert.equal(mails.length,1);
  assert.match(mails[0].texto,/Brand Protection Program/);assert.match(mails[0].texto,/2026-11-11/);assert.match(mails[0].texto,/CÓMO RESPONDER LA DENUNCIA \(antes de 72 horas\)/);
  assert.ok(await brakeOn(query));
- // Si la consulta de denuncias falla, no se frena por eso, pero se informa.
+ // 12/12/2026: si la consulta de denuncias falla ya no se sigue como si nada: la lectura no es válida y se frena (freno de lectura).
  await releaseBrake(query);
- const r2=await watch({query,getInfractions:pages(existing),getCases:async()=>{throw new Error('x');},send});
- assert.equal(r2.denuncias_abiertas,null);assert.equal(await brakeOn(query),null);
+ await assert.rejects(()=>watch({query,getInfractions:pages(existing),getCases:async()=>{throw new Error('x');},send}),{code:'x'});
+ assert.equal((await brakeOn(query)).tipo,'lectura');
 });
 
 test('similar listings = same publisher or same IP pattern, only active ones, never the denounced itself',()=>{
@@ -84,10 +84,10 @@ test('an old BPP case seen for the first time is recorded without alarm; a recen
  await watch({query,getInfractions:pages([]),send,now});
  const old={case_id:1,item_id:'MLU1',current_status:'DOCUMENTATION_NOT_PRESENTED',date_created:'2026-10-01T10:00:00Z'};
  const r=await watch({query,getInfractions:pages([]),getCases:async()=>[old,{total:1,offset:0,limit:50}],send,now});
- assert.equal(r.nuevas_pi,0);assert.equal(mails.length,0);assert.equal(await brakeOn(query),null);
+ assert.equal(r.nuevas_pi,0);assert.equal(mails.length,0);assert.equal(await brakeOn(query,{now}),null);
  const recent={case_id:2,item_id:'MLU2',current_status:'WAITING_DOCUMENTATION',date_created:'2026-11-10T09:00:00Z',due_date:'2026-11-17T09:00:00Z'};
  const r2=await watch({query,getInfractions:pages([]),getCases:async()=>[old,recent],send,now});
- assert.equal(r2.nuevas_pi,1);assert.equal(mails.length,1);assert.ok(await brakeOn(query));
+ assert.equal(r2.nuevas_pi,1);assert.equal(mails.length,1);assert.ok(await brakeOn(query,{now}));
 });
 
 test('BPP cases that were rejected, discarded or approved are not open cases',async t=>{
