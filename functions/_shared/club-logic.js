@@ -16,6 +16,13 @@ export const BIENVENIDA = 100;
 export const REGALO_CUMPLE = 100;
 export const VIGENCIA_MESES = 12;
 export const TOPE_USO = 0.25;
+/**
+ * Regalo único a clientes frecuentes (decidido por Seba el 12/12/2026): un
+ * porcentaje de lo que gastaron, con mínimo y tope. Se redondea a 50.
+ */
+export const REGALO_FRECUENTE_TASA = 0.08;
+export const REGALO_FRECUENTE_MIN = 100;
+export const REGALO_FRECUENTE_TOPE = 1000;
 /** Aviso de "te vencen pronto": cuántos días hacia adelante se miran. */
 export const DIAS_AVISO_VENCIMIENTO = 60;
 
@@ -87,6 +94,17 @@ export function amaditosPorCompra(baseUyu, comprasPrevias) {
 export function usoMaximo(saldo, totalLibrosUyu) {
   const tope = Math.floor(Math.max(0, Number(totalLibrosUyu) || 0) * TOPE_USO);
   return Math.max(0, Math.min(Math.floor(Number(saldo) || 0), tope));
+}
+
+/**
+ * Amaditos del regalo a clientes frecuentes según lo gastado en total.
+ * Sin dato de gasto (cero o inválido) recibe el mínimo.
+ */
+export function regaloFrecuente(gastadoUyu) {
+  const g = Number(gastadoUyu);
+  if (!Number.isFinite(g) || g <= 0) return REGALO_FRECUENTE_MIN;
+  const crudo = Math.round((g * REGALO_FRECUENTE_TASA) / 50) * 50;
+  return Math.max(REGALO_FRECUENTE_MIN, Math.min(REGALO_FRECUENTE_TOPE, crudo));
 }
 
 export function nivelPara(compras12mUyu) {
