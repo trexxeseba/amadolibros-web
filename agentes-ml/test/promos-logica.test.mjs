@@ -138,3 +138,9 @@ test('cambiar-precio: solo baja, activa, con freno de 50 % contra errores', asyn
   // Sin piso de 500: un libro barato puede igualar al ganador si el descuento da.
   assert.equal(evaluarCambioPrecio({ status: 'started', price: 600, original_price: 620 }, 550).ok, true);
 });
+
+test('relistar: parsea MLU=precio y rechaza otra cosa', async () => {
+  const { parsearRelistar } = await import('../src/promos-logica.mjs');
+  assert.deepEqual([...parsearRelistar('MLU718021028=3950, mlu1234567=2300')], [['MLU718021028', 3950], ['MLU1234567', 2300]]);
+  assert.throws(() => parsearRelistar('MLU1=abc'));
+});

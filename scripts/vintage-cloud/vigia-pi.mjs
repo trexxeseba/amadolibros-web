@@ -107,7 +107,9 @@ export async function watch({query,getInfractions,getItemTitle=async()=>null,get
  const lines=items.map(i=>`- ${i.title??i.item??'(sin publicación)'}${i.item?` (${i.item})`:''}\n  ${i.subgroup??''}: ${i.reason}\n  ${i.fecha??''}`).join('\n');
  const pausadas=reaccion?.pausadas??[];
  const reaccionTexto=reaccion?.error?`No se pudieron pausar las parecidas (${reaccion.error}): revisalas a mano.`:`Se pausaron ${pausadas.length} publicaciones (la denunciada y las parecidas por editorial o patrón) y quedaron bloqueadas: no se reactivan ni se vuelven a publicar.${pausadas.length?'\n'+pausadas.slice(0,40).map(p=>`- ${p.title??p.id} (${p.id})`).join('\n')+(pausadas.length>40?`\n… y ${pausadas.length-40} más`:''):''}`;
- const mail=await send({asunto:`ALARMA: ${items.length} infracción${items.length>1?'es':''} de propiedad intelectual. Publicador FRENADO`,texto:`Mercado Libre marcó ${items.length===1?'una publicación':`${items.length} publicaciones`} de Amado Vintage por propiedad intelectual.\n\n${lines}\n\n${reaccionTexto}\n\nEl publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});
+ // 09/12/2026: guía para responder la denuncia a tiempo (toolkit del Brand Protection Program: 3 a 4 días; si el titular la retira, se borra del historial).
+ const guia=items.some(i=>i.subgroup==='DENUNCIA_BPP')?'\n\nCÓMO RESPONDER LA DENUNCIA (antes de 72 horas):\n1. Entrá a la publicación denunciada desde Publicaciones y abrí la denuncia.\n2. Respondé con la factura de la distribuidora (SBS, Arnoia o Celesa) que prueba que el libro es original y nuevo.\n3. Escribile al titular pidiéndole que retire la denuncia: si la retira, la sanción se borra del historial.\nSi no se responde a tiempo, Mercado Libre la da de baja sola y cuenta como infracción.':'';
+ const mail=await send({asunto:`ALARMA: ${items.length} infracción${items.length>1?'es':''} de propiedad intelectual. Publicador FRENADO`,texto:`Mercado Libre marcó ${items.length===1?'una publicación':`${items.length} publicaciones`} de Amado Vintage por propiedad intelectual.\n\n${lines}\n\n${reaccionTexto}${guia}\n\nEl publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});
  return {baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,freno:value,reaccion,mail};
 }
 
@@ -178,7 +180,7 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
  let rep=null;try{rep=await getReputation();}catch{rep=null;}
  if(rep){
   const day=uyDay(now),prev=(await query(`SELECT value FROM ${FLAGS} WHERE key='reputacion'`))[0],before=prev?JSON.parse(prev.value):null;
-  const m=rep.metrics??{},snap={day,level:rep.level_id??null,cancelaciones:m.cancellations?.rate??null,reclamos:m.claims?.rate??null,demoras:m.delayed_handling_time?.rate??null,ventas:m.sales?.completed??null};
+  const m=rep.metrics??{},snap={day,level:rep.level_id??null,cancelaciones:m.cancellations?.rate??null,reclamos:m.claims?.rate??null,demoras:m.delayed_handling_time?.rate??null,ventas:m.sales?.completed??null,cancelaciones_n:m.cancellations?.value??null,reclamos_n:m.claims?.value??null,periodo:m.sales?.period??null};
   out.reputacion=snap;
   if(!before||before.day!==day){
    const motivos=[];
@@ -187,7 +189,10 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
    if(snap.reclamos!==null&&snap.reclamos>REP_CLAIMS_ALERT)motivos.push(`los reclamos están en ${(snap.reclamos*100).toFixed(1)} % (referencia 2,5 %)`);
    await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES('reputacion',?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[JSON.stringify(snap),now]);
    const peor=before&&levelNumber(before.level)!==null&&levelNumber(snap.level)!==null&&levelNumber(snap.level)<levelNumber(before.level);
-   const umbral=(snap.cancelaciones!==null&&snap.cancelaciones>REP_CANCEL_ALERT)||(snap.reclamos!==null&&snap.reclamos>REP_CLAIMS_ALERT);
+   // 07/12/2026: Mercado Libre achicó el período de 365 a 120 días y la misma cancelación vieja (16/10) pasó de 0,6 % a 2,2 %.
+   // El tasa sola no frena: frena si además hay una cancelación o un reclamo NUEVO (sube la cantidad respecto de la foto anterior).
+   const subio=(a,b)=>a!==null&&a!==undefined&&b!==null&&b!==undefined&&Number(a)>Number(b);
+   const umbral=(snap.cancelaciones!==null&&snap.cancelaciones>REP_CANCEL_ALERT&&subio(snap.cancelaciones_n,before?.cancelaciones_n))||(snap.reclamos!==null&&snap.reclamos>REP_CLAIMS_ALERT&&subio(snap.reclamos_n,before?.reclamos_n));
    if(peor||umbral){out.reputacion_frena=true;await setBrake(query,{motivo:'reputacion',infracciones:[{id:'reputacion',item:null,title:'Reputación de Vintage',subgroup:'REPUTACION',reason:motivos.join('; '),fecha:null}],reaccion:null},now);}
    if(motivos.length)await send({asunto:(peor||umbral?'ALARMA: ':'')+'reputación de Vintage: '+motivos[0]+(peor||umbral?'. Publicador FRENADO':''),texto:`Reputación de Amado Vintage al ${day}: ${motivos.join('; ')}.\n\nNivel ${snap.level}, ventas ${snap.ventas}, cancelaciones ${snap.cancelaciones===null?'sin dato':(snap.cancelaciones*100).toFixed(2)+' %'}, reclamos ${snap.reclamos===null?'sin dato':(snap.reclamos*100).toFixed(2)+' %'}, demoras de despacho ${snap.demoras===null?'sin dato':(snap.demoras*100).toFixed(2)+' %'}.\nLos valores de referencia son los de MercadoLíder: no son umbrales de suspensión, sino una alerta temprana.${runUrl?`\n\nDetalle: ${runUrl}`:''}`});
   }

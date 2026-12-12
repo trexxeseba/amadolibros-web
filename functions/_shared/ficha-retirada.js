@@ -77,15 +77,15 @@ export function fichaRetiradaHtml({ slug, parecidos = [], useCloudflareImages = 
     const titulo = tituloDesdeSlug(slug);
     const encargo = `/pedir-libro?tipo=agotado${titulo ? `&q=${encodeURIComponent(titulo)}` : ''}`;
     const wa = whatsappHref(titulo
-        ? `Hola, busco «${titulo}». Vi que se agotó en la web. ¿Lo pueden conseguir?`
-        : 'Hola, busco un libro que se agotó en la web. ¿Me ayudan a conseguirlo?');
+        ? `Hola, busco «${titulo}». ¿Lo pueden conseguir?`
+        : 'Hola, busco un libro que vi en la web. ¿Me ayudan a conseguirlo?');
     const buscar = titulo ? `/catalogo?q=${encodeURIComponent(titulo)}` : '/catalogo';
     return `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>${titulo ? `${esc(titulo)} — se agotó` : 'Libro agotado'} — Amado Libros</title>
+  <title>Libro no disponible — Amado Libros</title>
   <meta name="robots" content="noindex, follow">
   ${faviconHeadHtml()}
   ${SITE_FONTS_HEAD}
@@ -118,9 +118,9 @@ export function fichaRetiradaHtml({ slug, parecidos = [], useCloudflareImages = 
 ${siteHeaderHtml({ query: titulo })}
 <main class="rt">
   <section class="rt-box">
-    <span class="rt-eyebrow">Se agotó</span>
-    <h1>${titulo ? esc(titulo) : 'Este libro se agotó'}</h1>
-    <p>Este libro se agotó y ya no está en nuestro catálogo. Muchas veces lo conseguimos por encargo: dejanos el pedido y te escribimos con el precio y el plazo.</p>
+    <span class="rt-eyebrow">No disponible</span>
+    <h1>Este libro ya no está en el catálogo</h1>
+    <p>Se agotó o la publicación terminó. Muchas veces lo conseguimos por encargo: dejanos el pedido y te escribimos con el precio y el plazo.</p>
     <div class="rt-acciones">
       <a class="rt-btn encargo" href="${esc(encargo)}">Pedilo por encargo</a>
       <a class="rt-btn wa" href="${esc(wa)}" target="_blank" rel="noopener noreferrer" data-cta-location="ficha_agotada">Consultar por WhatsApp</a>

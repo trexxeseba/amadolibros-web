@@ -2,7 +2,7 @@ import {APP_ID,SELLER_ID,PublicationError,canonicalIsbn,hasSupplierStock,normali
 import {PublicationStore} from './publication-store.js';
 import {createPublicationMeli,MercadoLibreError,payloadPolicyMismatch} from './publication-meli.js';
 import {enqueuePublicationWork} from './publication-queue.js';
-import {ipRisk} from './ip-risk.js';
+import {ipRisk,ipRiskToPublish} from './ip-risk.js';
 const idOk=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id);
 const IDENTITY_SKIP=new Set(['catalog_required_needs_review','catalog_required_no_product','ambiguous_product_metadata','product_identity_mismatch','catalog_product_id_mismatch','catalog_product_inactive','catalog_product_children_unresolved','book_identifier_required','missing_verified_book_metadata','ambiguous_supplier_book_metadata','supplier_book_identity_mismatch','book_binding_mismatch']);
 const CATEGORY_SKIP=new Set(['missing_book_category','ambiguous_book_category','category_not_leaf_or_not_allowed']);
@@ -128,7 +128,7 @@ export function createPublicationService({sellerId=SELLER_ID,api=createPublicati
      const duplicate=await s.existing(run.id,row.isbn,row.title);
      if(duplicate){await mark(row.isbn,'skipped_duplicate',{itemId:duplicate.item_id,errorCode:duplicate.isbn===row.isbn?null:'possible_title_duplicate'});continue;}
      // Propiedad intelectual (Vintage, 08/11/2026): con una palabra de riesgo no se publica nunca.
-     if(ipFilter){const risk=ipRisk(row.title,row.publisher);if(risk){await mark(row.isbn,'skipped_ip_risk',{errorCode:'ip_risk_'+risk});continue;}}
+     if(ipFilter){const risk=ipRiskToPublish(row.title,row.publisher);if(risk){await mark(row.isbn,'skipped_ip_risk',{errorCode:'ip_risk_'+risk});continue;}}
      const bySku=await api.skuItems(env,row.isbn);
      if(bySku.length){await mark(row.isbn,'skipped_duplicate',{itemId:bySku[0]});continue;}
      // Precio competitivo: se mira una sola vez al ganador de la ficha y se guarda en el
@@ -376,7 +376,7 @@ export function createPublicationService({sellerId=SELLER_ID,api=createPublicati
    if(receipt){const own=receipt.run_id===run.id,state=receipt.state==='published'?(own?'published':'skipped_duplicate'):'uncertain';await write(state,{itemId:receipt.item_id,errorCode:receipt.state==='published'?(own?null:'existing_published_receipt'):'existing_create_receipt'});return {state};}
    const duplicate=await s.existing(run.id,row.isbn,row.title);
    if(duplicate){await write('skipped_duplicate',{itemId:duplicate.item_id,errorCode:duplicate.isbn===row.isbn?null:'possible_title_duplicate'});return {state:'skipped_duplicate'};}
-   if(ipFilter){const risk=ipRisk(row.title,row.publisher);if(risk){await write('skipped_ip_risk',{errorCode:'ip_risk_'+risk});return {state:'skipped_ip_risk',error:'ip_risk_'+risk};}}
+   if(ipFilter){const risk=ipRiskToPublish(row.title,row.publisher);if(risk){await write('skipped_ip_risk',{errorCode:'ip_risk_'+risk});return {state:'skipped_ip_risk',error:'ip_risk_'+risk};}}
    const bySku=await api.skuItems(env,row.isbn);
    if(bySku.length){await write('skipped_duplicate',{itemId:bySku[0]});return {state:'skipped_duplicate'};}
    if(policy.competitive&&row.competitor===undefined){

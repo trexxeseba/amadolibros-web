@@ -142,3 +142,14 @@ export function evaluarCambioPrecio(entrada, precioNuevo, { piso = PISO_PROMO_UY
   if (pct === null || pct > topePct) return { ok: false, motivo: "descuento_mayor_al_tope", antes, despues: nuevo, pct };
   return { ok: true, antes, despues: nuevo, pct };
 }
+
+// relistar: "MLU1=3950,MLU2=2300" -> Map id -> precio de lista pedido.
+export function parsearRelistar(texto) {
+  const out = new Map();
+  for (const parte of String(texto ?? '').split(/[\s,;]+/).filter(Boolean)) {
+    const m = parte.match(/^(MLU\d{6,})=(\d+)$/i);
+    if (!m) throw new Error(`relistar_invalido: ${parte}`);
+    out.set(m[1].toUpperCase(), Number(m[2]));
+  }
+  return out;
+}

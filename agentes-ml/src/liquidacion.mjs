@@ -43,7 +43,7 @@ export function elegirTanda(filas, tope) {
 }
 
 // Topes de la liquidación. Función pura.
-export const topesLiquidacion = pct => ({ visibleMaxPct: Math.min(40, Math.max(1, Number(pct) || 30)), visibleNoLibroMaxPct: 0, totalConCuponMaxPct: 40, pisoPct: 60 });
+export const topesLiquidacion = pct => ({ visibleMaxPct: Math.min(15, Math.max(1, Number(pct) || 15)), visibleNoLibroMaxPct: 0, totalConCuponMaxPct: 40, pisoPct: 60 });
 
 async function main() {
   const args = process.argv.slice(2), env = process.env;

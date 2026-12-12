@@ -252,14 +252,16 @@ test('lo saltado por propiedad intelectual, fuente que no ofrece o precio bajo e
   assert.match(src, /anotadoVigente\(publicadas\[f\.producto\]\)/);
 });
 
-test('SBS tiene prioridad: su reserva diaria no se la quitan Arnoia ni GLIC (22/11/2026)', () => {
-  assert.equal(SBS_RESERVA_DIARIA, 2000);
-  // con SBS en 626 se le sigue guardando su reserva de 2.000: los demás tienen 4.000 - 2.000 - lo ya publicado
-  assert.equal(cupoParaOtros(626, 0), TOPE_DIARIO_COMPARTIDO - 2000);
-  assert.equal(cupoParaOtros(626, 1500), 500);
-  assert.equal(cupoParaOtros(626, 2000), 0);
+test('SBS tiene prioridad: su reserva diaria no se la quitan Arnoia ni GLIC (22/11/2026); 400 por día con SBS 300 (10/12/2026)', () => {
+  assert.equal(TOPE_DIARIO_COMPARTIDO, 400);
+  assert.equal(SBS_RESERVA_DIARIA, 300);
+  // con SBS en 30 se le sigue guardando su reserva de 300: los demás tienen 400 - 300 - lo ya publicado
+  assert.equal(cupoParaOtros(30, 0), 100);
+  assert.equal(cupoParaOtros(30, 60), 40);
+  assert.equal(cupoParaOtros(30, 100), 0);
+  assert.equal(cupoParaOtros(180, 153), 0);
   // si SBS ya pasó su reserva, cuenta lo real
-  assert.equal(cupoParaOtros(2300, 500), TOPE_DIARIO_COMPARTIDO - 2300 - 500);
+  assert.equal(cupoParaOtros(320, 50), 30);
   assert.equal(cupoParaOtros(0, 9999), 0);
 });
 
@@ -279,4 +281,17 @@ test('Celesa: precio estimado con 15 % de descuento, flete de USD 15 por kilo y 
   const src = fs.readFileSync('hermes-monitor/publicar.mjs', 'utf8');
   assert.match(src, /publicadas\[id\]\?\.item_id\) return \{omitir: true\}/);
   assert.match(src, /fuente: celesa \? 'celesa'/);
+});
+
+test('Hermes no duplica lo que SBS ya publicó en Vintage (09/12/2026)', async () => {
+  const {isbnsDeSbs} = await import('../../hermes-monitor/lib.mjs');
+  const vistas = [];
+  const query = async (sql, params) => { vistas.push([sql, params]); return sql.includes('receipts') ? [{isbn: '9788419703910'}] : [{isbn: 9789500000001}]; };
+  assert.deepEqual([...await isbnsDeSbs(query, 2341378249)].sort(), ['9788419703910', '9789500000001']);
+  assert.deepEqual(vistas[0][1], ['2341378249']);
+  await assert.rejects(isbnsDeSbs(async () => { throw new Error('d1_caido'); }, 1), /d1_caido/);
+  const src = await (await import('node:fs/promises')).readFile(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8');
+  const chequeo = src.indexOf('yaEnSbs.has(String(isbn))'), alta = src.indexOf("ml.post('/items'");
+  assert.ok(chequeo > 0 && alta > chequeo, 'el control de duplicado va antes de crear la publicación');
+  assert.match(src, /isbnsDeSbs\(query, seller\)\.catch\(e => \{[^}]*process\.exit\(1\)/, 'sin la lista de SBS no se publica');
 });

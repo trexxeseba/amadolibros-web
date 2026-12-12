@@ -20,6 +20,9 @@ import { CUENTA, fechaMontevideo } from './config.mjs';
 import { crearCliente } from './ml.mjs';
 import { NOMBRE as LIQUIDACION } from './liquidacion.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
+import { crearD1 } from './d1.mjs';
+import { cargarCostos, conMargen, resumenMargen, aPerdida, cobertura } from './margen.mjs';
+import { vigiaPrecios, corridasConError } from './vigia-precios.mjs';
 
 const DIA = 86400000, ADV = 51659, SITE = 'MLU', H = { headers: { 'Api-Version': '2' } }, FANTASMA = '301999953';
 const V2 = 'app_version=v2';
@@ -130,6 +133,34 @@ export function texto(r) {
     for (const c of a.campanas_en_rojo) l.push(`  - ALERTA campaña ${c.nombre}: en 14 días gastó ${pesos(c.gasto)} y dejó ${pesos(c.caja)} de caja.`);
   }
   l.push(`- Cupones: ${r.cupones.compras === 1 ? '1 compra usó' : `${r.cupones.compras} compras usaron`} un cupón, ${pesos(r.cupones.monto)} de descuento${r.cupones.difundido ? ' (había un cupón comunicado en el canal de difusión en los 3 días anteriores)' : ''}.`, '');
+  if (r.vigia) {
+    const v = r.vigia;
+    l.push('Vigía de precios');
+    if (v.error) l.push(`- No se pudo revisar hoy (${v.error}).`);
+    else if (v.primera_vez) l.push(`- Primera corrida: se guardó el precio de referencia de ${v.revisadas} publicaciones. Desde mañana avisa las bajas.`);
+    else {
+      if (!v.alertas.length) l.push(`- En orden: ninguna de las ${v.revisadas} publicaciones quedó barata sin competencia.`);
+      for (const a of v.alertas) l.push(`- ALERTA ${a.titulo} (${a.id}): ${pesos(a.precio)}, ${a.baja_pct} % debajo de su precio de ${pesos(a.referencia)} y ${a.competencia === 'sin dato' ? 'sin dato de competencia' : 'sin nadie compitiendo'}${a.precio_automatico ? '; tiene el precio automático de Mercado Libre' : ''}.`);
+      if (v.compiten) l.push(`- ${v.compiten} ${v.compiten === 1 ? 'bajó' : 'bajaron'} para competir y siguen con competencia: en orden.`);
+      if (v.a_proposito) l.push(`- ${v.a_proposito} ${v.a_proposito === 1 ? 'la bajó' : 'las bajó'} el operador a propósito en los últimos 60 días.`);
+      if (v.sin_consultar) l.push(`- ${v.sin_consultar} bajas más quedaron sin revisar hoy (se revisan las ${v.consultadas} más fuertes).`);
+    }
+    for (const c of v.corridas_con_error ?? []) l.push(c.error ? `- No se pudieron leer las corridas de ${c.workflow} (${c.error}).` : `- ALERTA: un cambio masivo terminó con errores (${c.workflow}): ${c.url}`);
+    l.push('');
+  }
+  if (r.margen) {
+    const m = r.margen;
+    l.push('Margen (costo de la última compra al cambio de hoy)');
+    if (m.error) l.push(`- No se pudo calcular hoy (${m.error}).`);
+    else {
+      const linea = (t, x) => x.unidades_con_costo ? `- ${t}: ${pesos(x.margen)} de margen${x.pct !== null ? ` (${x.pct} % de lo cobrado)` : ''} en los ${x.unidades_con_costo} de ${x.unidades} libros con costo conocido.` : `- ${t}: ningún libro vendido tiene costo cargado.`;
+      l.push(linea('Ese día', m.dia), linea('Últimos 30 días', m.ult30));
+      for (const [k, x] of Object.entries(m.por_accion ?? {})) if (x.unidades_con_costo) l.push(`  - ${k}: ${pesos(x.margen)}${x.pct !== null ? ` (${x.pct} %)` : ''}, ${x.unidades_con_costo} libros con costo.`);
+      if (m.perdida.length) { l.push('- Vendidos a pérdida en 30 días:'); for (const p of m.perdida) l.push(`  - ${p.titulo}: ${p.unidades} u. a ${pesos(p.precio)} con costo ${pesos(p.costo_unitario)}, perdió ${pesos(-p.margen)}.`); }
+      if (m.cobertura) l.push(`- Costos cargados: ${m.cobertura.con_costo} de los ${m.cobertura.top} libros que más venden en 12 meses.`);
+    }
+    l.push('');
+  }
   if (r.operador) {
     const o = r.operador;
     l.push('Lo que hizo el operador, últimos 30 días');
@@ -149,7 +180,7 @@ export function texto(r) {
     for (const x of r.top) l.push(`- ${x.titulo}: ${x.unidades} u., ${pesos(x.caja)} (${x.accion})`);
     l.push('');
   }
-  l.push('Cómo se calcula: caja = precio cobrado menos comisión de Mercado Libre y cupones del vendedor. El envío no se descuenta porque su costo real todavía no está verificado.');
+  l.push('Cómo se calcula: caja = precio cobrado menos comisión de Mercado Libre y cupones del vendedor. Margen = caja menos el costo de la última compra del libro. El envío no se descuenta porque su costo real todavía no está verificado.');
   return l.join('\n');
 }
 
@@ -238,6 +269,29 @@ async function main() {
   };
   console.log('Registros del operador leídos');
 
+  // Margen (Seba, 2/12/2026): costo de la última compra cargada en D1.
+  let margen = null, coberturaCostos = null;
+  try {
+    const db = crearD1();
+    const { isbnDe, costos } = await cargarCostos(db, [...new Set(ult30.map(l => l.id))]);
+    const m30 = conMargen(ult30, isbnDe, costos), mDia = m30.filter(l => l.fecha === fecha);
+    const g = {}; for (const l of mDia) (g[accion(l, liquidadas, op)] ??= []).push(l);
+    coberturaCostos = await cobertura(db);
+    margen = { dia: resumenMargen(mDia), ult30: resumenMargen(m30), por_accion: Object.fromEntries(ACCIONES.map(k => [k, resumenMargen(g[k] ?? [])])),
+      perdida: aPerdida(m30), cobertura: { top: coberturaCostos.top, con_costo: coberturaCostos.con_costo, faltan: coberturaCostos.faltan } };
+  } catch (e) { margen = { error: e?.code ?? 'error' }; }
+  console.log('Margen calculado');
+
+  // Vigía de precios (Seba, 2/12/2026): publicaciones que quedaron baratas sin competencia.
+  let vigia = null, referencia = null;
+  try {
+    const v = await vigiaPrecios(ml, S, { refTxt: await leerPrivado('precios/referencia.json'), bajadasOperador: op.bajadas, hoy: fechaMontevideo(new Date()) });
+    referencia = v.referencia; delete v.referencia;
+    vigia = { ...v, consultadas: v.alertas.length + v.compiten + v.a_proposito };
+  } catch (e) { vigia = { error: e?.code ?? 'error' }; }
+  try { vigia.corridas_con_error = await corridasConError(new Date(Date.now() - DIA).toISOString().slice(0, 19)); } catch { /* sin lista de corridas */ }
+  console.log('Vigía de precios revisado');
+
   const previos = [];
   for (let d = 1; d <= 7; d++) previos.push(totales(todas.filter(l => l.fecha === sumarDias(fecha, -d))));
   const promedio = { caja: Math.round(previos.reduce((a, t) => a + t.caja, 0) / 7), unidades: Math.round(previos.reduce((a, t) => a + t.unidades, 0) / 7 * 10) / 10 };
@@ -289,7 +343,7 @@ async function main() {
     por_accion: porAccion(delDia, liquidadas, op), ads, tope_ads: topeAds,
     cupones: { compras: new Set(delDia.filter(l => l.cupon > 0).map(l => l.pack)).size, monto: Math.round(delDia.reduce((a, l) => a + l.cupon, 0)),
       difundido: op.cupones.some(f => f <= fecha && f >= sumarDias(fecha, -3)) },
-    operador,
+    operador, margen, vigia,
     liquidacion: camp ? { desde: inicioLiq, publicaciones: enCampana, ...totales(liq) } : null,
     top,
   };
@@ -297,6 +351,8 @@ async function main() {
   mkdirSync(salida, { recursive: true });
   writeFileSync(join(salida, 'parte-caja.json'), JSON.stringify(r, null, 1));
   writeFileSync(join(salida, 'parte-caja.txt'), r.texto);
+  if (referencia) writeFileSync(join(salida, 'precios-referencia.json'), JSON.stringify(referencia));
+  if (coberturaCostos) writeFileSync(join(salida, 'costos-faltantes.json'), JSON.stringify(coberturaCostos.faltan_todos));
   console.log('Parte armado');
 }
 
