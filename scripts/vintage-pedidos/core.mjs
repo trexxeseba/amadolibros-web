@@ -96,7 +96,7 @@ export function newFields(o,shipment) {
  return {...importedFields(o,shipment),
   [F.title]:o.order_items.map(i=>clean(i.item?.title)+' × '+i.quantity).join('\n'),
   [F.date]:o.date_created,[F.state]:shipment?.status==='delivered'?'entregado':'pago_total',[F.channel]:'Otros',
-  [F.category]:'Por encargo',[F.follow]:'Verificar si ya se compró al proveedor y completar seguimiento.',
+  [F.follow]:'Verificar si ya se compró al proveedor y completar seguimiento.',
   [F.detail]:'Mercado Libre | AMADO_VINTAGE | Venta '+id(o.id),
   [F.price]:o.total_amount,[F.payment]:'Mercado Pago',[F.seen]:false,
   [F.notes]:'Venta importada por API. Importe total de la orden en UYU; no es el neto liquidado. Pago del cliente confirmado; compra al proveedor NO confirmada.\nDetalle: https://www.mercadolibre.com.uy/ventas/'+id(o.id)+'/detalle\n'+o.order_items.map(i=>'Publicación '+clean(i.item?.id)+' | cantidad '+i.quantity+' | precio unitario '+i.unit_price).join('\n')
