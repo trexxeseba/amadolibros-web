@@ -158,6 +158,23 @@ export async function acreditarPedidosWeb(db, { now = new Date(), email = null, 
   return { acreditados, amaditos };
 }
 
+/**
+ * Regalo puntual del club (por ejemplo, a clientes frecuentes). `clave` identifica
+ * la campaña: la misma persona no lo recibe dos veces. Se guarda como «ajuste»
+ * (monto positivo) y vence a los 12 meses como todo lo demás.
+ * Devuelve los amaditos sumados (0 si ya lo había recibido).
+ */
+export async function acreditarRegalo(db, { miembroId, monto, clave, detalle, creadoPor = 'sistema', now = new Date() }) {
+  const m = Math.floor(Number(monto) || 0);
+  if (m <= 0 || !clave || !miembroId) return 0;
+  const at = now.toISOString();
+  const res = await db.prepare(
+    'INSERT OR IGNORE INTO club_movimientos (id, miembro_id, tipo, monto, canal, detalle, fecha, vence_at, creado_por, creado_at) ' +
+    "VALUES (?, ?, 'ajuste', ?, 'club', ?, ?, ?, ?, ?)",
+  ).bind(`regalo:${clave}:${miembroId}`, miembroId, m, String(detalle || 'Regalo del Club Amado').slice(0, 200), at, venceDe(at), creadoPor, at).run();
+  return Number(res?.meta?.changes) > 0 ? m : 0;
+}
+
 /** Regalo de cumpleaños de hoy (hora de Montevideo), una vez por año. */
 export async function acreditarCumples(db, { now = new Date() } = {}) {
   const hoy = fechaMontevideo(now);
