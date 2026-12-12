@@ -21,7 +21,10 @@ const CREADORES=['hermes-monitor/publicar.mjs','worker-sync/publication-meli.js'
 test('nadie crea publicaciones por fuera de los dos caminos con filtro',()=>{
  const crean=files(ROOT).map(p=>path.relative(ROOT,p)).filter(rel=>/['"`]\/items['"`]/.test(fs.readFileSync(path.join(ROOT,rel),'utf8')));
  assert.deepEqual(crean.sort(),[...CREADORES].sort(),'apareció otro archivo que llama a /items: tiene que pasar por el filtro y sumarse a esta lista con aprobación de Seba');
- assert.match(fs.readFileSync(path.join(ROOT,'hermes-monitor/publicar.mjs'),'utf8'),/ipRiskToPublish\(creado\?\.title/,'falta el doble control después de publicar');
+ // 12/12/2026: el doble control posterior vive en worker-sync/post-control.js y lo usan Hermes y el motor SBS (cierra y relee).
+ assert.match(fs.readFileSync(path.join(ROOT,'hermes-monitor/publicar.mjs'),'utf8'),/postCreateControl\(/,'falta el doble control después de publicar');
+ assert.match(fs.readFileSync(path.join(ROOT,'scripts/vintage-local/engine.mjs'),'utf8'),/postCreateControl\(/,'falta el doble control después de publicar en SBS');
+ assert.match(fs.readFileSync(path.join(ROOT,'worker-sync/post-control.js'),'utf8'),/ipRiskToPublish\(item\.title/);
  assert.match(fs.readFileSync(path.join(ROOT,'worker-sync/publication-engine.js'),'utf8'),/ipRiskToPublish\(row\.title,row\.publisher\)/);
 });
 
