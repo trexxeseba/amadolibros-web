@@ -250,6 +250,69 @@ const GUIDES = [
     cta: 'Pedir precio y plazo por WhatsApp',
   },
   {
+    id: 'agotado-descatalogado',
+    path: '/como-conseguir-libro-agotado-descatalogado-uruguay',
+    updated: '2026-12-12',
+    label: 'Cómo conseguir un libro agotado',
+    h1: 'Cómo conseguir un libro agotado o descatalogado en Uruguay',
+    title: 'Cómo conseguir un libro agotado o descatalogado en Uruguay',
+    description: 'Pasos para conseguir en Uruguay un libro agotado o descatalogado: identificar la edición, buscar ejemplares en el país y en el exterior, o encargarlo a Amado Libros.',
+    answer: 'Para conseguir en Uruguay un libro agotado o descatalogado conviene identificar la edición exacta, buscar ejemplares nuevos o usados en el país y, si hace falta, traerlo del exterior. Amado Libros hace esa búsqueda por encargo desde Montevideo: mandanos el título, el autor o el ISBN por WhatsApp al 099 841 325 y te confirmamos ejemplar, precio y plazo antes de reservar.',
+    stockLine: count => `Antes de darlo por agotado, mirá el catálogo: hoy hay ${count} títulos en stock con entrega en el día en Montevideo.`,
+    sections: [
+      {
+        title: 'Agotado y descatalogado: qué quiere decir cada uno',
+        paragraphs: [
+          'Un libro agotado es uno que las librerías ya vendieron y que la editorial todavía puede reponer o reimprimir. Un libro descatalogado es uno que la editorial dejó de publicar: los ejemplares que quedan están en depósitos de librerías, en otros países o en manos de lectores.',
+          'La diferencia importa para saber dónde buscar. Un agotado suele aparecer nuevo en otro país. Un descatalogado se consigue como saldo de librería, como ejemplar usado o, en algunos casos, impreso a pedido.',
+        ],
+      },
+      {
+        title: 'Paso a paso para conseguirlo',
+        steps: [
+          'Identificá la edición. Anotá título, autor, editorial y año. El ISBN, que figura en la contratapa o en la página de créditos, señala una edición exacta y evita confusiones entre traducciones.',
+          'Revisá si queda stock en Uruguay. Muchas veces un libro agotado en una librería sigue disponible en otra. En nuestro catálogo cada ficha muestra si el libro está en stock.',
+          'Buscá en el exterior. Un título agotado acá puede seguir a la venta en España, Argentina, Estados Unidos o Francia, y se trae por encargo.',
+          'Considerá un ejemplar usado. Para un descatalogado suele ser el camino más directo. Conviene pedir fotos y una descripción del estado antes de pagar.',
+          'Preguntá por la impresión a pedido. Para títulos descatalogados de libre circulación existe la posibilidad de imprimir un ejemplar.',
+        ],
+      },
+      {
+        title: 'Cómo lo buscamos en Amado Libros',
+        paragraphs: [
+          'Una persona de la librería toma tu pedido y busca la edición en Uruguay y en el exterior. Cuando aparece un ejemplar te pasamos la edición exacta, su estado, fotos si es usado, el precio final en pesos uruguayos y el plazo estimado. La consulta es gratuita y decidís con todos los datos a la vista.',
+          'Un encargo desde España llega entre 12 y 18 días. Para otros países te confirmamos el plazo de cada caso.',
+          'Para títulos descatalogados de libre circulación ofrecemos impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas.',
+        ],
+      },
+      {
+        title: 'Qué datos mandar para empezar',
+        list: [
+          'Título y autor.',
+          'ISBN o una foto de la tapa, si los tenés.',
+          'Editorial, año o traducción que preferís.',
+          'Si aceptás un ejemplar usado o lo querés nuevo.',
+        ],
+      },
+      PAYMENT_SECTION,
+    ],
+    booksTitle: 'Libros en stock ahora',
+    selectBooks: () => true,
+    faqs: [
+      ['¿Dónde puedo conseguir un libro agotado en Uruguay?', 'Primero en el stock de otras librerías del país y después en el exterior. Amado Libros hace esa búsqueda por encargo y te confirma ejemplar, precio y plazo antes de reservar.'],
+      ['¿Se puede conseguir un libro descatalogado?', 'Muchas veces sí, como saldo de librería, como ejemplar usado o impreso a pedido cuando el título es de libre circulación.'],
+      ['¿Qué necesito para que busquen mi libro?', 'Con el título y el autor alcanza para empezar. El ISBN o una foto de la tapa ayudan a ubicar la edición exacta.'],
+      ['¿Cuánto demora un libro que viene del exterior?', 'Desde España llega entre 12 y 18 días. Para otros países te confirmamos el plazo antes de reservar.'],
+      ['¿La búsqueda tiene costo?', 'La consulta es gratuita. Te pasamos los datos del ejemplar y vos decidís si reservás.'],
+      ['¿Envían al interior?', 'Sí, hacemos envíos a todo el país, con envío gratis desde $1.500.'],
+    ],
+    whatsapp: {
+      motive: 'Buscar un libro agotado o descatalogado',
+      closing: 'Estoy buscando un libro agotado o descatalogado. Les paso los datos para que me digan si lo consiguen. Gracias.',
+    },
+    cta: 'Pedir la búsqueda por WhatsApp',
+  },
+  {
     id: 'stephen-king',
     path: '/libros-stephen-king-uruguay',
     updated: '2026-12-11',
