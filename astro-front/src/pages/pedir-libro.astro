@@ -4,7 +4,37 @@ import { purchaseTrustHtml } from '../../../shared/purchase-trust.js';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WAFloat from '../components/WAFloat.astro';
-import { googleRatingHtml } from '../../../shared/google-reviews.js';
+import { googleRatingHtml, googleReviewsHtml } from '../../../shared/google-reviews.js';
+import { buildWhatsAppMessage, whatsappHref } from '../../../shared/whatsapp-messages.js';
+
+// Entrada "Tengo una foto de la tapa": la foto se manda por WhatsApp, así que
+// el botón abre la conversación con el mensaje listo y el cliente adjunta la foto.
+// Casos reales de PEDIDOS (Airtable), entregados, sin datos del cliente.
+// Revisados el 12/12/2026. Sumar solo pedidos verdaderos y entregados.
+const casos = [
+  {
+    via: 'Con el ISBN',
+    libro: 'Poesía esencial, de René Char (Galaxia Gutenberg)',
+    texto: 'Nos escribieron con el ISBN 9788467211989 de la edición española. Lo trajimos de España y lo entregamos.',
+  },
+  {
+    via: 'Con una foto',
+    libro: 'Las mil y una noches, en la versión de Burton',
+    texto: 'Nos mandaron la foto de la edición exacta que buscaban. La encontramos en España y la entregamos.',
+  },
+  {
+    via: 'Con una foto',
+    libro: 'El oscuro pasajero, de Jeff Lindsay, en español',
+    texto: 'Nos pasaron una foto del libro. Lo conseguimos en Estados Unidos y lo entregamos.',
+  },
+];
+
+const photoWa = whatsappHref(buildWhatsAppMessage({
+  greeting: 'Hola, estoy buscando un libro y tengo una foto de la tapa.',
+  motive: 'Búsqueda por foto de la tapa',
+  page: '/pedir-libro/',
+  closing: 'Les mando la foto en el próximo mensaje. ¿Me ayudan a encontrarlo? Gracias.',
+}));
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -48,6 +78,18 @@ const jsonLd = {
           <li><strong>2.</strong> Recibimos tu solicitud y cómo contactarte.</li>
           <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde.</li>
         </ul>
+      </section>
+
+      <section class="request-entries" aria-label="Elegí cómo empezar">
+        <a href="#main-query" id="entry-isbn" class="request-entry">
+          <strong>Tengo el ISBN de una edición española</strong>
+          <span>Pegalo en el formulario (los de España empiezan con 978-84) y te confirmamos precio y plazo para traerla.</span>
+        </a>
+        <a href={photoWa} id="entry-photo" class="request-entry request-entry-wa" target="_blank" rel="noopener noreferrer"
+          data-cta-location="book_request_photo">
+          <strong>Tengo una foto de la tapa</strong>
+          <span>Mandanos la foto por WhatsApp y buscamos la edición por vos.</span>
+        </a>
       </section>
 
       <form id="manual-book-request" class="request-form">
@@ -184,6 +226,19 @@ const jsonLd = {
           data-cta-location="book_request_form">Si preferís, continuar por WhatsApp</a>
         <a id="request-another" href="/pedir-libro/" hidden>Hacer otra consulta</a>
       </section>
+      <section class="request-cases" aria-labelledby="request-cases-title">
+        <h2 id="request-cases-title">Libros que encontramos así</h2>
+        <ul>
+          {casos.map(c => (
+            <li>
+              <span class="case-via">{c.via}</span>
+              <strong>{c.libro}</strong>
+              <p>{c.texto}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <Fragment set:html={googleReviewsHtml({ limit: 3, columns: 3, animate: false, names: ['Gerardo P.', 'Leonardo H.', 'Ana U.'], title: 'Lo que cuentan quienes ya encontraron su libro' })} />
       <Fragment set:html={purchaseTrustHtml()} />
     </div>
   </main>
@@ -223,13 +278,16 @@ const jsonLd = {
   const params = new URLSearchParams(window.location.search);
   const requestedType = params.get('tipo') || 'exacto';
   const initialQuery = (params.get('q') || '').trim().slice(0, 300);
-  const normalizedType = requestedType === 'sin-resultados' ? 'exacto' : requestedType;
+  const normalizedType = ['sin-resultados', 'isbn'].includes(requestedType) ? 'exacto' : requestedType;
+  const isbnPlaceholder = 'ISBN, por ejemplo 978-84-...';
+  const isbnHelp = 'Pegá el ISBN de 13 números. Si sabés el título o la editorial, sumalo en el campo de al lado.';
+  let isbnMode = requestedType === 'isbn';
 
   if ([...typeSelect.options].some(option => option.value === normalizedType)) {
     typeSelect.value = normalizedType;
   }
   if (initialQuery) queryInput.value = initialQuery;
-  if (!['exacto', 'sin-resultados'].includes(requestedType)) {
+  if (!['exacto', 'sin-resultados', 'isbn'].includes(requestedType)) {
     document.querySelector('#request-options').open = true;
   }
 
@@ -241,7 +299,11 @@ const jsonLd = {
 
   function updateContext() {
     const type = effectiveType();
-    queryHelpEl.textContent = queryHelp[typeSelect.value] || 'Escribí lo más concreto que puedas.';
+    const useIsbn = isbnMode && typeSelect.value === 'exacto';
+    queryInput.placeholder = useIsbn ? isbnPlaceholder : 'Título, tema, especialidad o lo que recuerdes';
+    queryHelpEl.textContent = useIsbn
+      ? isbnHelp
+      : queryHelp[typeSelect.value] || 'Escribí lo más concreto que puedas.';
     photoNote.hidden = typeSelect.value !== 'tapa';
     const query = queryInput.value.trim();
     catalogLink.href = query ? `/catalogo?q=${encodeURIComponent(query)}` : '/catalogo';
@@ -393,11 +455,55 @@ const jsonLd = {
     if (resultBox) { resultBox.hidden = false; resultBox.focus(); }
   });
 
+  // Entrada "Tengo el ISBN": deja el formulario listo para pegar el ISBN.
+  document.querySelector('#entry-isbn')?.addEventListener('click', event => {
+    event.preventDefault();
+    isbnMode = true;
+    typeSelect.value = 'exacto';
+    updateContext();
+    queryInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    queryInput.focus({ preventScroll: true });
+  });
+
   updateContext();
 </script>
 
 <style>
   .contact-error { color: #a52a20; font-weight: 600; }
+  .request-cases { margin-top: 1.5rem; }
+  .request-cases h2 { font-family: var(--font-display); font-size: 1.4rem; margin-bottom: .75rem; }
+  .request-cases ul { display: grid; gap: .75rem; padding: 0; list-style: none; }
+  .request-cases li { display: flex; flex-direction: column; gap: .3rem; padding: 1rem 1.1rem; border: 1px solid var(--border); border-radius: .8rem; background: #fff; }
+  .request-cases .case-via { align-self: flex-start; padding: .15rem .55rem; border-radius: 999px; background: #fff3dc; color: #8a5a0a; font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+  .request-cases p { color: var(--ink-2); font-size: .86rem; }
+  @media (min-width: 720px) { .request-cases ul { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .request-entries {
+    display: grid;
+    gap: 0.75rem;
+    padding: clamp(1rem, 3vw, 1.5rem) clamp(1.2rem, 4vw, 2.3rem) 0;
+    border: 1px solid var(--border);
+    border-top: 0;
+    background: #fff;
+  }
+  .request-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-height: 64px;
+    padding: 1rem 1.1rem;
+    border: 2px solid #b4442a;
+    border-radius: 0.8rem;
+    background: #fff7f3;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .request-entry strong { font-size: 1rem; }
+  .request-entry span { color: var(--ink-2); font-size: 0.82rem; line-height: 1.45; }
+  .request-entry:hover, .request-entry:focus-visible { background: #ffeee6; }
+  .request-entry:focus-visible { outline: 3px solid #b4442a; outline-offset: 3px; }
+  .request-entry-wa { border-color: #1a9e4b; background: #f1f8f2; }
+  .request-entry-wa:hover, .request-entry-wa:focus-visible { background: #e3f2e6; }
+  @media (min-width: 720px) { .request-entries { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .contact-error[hidden] { display: none; }
   #reply-contact[aria-invalid="true"] { border-color: #a52a20; }
   .request-options { border: 1px solid var(--border, #d8d1c7); border-radius: 12px; padding: .9rem 1rem; }

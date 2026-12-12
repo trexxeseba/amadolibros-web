@@ -149,7 +149,7 @@ const GUIDES = [
         title: 'Qué hay en stock',
         paragraphs: [
           'El catálogo reúne libros importados de España, Argentina y Estados Unidos que ya están en Montevideo: psicología, Biblias, tarot y oráculos, infantiles, literatura, medicina y más. Cada ficha muestra el precio en pesos uruguayos y la disponibilidad al momento.',
-          'La entrega en el día se coordina según la zona y el horario del pedido. Para el interior hacemos envíos a todo el país.',
+          'Para recibirlo en el día, pedilo hasta las 17 h: la entrega se coordina según la zona y el horario del pedido. Para el interior hacemos envíos a todo el país.',
         ],
       },
       {
@@ -171,6 +171,7 @@ const GUIDES = [
     selectBooks: () => true,
     faqs: [
       ['¿Qué libros se entregan en el día?', 'Los que figuran "En stock" en su ficha. Son libros que ya están en Montevideo.'],
+      ['¿Hasta qué hora puedo pedir para que llegue hoy?', 'Hasta las 17 h. Después coordinamos por WhatsApp la hora y la zona de entrega.'],
       ['¿Cómo coordino la entrega?', 'Por WhatsApp al 099 841 325. Acordamos la hora y la zona después de la compra.'],
       ['¿Puedo retirar el libro?', 'Sí, en Ciudad Vieja, de lunes a viernes de 8 a 17 h, coordinando previamente por WhatsApp.'],
       ['¿Y si el libro que busco figura por encargo?', 'Lo buscamos para vos y te confirmamos precio y plazo antes de reservar.'],

@@ -8,17 +8,24 @@
  *
  * Hasta Navidad muestra las fechas límite de pedido (Montevideo 23/12,
  * interior 18/12); después sigue como vitrina sin fechas.
+ *
+ * Arriba de todo responde la consulta "libro para regalar hoy en Montevideo":
+ * todo lo que muestra la página está en stock (mismo criterio que
+ * /catalogo?disponibilidad=disponibles: activo y con unidades), y la entrega
+ * en el día se confirma por WhatsApp según barrio y hora, como dice la guía
+ * /libros-entrega-en-el-dia-montevideo. Hora de corte: pedidos hasta las 17 h
+ * (Seba, 12/12/2026). No se prometen zonas.
  */
 import { BASE, fetchCatalog } from './_shared/catalog.js';
 import { slugify } from './_shared/slug.js';
-import { faviconHeadHtml, footerHtml, FOOTER_STYLES, waFloatHtml, WA_FLOAT_STYLES } from './_shared/brand.js';
+import { PICKUP, faviconHeadHtml, footerHtml, FOOTER_STYLES, waFloatHtml, WA_FLOAT_STYLES } from './_shared/brand.js';
 import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_HEADER_SCRIPT, SITE_FONTS_HEAD } from './_shared/site-header.js';
 import { bookCoverUrl, CARD_IMAGE_SIZES, responsiveImage } from './_shared/cloudflare-images.js';
 import { deriveBookDisplayTitle } from './_shared/book-display-title.js';
 import { promoAwareCacheControl, promoWasHtml } from './_shared/web-promo.js';
 import { transferDisplayPrice } from './_shared/descuentos.js';
 import { buildWhatsAppMessage, whatsappHref } from '../shared/whatsapp-messages.js';
-import { googleReviewsHtml } from '../shared/google-reviews.js';
+import { googleRatingHtml, googleReviewsHtml } from '../shared/google-reviews.js';
 import { REGALOS, selectRegalos, groupRegalos, navidadEstado, diasHasta, fechaLarga } from './_shared/regalos.js';
 import { displayBookTitle } from '../shared/book-editorial-identity.js';
 
@@ -96,6 +103,33 @@ export function navidadHtml(now = Date.now()) {
   </section>`;
 }
 
+/** Hora límite para pedir y recibir en el día (Seba, 12/12/2026). */
+export const HOY_HASTA = '17 h';
+
+export const HOY_CATALOG_HREF = '/catalogo?disponibilidad=disponibles';
+
+/** Mensaje de WhatsApp para consultar la entrega en el día de un regalo. */
+export function hoyWhatsAppMessage() {
+    return buildWhatsAppMessage({
+        greeting: 'Hola, necesito un libro para regalar hoy en Montevideo y vi la página de Regalos de Amado Libros.',
+        motive: 'Regalo para hoy en Montevideo',
+        page: REGALOS.path,
+        closing: 'Estoy en el barrio ___ y puedo recibirlo hasta las ___. ¿Me confirman si llega hoy? Gracias.',
+    });
+}
+
+/** Cómo es la entrega para hoy: barrio, horario y confirmación, sin prometer de más. */
+export function entregaHoyHtml() {
+    return `<section class="rg-today" aria-label="Cómo es la entrega para hoy">
+    <h2>Cómo es la entrega para hoy</h2>
+    <ul>
+      <li><strong>Pedí hasta las ${HOY_HASTA} y coordinamos la entrega en el día.</strong> Contanos el barrio y hasta qué hora podés recibirlo: cuanto antes nos escribas, más margen hay.</li>
+      <li><strong>Te confirmamos por WhatsApp si llega hoy.</strong> Con esa confirmación el regalo sale envuelto y con tu tarjeta.</li>
+      <li><strong>Si preferís retirarlo:</strong> ${escapeHtml(PICKUP.name.replace(/^Pick up/, 'pick up'))}, en Ciudad Vieja, ${escapeHtml(PICKUP.hours.charAt(0).toLowerCase() + PICKUP.hours.slice(1))}. Te avisamos cuando está pronto para que pases a buscarlo.</li>
+    </ul>
+  </section>`;
+}
+
 /** Envoltorio y tarjeta sin cargo: se piden al confirmar el pedido por WhatsApp. */
 export function envoltorioHtml() {
     return `<section class="rg-wrap" aria-label="Envoltorio de regalo">
@@ -168,9 +202,16 @@ export async function onRequest(ctx) {
     const navideno = estado !== 'ninguna';
 
     const title = navideno
-        ? 'Regalos de Navidad: libros en stock con entrega antes del 24 | Amado Libros'
-        : 'Regalos que se recuerdan: libros en stock para regalar | Amado Libros';
-    const description = `${selected.length} libros para regalar, en stock, con envoltorio y tarjeta sin cargo y envío gratis a todo Uruguay: ediciones ilustradas, estuches, clásicos en tapa dura, cómics y mazos de tarot, elegidos por Amado Libros.`;
+        ? 'Libro para regalar hoy en Montevideo: regalos de Navidad en stock | Amado Libros'
+        : 'Libro para regalar hoy en Montevideo: regalos en stock | Amado Libros';
+    const description = `Libros para regalar hoy en Montevideo: ${selected.length} títulos en stock con entrega en el día coordinada por WhatsApp, envoltorio y tarjeta sin cargo. Ediciones ilustradas, estuches, clásicos en tapa dura, cómics y mazos de tarot.`;
+    const hoyWa = whatsappHref(hoyWhatsAppMessage());
+    const faqs = [
+        ['¿Puedo comprar un libro para regalar hoy en Montevideo?', `Sí. Los libros de la página de Regalos están en stock en Montevideo. Pedí hasta las ${HOY_HASTA} por WhatsApp al 099 841 325, contanos el barrio y hasta qué hora podés recibirlo, y te confirmamos la entrega.`],
+        ['¿Hasta qué hora puedo pedir para que llegue hoy?', `Hasta las ${HOY_HASTA}. La entrega se coordina según el barrio, y cuanto antes nos escribas, más margen hay.`],
+        ['¿Puedo retirarlo yo?', `Sí, en Ciudad Vieja, ${PICKUP.hours.charAt(0).toLowerCase() + PICKUP.hours.slice(1)}, después de que te confirmemos por WhatsApp que está pronto.`],
+        ['¿Lo envuelven para regalo?', 'Sí, con papel de regalo y tarjeta con tu dedicatoria, sin cargo.'],
+    ];
     const canonical = `${BASE}${REGALOS.path}`;
     const generalWa = whatsappHref(buildWhatsAppMessage({
         greeting: 'Hola, estoy buscando un libro para regalar y vi la vitrina de Regalos de Amado Libros.',
@@ -179,8 +220,8 @@ export async function onRequest(ctx) {
         closing: 'Les cuento para quién es y me ayudan a elegir. Gracias.',
     }));
     const lead = navideno
-        ? 'Libros que ya están en nuestros estantes, elegidos uno por uno para regalar: ediciones ilustradas, estuches, clásicos en tapa dura, cómics y mazos. Envoltorio y tarjeta sin cargo, envío gratis a todo el país y, pagando por transferencia, 12% menos.'
-        : 'Libros que ya están en nuestros estantes, elegidos uno por uno para regalar. Envoltorio y tarjeta sin cargo, envío gratis a todo el país y, pagando por transferencia, 12% menos.';
+        ? 'Elegidos uno por uno para regalar: ediciones ilustradas, estuches, clásicos en tapa dura, cómics y mazos. Envoltorio y tarjeta sin cargo, envío gratis a todo el país y, pagando por transferencia, 12% menos.'
+        : 'Elegidos uno por uno para regalar. Envoltorio y tarjeta sin cargo, envío gratis a todo el país y, pagando por transferencia, 12% menos.';
 
     const html = `<!DOCTYPE html>
 <html lang="es">
@@ -202,11 +243,19 @@ export async function onRequest(ctx) {
   ${SITE_FONTS_HEAD}
   <script type="application/ld+json">${JSON.stringify({
         '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: REGALOS.name,
-        url: canonical,
-        description,
-        isPartOf: { '@type': 'WebSite', name: 'Amado Libros', url: BASE },
+        '@graph': [
+            {
+                '@type': 'CollectionPage',
+                name: REGALOS.name,
+                url: canonical,
+                description,
+                isPartOf: { '@type': 'WebSite', name: 'Amado Libros', url: BASE },
+            },
+            {
+                '@type': 'FAQPage',
+                mainEntity: faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+            },
+        ],
     }).replace(/</g, '\\u003c')}</script>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
@@ -219,7 +268,18 @@ export async function onRequest(ctx) {
     .rg-eyebrow{color:#e6b36a;font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
     .rg-hero h1{font-family:"Playfair Display",Georgia,serif;font-size:1.75rem;line-height:1.2;margin:.3rem 0 .5rem}
     .rg-hero p{color:rgba(255,248,240,.85);font-size:.95rem;max-width:720px}
-    .rg-hero a{display:inline-flex;margin-top:.9rem;min-height:44px;align-items:center;padding:.6rem 1rem;border-radius:.6rem;background:#25d366;color:#0b2b17;font-weight:800;text-decoration:none}
+    .rg-hero-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.9rem}
+    .rg-hero-actions .rg-hero-alt{background:transparent;color:#fff8f0;border:1px solid rgba(255,248,240,.55)}
+    .rg-today{margin:0 0 1.25rem;padding:1rem 1.25rem;border:1px solid #cfe3d3;border-radius:.9rem;background:#f1f8f2}
+    .rg-today h2{font-family:"Playfair Display",Georgia,serif;font-size:1.15rem;color:#1f2a1f;margin-bottom:.4rem}
+    .rg-today ul{list-style:none;display:flex;flex-direction:column;gap:.45rem;font-size:.92rem;color:#3f3a35}
+    .rg-today strong{color:#1f2a1f}
+    .rg-faq{margin:2rem 0 0}
+    .rg-faq h2{font-family:"Playfair Display",Georgia,serif;font-size:1.2rem;margin-bottom:.5rem}
+    .rg-faq details{background:#fff;border:1px solid #e2dbd0;border-radius:.7rem;padding:.75rem 1rem;margin-bottom:.5rem}
+    .rg-faq summary{cursor:pointer;font-weight:700;min-height:28px}
+    .rg-faq p{margin-top:.4rem;font-size:.92rem;color:#3f3a35}
+    .rg-hero-actions a{display:inline-flex;min-height:44px;align-items:center;padding:.6rem 1rem;border-radius:.6rem;background:#25d366;color:#0b2b17;font-weight:800;text-decoration:none}
     .rg-dates{margin:0 0 1.25rem;padding:1rem 1.25rem;border:1px solid #e0d2b4;border-radius:.9rem;background:#fff9ec}
     .rg-dates h2{font-family:"Playfair Display",Georgia,serif;font-size:1.15rem;color:#1f2a1f;margin-bottom:.4rem}
     .rg-dates ul{list-style:none;display:flex;flex-direction:column;gap:.3rem;font-size:.92rem}
@@ -263,11 +323,17 @@ export async function onRequest(ctx) {
 ${siteHeaderHtml({ current: 'regalos' })}
 <main class="wrap">
   <section class="rg-hero">
-    <p class="rg-eyebrow">${navideno ? 'Navidad 2026 · En stock · Envoltorio sin cargo' : 'En stock · Envoltorio sin cargo'}</p>
-    <h1>${escapeHtml(REGALOS.name)}</h1>
+    <p class="rg-eyebrow">${navideno ? 'Regalos que se recuerdan · Navidad 2026 · En stock en Montevideo' : 'Regalos que se recuerdan · En stock en Montevideo'}</p>
+    <h1>¿Necesitás un libro para regalar hoy en Montevideo?</h1>
+    <p>${selected.length ? `Los ${selected.length} libros de esta página` : 'Los libros de esta página'} ya están en nuestros estantes en Montevideo. Pedí hasta las ${HOY_HASTA}, contanos el barrio y hasta qué hora podés recibirlo, y te confirmamos por WhatsApp la entrega en el día.</p>
+    ${googleRatingHtml({ dark: true })}
     <p>${lead}</p>
-    <a href="${escapeHtml(generalWa)}" target="_blank" rel="noopener noreferrer" data-cta-location="regalos_hero">Contanos para quién es y te ayudamos a elegir</a>
+    <div class="rg-hero-actions">
+      <a href="${escapeHtml(hoyWa)}" target="_blank" rel="noopener noreferrer" data-cta-location="regalos_hoy">Consultar entrega para hoy por WhatsApp</a>
+      <a href="${escapeHtml(HOY_CATALOG_HREF)}" class="rg-hero-alt">Ver todos los libros disponibles hoy</a>
+    </div>
   </section>
+  ${entregaHoyHtml()}
   ${navidadHtml(now)}
   ${envoltorioHtml()}
   ${groupsNavHtml(groups)}
@@ -279,7 +345,11 @@ ${siteHeaderHtml({ current: 'regalos' })}
     <p>Tenemos miles de libros en stock y buscamos ediciones difíciles en España, Argentina y Estados Unidos. Contanos qué le gusta a esa persona y te proponemos dos o tres opciones con foto y precio.</p>
     <a href="${escapeHtml(generalWa)}" target="_blank" rel="noopener noreferrer" data-cta-location="regalos_help">Pedir una recomendación por WhatsApp</a>
   </section>
-  <div class="rg-reviews">${googleReviewsHtml({ limit: 3, seed: 'regalos', columns: 3, title: 'Lo que cuentan quienes ya regalaron' })}</div>
+  <section class="rg-faq" aria-labelledby="rg-faq-title">
+    <h2 id="rg-faq-title">Preguntas sobre regalar hoy</h2>
+    ${faqs.map(([q, a]) => `<details><summary>${escapeHtml(q)}</summary><p>${escapeHtml(a)}</p></details>`).join('\n    ')}
+  </section>
+  <div class="rg-reviews">${googleReviewsHtml({ limit: 3, seed: 'regalos', columns: 3, names: ['Monica H.'], title: 'Lo que cuentan quienes ya compraron' })}</div>
 </main>
 ${footerHtml(new Date(now).getFullYear(), REGALOS.path)}
 ${waFloatHtml(null, REGALOS.path)}

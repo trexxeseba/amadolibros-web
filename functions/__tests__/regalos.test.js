@@ -117,3 +117,39 @@ test('regalos: está en la navegación y en el sitemap', () => {
   assert.ok(SITE_HEADER_NAV.some(i => i.href === '/regalos'));
   assert.ok(STATIC_SITEMAP_PAGES.includes('https://www.amadolibros.com/regalos'));
 });
+
+test('regalos: arriba responde "libro para regalar hoy en Montevideo" sin prometer horarios inventados', async () => {
+  const { entregaHoyHtml, hoyWhatsAppMessage, HOY_CATALOG_HREF } = await import('../regalos.js');
+  assert.equal(HOY_CATALOG_HREF, '/catalogo?disponibilidad=disponibles');
+  const box = entregaHoyHtml();
+  assert.match(box, /barrio/);
+  assert.match(box, /hasta las 17 h/);
+  assert.match(box, /Te confirmamos por WhatsApp si llega hoy/);
+  assert.match(box, /Ciudad Vieja/);
+  assert.match(box, /lunes a viernes, de 8 a 17 h/);
+  assert.ok(!/únicamente|sólo/i.test(box));
+  const msg = hoyWhatsAppMessage();
+  assert.match(msg, /regalar hoy en Montevideo/);
+  assert.match(msg, /barrio/);
+
+  const [a] = regalosListIds();
+  const items = [{ id: a, status: 'active', available_quantity: 2, price: 3500, title: 'Libro Hoy', thumbnail: 'http://x/a-I.jpg' }];
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  globalThis.caches = { default: { match: async () => null, put: async () => {} } };
+  globalThis.fetch = async url => String(url).includes('catalog.json')
+    ? new Response(JSON.stringify({ items }), { headers: { 'content-type': 'application/json' } })
+    : new Response('nope', { status: 404 });
+  try {
+    const res = await onRequest({ request: new Request('https://www.amadolibros.com/regalos'), env: {}, waitUntil() {} });
+    const html = await res.text();
+    assert.match(html, /<h1>¿Necesitás un libro para regalar hoy en Montevideo\?<\/h1>/);
+    assert.match(html, /data-cta-location="regalos_hoy">Consultar entrega para hoy por WhatsApp</);
+    assert.match(html, /href="\/catalogo\?disponibilidad=disponibles"/);
+    assert.match(html, /"@type":"FAQPage"/);
+    assert.ok(!/únicamente|sólo/i.test(html));
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.caches = originalCaches;
+  }
+});
