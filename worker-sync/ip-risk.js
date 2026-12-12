@@ -30,7 +30,7 @@ export const IP_RISK_PATTERNS=[
  ['encuadernacion','\\banillad[oa]s?\\b|\\bespiralad[oa]s?\\b|\\bencuadernad[oa]s?\\b|\\bespiral\\b|\\bspiral\\b|\\bimpreso\\b|\\bimpresion\\b|\\breimpres[oa]\\b|\\bprint on demand\\b|\\bbajo demanda\\b'],
  // Kits y paquetes con componentes no físicos
  // Ejemplares de muestra o no destinados a la venta (motivo propio en el Brand Protection Program).
- ['muestra','\\bsaggio\\b|\\bcopia saggio\\b|\\bcampione\\b|\\bcampione gratuito\\b|\\bfuori commercio\\b|\\binspection copy\\b|\\bnot for resale\\b|\\bnot for sale\\b|\\bspecimen\\b|\\bsample copy\\b|\\bmuestra gratis\\b|\\bmuestra gratuita\\b|\\bejemplar de muestra\\b|\\bventa prohibida\\b|\\bprohibida su venta\\b'],
+ ['muestra','\\bsaggio\\b|\\bcopia saggio\\b|\\bcampione\\b|\\bcampione gratuito\\b|\\bfuori commercio\\b|\\binspection copy\\b|\\bnot for resale\\b|\\bnot for sale\\b|\\bspecimen\\b|\\bsample copy\\b|\\bmuestra gratis\\b|\\bmuestra gratuita\\b|\\bejemplar de muestra\\b|\\bventa prohibida\\b|\\bprohibida su venta\\b|\\bejemplar de cortesia\\b|\\bcopia de cortesia\\b|\\breview copy\\b|\\badvance reader\\b|\\badvance readers\\b|\\buncorrected proof\\b|\\bdesk copy\\b|\\bpromotional copy\\b|\\bedicion del profesor\\b|\\bno destinado a la venta\\b'],
  // 12/12/2026: sólo 1 o 2 cifras antes de "libros": un año seguido de la editorial ("2025 Libros del Asteroide") no es un paquete.
  ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b|\\blote\\b|\\bsaga completa\\b|\\bcoleccion completa\\b|\\bbox ?set\\b|\\bx ?\\d{1,2} libros\\b|\\b\\d{1,2} libros\\b'],
  // Material de curso y de estudio (el de IB Diploma fue marcado como "contenido de curso", 08/11/2026):
@@ -47,7 +47,11 @@ export const IP_RISK_PATTERNS=[
  ['marca_reclamada','\\bsupercell\\b|\\bbrawl stars\\b|\\bclash royale\\b|\\bclash of clans\\b|\\bred bull\\b|\\bmiraculous\\b|\\bladybug\\b|\\bswarovski\\b|\\bpandora\\b|\\bstarbucks\\b|\\bpierre cardin\\b|\\bmclaren\\b|\\bbburago\\b|\\bstitch\\b|\\blilo\\b'],
  // 23/11/2026: Aranzadi denunció por propiedad intelectual una publicación de catálogo en Vintage (MLU1543811562) y el vigía frenó todo.
  // Sale todo el grupo editorial (Aranzadi, Civitas, Lex Nova). "La Ley" no se pone porque es una frase común en títulos.
- ['editorial_reclamada','\\baranzadi\\b|\\bcivitas\\b|\\blex nova\\b'],
+ ['editorial_reclamada','\\baranzadi\\b|\\bcivitas\\b|\\blex nova\\b|\\bthomson reuters\\b|\\babeledo perrot\\b|\\badriana hidalgo\\b'],
+ // 12/12/2026 (Seba: "limpiá todo"), investigación sobre lo que recomiendan asesores y agencias de Mercado Libre:
+ // "no destinado a la venta" y "cursos" son motivos de denuncia propios del Brand Protection Program; "autorizado" e
+ // "inspirado" son palabras que los asesores piden no usar junto a una marca.
+ ['no_destinado_venta','\\baudio incluido\\b|\\bcon audio\\b|\\bautorizad[oa]s?\\b|\\binspirad[oa]s?\\b|\\btienda oficial\\b'],
  // Editoriales de texto escolar e idiomas: las cinco infracciones de libros de la campaña fueron de
  // Hodder Education, Alma Edizioni y Eli Edizioni (Arriviamo! 3 no tenía ninguna palabra de riesgo).
  ['editorial_educativa','\\bhodder\\b|\\balma edizioni\\b|\\beli edizioni\\b|\\bloescher\\b|\\bzanichelli\\b|\\bedilingua\\b|\\bedelsa\\b|\\bsgel\\b|\\bdifusion\\b|\\bedinumen\\b|\\banaya ele\\b|\\bhueber\\b|\\bklett\\b|\\bcornelsen\\b|\\bhachette fle\\b|\\bcle international\\b|\\bmaison des langues\\b|\\bcambridge university press\\b|\\bcambridge english\\b|\\boxford university press\\b|\\bmacmillan education\\b|\\bnational geographic learning\\b|\\bcengage\\b|\\bmcgraw\\b|\\bexpress publishing\\b|\\bhelbling\\b|\\bsantillana\\b|\\bedebe\\b|\\bsm ediciones\\b|\\bkapelusz\\b|\\bpuerto de palos\\b|\\btinta fresca\\b|\\bmaipue\\b|\\bwiley\\b|\\belsevier\\b|\\bpanamericana\\b|\\bmarban\\b|\\bharcourt\\b|\\bsavvas\\b|\\bhoughton\\b'],
@@ -95,6 +99,10 @@ const COMPILED=IP_RISK_PATTERNS.map(([name,re])=>[name,new RegExp(re)]);
 // Nombres cortos de editoriales educativas que también son palabras comunes ("alma", "eli"): sólo se
 // buscan en el campo editorial, nunca en el título.
 const SHORT_PUBLISHERS=/^(alma|eli|oup|richmond|estrada|mandioca|didier)(\s|$)/;
+// 12/12/2026: titulares con convenio con Mercado Libre o con denuncias documentadas (convenio de la Corporación del
+// Libro de Chile, CADRA en Argentina, Thomson Reuters). Son nombres que también aparecen en títulos ("La ley de...",
+// "Antártica"), por eso se buscan sólo en el campo editorial.
+const PUBLISHERS_ONLY=/\b(la ley|losada|antartica|zig ?zag|catalonia|ediciones uc|panini)\b/;
 
 export function normalizeText(text){
  return String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -115,5 +123,6 @@ export function ipRisk(title,publisher){
  if(!text)return null;
  for(const [name,re] of COMPILED)if(re.test(text))return name;
  if(SHORT_PUBLISHERS.test(normalizeText(publisher)))return 'editorial_educativa';
+ if(PUBLISHERS_ONLY.test(normalizeText(publisher)))return 'editorial_con_convenio';
  return null;
 }
