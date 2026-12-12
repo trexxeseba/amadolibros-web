@@ -1,38 +1,35 @@
-// Sondeo de LECTURA (no escribe nada en Mercado Libre): muestra qué datos entrega la API oficial
-// para unas pocas fichas de catálogo, para saber de dónde sacar precio y stock de Hermes.
-// Una consulta por vez, con 500 ms de pausa. Sólo imprime datos públicos de las fichas.
-import fs from 'node:fs/promises';
+// Sondeo temporal de SOLO LECTURA (12/12/2026): pasa todas las activas de Vintage por el filtro vigente y cuenta
+// cuánto pesan Planeta y Penguin Random House. No escribe nada en Mercado Libre.
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
-import {CUENTA_HERMES} from './lib.mjs';
-
-const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-const ml=crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]),{concurrencia:1});
-const fichas=JSON.parse(await fs.readFile(process.argv[2],'utf8')).slice(0,Number(process.argv[3]||3));
-const get=async(path)=>{await pausa(500);try{return await ml.get(path);}catch(e){console.log('ERR',path,e.code,JSON.stringify(e.detalle));return null;}};
-const campos=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o?.[k]]));
-
-const vendedores=new Map(); // seller_id -> {nickname, fichas}
-for(const f of fichas){
- console.log('\n=== ficha',f.n,f.producto);
- const lista=await get(`/products/${f.producto}/items?limit=50`);
- const ofertas=lista?.results??[];
- console.log('ofertas',ofertas.length,'de',lista?.paging?.total);
- for(const o of ofertas){
-  if(!vendedores.has(o.seller_id)){
-   const u=await get(`/users/${o.seller_id}`);
-   vendedores.set(o.seller_id,{nickname:u?.nickname??null});
-  }
- }
- const hermes=ofertas.filter(o=>/hermes/i.test(vendedores.get(o.seller_id)?.nickname??''));
- console.log('ofertas de Hermes:',JSON.stringify(hermes.map(o=>({item:o.item_id,seller:o.seller_id,precio:o.price}))));
- // Para ver qué stock/estado expone un item ajeno: el de Hermes si hay, si no el primero.
- const muestra=hermes[0]??ofertas[0];
- if(muestra){
-  const it=await get(`/items/${muestra.item_id}`);
-  console.log('item',muestra.item_id,JSON.stringify(campos(it,['status','sub_status','price','available_quantity','sold_quantity','seller_id','catalog_listing','condition'])));
- }
+import {ipRiskToPublish} from '../worker-sync/ip-risk.js';
+import {normalizeText} from '../worker-sync/ip-risk.js';
+const S=String(CUENTAS.vintage.sellerId);const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:4});
+const GRUPOS={
+ planeta:/\b(planeta|geoplaneta|seix barral|destino|paidos|espasa|booket|tusquets|critica|ariel|temas de hoy|minotauro|austral|lunwerg|libros cupula|cupula|martinez roca|deusto|peninsula|emece|crossbooks|timun mas|alienta|diana|zenith|planeta junior|planeta comic)\b/,
+ penguin:/\b(penguin|random house|alfaguara|debolsillo|lumen|grijalbo|plaza ?(y|&)? ?janes|sudamericana|debate|taurus|reservoir|montena|nube de tinta|ediciones b|b de bolsillo|b de blok|salamandra|mondadori|aguilar|beascoa|suma de letras|conecta|vintage espanol|caballo de troya)\b/};
+const ids=[];let scroll=null;
+for(let p=0;p<1000;p++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);
+ const r=await ml.get(`/users/${S}/items/search?${q}`);if(!r?.results?.length)break;ids.push(...r.results);scroll=r.scroll_id;if(!scroll)break;}
+console.log('ACTIVAS',ids.length);
+const cont={};const peso={planeta:[0,0,0],penguin:[0,0,0]};let leidas=0;
+const pub=it=>(it.attributes||[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a.id))?.value_name||'';
+const grupos=[];for(let i=0;i<ids.length;i+=20)grupos.push(ids.slice(i,i+20));
+let k=0;const pendientes=[];
+async function worker(){while(k<grupos.length){const g=grupos[k++];let r=null;
+ for(let t=0;t<3&&!r;t++)r=await ml.get(`/items?ids=${g.join(',')}`).catch(()=>null);
+ if(!Array.isArray(r)){pendientes.push(...g);continue;}
+ for(const e of r){const it=e?.body;if(e?.code!==200||!it){pendientes.push(e?.body?.id??null);continue;}leidas++;
+  if(it.status!=='active')continue;
+  const ed=pub(it);const sold=it.sold_quantity??0;const n=normalizeText(ed);
+  for(const [g,re] of Object.entries(GRUPOS))if(re.test(n)){peso[g][0]++;peso[g][1]+=sold;if(sold>0)peso[g][2]++;}
+  const motivo=ipRiskToPublish(it.title,ed);if(!motivo)continue;cont[motivo]=(cont[motivo]||0)+1;
+  console.log(['FLAG',it.id,motivo,sold,it.catalog_listing?'cat':'nocat',(it.title||'').replace(/\t/g,' '),ed.replace(/\t/g,' '),it.seller_custom_field||''].join('\t'));}}}
+await Promise.all([worker(),worker(),worker(),worker()]);
+for(let vuelta=0;vuelta<4&&pendientes.filter(Boolean).length;vuelta++){
+ const resto=[...new Set(pendientes.filter(Boolean))];pendientes.length=0;grupos.length=0;k=0;
+ for(let i=0;i<resto.length;i+=20)grupos.push(resto.slice(i,i+20));
+ await new Promise(r=>setTimeout(r,20000));await Promise.all([worker(),worker()]);
 }
-console.log('\nvendedores vistos:',JSON.stringify([...vendedores].map(([id,v])=>[id,v.nickname])));
-console.log('llamadas',JSON.stringify(ml.stats));
+console.log('LEIDAS',leidas,'FALLAS',pendientes.length);console.log('CONTEO',JSON.stringify(cont));console.log('PESO',JSON.stringify(peso));
