@@ -250,7 +250,7 @@ test('publishing next to the classifiers creates each ISBN at most once and stop
   async call(env,p){
    if(p.includes('seller_sku='))return {results:[]};
    const m=p.match(/^\/items\/(MLU\d+)$/);
-   if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,attributes:[],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
+   if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,title:'Libro de prueba',attributes:[{id:'BOOK_PUBLISHER',value_name:'Debolsillo'}],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
    throw new Error('unexpected_call '+p);
   },
   async skuItems(){return [];},
@@ -418,4 +418,64 @@ test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo o con archiv
  assert.deepEqual([...await hermesIsbns(file)].sort(),['9788419703910','9789500000001']);
  assert.equal((await hermesIsbns(path.join(dir,'no.json'))).size,0);
  assert.equal((await hermesIsbns('')).size,0);
+});
+
+test('12/12: vigía sin datos o freno de lectura -> sin altas por SBS; con una lectura válida la corrida sigue',async t=>{
+ const {watch,brakeOn}=await import('../../scripts/vintage-cloud/vigia-pi.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db=openDatabase(':memory:');t.after(()=>db.close());
+ const query=async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};
+ const send=async()=>'enviado',sinPaginas=async()=>[];
+ const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
+ const engineCalls=[];
+ const go=vigia=>cloudRun({action:'publicar',directory:h.dir,campaign:campaign('nube','real',{tope_diario:8000}),env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps:{vigia,renewClient:()=>async a=>a==='keepalive'?{refreshed:false,expires_at:Date.now()+5*3600000}:{},renew:async()=>{engineCalls.push('renew');throw Object.assign(new Error('alto_aca'),{code:'alto_aca'});},engine:async()=>{engineCalls.push('engine');return {};}}});
+ await watch({query,getInfractions:sinPaginas,getCases:async()=>[],send});
+ const malo=()=>watch({query,getInfractions:async()=>{throw Object.assign(new Error('x'),{code:'ml_http_500'});},getCases:async()=>[],send});
+ const r1=await go(malo);
+ assert.equal(r1.estado,'vigia_sin_datos');assert.deepEqual(engineCalls,[]);
+ assert.equal((await brakeOn(query)).tipo,'lectura');
+ // Con la lectura válida el freno de lectura se levanta y la corrida avanza hasta la lista (acá se corta a propósito).
+ await assert.rejects(()=>go(()=>watch({query,getInfractions:sinPaginas,getCases:async()=>[],send})),/alto_aca/);
+ assert.deepEqual(engineCalls,['renew']);
+});
+
+// 12/12/2026: control posterior en el motor SBS con respuestas simuladas (nada real).
+async function motorConAltaRiesgosa(t,{cierra}){
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const rows=[{isbn:isbnN(300),title:'Dieci A1',listArs:40000,weightKg:.5,stock:'2'}];
+ const f=await freshEngine(t,{rows});
+ let n=0;const item={};const puts=[],fallos=[],cerradas=[];
+ const api={
+  async account(){return {id:2341378249};},
+  async call(env,p,opts={}){
+   if(p.includes('seller_sku='))return {results:[]};
+   const m=p.match(/^\/items\/(MLU\d+)$/);
+   if(m&&opts.method==='PUT'){puts.push(opts.body);if(cierra)item.status=opts.body.status;return {id:m[1]};}
+   if(m)return {id:m[1],seller_id:2341378249,seller_custom_field:item.sku,title:'Dieci A1 - Libro + Ebook Interattivo',attributes:[{id:'BOOK_PUBLISHER',value_name:'Alma Edizioni'}],price:item.price,currency_id:'UYU',available_quantity:1,status:item.status,sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
+   throw new Error('unexpected_call '+p);
+  },
+  async skuItems(){return [];},async competitorPrice(){return null;},
+  async prepare(env,row,pol,price){return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false,seller_custom_field:'AMADO-AR-'+row.isbn};},
+  async create(env,payload){item.status='active';item.price=payload.price;item.sku=payload.seller_custom_field;return {id:'MLU'+(++n)};},
+ };
+ const reserved=new Set();
+ const broker=async(action,args)=>{
+  if(action==='status')return {daily_created:reserved.size,daily_cap:10000,published_total:5+reserved.size};
+  if(action==='token')return {access_token:'t',expires_at:Date.now()+600000};
+  if(action==='reserve'){if(reserved.has(args.isbn))return {reserved:false,receipt:null};reserved.add(args.isbn);return {reserved:true};}
+  return {recorded:true};
+ };
+ const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,limitNew:1,target:80000,raiseTargetTo:80000,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>broker,waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5))),onCloseFailed:x=>fallos.push(x),onClosed:x=>cerradas.push(x),onStatus:()=>{}});
+ return {result,puts,fallos,cerradas};
+}
+test('12/12 SBS: un alta que no pasa el filtro se cierra y se relee; si queda cerrada se registra y sigue',async t=>{
+ const r=await motorConAltaRiesgosa(t,{cierra:true});
+ assert.equal(r.puts[0].status,'closed');assert.equal(r.cerradas.length,1);assert.equal(r.fallos.length,0);
+ assert.notEqual(r.result.state,'stopped_close_failed');
+});
+test('12/12 SBS: si la relectura muestra que NO se cerró, se registra el MLU, se avisa y se frena la tanda',async t=>{
+ const r=await motorConAltaRiesgosa(t,{cierra:false});
+ assert.equal(r.result.state,'stopped_close_failed');
+ assert.equal(r.fallos.length,1);assert.equal(r.fallos[0].itemId,'MLU1');assert.equal(r.fallos[0].estado,'active');
+ assert.equal(r.cerradas.length,0);
 });
