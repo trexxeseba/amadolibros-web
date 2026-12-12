@@ -30,7 +30,7 @@ test('importa lo nuevo, saltea lo ya cargado aunque cambie el guion, y no devuel
   const db = database(t);
   const { publicJwk } = await ensureSealKey(db);
   const first = await importSealed(db, await seal(publicJwk, { documents: [doc()] }));
-  assert.deepEqual(first, { imported: 1, skipped_existing: 0, removed: 0, errors: [], review: 0 });
+  assert.deepEqual(first, { imported: 1, skipped_existing: 0, completed_lines: 0, removed: 0, errors: [], review: 0 });
   assert.ok(!JSON.stringify(first).includes('SECRETO'), 'la respuesta no lleva títulos');
   // Mismo documento, mismo año: se saltea (aunque venga como CF10256 y no se pise lo ya corregido).
   db.sqlite.prepare("UPDATE purchase_orders SET received_date='2026-10-20'").run();
@@ -91,4 +91,19 @@ test('quitar: borra un duplicado que cargó este circuito y nunca lo cargado a m
   // Quitar y volver a cargar en un mismo envío deja una sola compra (se corrige solo si no había original).
   const again = await importSealed(db, await seal(publicJwk, { remove: ['CELESA:invoice:2026:CF-10256'], documents: [viaPdf] }));
   assert.deepEqual([again.removed, again.imported], [0, 1]);
+});
+
+test('completar: un pedido ya cargado sin ISBN ni precio recibe ISBN y precio, sin sumar unidades', async t => {
+  const db = database(t);
+  const { publicJwk } = await ensureSealKey(db);
+  const sinIsbn = { supplier: 'AMAZON_COM', document_type: 'order', supplier_order_id: '112-1111111-2222222', document_date: '2026-10-18', currency: 'USD',
+    items: [{ title: 'TITULO QUE NO MATCHEA NADA', quantity: 8 }, { isbn: '9780306406157', title: 'OTRO', quantity: 2, unit_price: 5 }] };
+  await importSealed(db, await seal(publicJwk, { documents: [sinIsbn] }));
+  const conIsbn = { ...sinIsbn, items: [{ isbn: '9781861972712', title: 'X', quantity: 8, unit_price: 9.97 }, { isbn: '9780306406157', title: 'OTRO', quantity: 2, unit_price: 99 }] };
+  const r = await importSealed(db, await seal(publicJwk, { documents: [conIsbn] }));
+  assert.equal(r.skipped_existing, 1);
+  assert.equal(r.completed_lines, 1, 'completa la línea sin ISBN y no toca la que ya tenía precio');
+  const filas = db.sqlite.prepare('SELECT isbn,quantity,unit_price FROM purchase_items ORDER BY quantity').all();
+  assert.deepEqual(filas.map(f => [f.isbn, f.quantity, f.unit_price]), [['9780306406157', 2, 5], ['9781861972712', 8, 9.97]]);
+  assert.equal(db.sqlite.prepare('SELECT SUM(quantity) AS n FROM purchase_items').get().n, 10, 'no agrega unidades');
 });

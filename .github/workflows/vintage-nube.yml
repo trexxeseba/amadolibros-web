@@ -111,11 +111,14 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           IN_TANDA: ${{ inputs.tanda }}
           IN_TOPE: ${{ inputs.tope }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           ARGS=(--accion "$ACCION" --dir "$RUNNER_TEMP/vintage" --salida "$RUNNER_TEMP/reporte")
           if [[ "$IN_TANDA" =~ ^[0-9]+$ ]]; then ARGS+=(--tanda "$IN_TANDA"); fi
           if [[ "$IN_TOPE" =~ ^[0-9]+$ ]]; then ARGS+=(--tope "$IN_TOPE"); fi
+          # Lo que ya publicó Hermes en Vintage: SBS no lo duplica (09/12/2026). Si no se puede leer, sigue sin la lista.
+          if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/publicadas-vintage.json?ref=hermes-datos" -o "$RUNNER_TEMP/hermes-publicadas.json"; then export VINTAGE_HERMES_PUBLICADAS="$RUNNER_TEMP/hermes-publicadas.json"; else echo "Sin la lista de Hermes: esta vuelta no filtra duplicados"; fi
           node --experimental-sqlite scripts/vintage-cloud/run.mjs "${ARGS[@]}"
 
       - name: Guardar la base del motor

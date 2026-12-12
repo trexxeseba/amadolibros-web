@@ -244,6 +244,7 @@
   function hideBanner() {
     var el = document.getElementById('amado-consent');
     if (el && el.parentNode) el.parentNode.removeChild(el);
+    releaseBannerSpace();
   }
 
   function choose(value) {
@@ -347,13 +348,17 @@
     box.id = 'amado-consent';
     box.setAttribute('role', 'region');
     box.setAttribute('aria-label', 'Cookies');
-    box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483000;' +
-      'max-width:560px;margin:0 auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:12px;' +
-      'box-shadow:0 6px 24px rgba(0,0,0,.15);padding:14px 16px;font:14px/1.45 Inter,system-ui,sans-serif;';
+    // Compacto: texto y botones comparten fila cuando entran. En el celular
+    // ocupa 129 px en lugar de 145 (medido a 375 px), y el pie se corre hacia
+    // arriba mientras el aviso está abierto, así no tapa ningún botón.
+    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483000;' +
+      'max-width:640px;margin:0 auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:12px;' +
+      'box-shadow:0 6px 24px rgba(0,0,0,.15);padding:10px 12px;font:13px/1.4 Inter,system-ui,sans-serif;' +
+      'display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;';
     box.innerHTML =
-      '<p style="margin:0 0 10px">Usamos cookies de Meta para medir qué anuncios funcionan. ' +
+      '<p style="margin:0;flex:1 1 260px">Usamos cookies de Meta para medir qué anuncios funcionan. ' +
       'No las activamos sin tu permiso. <a href="/privacidad/" style="color:inherit;text-decoration:underline">Conocé nuestra política de privacidad</a>.</p>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end;flex:1 0 auto">' +
       '<button type="button" data-consent="denied" style="min-height:44px;padding:8px 14px;border:1px solid #bbb;border-radius:8px;background:#fff;cursor:pointer">Rechazar</button>' +
       '<button type="button" data-consent="granted" style="min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:#1f3d2b;color:#fff;cursor:pointer">Aceptar</button>' +
       '</div>';
@@ -362,6 +367,26 @@
       if (button) choose(button.getAttribute('data-consent'));
     });
     document.body.appendChild(box);
+    reserveBannerSpace(box);
+  }
+
+  // Mientras el aviso está abierto, el final de la página queda por encima
+  // de él: se puede llegar a todo con el dedo sin cerrarlo.
+  var bodyPaddingBefore = null;
+  function reserveBannerSpace(box) {
+    try {
+      var body = document.body;
+      if (!body || !body.style || !box.offsetHeight) return;
+      bodyPaddingBefore = body.style.paddingBottom || '';
+      body.style.paddingBottom = (box.offsetHeight + 16) + 'px';
+    } catch (_e) {}
+  }
+  function releaseBannerSpace() {
+    try {
+      if (bodyPaddingBefore === null || !document.body || !document.body.style) return;
+      document.body.style.paddingBottom = bodyPaddingBefore;
+      bodyPaddingBefore = null;
+    } catch (_e) {}
   }
 
   function applyConfig(value) {

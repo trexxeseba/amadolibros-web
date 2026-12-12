@@ -21,6 +21,13 @@ import { BOOK_TAROT_ENRICHMENTS } from './book-tarot-enrichments.js';
 import { BOOK_EDITORIAL_SEO_FICHAS } from './book-editorial-seo-fichas.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_2 } from './book-editorial-seo-fichas-2.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_3 } from './book-editorial-seo-fichas-3.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_5 } from './book-editorial-seo-fichas-5.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_4 } from './book-editorial-seo-fichas-4.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_6 } from './book-editorial-seo-fichas-6.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_7 } from './book-editorial-seo-fichas-7.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_8 } from './book-editorial-seo-fichas-8.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_9 } from './book-editorial-seo-fichas-9.js';
+import { SEO_FICHAS_EN_ESPERA } from './book-editorial-seo-fichas-en-espera.js';
 import { isGenericAuthor, normalizeValidIsbn } from './showcase-ranking.js';
 
 const SOURCE_TYPES = new Set([
@@ -693,7 +700,7 @@ for (const record of BOOK_TAROT_ENRICHMENTS) {
 // conservan salvo los que la editorial confirma de nuevo) o la crea si todavía
 // no estaba en el registro. Nunca pisa un copy editorial existente.
 const seoFichasSeen = new Set();
-for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3]) {
+for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3, ...BOOK_EDITORIAL_SEO_FICHAS_5, ...BOOK_EDITORIAL_SEO_FICHAS_4, ...BOOK_EDITORIAL_SEO_FICHAS_6, ...BOOK_EDITORIAL_SEO_FICHAS_7, ...BOOK_EDITORIAL_SEO_FICHAS_8, ...BOOK_EDITORIAL_SEO_FICHAS_9].filter(record => !SEO_FICHAS_EN_ESPERA.has(record.isbn))) {
   if (!validateBookEnrichment(record)) {
     throw new Error(`Ficha editorial SEO inválida para ${record?.isbn || 'ISBN desconocido'}.`);
   }
@@ -711,6 +718,13 @@ for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS
   }
   const bibliographic = { ...(existing.facts?.bibliographic || {}), ...(record.facts?.bibliographic || {}) };
   const facts = { ...(existing.facts || {}), ...(record.facts || {}), bibliographic };
+  // Una edición de referencia describe la obra, pero el ISBN puede abarcar
+  // varias tiradas. No asociar a la ficha el año o las páginas de otra tirada.
+  if (record.editorial.edition_is_reference) {
+    delete bibliographic.edition;
+    delete bibliographic.publication_year;
+    delete facts.pages;
+  }
   const provenance = [...(existing.provenance || [])];
   const seen = new Set(provenance.map(source => `${source.url}|${(source.fields || []).join(',')}`));
   for (const source of record.provenance || []) {
@@ -745,8 +759,12 @@ export function applyBookEnrichment(item) {
   // esa clave vacía tape el hecho verificado; sólo el ítem gana cuando su
   // propio valor es real, igual que ya hacen publisher/pages/dimensions.
   const factsBibliography = facts.bibliographic || {};
+  // Los atributos del catálogo tampoco confirman qué tirada enviará el proveedor.
+  // Evitar afirmaciones en la ficha técnica y en los datos estructurados.
+  const referenceOnly = enrichment.editorial?.edition_is_reference === true;
   const mergedBibliography = {};
   for (const key of new Set([...Object.keys(factsBibliography), ...Object.keys(bibliography)])) {
+    if (referenceOnly && (key === 'edition' || key === 'publication_year')) continue;
     const original = bibliography[key];
     const hasRealValue = Array.isArray(original) ? original.length > 0 : clean(original) !== '';
     mergedBibliography[key] = hasRealValue ? original : factsBibliography[key];
@@ -758,7 +776,7 @@ export function applyBookEnrichment(item) {
     // El enriquecimiento masivo completa ausencias: nunca reemplaza un dato
     // bibliográfico que ya llegó confirmado en la publicación original.
     publisher: item.publisher || facts.publisher,
-    pages: item.pages || facts.pages,
+    pages: referenceOnly ? undefined : item.pages || facts.pages,
     dimensions_text: item.dimensions_text || facts.dimensions_text,
     bibliographic: mergedBibliography,
     // Metadatos internos para el render SSR. No contienen precio, stock,

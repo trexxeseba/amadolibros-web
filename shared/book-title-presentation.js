@@ -80,6 +80,27 @@ export function tidyBookTitle(title) {
   return text.length >= 3 ? text : original;
 }
 
+// "Despertando Al Gigante Interior - Robbins, Anthony - Debolsillo - Tapa
+// Blanda": desde el tramo que repite el autor de la publicación en adelante
+// es cola de Mercado Libre. Se corta cuando ese tramo, separado por
+// guiones, es exactamente el autor (o "De" + autor); un subtítulo nunca lo es.
+const BINDING_TAIL = /\s+[-–—]\s*Tapa\s+(?:Blanda|Dura)\s*$/iu;
+const looseKey = value => String(value ?? '')
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLocaleLowerCase('es').replace(/[^a-z0-9]+/g, ' ').trim();
+
+export function cutAuthorTail(title, author) {
+  if (title === null || title === undefined) return title;
+  const original = String(title);
+  const authorKey = looseKey(author);
+  if (authorKey.length < 5) return original;
+  const parts = original.replace(BINDING_TAIL, '').split(/\s+[-–—]\s+/u);
+  const index = parts.findIndex((part, i) => i > 0 && (looseKey(part) === authorKey || looseKey(part) === `de ${authorKey}`));
+  if (index < 1) return original;
+  const text = parts.slice(0, index).join(' - ').trim();
+  return text.length >= 3 ? text : original;
+}
+
 const NAME_PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'e', 'i', 'da', 'do', 'dos', 'von', 'van', 'der', 'den', 'di', 'le']);
 
 /**
@@ -107,6 +128,18 @@ export function presentAuthorName(author) {
 }
 
 /**
+ * Signos de apertura: "¿ A Quién Mata ?" → "¿A Quién Mata?" y
+ * "¿qué Hace…" → "¿Qué Hace…". Mercado Libre pone en mayúscula el primer
+ * carácter del título, que en estos casos es el signo y no la letra.
+ */
+export function tidyOpeningMarks(text) {
+  return String(text)
+    .replace(/([¿¡])[ \t]+(?=\S)/g, '$1')
+    .replace(/(\S)[ \t]+([?!])(?=\s|$)/g, '$1$2')
+    .replace(/(^|[\s(«"“—-])([¿¡]+)(\p{Ll})/gu, (match, before, marks, letter) => before + marks + letter.toLocaleUpperCase('es'));
+}
+
+/**
  * Devuelve el título con los conectores en minúscula, salvo:
  * - la primera palabra del título o de un subtítulo (después de ":", "-",
  *   "—", ".", "?", "!", "(", "|" o "/");
@@ -117,7 +150,7 @@ export function presentBookTitle(title) {
   if (title === null || title === undefined) return '';
   const tidy = tidyBookTitle(title);
   // Sin ruido que quitar, el título sigue tal cual vino (espacios incluidos).
-  const text = tidy === String(title).trim() ? String(title) : tidy;
+  const text = tidyOpeningMarks(tidy === String(title).trim() ? String(title) : tidy);
   // Un título entero en mayúsculas se deja como está: bajar sólo los
   // conectores lo dejaría peor.
   if (!/\p{Ll}/u.test(text)) return text;

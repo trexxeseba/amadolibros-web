@@ -11,9 +11,9 @@ const OUTPUT_DIR = process.env.BIBLIO_OUTPUT_DIR || 'out/biblio';
 const CANONICAL_BASE = (process.env.BIBLIO_CANONICAL_BASE || 'https://www.amadolibros.com')
   .replace(/\/+$/u, '');
 
-const UYU_PER_USD = positiveNumber(process.env.BIBLIO_UYU_PER_USD, 42);
-const MARKUP = positiveNumber(process.env.BIBLIO_MARKUP, 1.30);
-const MIN_USD = positiveNumber(process.env.BIBLIO_MIN_USD, 12);
+const UYU_PER_USD = positiveNumber(process.env.BIBLIO_UYU_PER_USD, 39.6);
+const MARKUP = positiveNumber(process.env.BIBLIO_MARKUP, 1.495);
+const MIN_USD = positiveNumber(process.env.BIBLIO_MIN_USD, 13.8);
 const INCLUDE_NON_BOOKS = booleanEnv(process.env.BIBLIO_INCLUDE_NON_BOOKS, false);
 
 const HEADERS = [

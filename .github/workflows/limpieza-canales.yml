@@ -77,8 +77,8 @@ jobs:
           if [ "$bajas" = "0" ]; then echo "subido=nada" >> "$GITHUB_OUTPUT"; exit 0; fi
           # Sin las claves de FTP de Biblio no se sube nada, pero la corrida sigue con Todocolección.
           if [ -z "${BIBLIO_FTP_USERNAME:-}" ] || [ -z "${BIBLIO_FTP_PASSWORD:-}" ]; then echo "subido=sin_clave" >> "$GITHUB_OUTPUT"; exit 0; fi
-          # El nombre NO lleva la palabra "purge": eso vaciaría todo el inventario de Biblio.
-          remote_file="amado_biblio_bajas_$(date -u +%Y%m%dT%H%M%SZ).txt"
+          # Biblio toma como "solo bajas" los archivos con "deletes" en el nombre. Nunca "purge": vaciaría todo el inventario.
+          remote_file="amado_biblio_$(date -u +%Y%m%dT%H%M%SZ)_deletes.txt"
           curl --fail --show-error --silent --ssl-reqd --user "${BIBLIO_FTP_USERNAME}:${BIBLIO_FTP_PASSWORD}" -T out/limpieza/biblio-bajas.txt "ftp://${BIBLIO_FTP_HOST}/${remote_file}"
           echo "subido=si" >> "$GITHUB_OUTPUT"
 

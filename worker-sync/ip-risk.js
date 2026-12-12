@@ -31,7 +31,7 @@ export const IP_RISK_PATTERNS=[
  // Kits y paquetes con componentes no físicos
  // Ejemplares de muestra o no destinados a la venta (motivo propio en el Brand Protection Program).
  ['muestra','\\bsaggio\\b|\\bcopia saggio\\b|\\bcampione\\b|\\bcampione gratuito\\b|\\bfuori commercio\\b|\\binspection copy\\b|\\bnot for resale\\b|\\bnot for sale\\b|\\bspecimen\\b|\\bsample copy\\b|\\bmuestra gratis\\b|\\bmuestra gratuita\\b|\\bejemplar de muestra\\b|\\bventa prohibida\\b|\\bprohibida su venta\\b'],
- ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b'],
+ ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b|\\blote\\b|\\bsaga completa\\b|\\bcoleccion completa\\b|\\bbox ?set\\b|\\bx ?\\d+ libros\\b|\\b\\d+ libros\\b'],
  // Material de curso y de estudio (el de IB Diploma fue marcado como "contenido de curso", 08/11/2026):
  // suelen venir con códigos o plataformas y las editoriales los denuncian.
  ['material_de_curso','\\bdiploma\\b|\\bib\\b|\\bcourse ?books?\\b|\\bcourse\\b|\\bcurso\\b|\\bstudent s book\\b|\\bstudents book\\b|\\bstudent book\\b|\\bworkbook\\b|\\bwork book\\b|\\bteacher s\\b|\\bteachers\\b|\\bteacher\\b|\\blibro del alumno\\b|\\blibro del profesor\\b|\\bcuaderno de ejercicios\\b|\\bguia docente\\b|\\bexam practice\\b|\\bpractice tests?\\b|\\btest prep\\b|\\bsolucionario\\b|\\bsolutions manual\\b|\\bpearson\\b|\\bkerboodle\\b|\\bmylab\\b'],
@@ -58,6 +58,37 @@ export const IP_RISK_PATTERNS=[
  ['adulto','\\bsexo\\b|\\bkama ?sutra\\b|\\bkamasutra\\b'],
  ['medicamento','\\bprozac\\b|\\bclonazepam\\b'],
  ['imitacion','\\bcounterfeit\\b|\\bknockoff\\b|\\bescanead[oa]s?\\b|\\bscanned\\b|\\bidentico a\\b|\\bigual a\\b'],
+ // 02/12/2026, después de la segunda suspensión preventiva (levantada): filtro ultra duro pedido por Seba.
+ // Palabras que suenan a copia, falsificación o versión no autorizada, aunque el libro sea legítimo. "Similar" y
+ // "genérico" figuran en las listas de términos bloqueados que circulan entre vendedores de Brasil.
+ ['falsificacion','\\bfalsificad[oa]s?\\b|\\bfalsificacion(es)?\\b|\\bfalsos?\\b|\\bfalsas?\\b|\\bfake\\b|\\bclon(es)?\\b|\\bclonad[oa]s?\\b|\\breproduccion(es)?\\b|\\breproduction\\b|\\bremasterizad[oa]\\b|\\bsimilar(es)?\\b'],
+ ['no_oficial','\\bno oficial\\b|\\bunofficial\\b|\\bnon officiel\\b|\\bfan ?books?\\b|\\bfanfic\\w*\\b|\\bfan art\\b|\\binspirad[oa] en\\b|\\binspired by\\b|\\bcompatibles?\\b|\\bcompativel\\b|\\bunauthori[sz]ed\\b|\\bno autorizad[oa]s?\\b'],
+ // Resúmenes y guías de obras ajenas: en Amazon son la denuncia de derechos de autor más común.
+ ['resumen','\\bresumen(es)?\\b|\\bsummary\\b|\\bsummaries\\b|\\bapuntes\\b|\\bsinopsis\\b|\\bguia de lectura\\b|\\bstudy guide\\b|\\bcliffs ?notes\\b|\\bsparknotes\\b'],
+ // Libros de texto que las grandes de texto universitario denuncian como falsificados (juicios en Estados Unidos, 2018)
+ // y libros complementarios sin licencia (regla de Amazon KDP).
+ ['texto_restringido','\\binternational edition\\b|\\bglobal edition\\b|\\bedicion internacional\\b|\\binstructor s?\\b|\\btest bank\\b|\\bcompanion\\b|\\bversion electronica\\b|\\bazw3?\\b|\\bedicion alternativa\\b|\\btapa generica\\b'],
+ // Literal de la política de copias de Mercado Libre ("duplicados, copias de seguridad, de respaldo o backup") y
+ // de las recomendaciones de Nubimetrics y UpSeller; "distribuidor oficial" es el ejemplo de denuncia de la documentación de ML.
+ ['copia_ampliada','\\bbackups?\\b|\\brespaldo\\b|\\bduplicad[oa]s?\\b|\\balternativ[oa]s?\\b|\\baaa\\b|\\b1 1\\b|\\barchivos?\\b|\\blinks?\\b|\\benlaces?\\b|\\bformato electronico\\b|\\benvio por mail\\b|\\bdistribuidor oficial\\b|\\blicenciad[oa]s?\\b|\\bxerox\\b|\\bapostilas?\\b|\\breproducao\\b|\\bsemelhantes?\\b|\\blacrad[oa]s?\\b|\\bprimeira linha\\b|\\bnao oficial\\b|\\barquivos?\\b|\\bcopias? de seguridad\\b'],
+ // 03/12/2026: términos que propusieron las revisiones externas (Gemini y una segunda IA) en portugués, italiano, francés,
+ // alemán e inglés para material escolar, copias y formato digital.
+ ['curso_multilingue','\\bcaderno do professor\\b|\\blivro do aluno\\b|\\bmaterial de apoio\\b|\\bquaderno\\b|\\bguida per l insegnante\\b|\\bmateriale didattico\\b|\\bcahier\\b|\\bguide pedagogique\\b|\\blehrerband\\b|\\bkopiervorlagen\\b|\\bteacher s guide\\b|\\binstructor manual\\b|\\bactivity book\\b|\\bpast papers\\b|\\bmaterial de estudio\\b|\\bfasciculos?\\b|\\bfascicol[oi]\\b|\\bdispensa\\b'],
+ ['digital_multilingue','\\blivre numerique\\b|\\bdigitales buch\\b|\\blivro eletronico\\b|\\bdigital download\\b|\\bbaixar\\b|\\bdescarregar\\b|\\bchave de acesso\\b|\\bsob demanda\\b|\\bedicao internacional\\b|\\bproibida a venda\\b|\\bkopie\\b|\\bphotocopie\\b|\\bresumos?\\b'],
+ ['hackeo','\\bhack(s|ing|er|ers)?\\b|\\bcrack(s|ed)?\\b|\\bkeygen\\b|\\bwarez\\b|\\bpirateria\\b|\\bpiracy\\b|\\bpiratear\\b|\\bjailbreak\\b'],
+ // Franquicias, tecnología, autos y deportes con marca registrada: los bots de Mercado Libre marcan el nombre de la
+ // marca en el título aunque sea un libro sobre ella. Se pierden libros legítimos a propósito.
+ ['franquicia','\\bharry potter\\b|\\bhogwarts\\b|\\bfantastic beasts\\b|\\banimales fantasticos\\b|\\bgame of thrones\\b|\\bjuego de tronos\\b|\\bsimpsons?\\b|\\bbluey\\b|\\bsonic\\b|\\bzelda\\b|\\bsuper mario\\b|\\bmy hero academia\\b|\\bdemon slayer\\b|\\bkimetsu\\b|\\bjujutsu\\b|\\battack on titan\\b|\\bshingeki\\b|\\bsailor moon\\b|\\bghibli\\b|\\btotoro\\b|\\btransformers\\b|\\bhot wheels\\b|\\bplaymobil\\b|\\bstar trek\\b|\\bjurassic\\b|\\bscooby\\b|\\bsnoopy\\b|\\bpeanuts\\b|\\bgarfield\\b|\\bmickey\\b|\\bminnie\\b|\\bwinnie\\b|\\bbarney\\b|\\bteletubbies\\b|\\bmonster high\\b|\\bpj masks\\b|\\bcocomelon\\b|\\bsesame street\\b|\\bplaza sesamo\\b|\\bdungeons\\b|\\bwarhammer\\b|\\bmagic the gathering\\b|\\byu gi oh\\b|\\bbts\\b|\\btaylor swift\\b|\\bpara dummies\\b|\\bfor dummies\\b'],
+ ['marca_tecnologia','\\bapple\\b|\\biphone\\b|\\bipad\\b|\\bipod\\b|\\bmacbook\\b|\\bmicrosoft\\b|\\bwindows\\b|\\bexcel\\b|\\bphotoshop\\b|\\billustrator\\b|\\badobe\\b|\\bautocad\\b|\\bandroid\\b|\\bgoogle\\b|\\bfacebook\\b|\\binstagram\\b|\\btiktok\\b|\\byoutube\\b|\\bplaystation\\b|\\bxbox\\b|\\bsony\\b|\\bsamsung\\b|\\bxiaomi\\b|\\bnikon\\b|\\bgopro\\b|\\bgo pro\\b|\\bgarmin\\b|\\bchatgpt\\b|\\bopenai\\b'],
+ ['marca_consumo','\\bferrari\\b|\\bporsche\\b|\\blamborghini\\b|\\bharley\\b|\\bmercedes benz\\b|\\bbmw\\b|\\baudi\\b|\\bvolkswagen\\b|\\bcoca ?cola\\b|\\bnike\\b|\\badidas\\b|\\basics\\b|\\bpuma\\b|\\blevi s\\b|\\bzara\\b|\\bikea\\b|\\bmcdonald s?\\b|\\bnutella\\b|\\bnespresso\\b|\\bthermomix\\b|\\btupperware\\b|\\bpyrex\\b|\\bnatura\\b|\\bmary kay\\b|\\btom ford\\b|\\bvictorinox\\b|\\bfifa\\b|\\bnba\\b|\\bnfl\\b|\\bmlb\\b|\\buefa\\b|\\breal madrid\\b|\\bmanchester united\\b|\\bboca juniors\\b|\\bpenarol\\b'],
+ // 09/12/2026 (Seba: "aplicalo completo"), investigación sobre material oficial de Mercado Libre, el toolkit del Brand
+ // Protection Program (08/2024), herramientas que traen catálogos de Amazon y lo que denuncian las cámaras del libro
+ // (CADRA, Caniem, ABDR, Cámara Chilena): material de estudio, palabras que prometen calidad de copia, marcas de la
+ // Alianza Anticopias y ediciones autopublicadas o de impresión bajo demanda.
+ ['calidad_de_copia','\\bprimera linea\\b|\\b1ra linea\\b|\\bprimera calidad\\b|\\b1ra calidad\\b|\\bprimeira qualidade\\b|\\boficial(es)?\\b|\\bofficial\\b|\\blicencia oficial\\b|\\bproducto original\\b'],
+ ['marca_alianza','\\bmundial de futbol\\b|\\bcopa mundial\\b|\\bcopa del mundo\\b|\\bworld cup\\b|\\bqatar 2022\\b|\\bmundial 2026\\b|\\bfisher price\\b|\\bpolly pocket\\b|\\buno mattel\\b|\\bduplo\\b|\\bninjago\\b|\\bstranger things\\b|\\bmerlina\\b|\\bwednesday\\b|\\bsquid game\\b|\\bel juego del calamar\\b|\\bla casa de papel\\b|\\bbridgerton\\b'],
+ ['material_estudio','\\bmanual(es)?\\b|\\bhandbooks?\\b|\\bguias? de\\b|\\banalisis de\\b|\\bpreparacion (para )?(el |la |los |las )?(examen(es)?|oposicion(es)?|concursos?|ingreso|selectividad|ebau|pau)\\b|\\boposicion(es)?\\b|\\bexamen(es)?\\b|\\bexams?\\b|\\blibros? de texto\\b|\\btextbooks?\\b|\\bcuadernos? de (trabajo|actividades|ejercicios)\\b|\\bejercicios\\b|\\bpreuniversitari[oa]\\b|\\btoefl\\b|\\bielts\\b|\\bdele\\b'],
+ ['autopublicado','\\bindependently published\\b|\\bcreate ?space\\b|\\bautoedicion\\b|\\bautoeditad[oa]\\b|\\bautopublicad[oa]\\b|\\bself published\\b|\\bkindle direct\\b|\\bkdp\\b|\\blulu\\b|\\bbubok\\b|\\bamazon digital\\b|\\bedicion de autor\\b|\\bedicion del autor\\b'],
 ];
 const COMPILED=IP_RISK_PATTERNS.map(([name,re])=>[name,new RegExp(re)]);
 // Nombres cortos de editoriales educativas que también son palabras comunes ("alma", "eli"): sólo se
@@ -70,6 +101,12 @@ export function normalizeText(text){
 // Devuelve el nombre del grupo de riesgo que coincide, o null si el texto está limpio.
 // ipRisk(título, editorial): el título y la editorial se revisan juntos; los nombres cortos de
 // editoriales educativas, sólo en la editorial.
+// Para publicar (03/12/2026, fallar cerrado): un libro sin título no se publica nunca. ipRisk sigue devolviendo null con texto
+// vacío porque el vigía y las auditorías lo usan para comparar publicaciones, no para autorizarlas.
+export function ipRiskToPublish(title,publisher){
+ if(!normalizeText(title))return 'sin_titulo';
+ return ipRisk(title,publisher);
+}
 export function ipRisk(title,publisher){
  // Regla de Seba (20/11/2026): una @ en el título, el autor o la editorial deja el libro fuera, sin limpiar nada.
  if(/@/.test([title,publisher].filter(Boolean).join(' ')))return 'arroba';

@@ -87,10 +87,14 @@ export function armarPayload({producto, precio, categoria, nombre, familyName, u
 export const CUENTA_HERMES = 'vintage';
 // Techo diario TOTAL de altas en Vintage (Seba, 21/11/2026: 4.000 por día; antes 3.500, 3.000 y 2.500). Reparto: SBS 1.000 (campaign.json), Arnoia hasta 1.700
 // (70 por hora las 24 horas) y Hermes hasta 300; la suma nunca pasa de 4.000.
-export const TOPE_DIARIO_COMPARTIDO = 4000;
+// 02/12/2026 (Seba): reapertura después de la suspensión preventiva. 200 por día en total (SBS 100 + el resto 100); se duplica
+// después de cada semana sin infracciones y vuelve un escalón atrás ante cualquier infracción.
+// 09/12/2026: primera semana limpia (0 infracciones de propiedad intelectual desde el 02/12), sube a 400 (SBS 200 + el resto 200).
+export const TOPE_DIARIO_COMPARTIDO = 400;
 // SBS tiene prioridad (Seba, 22/11/2026): sube hasta 2.000 por día (campaign.json) y esa parte queda RESERVADA: Arnoia y GLIC solo pueden usar lo que
 // sobra del techo después de la reserva de SBS, así nunca le quitan lugar.
-export const SBS_RESERVA_DIARIA = 2000;
+// 10/12/2026 (Seba: "quiero seguir subiendo de SBS"): dentro del mismo tope de 400, SBS 300 y el resto 100.
+export const SBS_RESERVA_DIARIA = 300;
 export const cupoParaOtros = (sbsHoy, otrosHoy) => Math.max(0, TOPE_DIARIO_COMPARTIDO - Math.max(Number(sbsHoy) || 0, SBS_RESERVA_DIARIA) - (Number(otrosHoy) || 0));
 export const POR_CORRIDA = 25;
 export const inicioDiaUy = (now = Date.now()) => { const d = new Date(now - 3 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3; };
@@ -172,4 +176,13 @@ export function textoNoPermitido(texto) {
     if (digitos.length >= 9 && !/^97[89]/.test(digitos)) return 'telefono';
   }
   return null;
+}
+
+// ISBN que SBS ya publicó en Vintage (recibos del publicador y estado del control de stock). Hermes los saltea
+// para no duplicar (09/12/2026). Falla si D1 no responde: quien llama decide no publicar.
+export async function isbnsDeSbs(query, seller) {
+  const out = new Set();
+  for (const r of await query("SELECT isbn FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published'", [String(seller)])) out.add(String(r.isbn));
+  for (const r of await query('SELECT isbn FROM ml_vintage_cloud_stock_sync')) out.add(String(r.isbn));
+  return out;
 }
