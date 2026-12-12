@@ -29,3 +29,10 @@ test('lo común sigue pasando', () => {
   for (const [t, ed] of [['Historia de la Segunda Guerra Mundial', 'Crítica'], ['Cien años de soledad', 'Sudamericana'], ['Cocina uruguaya fácil', 'Planeta'], ['El arte de la guerra', 'Edaf'], ['Ensayo sobre la ceguera', 'Alfaguara'], ['Rayuela', 'Alfaguara'], ['Los años de la guerra mundial', 'Taurus']])
     assert.equal(ipRiskToPublish(t, ed), null, t);
 });
+
+test('un año seguido de una editorial "Libros del..." no es un paquete (12/12/2026)', () => {
+  assert.equal(ipRiskToPublish('Caledonian Road, De O hagan, Andrew. Vol. 1. Editorial Libros del Asteroide, 2025', 'Libros del Asteroide'), null);
+  assert.equal(ipRiskToPublish('Punto de araña (2026)', 'Libros del Zorro Rojo'), null);
+  for (const t of ['Lote x 4 libros infantiles', 'Set 4 libros dónde está mi bebé', '4 libros en 1 metafísica', 'Pack 3 libros'])
+    assert.equal(ipRiskToPublish(t, 'Planeta'), 'paquete', t);
+});
