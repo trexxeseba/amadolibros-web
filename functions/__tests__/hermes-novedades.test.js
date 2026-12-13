@@ -1,0 +1,45 @@
+// Prueba de novedades de Vintage (Seba, 13/12/2026): precio, peso, exclusiones, tope y lista armada.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {NOVEDADES, pesoNovedad, precioNovedad, noEsNovedadSimple, PILOTO_NOVEDADES, pilotoNovedadesVigente} from '../../hermes-monitor/lib.mjs';
+
+test('precio de novedad: costo + flete + envío + ganancia, sobre 0,83, redondeo a 10 y mínimo $1.200', () => {
+  const libro = 10 * NOVEDADES.eurUyu, flete = 0.55 * 16 * NOVEDADES.usdUyu;
+  const esperado = Math.round((libro + flete + 230 + 500) / 0.83 / 10) * 10; // 25 % de $472 queda bajo el piso de $500
+  assert.equal(precioNovedad(10, 450), esperado);
+  assert.equal(precioNovedad(1, 100), 1200);
+  assert.ok(precioNovedad(30, 900) > precioNovedad(30, 300), 'el peso sube el precio');
+});
+
+test('peso de novedad: real, si no por páginas (con tapa dura), si no por franja de precio', () => {
+  assert.equal(pesoNovedad({pesoReal: 512, paginas: 100}), 512);
+  assert.equal(pesoNovedad({paginas: 300}), 390);
+  assert.equal(pesoNovedad({paginas: 300, tapaDura: true}), 540);
+  assert.equal(pesoNovedad({pvpEur: 11}), 320);
+  assert.equal(pesoNovedad({pvpEur: 45}), 900);
+});
+
+test('fuera de la prueba: estuches, packs, tomos y libros de actividades', () => {
+  for (const t of ['Harry Potter. Estuche', 'Pack Agatha Christie', 'Dune vol. 2', 'Historia de Roma 3 volúmenes', 'Trilogía del Baztán', 'Mi libro de pegatinas']) assert.ok(noEsNovedadSimple(t), t);
+  for (const t of ['La sombra del viento', 'Cada noche te escribo', 'Volver a empezar']) assert.equal(noEsNovedadSimple(t), false, t);
+});
+
+test('la prueba dura una semana con 30 por día', () => {
+  assert.equal(PILOTO_NOVEDADES.topeDiario, 30);
+  assert.equal(pilotoNovedadesVigente('2026-12-13'), true);
+  assert.equal(pilotoNovedadesVigente('2026-12-20'), true);
+  assert.equal(pilotoNovedadesVigente('2026-12-21'), false);
+});
+
+test('la lista de novedades no lleva costo de compra ni datos del cliente, y va de lo más nuevo a lo más viejo', () => {
+  const d = JSON.parse(fs.readFileSync(new URL('../../hermes-monitor/data/novedades-2026-12-13.json', import.meta.url), 'utf8'));
+  assert.ok(d.libros.length > 1000);
+  const campos = new Set(d.libros.flatMap(l => Object.keys(l)));
+  assert.deepEqual([...campos].sort(), ['autor', 'compra', 'ean', 'editorial', 'fecha', 'peso_g', 'precio', 'titulo', 'url_portada']);
+  for (const l of d.libros) {
+    assert.match(l.ean, /^\d{13}$/);
+    assert.ok(l.autor && l.precio >= 1200 && ['arnoia', 'azeta'].includes(l.compra), l.ean);
+  }
+  for (let i = 1; i < d.libros.length; i++) assert.ok(d.libros[i - 1].fecha >= d.libros[i].fecha);
+});
