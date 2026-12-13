@@ -66,6 +66,7 @@ import { deliveryBadgeHtml, DELIVERY_BADGE_STYLES } from '../../shared/delivery-
 import { googleReviewsHtml } from '../../shared/google-reviews.js';
 import { purchaseTrustHtml } from '../../shared/purchase-trust.js';
 import { pruebaSocialHtml } from '../../shared/prueba-social.js';
+import { familyCrossHtml, familyThemeForBook } from '../../shared/amado-family-cross.js';
 
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
 
@@ -531,6 +532,12 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     });
     const waLink = whatsappHref(waMessage);
     const relatedBooksHtml = renderRelatedBooks(relatedBooks, displayAuthor, !isPreview);
+    // Cruce con Amado Vintage por tema (tango -> Discos y música, etc.).
+    const familyCross = familyCrossHtml(familyThemeForBook({
+        title: item.title,
+        genre: bibliographic.genre,
+        subjects: bibliographic.subjects,
+    }));
     const viewItemAnalytics = {
         dedupeKey: `view_item_${item.id}`,
         ...(sellableInCheckout ? { value: price } : {}),
@@ -1090,6 +1097,7 @@ ${siteHeaderHtml()}
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
     ${otherChannelHtml}
   </div>
+  ${familyCross}
   ${relatedBooksHtml}
 </main>
 
