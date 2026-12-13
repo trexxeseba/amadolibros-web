@@ -1,17 +1,17 @@
-// Sondeo de LECTURA: ¿Planeta o Penguin Random House tienen tienda oficial o venden en Mercado Libre Uruguay?
+// Sondeo de LECTURA: en fichas de catálogo de Planeta y PRH de Mercado Libre Uruguay, ¿quién más vende? ¿hay tienda oficial?
+import fs from 'node:fs/promises';
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
 const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1});
-const get=async p=>{try{return await ml.get(p);}catch(e){console.log('ERR',p,e.code);return null;}};
-for(const q of ['planeta','penguin random house','alfaguara','editorial planeta','debolsillo','seix barral']){
- for(const extra of ['&official_store=all','']){
-  const r=await get(`/sites/MLU/search?category=MLU1196&q=${encodeURIComponent(q)}&limit=50${extra}`);
-  if(!r)continue;
-  const tiendas={},vend={};
-  for(const it of r.results||[]){if(it.official_store_id)tiendas[it.official_store_id+' '+(it.official_store_name||'')]=(tiendas[it.official_store_id+' '+(it.official_store_name||'')]||0)+1;const s=it.seller?.nickname||it.seller?.id;vend[s]=(vend[s]||0)+1;}
-  console.log('Q',q,extra||'(todas)','total',r.paging?.total,'TIENDAS',JSON.stringify(tiendas),'VENDEDORES',JSON.stringify(Object.entries(vend).sort((a,b)=>b[1]-a[1]).slice(0,12)));
-  const f=(r.available_filters||[]).concat(r.filters||[]).find(x=>x.id==='official_store');if(f)console.log('FILTRO_TIENDAS',JSON.stringify(f.values?.slice(0,30)));
- }
+const pausa=ms=>new Promise(r=>setTimeout(r,ms));
+const get=async p=>{await pausa(300);try{return await ml.get(p);}catch(e){console.log('ERR',p,e.code);return null;}};
+const ids=(await fs.readFile('hermes-monitor/ids-tienda.txt','utf8')).split('\n').filter(Boolean);
+const vend={},tiendas={};let fichas=0,ofertas=0;
+for(const id of ids){const it=await get('/items/'+id);const pid=it?.catalog_product_id;if(!pid)continue;
+ const l=await get(`/products/${pid}/items?limit=50`);if(!l)continue;fichas++;
+ for(const o of l.results||[]){ofertas++;vend[o.seller_id]=(vend[o.seller_id]||0)+1;if(o.official_store_id)tiendas[o.official_store_id]=(tiendas[o.official_store_id]||0)+1;}
 }
-for(const n of ['PLANETADELIBROS','EDITORIALPLANETA','PENGUINRANDOMHOUSE','PLANETA LIBROS','PRHGE']){const r=await get(`/sites/MLU/search?nickname=${encodeURIComponent(n)}&limit=1`);console.log('NICK',n,r?.paging?.total??'-',r?.seller?.id??'');}
+console.log('FICHAS',fichas,'OFERTAS',ofertas,'TIENDAS_OFICIALES',JSON.stringify(tiendas));
+for(const [s,n] of Object.entries(vend).sort((a,b)=>b[1]-a[1]).slice(0,25)){const u=await get('/users/'+s);console.log('VEND',n,s,u?.nickname,u?.user_type||'',u?.address?.city||'');}
+for(const t of Object.keys(tiendas)){const r=await get('/official_stores/'+t);console.log('TIENDA',t,JSON.stringify(r).slice(0,200));}
