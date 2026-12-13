@@ -28,7 +28,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente} from './lib.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -58,8 +58,9 @@ const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de cat�
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
 // Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
-// Excepción (Seba, 13/12/2026): la prueba de novedades, que casi nunca tienen ficha en Uruguay. Solo con --fuente=novedades, --ambos, 30 por día y hasta el fin de la prueba.
-if (tradicional || (ambos && !novedades)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para la prueba de novedades y --tradicional está apagado.'); process.exit(1); }
+// Excepción (Seba, 13/12/2026): las novedades (Arnoia y Azeta) y Celesa, que casi nunca tienen ficha en Uruguay. Solo esas dos fuentes, con --ambos y 200 por día cada una.
+const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : null;
+if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades y Celesa, y --tradicional está apagado.'); process.exit(1); }
 if (novedades && !ambos) { console.log('La prueba de novedades corre con --ambos.'); process.exit(1); }
 if (novedades && !pilotoNovedadesVigente()) { console.log(`La prueba de novedades terminó el ${PILOTO_NOVEDADES.hasta}: no se publica nada.`); process.exit(0); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
@@ -119,12 +120,13 @@ console.log(`hoy: SBS ${hoySbs}, Hermes+Arnoia ${hoyHermes}, tope compartido ${T
 // El cupo solo limita publicar de verdad; validar no crea nada y se puede hacer sin cupo.
 if (real && cupo === 0) { console.log('Sin cupo diario: no se publica nada.'); process.exit(0); }
 max = real ? Math.min(maxPedido, cupo) : maxPedido;
-if (novedades) {
-  const hoyNovedades = Object.values(publicadas).filter(p => p.item_id && p.fuente === 'novedades' && Number(p.ts) >= inicio).length;
-  const cupoNovedades = Math.max(0, PILOTO_NOVEDADES.topeDiario - hoyNovedades);
-  console.log(`prueba de novedades: hoy ${hoyNovedades} de ${PILOTO_NOVEDADES.topeDiario}`);
-  if (real && cupoNovedades === 0) { console.log('Prueba de novedades: ya están las del día.'); process.exit(0); }
-  if (real) max = Math.min(max, cupoNovedades);
+if (fueraDeCatalogo && ambos) {
+  const tope = TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo];
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fueraDeCatalogo && Number(p.ts) >= inicio).length;
+  const cupoFuente = Math.max(0, tope - hoyFuente);
+  console.log(`${fueraDeCatalogo}: hoy ${hoyFuente} de ${tope}`);
+  if (real && cupoFuente === 0) { console.log(`${fueraDeCatalogo}: ya están las del día.`); process.exit(0); }
+  if (real) max = Math.min(max, cupoFuente);
 }
 
 const prefs = await ml.get(`/users/${seller}/shipping_preferences`).catch(() => null);
