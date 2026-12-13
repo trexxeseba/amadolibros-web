@@ -1,38 +1,18 @@
-// Sondeo de LECTURA (no escribe nada en Mercado Libre): muestra qué datos entrega la API oficial
-// para unas pocas fichas de catálogo, para saber de dónde sacar precio y stock de Hermes.
-// Una consulta por vez, con 500 ms de pausa. Sólo imprime datos públicos de las fichas.
+// Sondeo de LECTURA: ¿se puede ver la competencia de un libro en MLU antes de publicarlo?
 import fs from 'node:fs/promises';
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
-import {CUENTA_HERMES} from './lib.mjs';
-
+const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1});
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-const ml=crearCliente(fuenteTokenD1(CUENTAS[CUENTA_HERMES]),{concurrencia:1});
-const fichas=JSON.parse(await fs.readFile(process.argv[2],'utf8')).slice(0,Number(process.argv[3]||3));
-const get=async(path)=>{await pausa(500);try{return await ml.get(path);}catch(e){console.log('ERR',path,e.code,JSON.stringify(e.detalle));return null;}};
-const campos=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o?.[k]]));
-
-const vendedores=new Map(); // seller_id -> {nickname, fichas}
-for(const f of fichas){
- console.log('\n=== ficha',f.n,f.producto);
- const lista=await get(`/products/${f.producto}/items?limit=50`);
- const ofertas=lista?.results??[];
- console.log('ofertas',ofertas.length,'de',lista?.paging?.total);
- for(const o of ofertas){
-  if(!vendedores.has(o.seller_id)){
-   const u=await get(`/users/${o.seller_id}`);
-   vendedores.set(o.seller_id,{nickname:u?.nickname??null});
-  }
- }
- const hermes=ofertas.filter(o=>/hermes/i.test(vendedores.get(o.seller_id)?.nickname??''));
- console.log('ofertas de Hermes:',JSON.stringify(hermes.map(o=>({item:o.item_id,seller:o.seller_id,precio:o.price}))));
- // Para ver qué stock/estado expone un item ajeno: el de Hermes si hay, si no el primero.
- const muestra=hermes[0]??ofertas[0];
- if(muestra){
-  const it=await get(`/items/${muestra.item_id}`);
-  console.log('item',muestra.item_id,JSON.stringify(campos(it,['status','sub_status','price','available_quantity','sold_quantity','seller_id','catalog_listing','condition'])));
- }
+const get=async p=>{await pausa(300);try{return await ml.get(p);}catch(e){return {ERR:e.code};}};
+const eans=JSON.parse(await fs.readFile('hermes-monitor/eans.json','utf8'));
+for(const ean of eans){
+ const s=await get(`/products/search?status=active&site_id=MLU&product_identifier=${ean}`);
+ const pid=s?.results?.[0]?.id;
+ console.log('SEARCH',ean,s?.ERR??'',s?.paging?.total??'',pid??'');
+ if(!pid)continue;
+ const p=await get(`/products/${pid}`);
+ console.log('PROD',ean,p?.ERR??'',JSON.stringify({bbw:p?.buy_box_winner?{seller:p.buy_box_winner.seller_id,price:p.buy_box_winner.price,item:p.buy_box_winner.item_id}:p?.buy_box_winner??null,status:p?.status,keys:p&&!p.ERR?Object.keys(p).slice(0,40):null}));
+ for(const path of [`/products/${pid}/items?limit=5`,`/products/${pid}/items`,`/sites/MLU/search?product_id=${pid}`]){const r=await get(path);console.log('TRY',path,r?.ERR??('ok '+JSON.stringify(r).slice(0,200)));}
 }
-console.log('\nvendedores vistos:',JSON.stringify([...vendedores].map(([id,v])=>[id,v.nickname])));
-console.log('llamadas',JSON.stringify(ml.stats));
