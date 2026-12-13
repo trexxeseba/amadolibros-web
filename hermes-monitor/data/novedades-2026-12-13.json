@@ -335,6 +335,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795346.jpg"
   },
   {
+   "ean": "9791387953966",
+   "titulo": "VALIANT BEYOND LOS NUEVOS HARBINGER 2",
+   "autor": "VAN LENTE, FRED/TAMAYO, ERIK",
+   "editorial": "MOZTROS",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-12-10",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795396.jpg"
+  },
+  {
    "ean": "9791387953973",
    "titulo": "WANTED SE BUSCA",
    "autor": "MILLAR, MARK/JONES, J, G,",
@@ -1644,6 +1655,39 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137034619.jpg"
   },
   {
+   "ean": "9791370582289",
+   "titulo": "BERSERK MASTER EDITION N 03",
+   "autor": "MIURA KENTARO",
+   "editorial": "PANINI",
+   "precio": 3900,
+   "peso_g": 1076,
+   "fecha": "2026-12-03",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058228.jpg"
+  },
+  {
+   "ean": "9791370584061",
+   "titulo": "MERMAID PRINCE 1",
+   "autor": "OGERETSU TANAKA",
+   "editorial": "PANINI COMICS",
+   "precio": 1670,
+   "peso_g": 320,
+   "fecha": "2026-12-03",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058406.jpg"
+  },
+  {
+   "ean": "9791370584078",
+   "titulo": "MAGICAL GIRL DANDELION 1",
+   "autor": "KAERU MIZUHO",
+   "editorial": "PANINI COMICS",
+   "precio": 1670,
+   "peso_g": 320,
+   "fecha": "2026-12-03",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058407.jpg"
+  },
+  {
    "ean": "9791387927592",
    "titulo": "Marshal Bass integral volumen 3",
    "autor": "VV.AA.",
@@ -2238,6 +2282,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138799171.jpg"
   },
   {
+   "ean": "9791388100284",
+   "titulo": "My Hero Academia: Ultra Age Final Guide",
+   "autor": "HORIKOSHI, KOHEI",
+   "editorial": "PLANETA COMICS",
+   "precio": 1870,
+   "peso_g": 450,
+   "fecha": "2026-12-02",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810028.jpg"
+  },
+  {
    "ean": "9791388102332",
    "titulo": "Sensor",
    "autor": "ITO, JUNJI",
@@ -2293,6 +2348,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810246.jpg"
   },
   {
+   "ean": "9791388102486",
+   "titulo": "Manga Issho nº 08",
+   "autor": "VARIOS AUTORES",
+   "editorial": "PLANETA COMICS",
+   "precio": 1510,
+   "peso_g": 320,
+   "fecha": "2026-12-02",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810248.jpg"
+  },
+  {
    "ean": "9791388102509",
    "titulo": "Nano Machine nº 01",
    "autor": "VARIOS AUTORES",
@@ -2302,6 +2368,17 @@
    "fecha": "2026-12-02",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810250.jpg"
+  },
+  {
+   "ean": "9791388102516",
+   "titulo": "ONE PIECE COLOR WALK 5",
+   "autor": "EIICHIRO ODA",
+   "editorial": "PLANETA COMIC",
+   "precio": 2220,
+   "peso_g": 450,
+   "fecha": "2026-12-02",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810251.jpg"
   },
   {
    "ean": "9791388102554",
@@ -2579,17 +2656,6 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139929746.jpg"
   },
   {
-   "ean": "2000024135205",
-   "titulo": "REVISTA FILASIETE MONOGRAFICO Nº20",
-   "autor": "AA,VV",
-   "editorial": "NIPHO PUBLICACIONES & COMUNICA",
-   "precio": 1720,
-   "peso_g": 320,
-   "fecha": "2026-12-01",
-   "compra": "azeta",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/2000024/200002413520.jpg"
-  },
-  {
    "ean": "8435414680883",
    "titulo": "BOLETIN DEL MUSEO DEL PRADO 62",
    "autor": "AA,VV",
@@ -2621,6 +2687,17 @@
    "fecha": "2026-12-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9781571/978157189994.jpg"
+  },
+  {
+   "ean": "9781611202618",
+   "titulo": "DFC 79 ANNUAL LOS OTROS FRENTES DESASTRE",
+   "autor": "AA,VV",
+   "editorial": "DESPERTA FERRO",
+   "precio": 1600,
+   "peso_g": 320,
+   "fecha": "2026-12-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9781611/978161120261.jpg"
   },
   {
    "ean": "9788410122581",
@@ -3239,15 +3316,26 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788467/978846798501.jpg"
   },
   {
-   "ean": "9788467985603",
-   "titulo": "THOR HIJO DEL TRUENO",
-   "autor": "KID TOUSSAINT",
-   "editorial": "ASTRONAVE",
-   "precio": 2320,
-   "peso_g": 450,
+   "ean": "9788467985313",
+   "titulo": "JUJUTSU KAISEN MODULO 1",
+   "autor": "GEGE AKUTAMI",
+   "editorial": "NORMA",
+   "precio": 1670,
+   "peso_g": 320,
    "fecha": "2026-12-01",
    "compra": "azeta",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/9788467/978846798560.jpg"
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788467/978846798531.jpg"
+  },
+  {
+   "ean": "9788467985399",
+   "titulo": "MINECRAFT 10",
+   "autor": "KAZUYOSHI SETO",
+   "editorial": "NORMA",
+   "precio": 1670,
+   "peso_g": 320,
+   "fecha": "2026-12-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788467/978846798539.jpg"
   },
   {
    "ean": "9788467985610",
@@ -3787,6 +3875,17 @@
    "fecha": "2026-12-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138771998.jpg"
+  },
+  {
+   "ean": "9791387759391",
+   "titulo": "UNGULADOS",
+   "autor": "AA,VV",
+   "editorial": "TUNDRA",
+   "precio": 1520,
+   "peso_g": 320,
+   "fecha": "2026-12-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138775939.jpg"
   },
   {
    "ean": "9791387806583",
@@ -6374,6 +6473,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788448/978844887427.jpg"
   },
   {
+   "ean": "9788448875282",
+   "titulo": "¡que locura!:tres libros de bluey bolsa regalar navidad",
+   "autor": "AA.VV.",
+   "editorial": "BEASCOA",
+   "precio": 3040,
+   "peso_g": 900,
+   "fecha": "2026-11-26",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788448/978844887528.jpg"
+  },
+  {
    "ean": "9788448875640",
    "titulo": "Perico el conejo:mi primera biblioteca",
    "autor": "Potter, Beatrix",
@@ -6537,6 +6647,215 @@
    "fecha": "2026-11-26",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137057137.jpg"
+  },
+  {
+   "ean": "9791370580544",
+   "titulo": "BIBLIOTECA CONAN EL BARBARO 24 1982 1983",
+   "autor": "VAL MAYERIK/JOHN BUSCEMA/BRUCE JONES",
+   "editorial": "PANINI COMICS",
+   "precio": 2120,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058054.jpg"
+  },
+  {
+   "ean": "9791370581152",
+   "titulo": "AMOR EN LA PALMA DE SU MANO 2",
+   "autor": "RINTEKU",
+   "editorial": "PANINI COMICS",
+   "precio": 1720,
+   "peso_g": 320,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058115.jpg"
+  },
+  {
+   "ean": "9791370581220",
+   "titulo": "JAPE Y BOTWAII 3 APRENDE A DIBUJAR MASCOTAS KAWAII",
+   "autor": "JOSE ANTONIO PEREZ (JAPE)",
+   "editorial": "PANINI COMICS",
+   "precio": 2020,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058122.jpg"
+  },
+  {
+   "ean": "9791370581237",
+   "titulo": "BIBLIOTECA SUPERMAN 18",
+   "autor": "DAN JURGENS/GEORGE PEREZ/JERRY ORDWAY/KE",
+   "editorial": "DC COMICS PANINI",
+   "precio": 2120,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058123.jpg"
+  },
+  {
+   "ean": "9791370581251",
+   "titulo": "BIBLIOTECA WONDER WOMAN 1",
+   "autor": "GEORGE PEREZ/GREG POTTER/LEN WEIN",
+   "editorial": "DC COMICS PANINI",
+   "precio": 3430,
+   "peso_g": 900,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058125.jpg"
+  },
+  {
+   "ean": "9791370581336",
+   "titulo": "DOCTOR MUERTE SEÑOR DE LATVERIA",
+   "autor": "CHRISTOPHER CANTWELL/SALVADOR LARROCA",
+   "editorial": "PANINI COMICS",
+   "precio": 2020,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058133.jpg"
+  },
+  {
+   "ean": "9791370581343",
+   "titulo": "WONDER WOMAN LA LEYENDA DE WONDER WOMAN",
+   "autor": "MIKE CHEN/KURT BUSIEK/GERRY CONWAY/MARK",
+   "editorial": "DC COMICS PANINI",
+   "precio": 4180,
+   "peso_g": 900,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058134.jpg"
+  },
+  {
+   "ean": "9791370581404",
+   "titulo": "JAADUGAR: UNA BRUJA EN MONGOLIA 5",
+   "autor": "TOMATO SOUP",
+   "editorial": "PANINI COMICS",
+   "precio": 2070,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058140.jpg"
+  },
+  {
+   "ean": "9791370581411",
+   "titulo": "KAMISAMA KISS 9",
+   "autor": "JULIETTA SUZUKI",
+   "editorial": "PANINI COMICS",
+   "precio": 2170,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058141.jpg"
+  },
+  {
+   "ean": "9791370581473",
+   "titulo": "NEMESIS FOREVER",
+   "autor": "MATTEO SCALERA/MARK MILLAR",
+   "editorial": "PANINI COMICS",
+   "precio": 2680,
+   "peso_g": 650,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058147.jpg"
+  },
+  {
+   "ean": "9791370581565",
+   "titulo": "JSA LA EDAD DE ORO",
+   "autor": "JAMES ROBINSON/PAUL SMITH",
+   "editorial": "DC COMICS PANINI",
+   "precio": 2780,
+   "peso_g": 650,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058156.jpg"
+  },
+  {
+   "ean": "9791370581596",
+   "titulo": "DESTINO DE X 2 NUEVOS MUTANTES LOS TRABAJOS DE MAGIK",
+   "autor": "FRANCESCO MOBILI/ROD REIS/JAN DUURSEMA/T",
+   "editorial": "PANINI COMICS",
+   "precio": 2020,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058159.jpg"
+  },
+  {
+   "ean": "9791370581640",
+   "titulo": "LA CARA B DE TAMON 1",
+   "autor": "YUKI SHIWASU",
+   "editorial": "PANINI COMICS",
+   "precio": 2170,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058164.jpg"
+  },
+  {
+   "ean": "9791370581657",
+   "titulo": "TAN FRIO COMO EL AZUL Y TAN AGRESIVO COMO EL ROJO 10",
+   "autor": "TOMOMI",
+   "editorial": "PANINI COMICS",
+   "precio": 1720,
+   "peso_g": 320,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058165.jpg"
+  },
+  {
+   "ean": "9791370581718",
+   "titulo": "CYBERPUNK 2077 CHROME",
+   "autor": "DOUG WAGNER/TOMMASO BENNATO",
+   "editorial": "PANINI COMICS",
+   "precio": 2530,
+   "peso_g": 650,
+   "fecha": "2026-11-26",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058171.jpg"
+  },
+  {
+   "ean": "9791370581879",
+   "titulo": "El rey león: El pequeño y valiente rey",
+   "autor": "Galmon.E/ Cosby.N/ Ecklebe.J",
+   "editorial": "PANINI FONDO",
+   "precio": 1870,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058187.jpg"
+  },
+  {
+   "ean": "9791370581893",
+   "titulo": "Scar",
+   "autor": "AA.VV.",
+   "editorial": "PANINI FONDO",
+   "precio": 1870,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058189.jpg"
+  },
+  {
+   "ean": "9791370581909",
+   "titulo": "Malefica",
+   "autor": "AA.VV.",
+   "editorial": "PANINI FONDO",
+   "precio": 1870,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058190.jpg"
+  },
+  {
+   "ean": "9791370581916",
+   "titulo": "Cruella de vil",
+   "autor": "AA.VV.",
+   "editorial": "PANINI FONDO",
+   "precio": 1870,
+   "peso_g": 450,
+   "fecha": "2026-11-26",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058191.jpg"
   },
   {
    "ean": "9791387871758",
@@ -7474,6 +7793,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788427/978842705484.jpg"
   },
   {
+   "ean": "9788430631001",
+   "titulo": "CRONOMETRADOS",
+   "autor": "GARFIELD, SIMON",
+   "editorial": "TAURUS",
+   "precio": 2580,
+   "peso_g": 650,
+   "fecha": "2026-11-25",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788430/978843063100.jpg"
+  },
+  {
    "ean": "9788432322198",
    "titulo": "AMERICA VICTORIANA",
    "autor": "HUGUET, MONTSERRAT",
@@ -7936,6 +8266,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138791428.jpg"
   },
   {
+   "ean": "9791387921767",
+   "titulo": "JURASSIC PARK VHS",
+   "autor": "AA,VV",
+   "editorial": "PLANETA COMIC",
+   "precio": 2730,
+   "peso_g": 650,
+   "fecha": "2026-11-25",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138792176.jpg"
+  },
+  {
    "ean": "9791387938802",
    "titulo": "Conversaciones sobre la escritura",
    "autor": "Vazquez Montalban, Manuel",
@@ -8033,6 +8374,28 @@
    "fecha": "2026-11-25",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810203.jpg"
+  },
+  {
+   "ean": "9791388102271",
+   "titulo": "One Piece nº 114",
+   "autor": "ODA, EIICHIRO",
+   "editorial": "PLANETA COMICS",
+   "precio": 1580,
+   "peso_g": 320,
+   "fecha": "2026-11-25",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810227.jpg"
+  },
+  {
+   "ean": "9791388102370",
+   "titulo": "Super Mario nº 34",
+   "autor": "SAWADA, YUKIO",
+   "editorial": "PLANETA COMICS",
+   "precio": 1580,
+   "peso_g": 320,
+   "fecha": "2026-11-25",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810237.jpg"
   },
   {
    "ean": "9791388103384",
@@ -9333,6 +9696,28 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138841178.jpg"
   },
   {
+   "ean": "9791388435157",
+   "titulo": "ROMANCERO GITANO",
+   "autor": "GARCIA LORCA,FEDERICO",
+   "editorial": "NEWTON COMPTON EDITORES",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-11-23",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138843515.jpg"
+  },
+  {
+   "ean": "9791388435225",
+   "titulo": "Cacadoku",
+   "autor": "JASSBURN, HUGH;",
+   "editorial": "NEWTON COMPTON",
+   "precio": 1450,
+   "peso_g": 320,
+   "fecha": "2026-11-23",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138843522.jpg"
+  },
+  {
    "ean": "9791388436444",
    "titulo": "EL NIÑO QUE MIRA AL CIELO THE BOY WHO GAZES AT THE SKY",
    "autor": "EGUIA SERRANO,MONICA",
@@ -10609,6 +10994,28 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788496/978849651373.jpg"
   },
   {
+   "ean": "9789493482524",
+   "titulo": "Cozy Moments",
+   "autor": "Nicolle, Isabelle",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1360,
+   "peso_g": 109,
+   "fecha": "2026-11-19",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949348252.jpg"
+  },
+  {
+   "ean": "9789493482876",
+   "titulo": "Magicolor Junior (De 6-10 años)",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1340,
+   "peso_g": 94,
+   "fecha": "2026-11-19",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949348287.jpg"
+  },
+  {
    "ean": "9791043309670",
    "titulo": "Alya a veces me susurra en ruso 9",
    "autor": "SUNSUNSUN",
@@ -10684,6 +11091,182 @@
    "fecha": "2026-11-19",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137057142.jpg"
+  },
+  {
+   "ean": "9791370580728",
+   "titulo": "BATMAN VICTORIA OSCURA",
+   "autor": "TIM SALE/JEPH LOEB",
+   "editorial": "DC COMICS PANINI",
+   "precio": 3280,
+   "peso_g": 900,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058072.jpg"
+  },
+  {
+   "ean": "9791370580773",
+   "titulo": "EL VIGIA VACIO INTERIOR",
+   "autor": "CHRISTIAN ROSADO/PAUL JENKINS",
+   "editorial": "PANINI COMICS",
+   "precio": 2070,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058077.jpg"
+  },
+  {
+   "ean": "9791370581206",
+   "titulo": "NAMOR EL HOMBRE SUBMARINO 8 1970",
+   "autor": "ROY THOMAS/SAL BUSCEMA/MARIE SEVERIN",
+   "editorial": "PANINI COMICS",
+   "precio": 2120,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058120.jpg"
+  },
+  {
+   "ean": "9791370581213",
+   "titulo": "ESTELA PLATEADA 4 1970",
+   "autor": "JACK KIRBY/JOHN BUSCEMA/STAN LEE",
+   "editorial": "PANINI COMICS",
+   "precio": 2220,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058121.jpg"
+  },
+  {
+   "ean": "9791370581244",
+   "titulo": "BIBLIOTECA VERTIGO JOHN CONSTANTINE HELLBLAZER 16",
+   "autor": "EDDIE CAMPBELL/SEAN PHILIPS/JAMIE DELANO",
+   "editorial": "DC COMICS PANINI",
+   "precio": 2220,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058124.jpg"
+  },
+  {
+   "ean": "9791370581268",
+   "titulo": "DC COMPACT LUTHOR",
+   "autor": "BRIAN AZZARELLO/LEE BERMEJO",
+   "editorial": "DC COMICS PANINI",
+   "precio": 1720,
+   "peso_g": 320,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058126.jpg"
+  },
+  {
+   "ean": "9791370581275",
+   "titulo": "DARK GATHERING 16",
+   "autor": "KENICHI KONDO",
+   "editorial": "PANINI COMICS",
+   "precio": 1720,
+   "peso_g": 320,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058127.jpg"
+  },
+  {
+   "ean": "9791370581299",
+   "titulo": "POWER GIRL 3 LA ESTRELLA",
+   "autor": "DAVID BALDEON/LEAH WILLIAMS/ADRIANA MELO",
+   "editorial": "DC COMICS PANINI",
+   "precio": 2020,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058129.jpg"
+  },
+  {
+   "ean": "9791370581305",
+   "titulo": "AVES DE PRESA 3 AVE ENCUBIERTA",
+   "autor": "KELLY THOMPSON/JUANN CABAL/SAMI BASRI",
+   "editorial": "DC COMICS PANINI",
+   "precio": 2020,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058130.jpg"
+  },
+  {
+   "ean": "9791370581312",
+   "titulo": "HIEDRA VENENOSA 6 UNA MUERTE EN MARSHVIEW",
+   "autor": "ATAGUN ILHAN/MARCIO TAKARA/G WILLOW WILS",
+   "editorial": "DC COMICS PANINI",
+   "precio": 2150,
+   "peso_g": 450,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058131.jpg"
+  },
+  {
+   "ean": "9791370581428",
+   "titulo": "KASURICH 1",
+   "autor": "GOJIAI",
+   "editorial": "PANINI COMICS",
+   "precio": 1670,
+   "peso_g": 320,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058142.jpg"
+  },
+  {
+   "ean": "9791370581480",
+   "titulo": "SASAKI Y MIYANO ANTOLOGIA",
+   "autor": "SHOU HARUSONO",
+   "editorial": "PANINI COMICS",
+   "precio": 1670,
+   "peso_g": 320,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058148.jpg"
+  },
+  {
+   "ean": "9791370581527",
+   "titulo": "THE NITO EXORCIST 2",
+   "autor": "HIROMI ICHIKAWA",
+   "editorial": "PANINI COMICS",
+   "precio": 1670,
+   "peso_g": 320,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058152.jpg"
+  },
+  {
+   "ean": "9791370581602",
+   "titulo": "QUIERO COMERME TU PANCREAS",
+   "autor": "IZUMI KIRIHARA/YORU SUMINO",
+   "editorial": "PANINI COMICS",
+   "precio": 2730,
+   "peso_g": 650,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058160.jpg"
+  },
+  {
+   "ean": "9791370581671",
+   "titulo": "EL VIEJO OJO DE HALCON EL FIN DEL MUNDO",
+   "autor": "FRANCESCO MOBILI/ETHAN SACKS/MARCO CHECC",
+   "editorial": "PANINI COMICS",
+   "precio": 2680,
+   "peso_g": 650,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058167.jpg"
+  },
+  {
+   "ean": "9791370581701",
+   "titulo": "LA COSA DEL PANTANO DE ALAN MOORE 3",
+   "autor": "ALAN MOORE/JOHN TOTLEBEN/RICK VEITCH/STE",
+   "editorial": "DC COMICS PANINI",
+   "precio": 4070,
+   "peso_g": 900,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058170.jpg"
   },
   {
    "ean": "9791387534462",
@@ -10849,6 +11432,17 @@
    "fecha": "2026-11-19",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138794997.jpg"
+  },
+  {
+   "ean": "9791387953997",
+   "titulo": "TRANSFORMERS EDICION Z DELUXE LIBRO 2",
+   "autor": "WARREN JOHNSON, DANIEL/CORONA, JORGE/LUL",
+   "editorial": "MOZTROS",
+   "precio": 3920,
+   "peso_g": 900,
+   "fecha": "2026-11-19",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795399.jpg"
   },
   {
    "ean": "9791387962319",
@@ -11588,6 +12182,28 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788411/978841121486.jpg"
   },
   {
+   "ean": "9788411614610",
+   "titulo": "Naruto Jump Remix nº 16/24",
+   "autor": "KISHIMOTO, MASASHI",
+   "editorial": "PLANETA COMICS",
+   "precio": 2070,
+   "peso_g": 450,
+   "fecha": "2026-11-18",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788411/978841161461.jpg"
+  },
+  {
+   "ean": "9788411614818",
+   "titulo": "NARUTO JUMP REMIX 16 CATALAN",
+   "autor": "MASASHI KISHIMOTO",
+   "editorial": "PLANETA COMIC",
+   "precio": 2220,
+   "peso_g": 450,
+   "fecha": "2026-11-18",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788411/978841161481.jpg"
+  },
+  {
    "ean": "9788411680486",
    "titulo": "FUNDAMENTOS DE NAVEGACION AEREA",
    "autor": "CALVO, JOSE ANTONIO",
@@ -11872,6 +12488,17 @@
    "fecha": "2026-11-18",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788445/978844501080.jpg"
+  },
+  {
+   "ean": "9788445021491",
+   "titulo": "Warhammer Verminslayer",
+   "autor": "GUYMER, DAVID",
+   "editorial": "MINOTAURO",
+   "precio": 2340,
+   "peso_g": 650,
+   "fecha": "2026-11-18",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788445/978844502149.jpg"
   },
   {
    "ean": "9788445021842",
@@ -12655,6 +13282,39 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137034592.jpg"
   },
   {
+   "ean": "9791370346218",
+   "titulo": "LA GRANJA",
+   "autor": "AA,VV",
+   "editorial": "SUSAETA",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-11-18",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137034621.jpg"
+  },
+  {
+   "ean": "9791370346225",
+   "titulo": "EL ESPACIO",
+   "autor": "AA,VV",
+   "editorial": "SUSAETA",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-11-18",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137034622.jpg"
+  },
+  {
+   "ean": "9791370346270",
+   "titulo": "LOS DINOSAURIOS BUSCA Y ENCUENTRA",
+   "autor": "AA,VV",
+   "editorial": "SUSAETA",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-11-18",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137034627.jpg"
+  },
+  {
    "ean": "9791387624477",
    "titulo": "El retorno de Orfeo. El cerebro de Beaugourg",
    "autor": "SLOBODZIANEK, TADEUSZ",
@@ -13216,6 +13876,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139928073.jpg"
   },
   {
+   "ean": "9788409884292",
+   "titulo": "IBEROES 5 PENAS Y PENITENCIAS",
+   "autor": "IÑIGO AGUIRRE/POW RODRIX",
+   "editorial": "IBEROES",
+   "precio": 1550,
+   "peso_g": 320,
+   "fecha": "2026-11-17",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788409/978840988429.jpg"
+  },
+  {
    "ean": "9788410043985",
    "titulo": "Frankenstein (Novela grafica)",
    "autor": "SHELLEY, MARY",
@@ -13236,6 +13907,17 @@
    "fecha": "2026-11-17",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788410/978841004399.jpg"
+  },
+  {
+   "ean": "9788410391772",
+   "titulo": "CORAZON DE UNA BRIDGERTON",
+   "autor": "QUINN, JULIA",
+   "editorial": "TITANIA",
+   "precio": 2120,
+   "peso_g": 450,
+   "fecha": "2026-11-17",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788410/978841039177.jpg"
   },
   {
    "ean": "9788410391796",
@@ -13733,17 +14415,6 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9781837/978183729335.jpg"
   },
   {
-   "ean": "9784000000802",
-   "titulo": "REVISTA SIBILA 80",
-   "autor": ", VV.AA.",
-   "editorial": "SIBILA",
-   "precio": 2510,
-   "peso_g": 73,
-   "fecha": "2026-11-16",
-   "compra": "arnoia",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/9784000/978400000080.jpg"
-  },
-  {
    "ean": "9788410086555",
    "titulo": "FILOSOFIACO ESPECIAL FOUCAULT",
    "autor": "CORREA ROMAN, JAVIER",
@@ -14061,6 +14732,17 @@
    "fecha": "2026-11-16",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791039/979103958125.jpg"
+  },
+  {
+   "ean": "9791039583466",
+   "titulo": "MI CUADERNO DE NOTAS LUCKY CHARM",
+   "autor": "DEEGAN,ANNA",
+   "editorial": "EDITORIAL AUZOU",
+   "precio": 1560,
+   "peso_g": 320,
+   "fecha": "2026-11-16",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791039/979103958346.jpg"
   },
   {
    "ean": "9791039583497",
@@ -14778,6 +15460,28 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788466/978846624640.jpg"
   },
   {
+   "ean": "9788466246521",
+   "titulo": "CUENTOS MAGICOS DE NAVIDAD",
+   "autor": "MAÑERU CAMARA, MARIA",
+   "editorial": "LIBSA",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-11-15",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788466/978846624652.jpg"
+  },
+  {
+   "ean": "9788466246538",
+   "titulo": "CUENTOS PARA UNA NAVIDAD ESPECIAL",
+   "autor": "MAÑERU CAMARA, MARIA",
+   "editorial": "LIBSA",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-11-15",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788466/978846624653.jpg"
+  },
+  {
    "ean": "9788466246569",
    "titulo": "TIRANOSAURIO Y SUS AMIGOS",
    "autor": "MANCINI, PAOLO/DE LEONE, LUCA",
@@ -14853,6 +15557,28 @@
    "fecha": "2026-11-15",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139923565.jpg"
+  },
+  {
+   "ean": "9780003883565",
+   "titulo": "DFC 78 LA BATALLA DE KURSK",
+   "autor": "AA,VV",
+   "editorial": "DESPERTA FERRO",
+   "precio": 1600,
+   "peso_g": 320,
+   "fecha": "2026-11-14",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9780003/978000388356.jpg"
+  },
+  {
+   "ean": "9780003883619",
+   "titulo": "DF 98 MARCO AURELIO",
+   "autor": "AA,VV",
+   "editorial": "DESPERTA FERRO",
+   "precio": 1600,
+   "peso_g": 320,
+   "fecha": "2026-11-14",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9780003/978000388361.jpg"
   },
   {
    "ean": "9782813238672",
@@ -14974,6 +15700,17 @@
    "fecha": "2026-11-12",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9780241/978024183762.jpg"
+  },
+  {
+   "ean": "9780241838044",
+   "titulo": "Warhammer age of sigmar:guia visual definitiva",
+   "autor": "Kelly, Phil/Green, Jordan",
+   "editorial": "DORLING KINDERSLEY (DK)",
+   "precio": 3050,
+   "peso_g": 900,
+   "fecha": "2026-11-12",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9780241/978024183804.jpg"
   },
   {
    "ean": "9780241838075",
@@ -15416,6 +16153,50 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788491/978849105239.jpg"
   },
   {
+   "ean": "9789493361850",
+   "titulo": "Bloc de Crucigramas 12 (\"Desafío\")",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1470,
+   "peso_g": 250,
+   "fecha": "2026-11-12",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949336185.jpg"
+  },
+  {
+   "ean": "9789493361928",
+   "titulo": "Bloc de Crucigramas 20",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1470,
+   "peso_g": 250,
+   "fecha": "2026-11-12",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949336192.jpg"
+  },
+  {
+   "ean": "9789493482067",
+   "titulo": "Bloc de Sudokus 12 (\"Desafío\")",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1470,
+   "peso_g": 250,
+   "fecha": "2026-11-12",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949348206.jpg"
+  },
+  {
+   "ean": "9789493482111",
+   "titulo": "Bloc de Sudokus 24",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1580,
+   "peso_g": 374,
+   "fecha": "2026-11-12",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949348211.jpg"
+  },
+  {
    "ean": "9789493482852",
    "titulo": "¿Quién mató a Amanda?",
    "autor": "AA.VV.",
@@ -15513,6 +16294,17 @@
    "fecha": "2026-11-12",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138774026.jpg"
+  },
+  {
+   "ean": "9791387809843",
+   "titulo": "Nevada disparatada",
+   "autor": "Rippin, Sally",
+   "editorial": "MONTENA",
+   "precio": 1530,
+   "peso_g": 320,
+   "fecha": "2026-11-12",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138780984.jpg"
   },
   {
    "ean": "9791387904661",
@@ -16307,6 +17099,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788410/978841094434.jpg"
   },
   {
+   "ean": "9788410944374",
+   "titulo": "El juego de tronos de la IA",
+   "autor": "ENTRALA, GUSTAVO",
+   "editorial": "LA ESFERA DE LOS LIBROS",
+   "precio": 2300,
+   "peso_g": 650,
+   "fecha": "2026-11-11",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788410/978841094437.jpg"
+  },
+  {
    "ean": "9788411078405",
    "titulo": "Un pajaro herido",
    "autor": "SHIMAZAKI, AKI",
@@ -16681,6 +17484,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788435/978843505587.jpg"
   },
   {
+   "ean": "9788435064125",
+   "titulo": "Ave Cesar",
+   "autor": "WARNER, REX",
+   "editorial": "EDHASA EDITORIAL",
+   "precio": 2610,
+   "peso_g": 650,
+   "fecha": "2026-11-11",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788435/978843506412.jpg"
+  },
+  {
    "ean": "9788435065610",
    "titulo": "El anillo y la mascara",
    "autor": "GONZALEZ GARCIA, JOSE LUIS",
@@ -16701,6 +17515,17 @@
    "fecha": "2026-11-11",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788435/978843506570.jpg"
+  },
+  {
+   "ean": "9788445021552",
+   "titulo": "Warhammer The Horus Heresy: Siege of Terra nº 07 Ecos de la eternidad",
+   "autor": "DEMBSKI-BOWDEN, AARON",
+   "editorial": "MINOTAURO",
+   "precio": 2380,
+   "peso_g": 650,
+   "fecha": "2026-11-11",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788445/978844502155.jpg"
   },
   {
    "ean": "9788445022085",
@@ -19222,6 +20047,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788469/978846964686.jpg"
   },
   {
+   "ean": "9789493595071",
+   "titulo": "Pop*Quiz Nº 1",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1250,
+   "peso_g": 31,
+   "fecha": "2026-11-05",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949359507.jpg"
+  },
+  {
    "ean": "9791370093457",
    "titulo": "Cuentos de Navidad",
    "autor": "DICKENS, CHARLES",
@@ -19618,6 +20454,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138827714.jpg"
   },
   {
+   "ean": "9791388277481",
+   "titulo": "Barbie dreamscape",
+   "autor": "ASTER, ALEX",
+   "editorial": "ALFAGUARA",
+   "precio": 2300,
+   "peso_g": 650,
+   "fecha": "2026-11-05",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138827748.jpg"
+  },
+  {
    "ean": "9791388322440",
    "titulo": "Como derrotar a un rey demonio en diez sencillos pasos",
    "autor": "Rowe, Andrew",
@@ -19660,17 +20507,6 @@
    "fecha": "2026-11-05",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139927138.jpg"
-  },
-  {
-   "ean": "9772339676003",
-   "titulo": "Revista maleta de portbou nº79",
-   "autor": "VV.AA.",
-   "editorial": "GALAXIA GUTENBERG",
-   "precio": 1490,
-   "peso_g": 172,
-   "fecha": "2026-11-04",
-   "compra": "arnoia",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/9772339/977233967600.jpg"
   },
   {
    "ean": "9781806072835",
@@ -20716,6 +21552,17 @@
    "fecha": "2026-11-03",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788424/978842467778.jpg"
+  },
+  {
+   "ean": "9788424678517",
+   "titulo": "Los Reyes Magos",
+   "autor": "CANYELLES ROCA, ANNA",
+   "editorial": "LA GALERA",
+   "precio": 1510,
+   "peso_g": 320,
+   "fecha": "2026-11-03",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788424/978842467851.jpg"
   },
   {
    "ean": "9788425230806",
@@ -21917,6 +22764,28 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139930251.jpg"
   },
   {
+   "ean": "8424248929107",
+   "titulo": "MAGICAL GIRL DANDELION 1 ALT A + SNS CARD",
+   "autor": "KAERU MIZUHO",
+   "editorial": "PANINI COMICS",
+   "precio": 1820,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/8424248/842424892910.jpg"
+  },
+  {
+   "ean": "8424248929114",
+   "titulo": "MAGICAL GIRL DANDELION 1 ALT B + ACRILICO",
+   "autor": "KAERU MIZUHO",
+   "editorial": "PANINI COMICS",
+   "precio": 2220,
+   "peso_g": 450,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/8424248/842424892911.jpg"
+  },
+  {
    "ean": "8436625615336",
    "titulo": "EL ANILLO UNICO 2ª ED MANOS DEL MAGO BLANCO",
    "autor": "AA,VV",
@@ -21948,17 +22817,6 @@
    "fecha": "2026-11-01",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9772387/977238714301.jpg"
-  },
-  {
-   "ean": "9781000001556",
-   "titulo": "REVISTA SALVAJE 31",
-   "autor": "AA,VV",
-   "editorial": "SALVAJE",
-   "precio": 2070,
-   "peso_g": 450,
-   "fecha": "2026-11-01",
-   "compra": "azeta",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/9781000/978100000155.jpg"
   },
   {
    "ean": "9781806072798",
@@ -22203,17 +23061,6 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788409/978840992832.jpg"
   },
   {
-   "ean": "9788409930371",
-   "titulo": "REVISTA DE OCCIDENTE 546 ENCUENTROS DE MEXICO Y ESPAÑA",
-   "autor": "AA,VV",
-   "editorial": "FUNDACION ORTEGA Y GASSET",
-   "precio": 1670,
-   "peso_g": 320,
-   "fecha": "2026-11-01",
-   "compra": "azeta",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/9788409/978840993037.jpg"
-  },
-  {
    "ean": "9788409933884",
    "titulo": "CUMPLEAVES FELIZ",
    "autor": "MARTIN LOPEZ,ROSA",
@@ -22432,6 +23279,17 @@
    "fecha": "2026-11-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788410/978841038680.jpg"
+  },
+  {
+   "ean": "9788410411562",
+   "titulo": "LA PACIENCIA DE DIOS",
+   "autor": "ROMANO GUARDINI",
+   "editorial": "CTEA",
+   "precio": 1530,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788410/978841041156.jpg"
   },
   {
    "ean": "9788410459298",
@@ -23125,6 +23983,17 @@
    "fecha": "2026-11-01",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788419/978841915961.jpg"
+  },
+  {
+   "ean": "9788419275851",
+   "titulo": "HARRY POTTER Y EL MISTERIO DEL PRÍNCIPE ON ILUSTRACIONES",
+   "autor": "ROWLING, J.K.",
+   "editorial": "SALAMANDRA",
+   "precio": 3010,
+   "peso_g": 899,
+   "fecha": "2026-11-01",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788419/978841927585.jpg"
   },
   {
    "ean": "9788419473080",
@@ -24390,6 +25259,17 @@
    "fecha": "2026-11-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788490/978849041567.jpg"
+  },
+  {
+   "ean": "9788490415696",
+   "titulo": "LA PERLA PREMIO DE TEATRO CALDERON DE LA BARCA 2025",
+   "autor": "LUCIA COLLINI",
+   "editorial": "MINISTERIO DE CULTURA",
+   "precio": 1520,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788490/978849041569.jpg"
   },
   {
    "ean": "9788490526149",
@@ -26009,6 +26889,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138762860.jpg"
   },
   {
+   "ean": "9791387628611",
+   "titulo": "LA EXCURSION",
+   "autor": "PEREZ CARDONA,Mª DOLORES/VILLEN FURIO,Mª",
+   "editorial": "EDICIONS 96",
+   "precio": 1520,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138762861.jpg"
+  },
+  {
    "ean": "9791387639907",
    "titulo": "Las puertas del mar:migracion y salvamento confines europa",
    "autor": "Vives, Luna",
@@ -26141,6 +27032,50 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138775949.jpg"
   },
   {
+   "ean": "9791387776527",
+   "titulo": "ILUMINA Y DESCUBRE LA SELVA",
+   "autor": "AA,VV",
+   "editorial": "PLUTON KIDS",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138777652.jpg"
+  },
+  {
+   "ean": "9791387776534",
+   "titulo": "ILUMINA Y DESCUBRE LA GRANJA",
+   "autor": "AA,VV",
+   "editorial": "PLUTON KIDS",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138777653.jpg"
+  },
+  {
+   "ean": "9791387776541",
+   "titulo": "ILUMINA Y DESCUBRE EL OCEANO",
+   "autor": "AA,VV",
+   "editorial": "PLUTON KIDS",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138777654.jpg"
+  },
+  {
+   "ean": "9791387776558",
+   "titulo": "ILUMINA Y DESCUBRE VEHICULOS",
+   "autor": "AUTORES,VARIOS",
+   "editorial": "PLUTON KIDS",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138777655.jpg"
+  },
+  {
    "ean": "9791387776602",
    "titulo": "EXPLORA CON TUS SENTIDOS AMIGOS DEL JARDIN",
    "autor": "AA,VV",
@@ -26260,6 +27195,17 @@
    "fecha": "2026-11-01",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138787734.jpg"
+  },
+  {
+   "ean": "9791387906375",
+   "titulo": "Harry Potter y la Piedra Filosofal",
+   "autor": "Rowling, J.K.",
+   "editorial": "SALAMANDRA",
+   "precio": 1920,
+   "peso_g": 374,
+   "fecha": "2026-11-01",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138790637.jpg"
   },
   {
    "ean": "9791387908577",
@@ -26414,6 +27360,17 @@
    "fecha": "2026-11-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795290.jpg"
+  },
+  {
+   "ean": "9791387953874",
+   "titulo": "Valiant Beyond: Relatos de shadowman",
+   "autor": "VV.AA.",
+   "editorial": "MOZTROS",
+   "precio": 1370,
+   "peso_g": 104,
+   "fecha": "2026-11-01",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795387.jpg"
   },
   {
    "ean": "9791387962821",
@@ -28473,17 +29430,6 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138841853.jpg"
   },
   {
-   "ean": "9791388441219",
-   "titulo": "Revista novela gráfica",
-   "autor": "VV.AA.",
-   "editorial": "DOLMEN EDITORIAL",
-   "precio": 2150,
-   "peso_g": 450,
-   "fecha": "2026-11-01",
-   "compra": "arnoia",
-   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138844121.jpg"
-  },
-  {
    "ean": "9791388441271",
    "titulo": "Cabezones del Universo",
    "autor": "Enrique V. Vegas",
@@ -28724,6 +29670,17 @@
    "fecha": "2026-11-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138847095.jpg"
+  },
+  {
+   "ean": "9791388484056",
+   "titulo": "VOID RIVALS, 5 (UNIVERSO TRANSFORMERS)",
+   "autor": "AA.VV.",
+   "editorial": "MOZTROS",
+   "precio": 1930,
+   "peso_g": 187,
+   "fecha": "2026-11-01",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138848405.jpg"
   },
   {
    "ean": "9791388486043",
@@ -30728,6 +31685,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139932060.jpg"
   },
   {
+   "ean": "9791399322637",
+   "titulo": "CUANDO FLORECE EL DESEO 3",
+   "autor": "KOU,TORIYA",
+   "editorial": "SEKAI EDITORIAL",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-11-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139932263.jpg"
+  },
+  {
    "ean": "9791399329100",
    "titulo": "JOROGUMO",
    "autor": "AA.VV.",
@@ -31245,6 +32213,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788425/978842537389.jpg"
   },
   {
+   "ean": "9788425375576",
+   "titulo": "Stranger Things",
+   "autor": "MCINTYRE, GINA",
+   "editorial": "GRIJALBO",
+   "precio": 3080,
+   "peso_g": 900,
+   "fecha": "2026-10-29",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788425/978842537557.jpg"
+  },
+  {
    "ean": "9788425375934",
    "titulo": "Las recetas de Mamá Atómica",
    "autor": "S. ROSADO, ROCIO",
@@ -31320,6 +32299,17 @@
    "fecha": "2026-10-29",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788448/978844887363.jpg"
+  },
+  {
+   "ean": "9788448874292",
+   "titulo": "Bluey. Libro juguete - Hospital. Libro de cartón con figuras extraíbles para jugar",
+   "autor": "BLUEY",
+   "editorial": "BEASCOA",
+   "precio": 1980,
+   "peso_g": 450,
+   "fecha": "2026-10-29",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788448/978844887429.jpg"
   },
   {
    "ean": "9788448874575",
@@ -31628,6 +32618,17 @@
    "fecha": "2026-10-29",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139926722.jpg"
+  },
+  {
+   "ean": "9781836066798",
+   "titulo": "HADAS NAVIDENAS VEST PEGA",
+   "autor": "WATT, FIONA",
+   "editorial": "USBORNE",
+   "precio": 1490,
+   "peso_g": 320,
+   "fecha": "2026-10-28",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9781836/978183606679.jpg"
   },
   {
    "ean": "9786075842424",
@@ -32299,6 +33300,17 @@
    "fecha": "2026-10-28",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788448/978844804594.jpg"
+  },
+  {
+   "ean": "9788448049171",
+   "titulo": "Calendario Adviento Navidad en Hogwarts",
+   "autor": "AA. VV.",
+   "editorial": "LIBROS CUPULA",
+   "precio": 2580,
+   "peso_g": 650,
+   "fecha": "2026-10-28",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788448/978844804917.jpg"
   },
   {
    "ean": "9788448049492",
@@ -34754,6 +35766,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788498/978849871805.jpg"
   },
   {
+   "ean": "9789493482531",
+   "titulo": "Cozy Autumn",
+   "autor": "Nicolle, Isabelle",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1360,
+   "peso_g": 109,
+   "fecha": "2026-10-22",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949348253.jpg"
+  },
+  {
    "ean": "9791254990919",
    "titulo": "Belinda, bolita de tierra",
    "autor": "Cardani, Maria Grazia / Murtill",
@@ -35214,6 +36237,28 @@
    "fecha": "2026-10-21",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9781806/978180607269.jpg"
+  },
+  {
+   "ean": "9781806072774",
+   "titulo": "BRILLOS DESTELLOS- BALLET",
+   "autor": "GREENWELL, JESSICA",
+   "editorial": "USBORNE",
+   "precio": 1480,
+   "peso_g": 320,
+   "fecha": "2026-10-21",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9781806/978180607277.jpg"
+  },
+  {
+   "ean": "9781806073818",
+   "titulo": "PASTELERIA VILLA ALEGRE",
+   "autor": "SIMS, LESLEY",
+   "editorial": "USBORNE",
+   "precio": 1480,
+   "peso_g": 320,
+   "fecha": "2026-10-21",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9781806/978180607381.jpg"
   },
   {
    "ean": "9781806073870",
@@ -36107,6 +37152,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810055.jpg"
   },
   {
+   "ean": "9791388101311",
+   "titulo": "Yu-Gi-Oh! nº 04/22",
+   "autor": "TAKAHASHI, KAZUKI",
+   "editorial": "PLANETA COMICS",
+   "precio": 2070,
+   "peso_g": 450,
+   "fecha": "2026-10-21",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138810131.jpg"
+  },
+  {
    "ean": "9791388101434",
    "titulo": "Whispering you a Love Song nº 10",
    "autor": "TAKESHIMA, EKU",
@@ -36547,6 +37603,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788466/978846624618.jpg"
   },
   {
+   "ean": "9788466246378",
+   "titulo": "MAS DE 350 SOPAS DE LETRAS 2",
+   "autor": "EQUIPO EDITORIAL LIBSA",
+   "editorial": "LIBSA",
+   "precio": 1520,
+   "peso_g": 320,
+   "fecha": "2026-10-20",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9788466/978846624637.jpg"
+  },
+  {
    "ean": "9788466246583",
    "titulo": "HAY UN ELEFANTE DETRAS DEL MOSQUITO",
    "autor": "HANISCH, ERNSTFRIED",
@@ -36721,6 +37788,17 @@
    "fecha": "2026-10-20",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139916761.jpg"
+  },
+  {
+   "ean": "8424248928018",
+   "titulo": "Hirano y kagiura 5 + booklet",
+   "autor": "Harusono, Shou",
+   "editorial": "PANINI",
+   "precio": 1720,
+   "peso_g": 320,
+   "fecha": "2026-10-19",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/8424248/842424892801.jpg"
   },
   {
    "ean": "9781837294077",
@@ -37084,6 +38162,17 @@
    "fecha": "2026-10-19",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791039/979103958342.jpg"
+  },
+  {
+   "ean": "9791039584197",
+   "titulo": "Aprendiz de detective 6. Misterio en la nieve",
+   "autor": "EMMANUEL, TREDEZ",
+   "editorial": "AUZOU EDITIONS",
+   "precio": 1450,
+   "peso_g": 320,
+   "fecha": "2026-10-19",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791039/979103958419.jpg"
   },
   {
    "ean": "9791039584234",
@@ -38890,6 +39979,39 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788491/978849105820.jpg"
   },
   {
+   "ean": "9789493361829",
+   "titulo": "Bloc de Autodefinidos 12 (\"Desafío\") Nivel 2-3",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1470,
+   "peso_g": 250,
+   "fecha": "2026-10-15",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949336182.jpg"
+  },
+  {
+   "ean": "9789493361843",
+   "titulo": "Bloc de Pasatiempos 12 (\"Desafío\")",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1470,
+   "peso_g": 250,
+   "fecha": "2026-10-15",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949336184.jpg"
+  },
+  {
+   "ean": "9789493482036",
+   "titulo": "Bloc de Autodefinidos 25",
+   "autor": "AA.VV.",
+   "editorial": "MEGASTAR EDITORIAL",
+   "precio": 1470,
+   "peso_g": 250,
+   "fecha": "2026-10-15",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9789493/978949348203.jpg"
+  },
+  {
    "ean": "9789659335961",
    "titulo": "Doña Gracia - La mujer que le recordó el camino a su pueblo",
    "autor": "Nommaz, Aaron",
@@ -39141,6 +40263,17 @@
    "fecha": "2026-10-15",
    "compra": "arnoia",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138777557.jpg"
+  },
+  {
+   "ean": "9791387809829",
+   "titulo": "Aprender a leer en la Escuela de Monstruos 25 - Magnífico y terrorífico",
+   "autor": "RIPPIN, SALLY",
+   "editorial": "MONTENA",
+   "precio": 1530,
+   "peso_g": 320,
+   "fecha": "2026-10-15",
+   "compra": "arnoia",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138780982.jpg"
   },
   {
    "ean": "9791387810986",
@@ -39968,6 +41101,28 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137052028.jpg"
   },
   {
+   "ean": "9791370581978",
+   "titulo": "SASAKI Y MIYANO ARTBOOK CANDY",
+   "autor": "SHOU HARUSONO",
+   "editorial": "PANINI COMICS",
+   "precio": 2730,
+   "peso_g": 650,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058197.jpg"
+  },
+  {
+   "ean": "9791370582319",
+   "titulo": "EL CHICO QUE ME GUSTA NO ES UN CHICO 4",
+   "autor": "SUMIKO ARAI",
+   "editorial": "PANINI COMICS",
+   "precio": 1970,
+   "peso_g": 450,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058231.jpg"
+  },
+  {
    "ean": "9791370632373",
    "titulo": "PATICARBOOK",
    "autor": "CACERES CARVAJAL,CONSTANZA",
@@ -39988,6 +41143,17 @@
    "fecha": "2026-10-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138762132.jpg"
+  },
+  {
+   "ean": "9791387628536",
+   "titulo": "PAJAROS Y HUECOS",
+   "autor": "FERNANDEZ GONZALO,JORGE",
+   "editorial": "EDICIONS 96",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138762853.jpg"
   },
   {
    "ean": "9791387644895",
@@ -40219,6 +41385,50 @@
    "fecha": "2026-10-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138791333.jpg"
+  },
+  {
+   "ean": "9791387952945",
+   "titulo": "MITOLOGIA DE LOS PUEBLOS NATIVOS SUDAMERICANOS",
+   "autor": "TAPIA,JAVIER",
+   "editorial": "PLUTON",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795294.jpg"
+  },
+  {
+   "ean": "9791387952952",
+   "titulo": "MITOLOGIA DE LOS PUEBLOS NATIVOS DEL CARIBE",
+   "autor": "TAPIA,JAVIER",
+   "editorial": "PLUTON",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795295.jpg"
+  },
+  {
+   "ean": "9791387952969",
+   "titulo": "MITOLOGIA DEL SUDESTE ASIATICO",
+   "autor": "TAPIA,JAVIER",
+   "editorial": "PLUTON",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795296.jpg"
+  },
+  {
+   "ean": "9791387952976",
+   "titulo": "MITOLOGIAS RUSA Y ESLAVA",
+   "autor": "TAPIA,JAVIER",
+   "editorial": "PLUTON",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791387/979138795297.jpg"
   },
   {
    "ean": "9791388150401",
@@ -40463,6 +41673,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791388/979138858104.jpg"
   },
   {
+   "ean": "9791399119411",
+   "titulo": "INTENCIONALIDAD EN PSICOLOGIA Y EN FILOSOFIA,LA",
+   "autor": "CARLOS DIAZ",
+   "editorial": "FUNDACION EMMANUEL MOUNIER",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139911941.jpg"
+  },
+  {
    "ean": "9791399132656",
    "titulo": "EL HACHA DE RASKOLNIKOV",
    "autor": "SANCHEZ RUIZ,TERESA",
@@ -40529,6 +41750,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139922184.jpg"
   },
   {
+   "ean": "9791399226997",
+   "titulo": "K-ON VOL 3",
+   "autor": "KAKIFLY",
+   "editorial": "SEKAI EDITORIAL",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139922699.jpg"
+  },
+  {
    "ean": "9791399230840",
    "titulo": "CARTOGRAFÍA DEL CORAZÓN",
    "autor": "GARCIA SANCHEZ,ANDREA",
@@ -40582,6 +41814,17 @@
    "fecha": "2026-10-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139926456.jpg"
+  },
+  {
+   "ean": "9791399264579",
+   "titulo": "AQUEL AVENTURERO TREINTAÑERO QUE SE ENTRENO HASTA LA 6",
+   "autor": "OGINO,KEN",
+   "editorial": "SEKAI EDITORIAL",
+   "precio": 1620,
+   "peso_g": 320,
+   "fecha": "2026-10-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791399/979139926457.jpg"
   },
   {
    "ean": "9791399264586",
@@ -40793,6 +42036,17 @@
    "url_portada": "https://static.arnoia.com/imagenes_medium/9788466/978846624621.jpg"
   },
   {
+   "ean": "9798848764710",
+   "titulo": "FRAGMENTOS: A VALENTINA Y CINE DE BARRIO",
+   "autor": "ARTILES SANTANA (COQUIN ARTERO),ROQUE IG",
+   "editorial": "EDITORIAL CANAL DISTRIBUCION",
+   "precio": 1570,
+   "peso_g": 320,
+   "fecha": "2026-09-15",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9798848/979884876471.jpg"
+  },
+  {
    "ean": "9791399283204",
    "titulo": "DE CARMEN AMAYA A ROSALIA",
    "autor": "LE PORT,CAROLINA",
@@ -40989,6 +42243,28 @@
    "fecha": "2026-09-01",
    "compra": "azeta",
    "url_portada": "https://static.arnoia.com/imagenes_medium/9789659/978965933592.jpg"
+  },
+  {
+   "ean": "9791370136376",
+   "titulo": "EL PINTOR NOCTURNO 1",
+   "autor": "BYEONDUCK",
+   "editorial": "PANINI COMICS",
+   "precio": 2170,
+   "peso_g": 450,
+   "fecha": "2026-09-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137013637.jpg"
+  },
+  {
+   "ean": "9791370581961",
+   "titulo": "EL CHICO QUE ME GUSTA NO ES UN CHICO 4",
+   "autor": "ARAI,SUMIKO",
+   "editorial": "PANINI COMICS",
+   "precio": 2220,
+   "peso_g": 450,
+   "fecha": "2026-09-01",
+   "compra": "azeta",
+   "url_portada": "https://static.arnoia.com/imagenes_medium/9791370/979137058196.jpg"
   },
   {
    "ean": "9791387815868",

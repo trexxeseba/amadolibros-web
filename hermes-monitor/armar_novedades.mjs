@@ -1,6 +1,6 @@
 // Arma la lista de la prueba de novedades (Seba, 13/12/2026): Arnoia (Excel de novedades) + Azeta (CSV de novedades).
 //   IP_RISK_LISTS_FILE=<listas-pi.json> node hermes-monitor/armar_novedades.mjs <arnoia.xlsx> <azeta.csv> <salida.json>
-// Filtros: libro en castellano y disponible, 8 a 60 euros de tapa, con autor, sin arroba, sin riesgo de propiedad intelectual,
+// Filtros: libro en castellano y disponible, 5 a 60 euros de tapa (Seba, 13/12/2026: los de 5 a 8 € también, para ver si en Uruguay se venden), sin revistas, con autor, sin arroba, sin riesgo de propiedad intelectual,
 // sin estuches, packs, colecciones ni obras en tomos, sin libros de actividades (grapados, anillas, pegatinas).
 // Si el libro está en las dos listas se compra donde sale más barato; los datos (título completo, páginas, tapa) se toman de Arnoia.
 // Orden: lo más nuevo primero. La salida NO lleva el costo de compra ni datos del cliente de Arnoia (el Excel trae nombre y número de cliente arriba).
@@ -55,7 +55,8 @@ for (const l of lineas) {
 const hoy = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10), DESDE = '2026-09-01';
 const libros = [];
 for (const b of cand.values()) {
-  const motivo = !(b.pvp >= 8 && b.pvp <= 60) ? 'fuera_de_8_a_60_euros'
+  const motivo = !(b.pvp >= 5 && b.pvp <= 60) ? 'fuera_de_5_a_60_euros'
+    : /\brevistas?\b|\(revista/i.test(b.titulo) ? 'revista'
     : !b.autor ? 'sin_autor'
     : /@/.test([b.titulo, b.autor, b.editorial].join(' ')) ? 'arroba'
     : noEsNovedadSimple(b.titulo) ? 'estuche_pack_o_tomos'
