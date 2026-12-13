@@ -185,7 +185,8 @@ async function subirFoto(buf) {
   return typeof j?.id === 'string' ? j.id : null;
 }
 const buscarPortada = async (ean, urlPropia) => {
-  const candidatas = [...(urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
+  // urlPropia puede ser una lista (novedades: tapa de Arnoia grande y chica, y la de Azeta).
+  const candidatas = [...(Array.isArray(urlPropia) ? urlPropia : urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
   for (const url of candidatas) {
     const r = await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
     if (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? '')) continue;
