@@ -40,6 +40,7 @@ test('la lista de novedades no lleva costo de compra ni datos del cliente, y va 
   assert.deepEqual([...campos].sort(), ['autor', 'compra', 'ean', 'editorial', 'fecha', 'peso_g', 'precio', 'titulo', 'url_portada']);
   for (const l of d.libros) {
     assert.match(l.ean, /^\d{13}$/);
+    assert.ok(Array.isArray(l.url_portada) && l.url_portada.length === 3, l.ean);
     assert.ok(l.autor && l.precio >= 1200 && ['arnoia', 'azeta'].includes(l.compra), l.ean);
   }
   for (let i = 1; i < d.libros.length; i++) assert.ok(d.libros[i - 1].fecha >= d.libros[i].fecha);
