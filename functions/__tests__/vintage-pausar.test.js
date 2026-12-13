@@ -51,7 +51,7 @@ test('el barrido previo encuentra riesgosas activas fuera de la lista (p. ej. la
  const items={
   MLU1:{id:'MLU1',status:'active',title:'Dieci A1 - Libro + Ebook',catalog_listing:true,catalog_product_id:'MLU555',seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
   MLU2:{id:'MLU2',status:'active',title:'Dieci A1 - Libro + Ebook',catalog_listing:false,seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
-  MLU3:{id:'MLU3',status:'active',title:'Rayuela',catalog_listing:true,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Sudamericana'}]},
+  MLU3:{id:'MLU3',status:'active',title:'Rayuela',catalog_listing:true,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Acantilado'}]},
   MLU4:{id:'MLU4',status:'paused',title:'Libro Digital X',catalog_listing:false,seller_custom_field:'',attributes:[]},
   MLU5:{id:'MLU5',status:'active',title:'Arriviamo 3',catalog_listing:true,seller_custom_field:'AMADO-AR-9788853600000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Eli Edizioni'}]},
  };
@@ -101,7 +101,7 @@ test('pausa preventiva: editoriales Hodder, Alma y Eli, y ebook, acceso digital 
  // No son motivo: editoriales de nombre parecido y libros comunes.
  assert.equal(motivoPorFicha({title:'Fotografía digital para todos',publisher:'Anaya'}),'ebook_en_titulo');
  assert.equal(motivoPorFicha({title:'Alma Mater',publisher:'Alma Books'}),null);
- assert.equal(motivoPorFicha({title:'Eli y el mar',publisher:'Planeta'}),null);
+ assert.equal(motivoPorFicha({title:'Eli y el mar',publisher:'Anagrama'}),null);
  assert.equal(motivoPorFicha({title:'Bordando Nanas - Canciones Cuna + Disco',publisher:'Del Naranjo'}),'ebook_en_titulo');
  assert.equal(motivoPorDescripcion('Incluye acceso digital por 12 meses'),'ebook_en_descripcion');
  assert.equal(motivoPorDescripcion('Libro en papel, tapa blanda'),null);

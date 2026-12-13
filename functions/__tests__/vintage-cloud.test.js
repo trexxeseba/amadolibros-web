@@ -250,7 +250,7 @@ test('publishing next to the classifiers creates each ISBN at most once and stop
   async call(env,p){
    if(p.includes('seller_sku='))return {results:[]};
    const m=p.match(/^\/items\/(MLU\d+)$/);
-   if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,title:'Libro de prueba',attributes:[{id:'BOOK_PUBLISHER',value_name:'Debolsillo'}],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
+   if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,title:'Libro de prueba',attributes:[{id:'BOOK_PUBLISHER',value_name:'Impedimenta'}],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
    throw new Error('unexpected_call '+p);
   },
   async skuItems(){return [];},
