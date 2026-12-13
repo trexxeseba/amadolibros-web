@@ -171,7 +171,8 @@ export function precioNovedad(costoEur, pesoG, c = NOVEDADES) {
   return Math.max(c.minimo, Math.round(precio / 10) * 10);
 }
 // Fuera de la prueba: estuches, packs, colecciones y obras en varios tomos (peso y armado imprevisibles), y libros de actividades.
-export const noEsNovedadSimple = titulo => /\b(estuche|pack|box ?set|colecci[oó]n completa|obra completa|tomos?|vol(umen|[uú]menes|s)?\.?\s*\d|\d+\s*vol(umen|[uú]menes)?|trilog[ií]a|tetralog[ií]a|saga completa|pegatinas|stickers|colorear|recortables)\b/i.test(String(titulo ?? ''));
+// Un tomo suelto de una serie ("volumen 3", "Trilogía Africanus 2") es un libro solo y entra (13/12/2026).
+export const noEsNovedadSimple = titulo => /\b(estuches?|packs?|box ?set|colecci[oó]n completa|obra completa|saga completa|serie completa|en una lata|\d+\s*(tomos|vol(s|[uú]menes)?\.?)|pegatinas|stickers|colorear|recortables)\b|\(\s*\d+\s*vol/i.test(String(titulo ?? ''));
 // Piloto: 30 por día durante una semana. Pasada la fecha, la fuente deja de publicar sola.
 export const PILOTO_NOVEDADES = {topeDiario: 30, hasta: '2026-12-20'};
 export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => hoyIso <= PILOTO_NOVEDADES.hasta;

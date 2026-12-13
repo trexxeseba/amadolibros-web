@@ -20,9 +20,10 @@ test('peso de novedad: real, si no por páginas (con tapa dura), si no por franj
   assert.equal(pesoNovedad({pvpEur: 45}), 900);
 });
 
-test('fuera de la prueba: estuches, packs, tomos y libros de actividades', () => {
-  for (const t of ['Harry Potter. Estuche', 'Pack Agatha Christie', 'Dune vol. 2', 'Historia de Roma 3 volúmenes', 'Trilogía del Baztán', 'Mi libro de pegatinas']) assert.ok(noEsNovedadSimple(t), t);
-  for (const t of ['La sombra del viento', 'Cada noche te escribo', 'Volver a empezar']) assert.equal(noEsNovedadSimple(t), false, t);
+test('fuera de la prueba: estuches, packs, obras en varios tomos y libros de actividades', () => {
+  for (const t of ['Harry Potter. Estuche', 'Pack Agatha Christie', 'Historia de Roma 3 volúmenes', '(estuche).sapiens:una historia.(4 vol)', 'Coleccion mafalda:11 tomos en una lata', 'Mi libro de pegatinas']) assert.ok(noEsNovedadSimple(t), t);
+  // un tomo suelto de una serie es un libro solo
+  for (const t of ['La sombra del viento', 'Marshal Bass integral volumen 3', 'Las legiones malditas (Trilogía Africanus 2)', 'Dune vol. 2', 'Los tomos de la vida']) assert.equal(noEsNovedadSimple(t), false, t);
 });
 
 test('la prueba dura una semana con 30 por día', () => {
