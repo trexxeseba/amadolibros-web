@@ -8,6 +8,7 @@
 //  - manda un mail de ALARMA con la publicación y el motivo.
 // La primera vez toma como vistas las infracciones que ya existen (no salta por las viejas).
 // Sólo lee de Mercado Libre; escribe sólo en sus tablas de D1.
+import '../lib/ip-risk-auto.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
@@ -57,46 +58,39 @@ async function schema(query){
  await query(`CREATE TABLE IF NOT EXISTS ${SEEN} (id TEXT PRIMARY KEY,item_id TEXT,subgroup TEXT,ip INTEGER NOT NULL,created TEXT,seen_at INTEGER NOT NULL)`);
  await query(`CREATE TABLE IF NOT EXISTS ${FLAGS} (key TEXT PRIMARY KEY,value TEXT NOT NULL,at INTEGER NOT NULL)`);
 }
-// Dos clases de freno, separadas a propósito (12/12/2026):
-//  - de DENUNCIA (clave freno_pi): una infracción, denuncia, aviso grave, reputación o un cierre que no se pudo comprobar.
-//    Sólo lo levanta Seba (liberar_freno). Una lectura limpia nunca lo toca.
-//  - de LECTURA (clave freno_lectura): el vigía no pudo leer, recibió datos incompletos o no pudo registrar. Es transitorio:
-//    se levanta solo, pero sólo con una lectura válida y completa. Si el vigía deja de correr, lo cubre el vencimiento de vigia_ok.
-export const FLAG_LECTURA='freno_lectura',OK_FLAG='vigia_ok',STALE_MS=90*60000;
+// Frenos (13/12/2026, Seba): queda UN solo freno, el de DENUNCIA (clave freno_pi): una infracción, denuncia, aviso grave, reputación o un
+// cierre que no se pudo comprobar. Sólo lo levanta Seba (liberar_freno). Una lectura limpia nunca lo toca.
+// Se SACÓ el freno de lectura: si el vigía no puede leer el estado de la cuenta (falla, datos incompletos o vigía desactualizado) avisa por mail
+// pero NO corta la publicación. Si Mercado Libre suspende la cuenta, él mismo no deja publicar.
+export const FLAG_AVISO_LECTURA='aviso_lectura',FLAG_LECTURA_VIEJO='freno_lectura',OK_FLAG='vigia_ok';
 const problem=(code,detail={})=>Object.assign(new Error(code),{code,detail});
 export const errCode=e=>[e?.code,e?.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'vigia_fallo';
-export async function brakeOn(query,{now=Date.now(),staleMs=STALE_MS}={}){
+export async function brakeOn(query){
  await schema(query);
  const row=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG]))[0];
  if(row)return {...JSON.parse(row.value),at:row.at,tipo:'denuncia'};
- const lect=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]))[0];
- if(lect)return {...JSON.parse(lect.value),at:lect.at,tipo:'lectura'};
- // Vigía armado pero sin una lectura válida reciente (no corre, o falla siempre): no se publica.
- const armed=(await query(`SELECT value FROM ${FLAGS} WHERE key='vigia_armado'`))[0];
- if(armed){
-  const ok=(await query(`SELECT at FROM ${FLAGS} WHERE key=?`,[OK_FLAG]))[0];
-  if(!ok||now-Number(ok.at)>staleMs)return {motivo:'vigia_desactualizado',tipo:'lectura',ultima_lectura:ok?Number(ok.at):null,at:now};
- }
  return null;
 }
 export async function releaseBrake(query){await schema(query);await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG]);}
-// Lectura válida y completa de `fuente` ('denuncias' o 'senales'): anota la hora y levanta el freno de lectura de esa fuente.
+// Lectura válida y completa de `fuente` ('denuncias' o 'senales'): anota la hora y borra el aviso de lectura de esa fuente (y la marca vieja de freno de lectura).
 export async function markReadOk(query,now=Date.now(),fuente='denuncias'){
  await schema(query);
  if(fuente==='denuncias')await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[OK_FLAG,'1',now]);
- const row=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]))[0];
+ await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA_VIEJO]);
+ const row=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]))[0];
  let stored=null;try{stored=JSON.parse(row?.value??'null');}catch{}
- if(row&&(stored?.fuente??'denuncias')===fuente)await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]);
+ if(row&&(stored?.fuente??'denuncias')===fuente)await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]);
 }
-// El vigía no pudo leer o recibió datos incompletos: freno de lectura (si no hay uno) y un solo mail por falla nueva.
+const CAB_VIGIA=['APP: AMADO VINTAGE (VIGÍA DE MERCADO LIBRE)','PROYECTO: FILTRO DE PROPIEDAD INTELECTUAL','COMETIDO: AVISAR CUANDO EL VIGÍA NO PUEDE LEER EL ESTADO DE LA CUENTA (LA PUBLICACIÓN NO SE FRENA)'];
+// El vigía no pudo leer o recibió datos incompletos: un solo mail por falla nueva. NO frena nada (13/12/2026).
 export async function failClosed(query,{fuente='denuncias',que,detalle,send=sendMail,now=Date.now(),runUrl=null}){
  let nuevo=false;
  try{
   await schema(query);
-  const before=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA]))[0];
-  if(!before){await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[FLAG_LECTURA,JSON.stringify({motivo:'vigia_sin_lectura',fuente,que,detalle:String(detalle??'').slice(0,100)}),now]);nuevo=true;}
+  const before=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]))[0];
+  if(!before){await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[FLAG_AVISO_LECTURA,JSON.stringify({motivo:'vigia_sin_lectura',fuente,que,detalle:String(detalle??'').slice(0,100)}),now]);nuevo=true;}
  }catch{nuevo=true;}
- if(nuevo)try{await send({asunto:`ALARMA: el vigía no pudo leer ${que}. Publicadores FRENADOS`,texto:`El vigía de Amado Vintage no consiguió una lectura válida de ${que} (${String(detalle??'sin detalle').slice(0,100)}).\n\nHasta que haya una lectura completa no se publica nada, ni por SBS ni por Hermes. El freno se levanta solo con la próxima lectura válida; no hace falta liberarlo a mano.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});}catch{}
+ if(nuevo)try{await send({asunto:`AVISO: el vigía no pudo leer ${que}. Se sigue publicando`,texto:[...CAB_VIGIA,'',`El vigía de Amado Vintage no consiguió una lectura válida de ${que} (${String(detalle??'sin detalle').slice(0,100)}).`,'','No se frenó la publicación: por decisión del 13/12/2026, una lectura fallida no corta las altas. Los frenos por denuncia o infracción siguen funcionando igual.','Si Mercado Libre suspendiera la cuenta, él mismo no dejaría publicar. Mirá la cuenta a mano si la falla se repite.',runUrl?`\nCorrida: ${runUrl}`:'','','Cómo desactivarlo o modificarlo:','- Este aviso sale de scripts/vintage-cloud/vigia-pi.mjs (función failClosed); el workflow "Vintage vigía" corre cada ~7 minutos.','- Apagar el vigía entero: desactivar el workflow "Vintage vigía" en Actions.'].join('\n'),prefijo:'Vintage vigía'});}catch{}
  return nuevo;
 }
 // Un cierre que no se pudo comprobar deja una publicación riesgosa a la vista: se registra el MLU, se bloquea su ISBN y se frena
@@ -167,10 +161,11 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
  const value={motivo:'infraccion_pi',infracciones:items,reaccion};
  await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[FLAG,JSON.stringify(value),now]);
  const lines=items.map(i=>`- ${i.title??i.item??'(sin publicación)'}${i.item?` (${i.item})`:''}\n  ${i.subgroup??''}: ${i.reason}\n  ${i.fecha??''}`).join('\n');
- const pausadas=reaccion?.pausadas??[];
- const reaccionTexto=reaccion?.error?`No se pudieron pausar las parecidas (${reaccion.error}): revisalas a mano.`:`Se pausaron ${pausadas.length} publicaciones (la denunciada y las parecidas por editorial o patrón) y quedaron bloqueadas: no se reactivan ni se vuelven a publicar.${pausadas.length?'\n'+pausadas.slice(0,40).map(p=>`- ${p.title??p.id} (${p.id})`).join('\n')+(pausadas.length>40?`\n… y ${pausadas.length-40} más`:''):''}`;
+ const pausadas=reaccion?.pausadas??[],eliminadas=reaccion?.eliminadas??[];
+ const lista=(arr)=>arr.length?'\n'+arr.slice(0,40).map(p=>`- ${p.title??p.id} (${p.id})`).join('\n')+(arr.length>40?`\n… y ${arr.length-40} más`:''):'';
+ const reaccionTexto=reaccion?.error?`No se pudo reaccionar (${reaccion.error}): revisá las publicaciones a mano.`:`Se eliminaron ${eliminadas.length} publicaciones marcadas por Mercado Libre (sin reactivarlas) y se pausaron ${pausadas.length} parecidas por editorial o patrón. Todas quedaron bloqueadas: no se reactivan ni se vuelven a publicar.${eliminadas.length?'\n\nELIMINADAS:'+lista(eliminadas):''}${pausadas.length?'\n\nPAUSADAS (parecidas):'+lista(pausadas):''}${reaccion?.errores?.length?`\n\nNo se pudieron tocar ${reaccion.errores.length}: revisalas a mano.`:''}`;
  // 09/12/2026: guía para responder la denuncia a tiempo (toolkit del Brand Protection Program: 3 a 4 días; si el titular la retira, se borra del historial).
- const guia=items.some(i=>i.subgroup==='DENUNCIA_BPP')?'\n\nCÓMO RESPONDER LA DENUNCIA (antes de 72 horas):\n1. Entrá a la publicación denunciada desde Publicaciones y abrí la denuncia.\n2. Respondé con la factura de la distribuidora (SBS, Arnoia o Celesa) que prueba que el libro es original y nuevo.\n3. Escribile al titular pidiéndole que retire la denuncia: si la retira, la sanción se borra del historial.\nSi no se responde a tiempo, Mercado Libre la da de baja sola y cuenta como infracción.':'';
+ const guia=items.some(i=>i.subgroup==='DENUNCIA_BPP')?'\n\nCÓMO RESPONDER LA DENUNCIA (antes de 72 horas):\n1. La publicación denunciada ya se eliminó. Si querés responder igual, abrí la denuncia desde Denuncias del Brand Protection Program.\n2. Respondé con la factura de la distribuidora (SBS, Arnoia o Celesa) que prueba que el libro es original y nuevo.\n3. Escribile al titular pidiéndole que retire la denuncia: si la retira, la sanción se borra del historial.\nSi no se responde a tiempo, Mercado Libre la da de baja sola y cuenta como infracción.':'';
  const mail=await send({asunto:`ALARMA: ${items.length} infracción${items.length>1?'es':''} de propiedad intelectual. Publicador FRENADO`,texto:`Mercado Libre marcó ${items.length===1?'una publicación':`${items.length} publicaciones`} de Amado Vintage por propiedad intelectual.\n\n${lines}\n\n${reaccionTexto}${guia}\n\nEl publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});
  const done=await finish({baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,reaccion,mail});
  return {...done,freno:value};
@@ -185,25 +180,36 @@ export async function watch(options){
  catch(error){await failClosed(query,{fuente:'denuncias',que:'infracciones y denuncias',detalle:errCode(error),send,now,runUrl});throw error;}
 }
 
+// Eliminar una publicación (13/12/2026): se cierra y después se borra. Una eliminada no se puede reactivar.
+export async function eliminarItem(ml,id){
+ if(!/^MLU\d+$/.test(String(id)))throw Object.assign(new Error('id_invalido'),{code:'id_invalido'});
+ try{await ml.put(`/items/${id}`,{status:'closed'});}catch(e){if(!/closed|already|invalid_status/i.test(String(e?.code??e?.message??'')))throw e;}
+ await ml.put(`/items/${id}`,{deleted:'true'});
+}
+
 // Cliente real: lecturas, y la reacción (pausar la denunciada y las parecidas: PUT status paused).
 const ITEM_FIELDS='id,title,status,seller_id,seller_custom_field,attributes,catalog_product_id';
 const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??null;
 export function makeReact(ml,query){
  return async items=>{
-  const pausadas=[],errores=[];
-  const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,''),catalog_id:it.catalog_product_id??null});}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
+  const pausadas=[],eliminadas=[],errores=[];
+  const datos=it=>({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,''),catalog_id:it.catalog_product_id??null});
+  const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push(datos(it));}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
+  // 13/12/2026 (Seba): la publicación que Mercado Libre marca se ELIMINA directamente (cerrar y borrar), sin reactivarla nunca.
+  // Las parecidas siguen pausadas: no las marcó Mercado Libre y borrarlas por patrón sería irreversible.
+  const eliminar=async it=>{try{if(String(it.seller_id)!==SELLER)return;await eliminarItem(ml,it.id);eliminadas.push(datos(it));}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
   for(const i of items){
    if(!i.item)continue;
    let den;try{den=await ml.get(`/items/${i.item}?attributes=${ITEM_FIELDS}`);}catch{continue;}
-   await pause(den);
+   await eliminar(den);
    // Parecidas: todas las activas de la cuenta (scan) con misma editorial o mismo patrón.
    const all=[];let scroll=null;
    for(let page=0;page<400;page++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);let r;try{r=await ml.get(`/users/${SELLER}/items/search?${q}`);}catch{break;}if(!Array.isArray(r?.results)||!r.results.length)break;all.push(...r.results);scroll=r.scroll_id??null;if(!scroll)break;}
    for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=${ITEM_FIELDS}`);}catch{continue;}const cands=(r??[]).filter(e=>e?.code===200&&e.body).map(e=>({...e.body,publisher:publisherOf(e.body)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
   }
-  const unique=[...new Map(pausadas.map(p=>[p.id,p])).values()];
-  await blockItems(query,unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia',catalog_id:p.catalog_id})));
-  return {pausadas:unique,errores};
+  const unique=[...new Map(pausadas.map(p=>[p.id,p])).values()],borradas=[...new Map(eliminadas.map(p=>[p.id,p])).values()];
+  await blockItems(query,[...borradas.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia_eliminada',catalog_id:p.catalog_id})),...unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia',catalog_id:p.catalog_id}))]);
+  return {eliminadas:borradas,pausadas:unique,errores};
  };
 }
 // Otras señales, sólo lectura (Seba, 09/11/2026: vigilar cualquier tipo de suspensión):

@@ -1,12 +1,14 @@
 // Endurecimiento del filtro de Amado Vintage (12/12/2026). Todo con respuestas simuladas: no hay red, ni D1 real, ni publicaciones reales.
-// Casos pedidos: «Digitalización en las empresas: distintas perspectivas» (antecedente de la suspensión de 48 h), Dieci, Arriviamo,
+// Casos pedidos: «Digitalización en las empresas: distintas perspectivas» (antecedente de la suspensión de 48 h), cursos con ebook,
 // un libro físico limpio, formato ausente, cierre rechazado y vigía sin datos.
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fichaRisk} from '../../worker-sync/ficha-gate.js';
 import {itemPostRisk,closeAndVerify,postCreateControl} from '../../worker-sync/post-control.js';
-import {watch,watchSignals,brakeOn,releaseBrake,markReadOk,registrarCierreFallido,blockedIds,STALE_MS} from '../../scripts/vintage-cloud/vigia-pi.mjs';
+import {watch,watchSignals,brakeOn,releaseBrake,markReadOk,registrarCierreFallido,blockedIds,FLAG_AVISO_LECTURA} from '../../scripts/vintage-cloud/vigia-pi.mjs';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';
 
 const A=(id,value_name)=>({id,value_name});
@@ -17,15 +19,15 @@ const inf=(id,sub,reason='',item='MLU1')=>({id,filter_subgroup:sub,reason,elemen
 const nuevaPI=(id='n1')=>inf(id,'COPIAS_REPLICAS','propiedad intelectual','MLU999');
 
 // ---------- 1. Retener antes del alta ----------
-test('1. caso histórico Digitalización en las empresas (Aranzadi) queda retenido aun siendo de papel',()=>{
- const f=ficha([A('GTIN','9780000000011'),A('BOOK_TITLE','Digitalización en las empresas: distintas perspectivas'),A('BOOK_PUBLISHER','Aranzadi'),A('BOOK_FORMAT','Físico'),A('BOOK_COVER','Tapa blanda')],{name:'Digitalización en las empresas: distintas perspectivas'});
- const motivo=fichaRisk(f,{isbn:'9780000000011',publisher:'Aranzadi'});
+test('1. un caso de "digitalización" queda retenido aun siendo de papel (las palabras reales están en el repositorio privado)',()=>{
+ const f=ficha([A('GTIN','9780000000011'),A('BOOK_TITLE','Digitalización en las empresas: distintas perspectivas'),A('BOOK_PUBLISHER','Ediciones Ficticias'),A('BOOK_FORMAT','Físico'),A('BOOK_COVER','Tapa blanda')],{name:'Digitalización en las empresas: distintas perspectivas'});
+ const motivo=fichaRisk(f,{isbn:'9780000000011',publisher:'Ediciones Ficticias'});
  assert.match(motivo,/^ficha_pi_/,'se retiene por la palabra, sin excepción por formato físico');
 });
 
-test('1. Dieci y Arriviamo siguen retenidos',()=>{
- assert.ok(fichaRisk(ficha([A('BOOK_TITLE','Dieci A1 - Libro + Ebook Interattivo'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Alma'),A('GTIN','9780000000028')],{name:'Dieci A1'}),{isbn:'9780000000028'}));
- assert.ok(fichaRisk(ficha([A('BOOK_TITLE','ARRIVIAMO! 3'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Otra'),A('BOOK_GENRE','Escuela y educación'),A('GTIN','9780000000035')],{name:'Arriviamo 3'}),{isbn:'9780000000035'}));
+test('1. curso con ebook o editorial corta siguen retenidos',()=>{
+ assert.ok(fichaRisk(ficha([A('BOOK_TITLE','Curso Uno - Libro + Ebook'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Abc'),A('GTIN','9780000000028')],{name:'Curso Uno'}),{isbn:'9780000000028'}));
+ assert.ok(fichaRisk(ficha([A('BOOK_TITLE','CURSO DOS'),A('BOOK_FORMAT','Físico'),A('BOOK_PUBLISHER','Otra'),A('BOOK_GENRE','Escuela y educación'),A('GTIN','9780000000035')],{name:'Curso Dos'}),{isbn:'9780000000035'}));
 });
 
 test('1. un libro físico limpio pasa; con tapa reconocida y sin BOOK_FORMAT también',()=>{
@@ -63,8 +65,8 @@ test('1. los dos motores pasan el título del proveedor y el control sigue antes
 const creada=(over={})=>({id:'MLU500',status:'active',title:'Un libro',attributes:[A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_FORMAT','Físico')],...over});
 
 test('2. el título final con digitalización se detecta aun con formato físico; el limpio no',()=>{
- assert.equal(itemPostRisk(creada({title:'Digitalización en las empresas: distintas perspectivas'}),{publisher:'Aranzadi'}).length>0,true);
- assert.ok(itemPostRisk(creada({title:'Dieci A1 - Libro + Ebook Interattivo'})));
+ assert.equal(itemPostRisk(creada({title:'Digitalización en las empresas: distintas perspectivas'}),{publisher:'Ediciones Ficticias'}).length>0,true);
+ assert.ok(itemPostRisk(creada({title:'Curso Uno - Libro + Ebook'})));
  assert.ok(itemPostRisk(creada({attributes:[A('BOOK_VERSION','Libro estudiante + libro digital + app'),A('BOOK_PUBLISHER','X')]})));
  assert.ok(itemPostRisk(creada({attributes:[A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_FORMAT','Digital')]})),'formato digital se cierra');
  assert.equal(itemPostRisk(creada({attributes:[A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_COVER','Digital')]})),'digital');
@@ -88,7 +90,7 @@ test('2. cierre aceptado: se cierra y se relee; queda confirmado',async()=>{
 
 test('2. cierre rechazado: el PUT "funciona" pero la relectura sigue activa -> se registra, se avisa y se frena',async()=>{
  const ml=mlSimulado({cierraBien:false}),alertas=[];
- const r=await postCreateControl({item:creada({title:'Dieci A1 - Libro + Ebook Interattivo'}),itemId:'MLU501',isbn:'9780000000028',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push(x)});
+ const r=await postCreateControl({item:creada({title:'Curso Uno - Libro + Ebook'}),itemId:'MLU501',isbn:'9780000000028',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push(x)});
  assert.equal(r.cerrada,false);
  assert.equal(alertas.length,1);assert.equal(alertas[0].itemId,'MLU501');assert.equal(alertas[0].estado,'active');
  assert.equal(ml.calls.filter(c=>c.startsWith('PUT')).length,3,'reintenta el cierre');
@@ -98,7 +100,7 @@ test('2. el PUT falla y la relectura falla: tampoco se da por cerrada; al reinte
  const alertas=[];
  for(const vuelta of [1,2]){
   const ml=mlSimulado({putFalla:true,relecturaFalla:true});
-  const r=await postCreateControl({item:creada({title:'Arriviamo! 3 libro digital'}),itemId:'MLU502',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push({vuelta,...x})});
+  const r=await postCreateControl({item:creada({title:'Curso Dos libro digital'}),itemId:'MLU502',put:ml.put,get:ml.get,onCloseFailed:x=>alertas.push({vuelta,...x})});
   assert.equal(r.cerrada,false);
  }
  assert.deepEqual(alertas.map(a=>a.vuelta),[1,2],'cada intento sin cierre comprobado avisa');
@@ -139,21 +141,23 @@ test('2. Hermes y SBS usan el control posterior compartido y reintentan lo no ce
  assert.match(engine,/postCreateControl\(/);assert.match(engine,/stopped_close_failed/);
 });
 
-// ---------- 3. Vigía: sin lectura válida no hay altas ----------
-test('3. el vigía no puede leer: freno de LECTURA, aviso único, y se levanta solo con una lectura válida',async t=>{
+// ---------- 3. Vigía: sin lectura válida SE AVISA, pero no se frena (13/12/2026, pedido de Seba) ----------
+const aviso=async q=>(await q(`SELECT value FROM ml_vintage_cloud_flags WHERE key='${FLAG_AVISO_LECTURA}'`))[0];
+test('3. el vigía no puede leer: aviso único por mail, NO hay freno, y el aviso se borra solo con una lectura válida',async t=>{
  const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12});
  await assert.rejects(()=>watch({query,getInfractions:async()=>{throw Object.assign(new Error('x'),{code:'ml_http_500'});},send,now:1e12+1000}),{code:'ml_http_500'});
- const f=await brakeOn(query,{now:1e12+1000});
- assert.equal(f.tipo,'lectura');assert.equal(f.motivo,'vigia_sin_lectura');
- assert.equal(mails.length,1);assert.match(mails[0].asunto,/FRENADOS/);
+ assert.equal(await brakeOn(query,{now:1e12+1000}),null,'sin freno');
+ assert.ok(await aviso(query));
+ assert.equal(mails.length,1);assert.match(mails[0].asunto,/Se sigue publicando/);
  await assert.rejects(()=>watch({query,getInfractions:async()=>{throw new Error('otra');},send,now:1e12+2000}));
  assert.equal(mails.length,1,'un solo mail mientras dure la falla');
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12+3000});
+ assert.equal(await aviso(query),undefined,'una lectura válida borra el aviso');
  assert.equal(await brakeOn(query,{now:1e12+3000}),null);
 });
 
-test('3. datos incompletos (respuesta que no es una lista, infracción sin id, denuncias ilegibles) frenan',async t=>{
+test('3. datos incompletos (respuesta que no es una lista, infracción sin id, denuncias ilegibles) avisan pero no frenan',async t=>{
  const send=async()=>'enviado';
  for(const [nombre,opts,code] of [
   ['no es lista',{getInfractions:async()=>({})},'respuesta_invalida'],
@@ -164,11 +168,12 @@ test('3. datos incompletos (respuesta que no es una lista, infracción sin id, d
   const query=d1(t);
   await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12});
   await assert.rejects(()=>watch({query,send,now:1e12+1,...opts}),{code},nombre);
-  assert.equal((await brakeOn(query,{now:1e12+1})).tipo,'lectura',nombre);
+  assert.equal(await brakeOn(query,{now:1e12+1}),null,nombre);
+  assert.ok(await aviso(query),nombre);
  }
 });
 
-test('3. si falla el registro de una denuncia: igual se reacciona a la denuncia leída y además queda el freno de lectura',async t=>{
+test('3. si falla el registro de una denuncia: igual se reacciona a la denuncia leída (freno de denuncia) y además queda el aviso de lectura',async t=>{
  const real=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
  await watch({query:real,getInfractions:pages([]),getCases:async()=>[],send,now:1e12});
  let rompe=true;
@@ -177,33 +182,41 @@ test('3. si falla el registro de una denuncia: igual se reacciona a la denuncia 
  const denuncia=(await real("SELECT value FROM ml_vintage_cloud_flags WHERE key='freno_pi'"))[0];
  assert.ok(denuncia,'el freno por denuncia se puso igual');
  assert.equal(JSON.parse(denuncia.value).motivo,'infraccion_pi');
- assert.ok(await real("SELECT value FROM ml_vintage_cloud_flags WHERE key='freno_lectura'").then(r=>r[0]),'y también el de lectura');
+ assert.ok(await aviso(real),'y también el aviso de lectura');
  rompe=false;
  await watch({query:real,getInfractions:pages([nuevaPI()]),getCases:async()=>[],send,now:1e12+2});
  const f=await brakeOn(real,{now:1e12+2});
- assert.equal(f.tipo,'denuncia','la lectura válida levantó SOLO el de lectura; el de denuncia sigue');
+ assert.equal(f.tipo,'denuncia','la lectura válida borró SOLO el aviso; el freno de denuncia sigue');
+ assert.equal(await aviso(real),undefined);
 });
 
-test('3. avisos y estado de cuenta: si no se leen, freno de lectura aparte; sólo los levanta una lectura de señales válida',async t=>{
+test('3. avisos y estado de cuenta: si no se leen sólo se avisa; una lectura de señales válida limpia el aviso',async t=>{
  const query=d1(t),send=async()=>'enviado',now=1e12;
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now});
  await watchSignals({query,getNotices:async()=>[],getAccountStatus:async()=>({vender:true,publicar:true,codigos:[]}),send,now:now+1});
  await watchSignals({query,getNotices:async()=>{throw new Error('caída');},getAccountStatus:async()=>({vender:true,publicar:true,codigos:[]}),send,now:now+2});
- assert.equal((await brakeOn(query,{now:now+2})).tipo,'lectura');
+ assert.equal(await brakeOn(query,{now:now+2}),null);assert.ok(await aviso(query));
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:now+3});
- assert.equal((await brakeOn(query,{now:now+3}))?.tipo,'lectura','la lectura de denuncias no levanta el freno de avisos');
+ assert.ok(await aviso(query),'la lectura de denuncias no borra el aviso de señales');
  await watchSignals({query,getNotices:async()=>[],getAccountStatus:async()=>({vender:true,publicar:true,codigos:[]}),send,now:now+4});
- assert.equal(await brakeOn(query,{now:now+4}),null);
+ assert.equal(await aviso(query),undefined);
 });
 
-test('3. si el vigía deja de correr (sin lectura válida hace más de 90 minutos), no se publica',async t=>{
+test('3. un vigía que dejó de correr hace horas ya no frena las altas (se sacó el freno "desactualizado")',async t=>{
  const query=d1(t),send=async()=>'enviado';
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12});
- assert.equal(await brakeOn(query,{now:1e12+STALE_MS-1}),null);
- const f=await brakeOn(query,{now:1e12+STALE_MS+1});
- assert.equal(f.motivo,'vigia_desactualizado');assert.equal(f.tipo,'lectura');
- await markReadOk(query,1e12+STALE_MS+2);
- assert.equal(await brakeOn(query,{now:1e12+STALE_MS+3}),null);
+ assert.equal(await brakeOn(query,{now:1e12+48*3600000}),null);
+ await markReadOk(query,1e12+48*3600000);
+ assert.equal(await brakeOn(query,{now:1e12+48*3600000+1}),null);
+});
+
+test('3. una marca vieja de freno de lectura (de antes del 13/12) ya no frena y se borra con la primera lectura válida',async t=>{
+ const query=d1(t),send=async()=>'enviado';
+ await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12});
+ await query("INSERT INTO ml_vintage_cloud_flags(key,value,at) VALUES('freno_lectura','{\"motivo\":\"vigia_sin_lectura\"}',1)");
+ assert.equal(await brakeOn(query,{now:1e12+1}),null);
+ await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12+2});
+ assert.equal((await query("SELECT value FROM ml_vintage_cloud_flags WHERE key='freno_lectura'"))[0],undefined);
 });
 
 test('3. Hermes mira el freno durante la tanda y también falla cerrado si no puede leerlo',()=>{
@@ -233,7 +246,7 @@ test('4. un cierre por el control posterior bloquea el ISBN y la ficha de catál
  await query('CREATE TABLE ml_vintage_cloud_ip_blocked (item_id TEXT PRIMARY KEY,isbn TEXT,motivo TEXT,at INTEGER NOT NULL)');
  await query("INSERT INTO ml_vintage_cloud_ip_blocked(item_id,isbn,motivo,at) VALUES('MLU1','9780000000001','viejo',1)");
  const ml=mlSimulado();
- await postCreateControl({item:creada({title:'Dieci A1 - Libro + Ebook Interattivo',catalog_product_id:'MLU555'}),itemId:'MLU600',isbn:'9780000000028',put:ml.put,get:ml.get,
+ await postCreateControl({item:creada({title:'Curso Uno - Libro + Ebook',catalog_product_id:'MLU555'}),itemId:'MLU600',isbn:'9780000000028',put:ml.put,get:ml.get,
   onClosed:x=>blockItems(query,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}])});
  assert.ok((await blockedCatalogIds(query)).has('MLU555'));
  assert.ok((await blockedIsbns(query)).has('9780000000028'));
@@ -245,5 +258,5 @@ test('4. los dos motores reciben las fichas bloqueadas',()=>{
  assert.match(read('hermes-monitor/publicar.mjs'),/blockedCatalogIds: catalogosBloqueados/);
  assert.match(read('worker-sync/publication-meli.js'),/title:row\.title,blockedCatalogIds/);
  assert.match(read('scripts/vintage-cloud/run.mjs'),/blockedCatalogIds:await blockedCatalogIds\(q\)/);
- assert.match(read('scripts/vintage-local/engine.mjs'),/catalogOnly,blockedCatalogIds,tokenProvider/);
+ assert.match(read('scripts/vintage-local/engine.mjs'),/catalogOnly,blockedCatalogIds,onRetenido,tokenProvider/);
 });

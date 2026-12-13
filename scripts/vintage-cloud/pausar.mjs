@@ -9,6 +9,7 @@
 // Sin --real sólo lee e informa. El objetivo verificable: ninguna del conjunto queda activa.
 //
 //   node scripts/vintage-cloud/pausar.mjs --lista <archivo> [--real] [--respaldo <archivo.jsonl>]
+import '../lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';

@@ -1,3 +1,5 @@
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -331,8 +333,22 @@ test('a risky title is dropped before any Mercado Libre call and is never prepar
  assert.ok(!touched.includes(isbnN(401)),'no ML call for the risky book');
 });
 
-test('with the IP brake on, or if the watcher could not read, publicar does not publish',async t=>{
- for(const [vigia,brakeRow,expected] of [[async()=>({nuevas_pi:1}),{value:JSON.stringify({motivo:'infraccion_pi'}),at:1},'frenado_por_infraccion_pi'],[async()=>{throw Object.assign(new Error('x'),{code:'cloudflare_http_500'});},null,'vigia_sin_datos']]){
+test('13/12/2026: un libro digital retenido por el motor SBS llega a la lista "en riesgo" (onRetenido) y el limpio no',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const rows=[{isbn:isbnN(411),title:'Libro Digital de cocina',publisher:'Ediciones Uno',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(412),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(413),title:'Libro de Quimerilandia',listArs:40000,weightKg:.5,stock:'2'}];
+ const f=await freshEngine(t,{rows});
+ const retenidos=[];
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('seller_sku='))return {results:[]};throw new Error('unexpected');},
+  async skuItems(){return [];},async competitorPrice(){return null;},
+  async prepare(env,row,pol,price){return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
+ const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:3,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),onRetenido:async x=>{retenidos.push(x);},waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))});
+ assert.equal(result.classified.skipped_ip_risk,2);
+ assert.deepEqual(retenidos.map(x=>x.motivo).sort(),['digital','marca']);
+ assert.ok(retenidos.every(x=>x.origen==='sbs'&&x.isbn&&x.title));
+});
+
+test('with the IP (denuncia) brake on, publicar does not publish (13/12/2026: un vigía que no lee ya no frena, ver el test del 12/12)',async t=>{
+ for(const [vigia,brakeRow,expected] of [[async()=>({nuevas_pi:1}),{value:JSON.stringify({motivo:'infraccion_pi'}),at:1},'frenado_por_infraccion_pi']]){
   const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
   const query=async sql=>/FROM ml_vintage_cloud_flags/.test(sql)&&brakeRow?[brakeRow]:[];
   const engineCalls=[];
@@ -420,29 +436,27 @@ test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo o con archiv
  assert.equal((await hermesIsbns('')).size,0);
 });
 
-test('12/12: vigía sin datos o freno de lectura -> sin altas por SBS; con una lectura válida la corrida sigue',async t=>{
+test('13/12/2026: un vigía que no puede leer NO frena las altas (avisa por mail); la corrida sigue hasta el motor',async t=>{
  const {watch,brakeOn}=await import('../../scripts/vintage-cloud/vigia-pi.mjs');
  const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
  const db=openDatabase(':memory:');t.after(()=>db.close());
  const query=async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};
- const send=async()=>'enviado',sinPaginas=async()=>[];
+ const mails=[],send=async m=>{mails.push(m);return 'enviado';},sinPaginas=async()=>[];
  const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
  const engineCalls=[];
- const go=vigia=>cloudRun({action:'publicar',directory:h.dir,campaign:campaign('nube','real',{tope_diario:8000}),env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps:{vigia,renewClient:()=>async a=>a==='keepalive'?{refreshed:false,expires_at:Date.now()+5*3600000}:{},renew:async()=>{engineCalls.push('renew');throw Object.assign(new Error('alto_aca'),{code:'alto_aca'});},engine:async()=>{engineCalls.push('engine');return {};}}});
+ const go=vigia=>cloudRun({action:'publicar',directory:h.dir,campaign:campaign('nube','real',{tope_diario:8000}),env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps:{vigia,renewClient:()=>async a=>a==='keepalive'?{refreshed:false,expires_at:Date.now()+5*3600000}:{},renew:async()=>{engineCalls.push('renew');throw Object.assign(new Error('alto_aca'),{code:'alto_aca'});}}});
  await watch({query,getInfractions:sinPaginas,getCases:async()=>[],send});
  const malo=()=>watch({query,getInfractions:async()=>{throw Object.assign(new Error('x'),{code:'ml_http_500'});},getCases:async()=>[],send});
- const r1=await go(malo);
- assert.equal(r1.estado,'vigia_sin_datos');assert.deepEqual(engineCalls,[]);
- assert.equal((await brakeOn(query)).tipo,'lectura');
- // Con la lectura válida el freno de lectura se levanta y la corrida avanza hasta la lista (acá se corta a propósito).
- await assert.rejects(()=>go(()=>watch({query,getInfractions:sinPaginas,getCases:async()=>[],send})),/alto_aca/);
- assert.deepEqual(engineCalls,['renew']);
+ await assert.rejects(()=>go(malo),/alto_aca/);
+ assert.deepEqual(engineCalls,['renew'],'la lectura fallida no corta la publicación');
+ assert.equal(await brakeOn(query),null);
+ assert.ok(mails.some(m=>/no pudo leer/.test(m.asunto)&&/Se sigue publicando/.test(m.asunto)),'avisa por mail');
 });
 
 // 12/12/2026: control posterior en el motor SBS con respuestas simuladas (nada real).
 async function motorConAltaRiesgosa(t,{cierra}){
  const {run}=await import('../../scripts/vintage-local/engine.mjs');
- const rows=[{isbn:isbnN(300),title:'Dieci A1',listArs:40000,weightKg:.5,stock:'2'}];
+ const rows=[{isbn:isbnN(300),title:'Curso Uno',listArs:40000,weightKg:.5,stock:'2'}];
  const f=await freshEngine(t,{rows});
  let n=0;const item={};const puts=[],fallos=[],cerradas=[];
  const api={
@@ -451,7 +465,7 @@ async function motorConAltaRiesgosa(t,{cierra}){
    if(p.includes('seller_sku='))return {results:[]};
    const m=p.match(/^\/items\/(MLU\d+)$/);
    if(m&&opts.method==='PUT'){puts.push(opts.body);if(cierra)item.status=opts.body.status;return {id:m[1]};}
-   if(m)return {id:m[1],seller_id:2341378249,seller_custom_field:item.sku,title:'Dieci A1 - Libro + Ebook Interattivo',attributes:[{id:'BOOK_PUBLISHER',value_name:'Alma Edizioni'}],price:item.price,currency_id:'UYU',available_quantity:1,status:item.status,sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
+   if(m)return {id:m[1],seller_id:2341378249,seller_custom_field:item.sku,title:'Curso Uno - Libro + Ebook',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}],price:item.price,currency_id:'UYU',available_quantity:1,status:item.status,sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
    throw new Error('unexpected_call '+p);
   },
   async skuItems(){return [];},async competitorPrice(){return null;},

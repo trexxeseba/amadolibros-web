@@ -15,7 +15,7 @@ on:
         description: 'Para pausar de verdad escribí PAUSAR'
         required: false
       ebook:
-        description: 'Pausa preventiva: activas de Hodder, Alma y Eli Edizioni, o con ebook / e-book / libro electrónico / acceso digital en título o descripción. Sin real sólo cuenta y lista. Con real: confirmar=PAUSAR.'
+        description: 'Pausa preventiva: activas de las editoriales de la lista privada, o con ebook / e-book / libro electrónico / acceso digital en título o descripción. Sin real sólo cuenta y lista. Con real: confirmar=PAUSAR.'
         type: boolean
         default: false
       sin_descripciones:
@@ -52,6 +52,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
+      # Listas del filtro de propiedad intelectual: se bajan del repositorio privado al arrancar (scripts/lib/ip-risk-auto.mjs).
+      IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
