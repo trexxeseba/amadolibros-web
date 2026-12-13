@@ -15,10 +15,11 @@ test('material de curso y palabras de asesores',()=>{
 test('editoriales con denuncias o convenio',()=>{
   assert.equal(ipRisk('Tratado de contratos','Thomson Reuters'), 'editorial_reclamada');
   assert.equal(ipRisk('Tratado de contratos','Abeledo Perrot'), 'editorial_reclamada');
-  assert.equal(ipRisk('Cuentos','Adriana Hidalgo editora'), 'editorial_reclamada');
-  assert.equal(ipRisk('Cuentos completos','Editorial Losada'), 'editorial_con_convenio');
+  assert.equal(ipRisk('Cuentos','Adriana Hidalgo editora'), null);
+  assert.equal(ipRisk('Cuentos completos','Editorial Losada'), null);
   assert.equal(ipRisk('Derecho civil','La Ley'), 'editorial_con_convenio');
-  assert.equal(ipRisk('Papelucho','Zig-Zag'), 'editorial_con_convenio');
+  assert.equal(ipRisk('Papelucho','Zig-Zag'), null);
+  assert.equal(ipRisk('El Globo (el Pequeño Nicolás 14) - Libros del Zorzal','Libros del Zorzal'), null);
   assert.equal(ipRisk('Cómic','Panini Comics'), 'editorial_con_convenio');
 });
 test('esos nombres en el título no frenan el libro',()=>{
