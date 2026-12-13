@@ -54,8 +54,11 @@ export function clonePreflightJob(job){
 }
 const runFingerprint=run=>run?JSON.stringify({feed_id:run.feed_id,policy_json:run.policy_json,policy_hash:run.policy_hash,approved_hash:run.approved_hash??null,daily_cap:run.daily_cap,preflight_limit:run.preflight_limit}):null;
 
-export function createPublicationService({sellerId=SELLER_ID,api=createPublicationMeli({sellerId}),storeFactory=env=>new PublicationStore(env.ORDERS_DB,{sellerId}),now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),attachWaitMs=25000,approvedPayloadGuard=null,maxJobsPerTick=10,maxIndexSlicesPerTick=20,stockMaxHours=24,ipFilter=sellerId==='2341378249'}={}){
+export function createPublicationService({sellerId=SELLER_ID,api=createPublicationMeli({sellerId}),storeFactory=env=>new PublicationStore(env.ORDERS_DB,{sellerId}),now=Date.now,sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms)),attachWaitMs=25000,approvedPayloadGuard=null,maxJobsPerTick=10,maxIndexSlicesPerTick=20,stockMaxHours=24,onRetenido=null}={}){
  const initialized=new WeakSet();
+ // 13/12/2026 (Seba): el control de palabras de riesgo está SIEMPRE prendido, en las dos cuentas (antes sólo Vintage). Un libro retenido por
+ // formato (digital o no confirmable como papel) se avisa a quien llama (lista "en riesgo" y mail); un fallo del aviso nunca frena ni libera nada.
+ const retener=async(row,motivo)=>{if(onRetenido)try{await onRetenido({isbn:row.isbn,title:row.title,publisher:row.publisher,motivo,origen:'sbs'});}catch{}};
  if(!['440298103','2341378249'].includes(sellerId))throw new PublicationError('unsupported_seller',403);
  function store(env){if(String(env.USER_ID)!==sellerId||String(env.APP_ID)!==APP_ID)throw new PublicationError('seller_configuration_mismatch',503);return storeFactory(env);}
  async function initialize(env,s){if(!initialized.has(env.ORDERS_DB)){await s.initialize();if(env.ORDERS_DB&&typeof env.ORDERS_DB==='object')initialized.add(env.ORDERS_DB);}}
@@ -128,7 +131,7 @@ export function createPublicationService({sellerId=SELLER_ID,api=createPublicati
      const duplicate=await s.existing(run.id,row.isbn,row.title);
      if(duplicate){await mark(row.isbn,'skipped_duplicate',{itemId:duplicate.item_id,errorCode:duplicate.isbn===row.isbn?null:'possible_title_duplicate'});continue;}
      // Propiedad intelectual (Vintage, 08/11/2026): con una palabra de riesgo no se publica nunca.
-     if(ipFilter){const risk=ipRiskToPublish(row.title,row.publisher);if(risk){await mark(row.isbn,'skipped_ip_risk',{errorCode:'ip_risk_'+risk});continue;}}
+     {const risk=ipRiskToPublish(row.title,row.publisher);if(risk){await retener(row,risk);await mark(row.isbn,'skipped_ip_risk',{errorCode:'ip_risk_'+risk});continue;}}
      const bySku=await api.skuItems(env,row.isbn);
      if(bySku.length){await mark(row.isbn,'skipped_duplicate',{itemId:bySku[0]});continue;}
      // Precio competitivo: se mira una sola vez al ganador de la ficha y se guarda en el
@@ -376,7 +379,7 @@ export function createPublicationService({sellerId=SELLER_ID,api=createPublicati
    if(receipt){const own=receipt.run_id===run.id,state=receipt.state==='published'?(own?'published':'skipped_duplicate'):'uncertain';await write(state,{itemId:receipt.item_id,errorCode:receipt.state==='published'?(own?null:'existing_published_receipt'):'existing_create_receipt'});return {state};}
    const duplicate=await s.existing(run.id,row.isbn,row.title);
    if(duplicate){await write('skipped_duplicate',{itemId:duplicate.item_id,errorCode:duplicate.isbn===row.isbn?null:'possible_title_duplicate'});return {state:'skipped_duplicate'};}
-   if(ipFilter){const risk=ipRiskToPublish(row.title,row.publisher);if(risk){await write('skipped_ip_risk',{errorCode:'ip_risk_'+risk});return {state:'skipped_ip_risk',error:'ip_risk_'+risk};}}
+   {const risk=ipRiskToPublish(row.title,row.publisher);if(risk){await retener(row,risk);await write('skipped_ip_risk',{errorCode:'ip_risk_'+risk});return {state:'skipped_ip_risk',error:'ip_risk_'+risk};}}
    const bySku=await api.skuItems(env,row.isbn);
    if(bySku.length){await write('skipped_duplicate',{itemId:bySku[0]});return {state:'skipped_duplicate'};}
    if(policy.competitive&&row.competitor===undefined){

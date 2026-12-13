@@ -1,5 +1,5 @@
 // Pausa preventiva en Amado Vintage (seller 2341378249) de las publicaciones ACTIVAS que:
-//  - son de las editoriales Hodder Education, Alma Edizioni o Eli Edizioni (campo editorial o título), o
+//  - son de las editoriales de la lista privada de pausa (campo editorial o título), o
 //  - mencionan ebook, e-book, libro electrónico, acceso digital o simplemente "digital" o "disco" en el título o en la descripción.
 // Orden de Seba, 09/11/2026: sólo Vintage, PAUSAR (no eliminar), guardar el listado con ID, título y
 // motivo. Una publicación que cumple varios motivos se cuenta una sola vez (el primero en el orden
@@ -10,25 +10,24 @@ import fs from 'node:fs/promises';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
+import '../lib/ip-risk-auto.mjs';
 import {normalizeText} from '../../worker-sync/ip-risk.js';
+import {getIpRiskLists} from '../../worker-sync/ip-risk-lists.js';
 import {processOne,SELLER} from './pausar.mjs';
 
 export const MAX_PAUSAR=6000;
-const PUBLISHER_FIELD=/^hodder\b|^(alma|eli)( edizioni)?$/;
-const PUBLISHER_TITLE=/\b(hodder|alma edizioni|eli edizioni)\b/;
-// Regla más dura (Seba, 09/11/2026: "siempre priorizamos la cuenta sobre un libro"): "digital" sola también cuenta,
-// igual que en el filtro de altas (worker-sync/ip-risk.js).
-const EBOOK=/\be ?books?\b|\blibro electronico\b|\bacceso digital\b|\bdigital(es)?\b|\bdiscos?\b/;
+// Las reglas (editoriales y palabras de ebook) viven en el repositorio privado: ver worker-sync/ip-risk-lists.js.
 
 // Motivo por el que una publicación se pausa según su título y su editorial, o null.
 export function motivoPorFicha({title,publisher}){
+ const {campoEditorial,tituloEditorial,ebook}=getIpRiskLists().pausarEbook;
  const pub=normalizeText(publisher),tit=normalizeText(title);
- if(PUBLISHER_FIELD.test(pub)||PUBLISHER_TITLE.test(pub))return 'editorial';
- if(PUBLISHER_TITLE.test(tit))return 'editorial';
- if(EBOOK.test(tit))return 'ebook_en_titulo';
+ if(campoEditorial.test(pub)||tituloEditorial.test(pub))return 'editorial';
+ if(tituloEditorial.test(tit))return 'editorial';
+ if(ebook.test(tit))return 'ebook_en_titulo';
  return null;
 }
-export const motivoPorDescripcion=text=>EBOOK.test(normalizeText(text))?'ebook_en_descripcion':null;
+export const motivoPorDescripcion=text=>getIpRiskLists().pausarEbook.ebook.test(normalizeText(text))?'ebook_en_descripcion':null;
 const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??'';
 
 export async function listActive(ml,log=console.log){

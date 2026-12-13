@@ -3,7 +3,7 @@
 // Criterio pedido por Seba: lo más restrictivo posible. Ante la duda, el libro queda retenido.
 // - Ficha que no se pudo leer, inactiva o que no es un libro: retenida.
 // - Formato distinto de Físico (Digital, Audiolibro): retenida.
-// - Ficha de texto escolar o de idiomas (Arriviamo, Dieci y Digital Society eran "Escuela y educación"): retenida.
+// - Ficha de texto escolar o de idiomas (los casos del 03/12/2026 eran "Escuela y educación"): retenida.
 // - Cualquier palabra de riesgo en el nombre o en los atributos de texto de la ficha (versión, subtítulo, género,
 //   tipo de narración, serie, colección): retenida. "Libro estudiante + libro digital + app" estaba en BOOK_VERSION.
 // - Sin ISBN en la ficha ni en la búsqueda, o con un ISBN distinto al nuestro: retenida.

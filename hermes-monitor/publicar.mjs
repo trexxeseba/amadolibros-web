@@ -9,12 +9,14 @@
 // siguiente y frena si hay 5 errores seguidos. Nunca reactiva ni toca publicaciones existentes.
 // Lo publicado queda en publicadas.json (ficha -> publicación) para que el chequeo diario las pause
 // cuando Hermes deje de ofrecer la ficha.
+import '../scripts/lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
 import {leerFicha} from './chequeo.mjs';
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
+import {registrarEnRiesgo, resumenEnRiesgo} from '../scripts/vintage-cloud/en-riesgo.mjs';
 import {brakeOn, blockedIsbns, blockedCatalogIds, blockItems, registrarCierreFallido} from '../scripts/vintage-cloud/vigia-pi.mjs';
 import {ipRiskToPublish} from '../worker-sync/ip-risk.js';
 import {fichaRisk} from '../worker-sync/ficha-gate.js';
@@ -281,8 +283,10 @@ for (const f of fichas) {
   const editorial = (prod.attributes ?? []).find(a => ['BOOK_PUBLISHER', 'PUBLISHER'].includes(a.id))?.value_name;
   const riesgo = ipRiskToPublish([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);
   // Libros que Seba aprobó a mano: solo se exime del grupo "copia" (palabras sueltas como pirata, estilo, tipo); el resto de los grupos sigue frenando.
+  // 13/12/2026: esta exención no se tocó (el pedido era dejar el control prendido en las dos cuentas, no quitar aprobaciones de Seba).
   if (riesgo && !(ctx.aprobado && riesgo === 'copia')) {
     filas.push({n: ctx.etiqueta, resultado: 'riesgo_pi_' + riesgo}); console.log(`${ctx.etiqueta}\tsalteada: riesgo de propiedad intelectual (${riesgo})`);
+    if (real) await registrarEnRiesgo(query, {isbn, title: ctx.titulo ?? prod.name, publisher: editorial || ctx.editorial, motivo: riesgo, origen: 'Hermes'});
     if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_' + riesgo, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
     continue;
   }
@@ -290,6 +294,7 @@ for (const f of fichas) {
   const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial, title: ctx.titulo ?? null, blockedCatalogIds: catalogosBloqueados}) : null;
   if (motivoFicha) {
     filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
+    if (real) await registrarEnRiesgo(query, {isbn: ctx.isbnPropio ?? isbn, title: ctx.titulo ?? prod.name, publisher: editorial || ctx.editorial, motivo: motivoFicha, origen: 'Hermes (ficha)', catalogId: prod?.id ?? null});
     if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: motivoFicha, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
     continue;
   }
@@ -343,7 +348,7 @@ for (const f of fichas) {
       item: creado, itemId: r.id, isbn, publisher: editorial || ctx.editorial,
       put: (i, b) => ml.put(`/items/${i}`, b), get: i => ml.get(`/items/${i}`), wait: pausa,
       exempt: riesgo => ctx.aprobado && riesgo === 'copia', // libro aprobado a mano: solo se exime del grupo "copia"
-      onClosed: x => blockItems(query, [{item_id: x.itemId, isbn: x.isbn, catalog_id: x.catalogId, motivo: 'post_control_' + x.motivo}]), // la ficha de catálogo cerrada queda bloqueada
+      onClosed: async x => { await blockItems(query, [{item_id: x.itemId, isbn: x.isbn, catalog_id: x.catalogId, motivo: 'post_control_' + x.motivo}]); await registrarEnRiesgo(query, {isbn: x.isbn, title: x.title ?? ctx.titulo, publisher: x.publisher, motivo: x.motivo, origen: 'Hermes (control posterior)', itemId: x.itemId, catalogId: x.catalogId, estado: 'cerrada'}); }, // la ficha de catálogo cerrada queda bloqueada y el libro entra a la lista en riesgo si es de formato
       onCloseFailed: async x => { cierreFallo = x; await registrarCierreFallido(query, {...x, origen: 'Hermes'}); },
     });
     if (control.riesgo) {
@@ -369,4 +374,5 @@ for (const f of fichas) {
     console.log(`${ctx.etiqueta}\tPUBLICADA ${r?.id} precio ${precio}`);
   } catch (e) { erroresSeguidos++; console.log(`${ctx.etiqueta}\tERROR al publicar ${e.code} ${JSON.stringify(e.detalle)}`); }
 }
+if (real) console.log('EN_RIESGO_RESUMEN', JSON.stringify(await resumenEnRiesgo(query)));
 console.log('\nRESUMEN', JSON.stringify({modo: real ? 'real' : 'validar', procesadas: hechas, errores_seguidos: erroresSeguidos, llamadas: ml.stats.llamadas}));
