@@ -25,9 +25,9 @@ test('esos nombres en el título no frenan el libro',()=>{
   assert.equal(ipRisk('La ley del corazón','Anagrama'), null);
   assert.equal(ipRisk('Viaje a la Antártica','Sexto Piso'), null);
 });
-test('Grupo Planeta y Penguin Random House salen con sus sellos, buscados sólo en la editorial',()=>{
+// 13/12/2026: Planeta y Penguin Random House NO se bloquean. En Uruguay venden a través de distribuidoras a librerías
+// y en el historial de Vintage no hay ninguna denuncia de propiedad intelectual de esos grupos (Seba lo pidió verificar).
+test('Planeta y Penguin Random House siguen pasando',()=>{
   for (const ed of ['Planeta','Seix Barral','Tusquets Editores','Booket','Penguin Random House','Alfaguara','Debolsillo','Grijalbo','Plaza & Janés','Sudamericana','Reservoir Books'])
-    assert.equal(ipRisk('Una novela cualquiera', ed), 'grupo_editorial_con_tienda', ed);
-  assert.equal(ipRisk('Viaje al planeta rojo','Anagrama'), null);
-  assert.equal(ipRisk('El debate de las ideas','Siglo XXI'), null);
+    assert.equal(ipRisk('Una novela cualquiera', ed), null, ed);
 });
