@@ -45,12 +45,16 @@ test('13/12/2026: "digital" sigue bloqueando aunque frene libros buenos',()=>{
  for(const t of ['La era digital y el futuro de la humanidad','Digitalizacion de archivos'])assert.ok(ipRisk(t),t);
 });
 
-test('Vintage publica siempre en catálogo (03/12/2026): ninguna corrida usa --ambos ni --tradicional y el publicador los rechaza',async()=>{
+test('Vintage publica siempre en catálogo (03/12/2026); la única excepción es la prueba de novedades (13/12/2026)',async()=>{
  const fs=await import('node:fs');
  const wf=fs.readFileSync(new URL('../../.github/workflows/hermes-publicar.yml',import.meta.url),'utf8');
- assert.doesNotMatch(wf,/--ambos|--tradicional/);
+ assert.doesNotMatch(wf,/--tradicional/);
+ const conAmbos=wf.split('\n').filter(l=>/--ambos/.test(l));
+ assert.equal(conAmbos.length,1);
+ assert.match(conAmbos[0],/--fuente=novedades/);
  const pub=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
- assert.match(pub,/if \(ambos \|\| tradicional\) \{[^}]*process\.exit\(1\)/);
+ assert.match(pub,/if \(tradicional \|\| \(ambos && !novedades\)\) \{[^}]*process\.exit\(1\)/);
+ assert.match(pub,/if \(novedades && !pilotoNovedadesVigente\(\)\)/);
 });
 
 test('un error al leer las ofertas de la ficha no se anota como "no ofrece" (03/12/2026)',async()=>{

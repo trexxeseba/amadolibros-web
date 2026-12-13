@@ -151,6 +151,32 @@ export function precioCelesa(eur, pesoG, c = CELESA) {
   return Math.max(c.minimo, Math.round(precio / 10) * 10);
 }
 
+// Prueba de novedades (Seba, 13/12/2026): libros salidos en España en los últimos meses, que casi nunca tienen ficha de catálogo en Uruguay.
+// Precio = (costo del libro + flete + envío local + ganancia) / (1 - comisión), redondeo a 10, mínimo $1.200.
+// Costo: Arnoia, el precio neto de su lista (ya con su descuento); Azeta, el precio sin IVA menos 10 %. El costo no se guarda en el repo.
+// Cotización BROU venta del 13/12/2026: euro 47,28 y dólar 42,80. Flete USD 16 por kilo con 100 g de embalaje. Ganancia 25 % del costo, piso $500.
+export const NOVEDADES = {eurUyu: 47.28, usdUyu: 42.8, fleteUsdKg: 16, embalajeG: 100, envioLocal: 230, ganancia: 0.25, gananciaMinima: 500, comision: 0.17, minimo: 1200, descuentoAzeta: 0.10};
+// Peso: el real si se conoce; si no, por páginas (1,3 g por página, 150 g más en tapa dura); si no, por franja de precio de tapa.
+export function pesoNovedad({pesoReal, paginas, tapaDura, pvpEur}) {
+  if (Number(pesoReal) > 0) return Math.round(Number(pesoReal));
+  if (Number(paginas) > 0) return Math.round(Number(paginas) * 1.3 + (tapaDura ? 150 : 0));
+  const eur = Number(pvpEur);
+  return eur < 12 ? 320 : eur < 20 ? 450 : eur < 30 ? 650 : 900;
+}
+export function precioNovedad(costoEur, pesoG, c = NOVEDADES) {
+  const libro = Number(costoEur) * c.eurUyu;
+  const flete = (Number(pesoG) + c.embalajeG) / 1000 * c.fleteUsdKg * c.usdUyu;
+  const ganancia = Math.max(libro * c.ganancia, c.gananciaMinima);
+  const precio = (libro + flete + c.envioLocal + ganancia) / (1 - c.comision);
+  return Math.max(c.minimo, Math.round(precio / 10) * 10);
+}
+// Fuera de la prueba: estuches, packs, colecciones y obras en varios tomos (peso y armado imprevisibles), y libros de actividades.
+// Un tomo suelto de una serie ("volumen 3", "Trilogía Africanus 2") es un libro solo y entra (13/12/2026).
+export const noEsNovedadSimple = titulo => /\b(estuches?|packs?|box ?set|colecci[oó]n completa|obra completa|saga completa|serie completa|en una lata|\d+\s*(tomos|vol(s|[uú]menes)?\.?)|pegatinas|stickers|colorear|recortables)\b|\(\s*\d+\s*vol/i.test(String(titulo ?? ''));
+// Piloto: 30 por día durante una semana. Pasada la fecha, la fuente deja de publicar sola.
+export const PILOTO_NOVEDADES = {topeDiario: 30, hasta: '2026-12-20'};
+export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => hoyIso <= PILOTO_NOVEDADES.hasta;
+
 // Medidas y peso del paquete que exige Mercado Libre (misma regla que el publicador de la cola: bandas por peso).
 const PACKAGE_BANDS = [[.4, 25, 18, 4], [.8, 30, 22, 6], [1.5, 35, 25, 10], [Infinity, 40, 30, 15]];
 export function paqueteDeVendedor(pesoLibroGramos) {
