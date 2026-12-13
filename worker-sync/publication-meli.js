@@ -1,5 +1,6 @@
 import { getAccessToken, invalidateAccessToken, MeliAuthError } from './meli-auth.js';
 import {ipRisk} from './ip-risk.js';
+import {ensureIpRiskLists} from './ip-risk-env.js';
 import {fichaRisk} from './ficha-gate.js';
 import {SELLER_ID,PublicationError,canonicalIsbn,normalizedTitle} from './publication-policy.js';
 import {supplierBookMetadata} from './publication-book-metadata.js';
@@ -268,6 +269,7 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   throw error;
  }
  async function prepare(env,row,policy,price,trace=null){
+  await ensureIpRiskLists(env);
   const seller=await account(env);
   const found=await call(env,'/products/search?'+new URLSearchParams({site_id:'MLU',status:'active',product_identifier:row.isbn}));
   if(!Array.isArray(found.results))throw new PublicationError('product_search_invalid',502);
