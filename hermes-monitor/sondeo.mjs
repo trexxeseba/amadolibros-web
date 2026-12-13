@@ -1,17 +1,15 @@
-// Sondeo de LECTURA: en fichas de catálogo de Planeta y PRH de Mercado Libre Uruguay, ¿quién más vende? ¿hay tienda oficial?
-import fs from 'node:fs/promises';
+// Sondeo de LECTURA: todas las infracciones de PI que vio el vigía de Vintage, con título y editorial de cada publicación.
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../precio-ganador/src/token.mjs';
 import {crearCliente} from '../precio-ganador/src/ml.mjs';
+import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
 const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1});
+const query=d1Client();
+const filas=await query("SELECT item_id,subgroup,ip,created FROM ml_vintage_cloud_infractions_seen ORDER BY created");
+console.log('INFRACCIONES',filas.length,'IP',filas.filter(f=>f.ip==1).length);
 const pausa=ms=>new Promise(r=>setTimeout(r,ms));
-const get=async p=>{await pausa(300);try{return await ml.get(p);}catch(e){console.log('ERR',p,e.code);return null;}};
-const ids=(await fs.readFile('hermes-monitor/ids-tienda.txt','utf8')).split('\n').filter(Boolean);
-const vend={},tiendas={};let fichas=0,ofertas=0;
-for(const id of ids){const it=await get('/items/'+id);const pid=it?.catalog_product_id;if(!pid)continue;
- const l=await get(`/products/${pid}/items?limit=50`);if(!l)continue;fichas++;
- for(const o of l.results||[]){ofertas++;vend[o.seller_id]=(vend[o.seller_id]||0)+1;if(o.official_store_id)tiendas[o.official_store_id]=(tiendas[o.official_store_id]||0)+1;}
-}
-console.log('FICHAS',fichas,'OFERTAS',ofertas,'TIENDAS_OFICIALES',JSON.stringify(tiendas));
-for(const [s,n] of Object.entries(vend).sort((a,b)=>b[1]-a[1]).slice(0,25)){const u=await get('/users/'+s);console.log('VEND',n,s,u?.nickname,u?.user_type||'',u?.address?.city||'');}
-for(const t of Object.keys(tiendas)){const r=await get('/official_stores/'+t);console.log('TIENDA',t,JSON.stringify(r).slice(0,200));}
+const vistos=new Set();
+for(const f of filas){if(!f.item_id||vistos.has(f.item_id))continue;vistos.add(f.item_id);await pausa(250);
+ const it=await ml.get('/items/'+f.item_id).catch(e=>({err:e.code}));
+ const ed=(it.attributes||[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a.id))?.value_name||'';
+ console.log(['INF',f.item_id,f.ip,f.subgroup,f.created,it.err||it.status||'',(it.title||'').replace(/\t/g,' '),ed].join('\t'));}
