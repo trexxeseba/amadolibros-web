@@ -10,6 +10,7 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/catalogo`,
   `${BASE}/temas`,
   `${BASE}/pedir-libro/`,
+  `${BASE}/encargos-del-exterior/`,
   `${BASE}/como-identificar-edicion-correcta-isbn/`,
   `${BASE}/libros-agotados-importados-uruguay`,
   `${BASE}/libros-por-encargo`,
@@ -29,7 +30,8 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
 
 const SIGNIFICANT_PAGE_UPDATES = Object.freeze({
   [`${BASE}/`]: '2026-11-24',
-  [`${BASE}/pedir-libro/`]: '2026-08-12',
+  [`${BASE}/pedir-libro/`]: '2026-12-13',
+  [`${BASE}/encargos-del-exterior/`]: '2026-12-13',
   [`${BASE}/como-identificar-edicion-correcta-isbn/`]: '2026-08-12',
   [`${BASE}/libros-agotados-importados-uruguay`]: '2026-12-08',
   [`${BASE}/libros-por-encargo`]: '2026-08-17',

@@ -48,6 +48,10 @@ const jsonLd = {
           <li><strong>2.</strong> Recibimos tu solicitud y cómo contactarte.</li>
           <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde.</li>
         </ul>
+        <a class="exterior-cta" href="/encargos-del-exterior/">
+          <span>¿Buscás algo más que un libro?</span>
+          <strong>Revistas, joyas, discos y objetos del exterior: te los cotizamos</strong>
+        </a>
       </section>
 
       <form id="manual-book-request" class="request-form">
@@ -159,6 +163,12 @@ const jsonLd = {
         </p>
 
         <p class="context-note field-wide">Te confirmamos la edición, el estado, el precio y el plazo estimado antes de que decidas reservar.</p>
+
+        <div class="field field-wide">
+          <label for="contact-name">¿Cómo te llamás?</label>
+          <input id="contact-name" name="contact_name" type="text" required maxlength="80"
+            autocomplete="name" placeholder="Tu nombre">
+        </div>
 
         <div class="field field-wide">
           <label for="reply-contact">Tu correo o WhatsApp</label>
@@ -345,6 +355,7 @@ const jsonLd = {
     const result = await registerRequest({
       request_type: type,
       reply_contact: String(data.get('reply_contact') || '').trim(),
+      contact_name: String(data.get('contact_name') || '').trim(),
       query,
       author_isbn: authorIsbn,
       format: String(data.get('format') || ''),
@@ -357,7 +368,7 @@ const jsonLd = {
 
     const code = result.code;
     const lines = [
-      'Hola, estoy buscando un libro en Amado Libros y quisiera que me ayudaran.',
+      `Hola, ${String(data.get('contact_name') || '').trim() ? 'soy ' + String(data.get('contact_name')).trim() + ', ' : ''}estoy buscando un libro en Amado Libros y quisiera que me ayudaran.`,
       '',
       `Motivo: ${typeLabels[type] || typeLabels.exacto}`,
       `Libro: ${query}`,
@@ -485,6 +496,23 @@ const jsonLd = {
   }
 
   .request-intro li strong { color: var(--salmon); }
+
+  .exterior-cta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-top: 1.2rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(228, 153, 130, 0.45);
+    border-radius: 0.8rem;
+    background: rgba(228, 153, 130, 0.1);
+    color: #fff;
+    transition: background .18s ease;
+  }
+  .exterior-cta:hover { background: rgba(228, 153, 130, 0.2); }
+  .exterior-cta span { color: var(--salmon); font-size: 0.74rem; font-weight: 800; }
+  .exterior-cta strong { font-size: 0.9rem; }
+  .exterior-cta strong::after { content: ' →'; color: var(--salmon); }
 
   .request-form {
     display: grid;
