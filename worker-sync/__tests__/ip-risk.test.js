@@ -31,11 +31,11 @@ test('school and language textbook publishers are blocked even with a clean titl
  assert.ok(ipRisk('Arriviamo 3','Eli Edizioni'));
  assert.ok(ipRisk('Arriviamo 3','ELI'));
  assert.ok(ipRisk('Dieci A1','Alma'));
- assert.equal(ipRisk('El alma del mundo','Planeta'),null);
- assert.equal(ipRisk('Eli y el mar','Alfaguara'),null);
+ assert.equal(ipRisk('El alma del mundo','Anagrama'),null);
+ assert.equal(ipRisk('Eli y el mar','Siruela'),null);
  assert.ok(ipRisk('Society','Hodder Education'));
  assert.ok(ipRisk('Dieci A1','Alma Edizioni'));
- assert.equal(ipRisk('Cien años de soledad','Penguin Random House'),null);
+ assert.equal(ipRisk('Cien años de soledad','Ediciones Godot'),null);
 });
 
 test('alertas de la investigación del 19/11/2026: contacto externo, sexo/kama sutra, medicamentos e imitación se retienen',()=>{
@@ -51,7 +51,7 @@ test('alertas de la investigación del 19/11/2026: contacto externo, sexo/kama s
 });
 
 test('los títulos editoriales verdaderos siguen pasando',()=>{
- assert.equal(ipRisk('La hora antes del alba','Planeta'),null);
+ assert.equal(ipRisk('La hora antes del alba','Anagrama'),null);
  assert.equal(ipRisk('Todas las noches, todas las ciudades','Destino'),null);
  assert.equal(ipRisk('El hombre en busca del sentido','Herder'),null);
 });
@@ -75,11 +75,11 @@ test('casos que Mercado Libre ya dio de baja en cuentas del dueño y marcas que 
  assert.equal(ipRisk('Secrets Of The Millionaire Mind: Mastering','Harper'),'reclamado_antes');
  assert.equal(ipRisk('Never Finished: Unshackle Your Mind','Lioncrest'),'reclamado_antes');
  assert.equal(ipRisk('Why Men Love Bitches: From Doormat To Dreamgirl','Health Communications'),'reclamado_antes');
- assert.equal(ipRisk('El Eternauta Edicion Economica','Planeta'),'reclamado_antes');
+ assert.equal(ipRisk('El Eternauta Edicion Economica','Anagrama'),'reclamado_antes');
  assert.equal(ipRisk('El Codice Neshama','Autor'),'reclamado_antes');
  assert.equal(ipRisk('Pulsera Swarovski cristal','x'),'marca_reclamada');
  assert.equal(ipRisk('Calcomanias Red Bull vinilo','x'),'marca_reclamada');
- assert.equal(ipRisk('La hora antes del alba','Planeta'),null);
+ assert.equal(ipRisk('La hora antes del alba','Anagrama'),null);
  assert.equal(ipRisk('El poder del ahora','Gaia'),null);
 });
 
@@ -106,13 +106,13 @@ test('filtro ultra duro del 02/12/2026: falsificación, no oficial, resúmenes, 
  assert.equal(ipRisk('Excel para dummies','x'),'franquicia');
  assert.equal(ipRisk('Steve Jobs y Apple','x'),'marca_tecnologia');
  assert.equal(ipRisk('Ferrari: la historia','x'),'marca_consumo');
- assert.equal(ipRisk('Cien años de soledad','Sudamericana'),null);
- assert.equal(ipRisk('El nombre de la rosa','Lumen'),null);
+ assert.equal(ipRisk('Cien años de soledad','Acantilado'),null);
+ assert.equal(ipRisk('El nombre de la rosa','Periférica'),null);
 });
 
 test('filtro ultra duro, segunda tanda: estuches y colecciones completas, textos restringidos y copia ampliada', () => {
  assert.equal(ipRisk('Estuche SIN DESTINO (saga completa)','x'),'paquete');
  assert.equal(ipRisk('Economics, Global Edition','x'),'texto_restringido');
  assert.equal(ipRisk('Respaldo del manual de taller','x'),'copia_ampliada');
- assert.equal(ipRisk('La sombra del viento','Planeta'),null);
+ assert.equal(ipRisk('La sombra del viento','Anagrama'),null);
 });

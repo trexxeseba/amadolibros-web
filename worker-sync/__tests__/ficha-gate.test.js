@@ -7,7 +7,7 @@ const A=(id,value_name)=>({id,value_name});
 const ficha=(attrs,extra={})=>({id:'MLU1',status:'active',domain_id:'MLU-BOOKS',name:'Cien años de soledad',attributes:attrs,...extra});
 
 test('ficha limpia, física y con el mismo ISBN pasa',()=>{
- assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')]),{isbn:'9788497592208'}),null);
+ assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')]),{isbn:'9788497592208'}),null);
 });
 
 test('GPT 03/12: el ISBN digital de Aranzadi cargado como tapa blanda produce cero altas',()=>{
@@ -15,8 +15,8 @@ test('GPT 03/12: el ISBN digital de Aranzadi cargado como tapa blanda produce ce
  const aranzadi=ficha([A('BOOK_TITLE','Digitalizacion en las empresas:distintas perspectivas'),A('BOOK_PUBLISHER','Aranzadi'),A('BOOK_COVER','Blanda'),A('BOOK_VOLUME','1')],{name:'Digitalizacion En Las Empresas:distintas Perspectivas - More'});
  assert.ok(fichaRisk(aranzadi,{isbn:'9788410855823'}));
  // Aun con título neutro y editorial neutra, un ISBN distinto o ausente retiene.
- assert.equal(fichaRisk(ficha([A('GTIN','9788410855816'),A('BOOK_PUBLISHER','Debolsillo')]),{isbn:'9788410855823'}),'ficha_isbn_distinto');
- assert.equal(fichaRisk(ficha([A('BOOK_COVER','Blanda'),A('BOOK_PUBLISHER','Debolsillo')]),{isbn:'9788410855823'}),'ficha_sin_isbn');
+ assert.equal(fichaRisk(ficha([A('GTIN','9788410855816'),A('BOOK_PUBLISHER','Impedimenta')]),{isbn:'9788410855823'}),'ficha_isbn_distinto');
+ assert.equal(fichaRisk(ficha([A('BOOK_COVER','Blanda'),A('BOOK_PUBLISHER','Impedimenta')]),{isbn:'9788410855823'}),'ficha_sin_isbn');
 });
 
 test('GPT 03/12: una ficha de catálogo inaccesible produce cero altas',()=>{
@@ -40,7 +40,7 @@ test('formato distinto de Físico retiene',()=>{
 });
 
 test('dos ISBN distintos en la ficha retienen',()=>{
- assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo')]),{searchResult:{attributes:[A('GTIN','9780000000002')]}}),'ficha_isbn_multiple');
+ assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta')]),{searchResult:{attributes:[A('GTIN','9780000000002')]}}),'ficha_isbn_multiple');
 });
 
 test('los dos motores pasan por el control de ficha antes de asociarse',()=>{

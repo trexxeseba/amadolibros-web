@@ -29,19 +29,19 @@ test('1. Dieci y Arriviamo siguen retenidos',()=>{
 });
 
 test('1. un libro físico limpio pasa; con tapa reconocida y sin BOOK_FORMAT también',()=>{
- assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')]),{isbn:'9788497592208'}),null);
- assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_COVER','Tapa blanda')]),{isbn:'9788497592208'}),null);
+ assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')]),{isbn:'9788497592208'}),null);
+ assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_COVER','Tapa blanda')]),{isbn:'9788497592208'}),null);
 });
 
 test('1. formato ausente (ni BOOK_FORMAT ni una tapa reconocida) retiene; una tapa que no confirma tampoco alcanza',()=>{
- const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_GENRE','Literatura y ficción')];
+ const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
  assert.equal(fichaRisk(ficha(base),{isbn:'9788497592208'}),'ficha_formato_ausente');
  assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','')]),{isbn:'9788497592208'}),'ficha_formato_ausente');
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Otra cosa')]),{isbn:'9788497592208'}),'ficha_formato_ausente');
 });
 
 test('1. contradicciones: formato digital, tapa digital, -HB con tapa blanda, ISBN distinto o doble retienen',()=>{
- const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_GENRE','Literatura y ficción')];
+ const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
  assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','Digital')]),{isbn:'9788497592208'}),'ficha_formato_no_fisico');
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Digital')]),{isbn:'9788497592208'}),'ficha_formato_no_fisico');
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Tapa blanda')]),{isbn:'9788497592208',title:'Un libro - HB'}),'ficha_formato_contradictorio');
@@ -60,14 +60,14 @@ test('1. los dos motores pasan el título del proveedor y el control sigue antes
 });
 
 // ---------- 2. Control posterior: cierre verificado por relectura ----------
-const creada=(over={})=>({id:'MLU500',status:'active',title:'Un libro',attributes:[A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_FORMAT','Físico')],...over});
+const creada=(over={})=>({id:'MLU500',status:'active',title:'Un libro',attributes:[A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_FORMAT','Físico')],...over});
 
 test('2. el título final con digitalización se detecta aun con formato físico; el limpio no',()=>{
  assert.equal(itemPostRisk(creada({title:'Digitalización en las empresas: distintas perspectivas'}),{publisher:'Aranzadi'}).length>0,true);
  assert.ok(itemPostRisk(creada({title:'Dieci A1 - Libro + Ebook Interattivo'})));
  assert.ok(itemPostRisk(creada({attributes:[A('BOOK_VERSION','Libro estudiante + libro digital + app'),A('BOOK_PUBLISHER','X')]})));
- assert.ok(itemPostRisk(creada({attributes:[A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_FORMAT','Digital')]})),'formato digital se cierra');
- assert.equal(itemPostRisk(creada({attributes:[A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_COVER','Digital')]})),'digital');
+ assert.ok(itemPostRisk(creada({attributes:[A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_FORMAT','Digital')]})),'formato digital se cierra');
+ assert.equal(itemPostRisk(creada({attributes:[A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_COVER','Digital')]})),'digital');
  assert.equal(itemPostRisk(creada()),null);
  assert.equal(itemPostRisk(null),'item_ilegible');
 });
@@ -215,14 +215,14 @@ test('3. Hermes mira el freno durante la tanda y también falla cerrado si no pu
 import {blockItems,blockedCatalogIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
 
 test('4. una ficha de catálogo limpia pasa; la misma ficha ya denunciada o cerrada queda bloqueada aunque el libro se vea limpio',async t=>{
- const limpia=ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')],{id:'MLU11111111'});
+ const limpia=ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción'),A('BOOK_FORMAT','Físico')],{id:'MLU11111111'});
  assert.equal(fichaRisk(limpia,{isbn:'9788497592208'}),null);
  const query=d1(t);
  await blockItems(query,[{item_id:'MLU2000000001',isbn:'9780000000011',catalog_id:'MLU11111111',motivo:'reaccion_denuncia'}],1e12);
  const bloqueados=await blockedCatalogIds(query);
  assert.ok(bloqueados.has('MLU11111111'));
  assert.equal(fichaRisk(limpia,{isbn:'9788497592208',blockedCatalogIds:bloqueados}),'ficha_bloqueada_por_denuncia');
- assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Debolsillo'),A('BOOK_FORMAT','Físico')],{id:'MLU99999999'}),{isbn:'9788497592208',blockedCatalogIds:bloqueados}),null,'otra ficha sigue pasando');
+ assert.equal(fichaRisk(ficha([A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_FORMAT','Físico')],{id:'MLU99999999'}),{isbn:'9788497592208',blockedCatalogIds:bloqueados}),null,'otra ficha sigue pasando');
  // También si la ficha llega por el resultado de la búsqueda.
  assert.equal(fichaRisk(limpia,{isbn:'9788497592208',searchResult:{id:'MLU11111111'},blockedCatalogIds:new Set(['MLU11111111'])}),'ficha_bloqueada_por_denuncia');
 });

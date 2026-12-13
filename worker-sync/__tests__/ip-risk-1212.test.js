@@ -23,5 +23,11 @@ test('editoriales con denuncias o convenio',()=>{
 });
 test('esos nombres en el título no frenan el libro',()=>{
   assert.equal(ipRisk('La ley del corazón','Anagrama'), null);
-  assert.equal(ipRisk('Viaje a la Antártica','Tusquets'), null);
+  assert.equal(ipRisk('Viaje a la Antártica','Sexto Piso'), null);
+});
+test('Grupo Planeta y Penguin Random House salen con sus sellos, buscados sólo en la editorial',()=>{
+  for (const ed of ['Planeta','Seix Barral','Tusquets Editores','Booket','Penguin Random House','Alfaguara','Debolsillo','Grijalbo','Plaza & Janés','Sudamericana','Reservoir Books'])
+    assert.equal(ipRisk('Una novela cualquiera', ed), 'grupo_editorial_con_tienda', ed);
+  assert.equal(ipRisk('Viaje al planeta rojo','Anagrama'), null);
+  assert.equal(ipRisk('El debate de las ideas','Siglo XXI'), null);
 });
