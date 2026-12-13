@@ -32,7 +32,7 @@ export const IP_RISK_PATTERNS=[
  // Ejemplares de muestra o no destinados a la venta (motivo propio en el Brand Protection Program).
  ['muestra','\\bsaggio\\b|\\bcopia saggio\\b|\\bcampione\\b|\\bcampione gratuito\\b|\\bfuori commercio\\b|\\binspection copy\\b|\\bnot for resale\\b|\\bnot for sale\\b|\\bspecimen\\b|\\bsample copy\\b|\\bmuestra gratis\\b|\\bmuestra gratuita\\b|\\bejemplar de muestra\\b|\\bventa prohibida\\b|\\bprohibida su venta\\b|\\bejemplar de cortesia\\b|\\bcopia de cortesia\\b|\\breview copy\\b|\\badvance reader\\b|\\badvance readers\\b|\\buncorrected proof\\b|\\bdesk copy\\b|\\bpromotional copy\\b|\\bedicion del profesor\\b|\\bno destinado a la venta\\b'],
  // 12/12/2026: sólo 1 o 2 cifras antes de "libros": un año seguido de la editorial ("2025 Libros del Asteroide") no es un paquete.
- ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b|\\blote\\b|\\bsaga completa\\b|\\bcoleccion completa\\b|\\bbox ?set\\b|\\bx ?\\d{1,2} libros\\b|\\b\\d{1,2} libros\\b'],
+ ['paquete','\\bpack\\b|\\bkit\\b|\\bbundle\\b|\\bcombo\\b|\\blote\\b|\\bsaga completa\\b|\\bcoleccion completa\\b|\\bbox ?set\\b|\\bx ?\\d{1,2} libros\\b|\\b\\d{1,2} libros\\b(?! del?\\b)'],
  // Material de curso y de estudio (el de IB Diploma fue marcado como "contenido de curso", 08/11/2026):
  // suelen venir con códigos o plataformas y las editoriales los denuncian.
  ['material_de_curso','\\bdiploma\\b|\\bib\\b|\\bcourse ?books?\\b|\\bcourse\\b|\\bcurso\\b|\\bstudent s book\\b|\\bstudents book\\b|\\bstudent book\\b|\\bworkbook\\b|\\bwork book\\b|\\bteacher s\\b|\\bteachers\\b|\\bteacher\\b|\\blibro del alumno\\b|\\blibro del profesor\\b|\\bcuaderno de ejercicios\\b|\\bguia docente\\b|\\bexam practice\\b|\\bpractice tests?\\b|\\btest prep\\b|\\bsolucionario\\b|\\bsolutions manual\\b|\\bpearson\\b|\\bkerboodle\\b|\\bmylab\\b'],
@@ -47,7 +47,7 @@ export const IP_RISK_PATTERNS=[
  ['marca_reclamada','\\bsupercell\\b|\\bbrawl stars\\b|\\bclash royale\\b|\\bclash of clans\\b|\\bred bull\\b|\\bmiraculous\\b|\\bladybug\\b|\\bswarovski\\b|\\bpandora\\b|\\bstarbucks\\b|\\bpierre cardin\\b|\\bmclaren\\b|\\bbburago\\b|\\bstitch\\b|\\blilo\\b'],
  // 23/11/2026: Aranzadi denunció por propiedad intelectual una publicación de catálogo en Vintage (MLU1543811562) y el vigía frenó todo.
  // Sale todo el grupo editorial (Aranzadi, Civitas, Lex Nova). "La Ley" no se pone porque es una frase común en títulos.
- ['editorial_reclamada','\\baranzadi\\b|\\bcivitas\\b|\\blex nova\\b|\\bthomson reuters\\b|\\babeledo perrot\\b|\\badriana hidalgo\\b'],
+ ['editorial_reclamada','\\baranzadi\\b|\\bcivitas\\b|\\blex nova\\b|\\bthomson reuters\\b|\\babeledo perrot\\b'],
  // 12/12/2026 (Seba: "limpiá todo"), investigación sobre lo que recomiendan asesores y agencias de Mercado Libre:
  // "no destinado a la venta" y "cursos" son motivos de denuncia propios del Brand Protection Program; "autorizado" e
  // "inspirado" son palabras que los asesores piden no usar junto a una marca.
@@ -99,10 +99,11 @@ const COMPILED=IP_RISK_PATTERNS.map(([name,re])=>[name,new RegExp(re)]);
 // Nombres cortos de editoriales educativas que también son palabras comunes ("alma", "eli"): sólo se
 // buscan en el campo editorial, nunca en el título.
 const SHORT_PUBLISHERS=/^(alma|eli|oup|richmond|estrada|mandioca|didier)(\s|$)/;
-// 12/12/2026: titulares con convenio con Mercado Libre o con denuncias documentadas (convenio de la Corporación del
-// Libro de Chile, CADRA en Argentina, Thomson Reuters). Son nombres que también aparecen en títulos ("La ley de...",
+// 12/12/2026: titulares con denuncias o licencias que Mercado Libre protege: La Ley (Thomson Reuters, mismo grupo que
+// Aranzadi, que ya denunció a Vintage) y Panini (manga y cómics de personajes con licencia). El 13/12 Seba liberó Losada,
+// Adriana Hidalgo, Zig-Zag, Catalonia, Ediciones UC y Antártica: no tienen ninguna denuncia contra Vintage. Son nombres que también aparecen en títulos ("La ley de...",
 // "Antártica"), por eso se buscan sólo en el campo editorial.
-const PUBLISHERS_ONLY=/\b(la ley|losada|antartica|zig ?zag|catalonia|ediciones uc|panini)\b/;
+const PUBLISHERS_ONLY=/\b(la ley|panini)\b/;
 
 export function normalizeText(text){
  return String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
