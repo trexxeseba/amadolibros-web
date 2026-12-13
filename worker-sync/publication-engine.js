@@ -3,6 +3,7 @@ import {PublicationStore} from './publication-store.js';
 import {createPublicationMeli,MercadoLibreError,payloadPolicyMismatch} from './publication-meli.js';
 import {enqueuePublicationWork} from './publication-queue.js';
 import {ipRisk,ipRiskToPublish} from './ip-risk.js';
+import {ensureIpRiskLists} from './ip-risk-env.js';
 const idOk=id=>typeof id==='string'&&/^[a-f0-9-]{36}$/.test(id);
 const IDENTITY_SKIP=new Set(['catalog_required_needs_review','catalog_required_no_product','ambiguous_product_metadata','product_identity_mismatch','catalog_product_id_mismatch','catalog_product_inactive','catalog_product_children_unresolved','book_identifier_required','missing_verified_book_metadata','ambiguous_supplier_book_metadata','supplier_book_identity_mismatch','book_binding_mismatch']);
 const CATEGORY_SKIP=new Set(['missing_book_category','ambiguous_book_category','category_not_leaf_or_not_allowed']);
@@ -63,6 +64,7 @@ export function createPublicationService({sellerId=SELLER_ID,api=createPublicati
  function store(env){if(String(env.USER_ID)!==sellerId||String(env.APP_ID)!==APP_ID)throw new PublicationError('seller_configuration_mismatch',503);return storeFactory(env);}
  async function initialize(env,s){if(!initialized.has(env.ORDERS_DB)){await s.initialize();if(env.ORDERS_DB&&typeof env.ORDERS_DB==='object')initialized.add(env.ORDERS_DB);}}
  async function tick(env,runId){
+  await ensureIpRiskLists(env);
   if(String(env.ML_PUBLISHER_MODE)==='disabled')return {state:'disabled'};
   const s=store(env);let run;
   try{run=runId?await s.run(runId):(await s.activeRun()??await s.reconcilableRun(now()));}catch(error){if(/no such table/i.test(String(error?.message)))return {state:'not_initialized'};throw error;}
@@ -365,6 +367,7 @@ export function createPublicationService({sellerId=SELLER_ID,api=createPublicati
  // 'validated' con el mismo precio, reusa el payload y sólo vuelve a mirar SKU, reserva y crea.
  // Escribe sólo si el trabajo sigue pendiente: nunca pisa lo que el publicador ya hizo con él.
  async function classify(env,runId,isbn){
+  await ensureIpRiskLists(env);
   const s=store(env);
   const write=(state,options={})=>s.jobIfOpen(runId,isbn,state,{...options,now:now()});
   const run=await s.run(runId);if(!run)return {state:'no_run'};
