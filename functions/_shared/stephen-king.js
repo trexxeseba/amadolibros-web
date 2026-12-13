@@ -153,38 +153,37 @@ export function kingPacksHtml(kingBooks) {
     </section>`;
 }
 
-// Ediciones clásicas en español que se consiguen usadas en España (Plaza &
-// Janés, Círculo de Lectores, Ediciones B, Grijalbo, Emecé, Orbis, RBA). Las
-// tapas son de Open Library, pasadas a WebP en /images/stephen-king/. Cada
-// ejemplar se consulta por WhatsApp: precio, estado y plazo se confirman en
-// el momento, así que acá no figura precio.
+// Ejemplares de King a la venta en España (Wallapop, 13/12/2026): fotos de
+// cada aviso pasadas a WebP en /images/stephen-king/. Cada ejemplar se
+// consulta por WhatsApp: disponibilidad, precio y plazo se confirman en el
+// momento, así que acá no figura precio.
 export const KING_TRAEMOS = Object.freeze([
-  ['el-misterio-de-salems-lot', "El misterio de Salem's Lot", 'Plaza & Janés'],
-  ['carrie', 'Carrie', 'Orbis'],
-  ['misery', 'Misery', 'Plaza & Janés'],
-  ['cementerio-de-animales', 'Cementerio de animales', 'Plaza & Janés'],
-  ['la-danza-de-la-muerte', 'La danza de la muerte (Apocalipsis)', 'Plaza & Janés'],
-  ['la-hierba-del-diablo', 'La Torre Oscura I: La hierba del diablo', 'Ediciones B'],
-  ['la-invocacion', 'La Torre Oscura II: La invocación', 'Círculo de Lectores'],
-  ['el-pasillo-de-la-muerte', 'El pasillo de la muerte (La milla verde)', 'Círculo de Lectores'],
-  ['christine', 'Christine', 'Emecé'],
-  ['la-zona-muerta', 'La zona muerta', 'Plaza & Janés'],
-  ['ojos-de-fuego', 'Ojos de fuego', 'Orbis'],
-  ['cujo', 'Cujo', 'RBA'],
-  ['maleficio', 'Maleficio (como Richard Bachman)', 'Plaza & Janés'],
-  ['verano-de-corrupcion', 'Verano de corrupción', 'Grijalbo'],
-  ['la-expedicion', 'La expedición', 'Plaza & Janés'],
-  ['tommyknockers', 'Tommyknockers', 'Plaza & Janés'],
-  ['los-ojos-del-dragon', 'Los ojos del dragón', 'Círculo de Lectores'],
-  ['dolores-claiborne', 'Dolores Claiborne', 'Círculo de Lectores'],
-  ['el-juego-de-gerald', 'El juego de Gerald', 'Plaza & Janés'],
-  ['desesperacion', 'Desesperación', 'Plaza & Janés'],
+  ['misery-1988', 'Misery', 'Plaza & Janés, 1988. Primera edición'],
+  ['it-primera-edicion', 'It', 'Plaza & Janés Éxitos. Primera edición'],
+  ['el-resplandor', 'El resplandor', 'Plaza & Janés, colección Jet'],
+  ['carrie', 'Carrie', 'Plaza & Janés'],
+  ['christine', 'Christine', 'Plaza & Janés, colección Jet. Descatalogada'],
+  ['maleficio', 'Maleficio', 'Plaza & Janés. Firmado como Richard Bachman'],
+  ['historias-fantasticas', 'Historias fantásticas', 'Plaza & Janés'],
+  ['misery-jet', 'Misery', 'Plaza & Janés, colección Jet, 1992'],
+  ['it', 'It', 'Plaza & Janés, colección Jet'],
+  ['el-pistolero', 'La Torre Oscura I: El pistolero', 'Plaza & Janés, tapa dura'],
+  ['cancion-de-susannah', 'La Torre Oscura VI: Canción de Susannah', 'Plaza & Janés, con ilustraciones'],
+  ['lobos-del-calla', 'La Torre Oscura V: Lobos del Calla', 'Plaza & Janés'],
+  ['la-torre-oscura-7', 'La Torre Oscura VII: La Torre Oscura', 'Plaza & Janés'],
+  ['corazones-en-la-atlantida', 'Corazones en la Atlántida', 'Plaza & Janés. Primera edición española'],
+  ['buick-8', 'Buick 8, un coche perverso', 'Plaza & Janés. Primera edición'],
+  ['la-historia-de-lisey', 'La historia de Lisey', 'Plaza & Janés, tapa dura'],
+  ['mr-mercedes', 'Mr. Mercedes', 'Plaza & Janés. Primera edición, tapa dura'],
+  ['la-cupula', 'La cúpula', 'Plaza & Janés'],
+  ['si-te-gusta-la-oscuridad', 'Si te gusta la oscuridad', 'Plaza & Janés, tapa dura con sobrecubierta'],
+  ['la-sangre-manda', 'La sangre manda', 'Plaza & Janés'],
 ].map(([id, title, publisher]) => Object.freeze({ id, title, publisher, image: `/images/stephen-king/${id}.webp` })));
 
 export function traemosWhatsAppMessage(edition) {
   return buildWhatsAppMessage({
     motive: 'Edición de Stephen King para traer',
-    book: `${edition.title}, edición de ${edition.publisher}`,
+    book: `${edition.title} (${edition.publisher})`,
     author: 'Stephen King',
     page: `${BASE}${KING_GUIDE_PATH}#ejemplares`,
     closing: 'Me interesa este ejemplar. ¿Me pasan fotos, estado, precio y plazo? Gracias.',
@@ -200,7 +199,7 @@ export function kingTraemosHtml() {
     closing: 'Busco otra edición de Stephen King. Les cuento cuál. Gracias.',
   });
   const cards = KING_TRAEMOS.map(edition => `<li class="king-ed">
-        <img src="${escapeHtml(edition.image)}" alt="Tapa de ${escapeHtml(edition.title)}, edición de ${escapeHtml(edition.publisher)}" width="360" height="540" loading="lazy" decoding="async">
+        <img src="${escapeHtml(edition.image)}" alt="Foto del ejemplar de ${escapeHtml(edition.title)}, ${escapeHtml(edition.publisher)}" width="480" height="640" loading="lazy" decoding="async">
         <div class="king-ed-body">
           <h3>${escapeHtml(edition.title)}</h3>
           <p>${escapeHtml(edition.publisher)}</p>
@@ -209,7 +208,7 @@ export function kingTraemosHtml() {
       </li>`).join('\n      ');
   return `<section class="guide-section king-traemos" id="ejemplares" aria-labelledby="king-traemos-title">
       <h2 id="king-traemos-title">Podemos traerte estos ejemplares</h2>
-      <p>Ediciones clásicas de King en español, de las que ya no están en librerías y se consiguen usadas en España. Consultá por cualquiera de ellas o por la que desees: te pasamos fotos del ejemplar, su estado, el precio final en pesos y el plazo antes de que decidas.</p>
+      <p>Ejemplares de King que hoy están a la venta en España: primeras ediciones, la colección Jet de Plaza & Janés y tomos de La Torre Oscura. Consultá por cualquiera de ellos o por el que desees: te confirmamos que siga disponible y te pasamos su estado, el precio final en pesos y el plazo antes de que decidas.</p>
       <ul class="king-eds">
       ${cards}
       <li class="king-ed king-ed-otra">
@@ -226,7 +225,7 @@ export function kingTraemosHtml() {
 export const KING_TRAEMOS_STYLES = `
     .king-eds{list-style:none;padding:0!important;margin-top:1rem;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem!important}
     .king-ed{display:flex;flex-direction:column;border:1px solid #e2dbd0;border-radius:.75rem;overflow:hidden;background:#fff}
-    .king-ed img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;background:#eee7de}
+    .king-ed img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;background:#eee7de}
     .king-ed-body{padding:.65rem;display:flex;flex-direction:column;gap:.2rem;flex:1}
     .king-ed h3{font-size:.88rem;line-height:1.3}
     .king-ed p{font-size:.78rem;color:#6b6157;margin:0!important}
