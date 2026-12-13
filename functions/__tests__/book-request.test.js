@@ -16,6 +16,7 @@ function d1() {
     const db = new DatabaseSync(':memory:');
     db.exec(readFileSync('migrations/0016_book_requests.sql', 'utf8'));
     db.exec(readFileSync('migrations/0023_book_request_contacts.sql', 'utf8'));
+    db.exec(readFileSync('migrations/0027_book_request_contact_name.sql', 'utf8'));
     db.exec('PRAGMA foreign_keys=ON');
     return {
         raw: db,
