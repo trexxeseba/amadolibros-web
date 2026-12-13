@@ -45,9 +45,9 @@ export async function postCreateControl({item,itemId,isbn=null,put,get,wait,publ
  const cierre=await closeAndVerify({itemId,put,get,wait});
  if(!cierre.closed){
   const catalogId=item?.catalog_product_id??null;
-  if(onCloseFailed)await onCloseFailed({itemId,isbn,catalogId,motivo:riesgo,estado:cierre.estado,error:cierre.error});
+  if(onCloseFailed)await onCloseFailed({itemId,isbn,catalogId,title:item?.title??null,publisher,motivo:riesgo,estado:cierre.estado,error:cierre.error});
   return {riesgo,cerrada:false,cierre};
  }
- if(onClosed)await onClosed({itemId,isbn,catalogId:item?.catalog_product_id??null,motivo:riesgo});
+ if(onClosed)await onClosed({itemId,isbn,catalogId:item?.catalog_product_id??null,title:item?.title??null,publisher,motivo:riesgo});
  return {riesgo,cerrada:true,cierre};
 }

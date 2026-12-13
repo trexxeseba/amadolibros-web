@@ -2,6 +2,7 @@
 //   node hermes-monitor/armar_arnoia_nuevo.mjs <arnoia.csv> <salida.json>
 // Filtros: sin arroba, sin riesgo de PI, con autor, con tapa, 8 a 60 euros. Tapa: carpeta imagenes_medium (la small es muy chica).
 // Precio: ajuste lineal sobre los precios con costo real de la lista anterior (euro, peso estimado por franja de precio).
+import '../scripts/lib/ip-risk-auto.mjs';
 import fs from 'node:fs';
 import {ipRisk} from '../worker-sync/ip-risk.js';
 const [, , csvPath, salida, pesosPath] = process.argv;

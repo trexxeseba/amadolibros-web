@@ -276,6 +276,8 @@ test('legacy missing-metadata reviews retry once while a failed verified fallbac
 // ── Catálogo obligatorio, OAuth tipado, attach_feed y POST incierto ──────────
 import {MeliAuthError} from '../meli-auth.js';
 import {validPolicy} from '../publication-policy.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 const catalogPolicy={...policy,catalogListing:'required_only'};
 function catalogFetcher({detail={},children={},searchAttributes=[{id:'GTIN',value_name:books[0].isbn}],validate=()=>new Response(null,{status:204})}={}){
  const seen=[];
