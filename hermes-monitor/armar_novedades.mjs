@@ -24,7 +24,9 @@ const arnoia = JSON.parse(execFileSync('python3', ['-I', '-c', py, xlsxPath], {m
 const MESES = {ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, oct: 10, nov: 11, dic: 12};
 const fechaArnoia = t => { const m = String(t ?? '').match(/(\d{1,2}) (\w{3}) (\d{4})/); return m && MESES[m[2]] ? `${m[3]}-${String(MESES[m[2]]).padStart(2, '0')}-${m[1].padStart(2, '0')}` : ''; };
 const num = v => Number(String(v ?? '').replace(',', '.'));
-const portadaArnoia = ean => `https://static.arnoia.com/imagenes_medium/${ean.slice(0, 7)}/${ean.slice(0, 12)}.jpg`;
+// Tapas (13/12/2026): Arnoia en tamaño mediano y, si no está, el chico (pesa 25 a 160 KB, alcanza); Azeta en /imagenes/ con .JPG.
+// Los libros que están solo en Azeta tienen la tapa ahí, no en Arnoia.
+const tapasDe = ean => { const p = ean.slice(0, 7), q = ean.slice(0, 12); return [`https://static.arnoia.com/imagenes_medium/${p}/${q}.jpg`, `https://static.arnoia.com/imagenes_small/${p}/${q}.jpg`, `https://www.azetadistribuciones.es/imagenes/${p}/${q}.JPG`]; };
 
 const cuenta = {arnoia: arnoia.length};
 const cand = new Map(); // ean -> datos
@@ -33,7 +35,7 @@ for (const r of arnoia) {
   if (!/^\d{13}$/.test(ean) || r.Tipo !== 'Libro' || r.Idioma !== 'CASTELLANO' || r.Disponibilidad !== 'Disponible') { cuenta.arnoia_no_apto = (cuenta.arnoia_no_apto || 0) + 1; continue; }
   if (/GRAPADO|ANILLAS|ESPIRAL/.test(r['Encuadernación'] ?? '')) { cuenta.actividades = (cuenta.actividades || 0) + 1; continue; }
   cand.set(ean, {ean, titulo: String(r['Título'] ?? '').trim(), autor: String(r.Autor ?? '').trim(), editorial: String(r.Editorial ?? '').trim(), pvp: num(r['PVP s/impuestos']), costo: num(r['Precio neto']),
-    paginas: num(r['Páginas']) || 0, tapaDura: /TAPA DURA/.test(r['Encuadernación'] ?? ''), fecha: fechaArnoia(r['Fecha edición']), url_portada: r.Portada ? String(r.Portada).replace('/imagenes_small/', '/imagenes_medium/') : portadaArnoia(ean), compra: 'arnoia'});
+    paginas: num(r['Páginas']) || 0, tapaDura: /TAPA DURA/.test(r['Encuadernación'] ?? ''), fecha: fechaArnoia(r['Fecha edición']), url_portada: tapasDe(ean), compra: 'arnoia'});
 }
 // Azeta: CSV en latin1 separado por ";"; el EAN trae un espacio al final; el título viene cortado a 60 caracteres.
 const texto = new TextDecoder('latin1').decode(fs.readFileSync(csvPath));
@@ -48,7 +50,7 @@ for (const l of lineas) {
   const previo = cand.get(ean);
   if (previo) { cuenta.en_las_dos = (cuenta.en_las_dos || 0) + 1; if (costo < previo.costo) { previo.costo = costo; previo.compra = 'azeta'; } continue; }
   if (r.DESCRIPCION.length >= 59) { cuenta.titulo_cortado = (cuenta.titulo_cortado || 0) + 1; continue; }
-  cand.set(ean, {ean, titulo: r.DESCRIPCION, autor: r.AUTOR, editorial: r.EDITORIAL, pvp: num(r['PRECIO S/IVA']), costo, paginas: 0, tapaDura: false, fecha: r.FECHA_EDICION.slice(0, 10), url_portada: portadaArnoia(ean), compra: 'azeta'});
+  cand.set(ean, {ean, titulo: r.DESCRIPCION, autor: r.AUTOR, editorial: r.EDITORIAL, pvp: num(r['PRECIO S/IVA']), costo, paginas: 0, tapaDura: false, fecha: r.FECHA_EDICION.slice(0, 10), url_portada: tapasDe(ean), compra: 'azeta'});
 }
 
 // Novedad: salió desde el 1 de setiembre de 2026 y ya está en venta (las fechas futuras son preventas: no se pueden comprar todavía).
