@@ -8,6 +8,7 @@ const pausa=ms=>new Promise(r=>setTimeout(r,ms));
 const get=async p=>{await pausa(300);try{return await ml.get(p);}catch(e){return {ERR:e.code};}};
 const eans=JSON.parse(await fs.readFile('hermes-monitor/eans.json','utf8'));
 for(const ean of eans){
+ for(const q of [`/products/search?site_id=MLU&product_identifier=${ean}`,`/products/search?status=active&site_id=MLU&q=${ean}`]){const r=await get(q);console.log('ALT',ean,q.split('?')[1].slice(0,40),r?.ERR??r?.paging?.total,r?.results?.[0]?.id??'');}
  const s=await get(`/products/search?status=active&site_id=MLU&product_identifier=${ean}`);
  const pid=s?.results?.[0]?.id;
  console.log('SEARCH',ean,s?.ERR??'',s?.paging?.total??'',pid??'');
