@@ -29,8 +29,8 @@ test('nadie crea publicaciones por fuera de los dos caminos con filtro',()=>{
 });
 
 test('fallar cerrado: sin título no se publica',()=>{
- for(const t of [undefined,null,'','   ','---'])assert.equal(ipRiskToPublish(t,'Planeta'),'sin_titulo');
- assert.equal(ipRiskToPublish('Cien años de soledad','Sudamericana'),null);
+ for(const t of [undefined,null,'','   ','---'])assert.equal(ipRiskToPublish(t,'Anagrama'),'sin_titulo');
+ assert.equal(ipRiskToPublish('Cien años de soledad','Acantilado'),null);
 });
 
 // Casos de las revisiones externas (Gemini y una segunda IA, 03/12/2026). Quedan afuera a propósito los que pedían aflojar
@@ -52,7 +52,7 @@ const DEBEN_PASAR=[
  'Atlas de geografia mundial ilustrado','Biografia de Winston Churchill','Poesia hispanoamericana siglo XX','Diccionario de la lengua española',
 ];
 test('casos de las revisiones externas: los riesgosos se bloquean',()=>{for(const [t,e] of DEBEN_BLOQUEARSE)assert.ok(ipRisk(t,e),t);});
-test('casos de las revisiones externas: los libros comunes pasan',()=>{for(const t of DEBEN_PASAR)assert.equal(ipRisk(t,'Planeta'),null,t);});
+test('casos de las revisiones externas: los libros comunes pasan',()=>{for(const t of DEBEN_PASAR)assert.equal(ipRisk(t,'Anagrama'),null,t);});
 // "digital", "código" y "discos" siguen bloqueando aunque frenen libros buenos, hasta que Seba decida aflojarlos (03/12/2026).
 test('las palabras que las revisiones pedían aflojar siguen bloqueando',()=>{
  for(const t of ['La era digital y el futuro de la humanidad','El codigo Da Vinci','Los discos de la memoria'])assert.ok(ipRisk(t),t);
