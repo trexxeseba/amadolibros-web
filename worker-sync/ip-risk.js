@@ -103,10 +103,6 @@ const SHORT_PUBLISHERS=/^(alma|eli|oup|richmond|estrada|mandioca|didier)(\s|$)/;
 // Libro de Chile, CADRA en Argentina, Thomson Reuters). Son nombres que también aparecen en títulos ("La ley de...",
 // "Antártica"), por eso se buscan sólo en el campo editorial.
 const PUBLISHERS_ONLY=/\b(la ley|losada|antartica|zig ?zag|catalonia|ediciones uc|panini)\b/;
-// 12/12/2026 (Seba: "limpiá todo"): Grupo Planeta y Penguin Random House tienen tienda oficial en Mercado Libre y
-// firmaron el convenio de la Corporación del Libro de Chile; Penguin hizo la denuncia penal de los 153 mil libros de
-// Santiago. En Vintage sumaban 5.344 activas con 2 ventas en total: salen con todos sus sellos.
-const GRANDES_GRUPOS=/\b(planeta|geoplaneta|seix barral|ediciones destino|paidos|espasa|booket|tusquets|editorial critica|ariel|temas de hoy|minotauro|austral|lunwerg|libros cupula|martinez roca|deusto|peninsula|emece|crossbooks|timun mas|alienta|editorial diana|zenith|penguin|random house|alfaguara|debolsillo|lumen|grijalbo|plaza (y |& )?janes|sudamericana|debate|taurus|reservoir books|montena|nube de tinta|ediciones b|b de bolsillo|b de blok|salamandra|mondadori|aguilar|beascoa|suma de letras|vintage espanol)\b/;
 
 export function normalizeText(text){
  return String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -128,6 +124,5 @@ export function ipRisk(title,publisher){
  for(const [name,re] of COMPILED)if(re.test(text))return name;
  if(SHORT_PUBLISHERS.test(normalizeText(publisher)))return 'editorial_educativa';
  if(PUBLISHERS_ONLY.test(normalizeText(publisher)))return 'editorial_con_convenio';
- if(GRANDES_GRUPOS.test(normalizeText(publisher)))return 'grupo_editorial_con_tienda';
  return null;
 }
