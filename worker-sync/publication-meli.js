@@ -309,7 +309,7 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
    if(risk){await retener(risk);throw new PublicationError('ip_risk_'+risk,422);}
    if(sellerId==='2341378249'){
     // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
-    const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher,title:row.title,blockedCatalogIds});
+    const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher,title:row.title,blockedCatalogIds,supplierPaper:Number(row.weight)>0});
     if(fichaMotivo){await retener(fichaMotivo);throw new PublicationError('ip_risk_'+fichaMotivo,422);}
    }
   }

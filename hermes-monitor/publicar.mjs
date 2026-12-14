@@ -306,7 +306,7 @@ for (const f of fichas) {
     continue;
   }
   // Control de la ficha (03/12/2026): formato, texto escolar, atributos de texto e ISBN. Toda asociación a catálogo pasa por acá.
-  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial, title: ctx.titulo ?? null, blockedCatalogIds: catalogosBloqueados}) : null;
+  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial, title: ctx.titulo ?? null, blockedCatalogIds: catalogosBloqueados, supplierPaper: arnoia}) : null;
   if (motivoFicha) {
     filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
     if (real) await registrarEnRiesgo(query, {isbn: ctx.isbnPropio ?? isbn, title: ctx.titulo ?? prod.name, publisher: editorial || ctx.editorial, motivo: motivoFicha, origen: 'Hermes (ficha)', catalogId: prod?.id ?? null});
