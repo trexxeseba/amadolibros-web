@@ -153,6 +153,90 @@ export function kingPacksHtml(kingBooks) {
     </section>`;
 }
 
+// Ejemplares de King a la venta en el exterior (Wallapop, 13/12/2026): fotos de
+// cada aviso pasadas a WebP en /images/stephen-king/. Cada ejemplar se
+// consulta por WhatsApp: disponibilidad, precio y plazo se confirman en el
+// momento, así que acá no figura precio.
+export const KING_TRAEMOS = Object.freeze([
+  ['misery-1988', 'Misery', 'Plaza & Janés, 1988. Primera edición'],
+  ['it-primera-edicion', 'It', 'Plaza & Janés Éxitos. Primera edición'],
+  ['el-resplandor', 'El resplandor', 'Plaza & Janés, colección Jet'],
+  ['carrie', 'Carrie', 'Plaza & Janés'],
+  ['christine', 'Christine', 'Plaza & Janés, colección Jet. Descatalogada'],
+  ['maleficio', 'Maleficio', 'Plaza & Janés. Firmado como Richard Bachman'],
+  ['historias-fantasticas', 'Historias fantásticas', 'Plaza & Janés'],
+  ['misery-jet', 'Misery', 'Plaza & Janés, colección Jet, 1992'],
+  ['it', 'It', 'Plaza & Janés, colección Jet'],
+  ['el-pistolero', 'La Torre Oscura I: El pistolero', 'Plaza & Janés, tapa dura'],
+  ['cancion-de-susannah', 'La Torre Oscura VI: Canción de Susannah', 'Plaza & Janés, con ilustraciones'],
+  ['lobos-del-calla', 'La Torre Oscura V: Lobos del Calla', 'Plaza & Janés'],
+  ['la-torre-oscura-7', 'La Torre Oscura VII: La Torre Oscura', 'Plaza & Janés'],
+  ['corazones-en-la-atlantida', 'Corazones en la Atlántida', 'Plaza & Janés. Primera edición española'],
+  ['buick-8', 'Buick 8, un coche perverso', 'Plaza & Janés. Primera edición'],
+  ['la-historia-de-lisey', 'La historia de Lisey', 'Plaza & Janés, tapa dura'],
+  ['mr-mercedes', 'Mr. Mercedes', 'Plaza & Janés. Primera edición, tapa dura'],
+  ['la-cupula', 'La cúpula', 'Plaza & Janés'],
+  ['si-te-gusta-la-oscuridad', 'Si te gusta la oscuridad', 'Plaza & Janés, tapa dura con sobrecubierta'],
+  ['la-sangre-manda', 'La sangre manda', 'Plaza & Janés'],
+].map(([id, title, publisher]) => Object.freeze({ id, title, publisher, image: `/images/stephen-king/${id}.webp` })));
+
+export function traemosWhatsAppMessage(edition) {
+  return buildWhatsAppMessage({
+    motive: 'Edición de Stephen King para traer',
+    book: `${edition.title} (${edition.publisher})`,
+    author: 'Stephen King',
+    page: `${BASE}${KING_GUIDE_PATH}#ejemplares`,
+    closing: 'Me interesa este ejemplar. ¿Me pasan fotos, estado, precio y plazo? Gracias.',
+  });
+}
+
+/** Galería de ediciones que podemos traer, cada una con su consulta. */
+export function kingTraemosHtml() {
+  const other = buildWhatsAppMessage({
+    motive: 'Edición de Stephen King para traer',
+    author: 'Stephen King',
+    page: `${BASE}${KING_GUIDE_PATH}#ejemplares`,
+    closing: 'Busco otra edición de Stephen King. Les cuento cuál. Gracias.',
+  });
+  const cards = KING_TRAEMOS.map(edition => `<li class="king-ed">
+        <img src="${escapeHtml(edition.image)}" alt="Foto del ejemplar de ${escapeHtml(edition.title)}, ${escapeHtml(edition.publisher)}" width="480" height="640" loading="lazy" decoding="async">
+        <div class="king-ed-body">
+          <h3>${escapeHtml(edition.title)}</h3>
+          <p>${escapeHtml(edition.publisher)}</p>
+          <a href="${escapeHtml(whatsappHref(traemosWhatsAppMessage(edition)))}" target="_blank" rel="noopener noreferrer">Consultar</a>
+        </div>
+      </li>`).join('\n      ');
+  return `<section class="guide-section king-traemos" id="ejemplares" aria-labelledby="king-traemos-title">
+      <h2 id="king-traemos-title">Podemos traerte estos ejemplares</h2>
+      <p>Ejemplares de King que podemos traerte hoy: primeras ediciones, la colección Jet de Plaza & Janés y tomos de La Torre Oscura. Consultá por cualquiera de ellos o por el que desees: te confirmamos que siga disponible y te pasamos su estado, el precio final en pesos y el plazo antes de que decidas.</p>
+      <ul class="king-eds">
+      ${cards}
+      <li class="king-ed king-ed-otra">
+        <div class="king-ed-body">
+          <h3>¿Buscás otra edición?</h3>
+          <p>Contanos el título, la editorial o mandanos una foto de la tapa, y la buscamos para vos.</p>
+          <a href="${escapeHtml(whatsappHref(other))}" target="_blank" rel="noopener noreferrer">Pedir la que deseo</a>
+        </div>
+      </li>
+      </ul>
+    </section>`;
+}
+
+export const KING_TRAEMOS_STYLES = `
+    .king-eds{list-style:none;padding:0!important;margin-top:1rem;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem!important}
+    .king-ed{display:flex;flex-direction:column;border:1px solid #e2dbd0;border-radius:.75rem;overflow:hidden;background:#fff}
+    .king-ed img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;background:#eee7de}
+    .king-ed-body{padding:.65rem;display:flex;flex-direction:column;gap:.2rem;flex:1}
+    .king-ed h3{font-size:.88rem;line-height:1.3}
+    .king-ed p{font-size:.78rem;color:#6b6157;margin:0!important}
+    .king-ed a{display:inline-flex;justify-content:center;min-height:44px;align-items:center;margin-top:auto;padding:.45rem .8rem;border-radius:.6rem;background:#25d366;color:#0b2e17;text-decoration:none;font-weight:800;font-size:.86rem}
+    .king-ed-body p+a{margin-top:.55rem}
+    .king-ed-otra{background:#18120e;color:#fff;border-color:#18120e}
+    .king-ed-otra .king-ed-body{padding:1rem;justify-content:center}
+    .king-ed-otra h3{font-family:Georgia,"Times New Roman",serif;font-size:1.1rem}
+    .king-ed-otra p{color:#e2dbd0;font-size:.88rem}
+    @media(min-width:640px){.king-eds{grid-template-columns:repeat(4,minmax(0,1fr))}}`;
+
 export const KING_PACK_STYLES = `
     .king-pack{border-top:1px solid #e2dbd0;padding-top:1rem;margin-top:1rem}
     .king-pack h3{font-family:Georgia,"Times New Roman",serif;font-size:1.1rem}
