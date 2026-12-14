@@ -5,6 +5,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WAFloat from '../components/WAFloat.astro';
 import { googleRatingHtml } from '../../../shared/google-reviews.js';
+import { RESPONSE_TIME_TEXT } from '../../../shared/book-request-copy.js';
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -46,7 +47,7 @@ const jsonLd = {
         <ul aria-label="Cómo funciona">
           <li><strong>1.</strong> Completás lo que sabés.</li>
           <li><strong>2.</strong> Recibimos tu solicitud y cómo contactarte.</li>
-          <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde.</li>
+          <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde en un plazo de 24 a 72 horas.</li>
         </ul>
         <a class="exterior-cta" href="/encargos-del-exterior/">
           <span>¿Buscás algo más que un libro?</span>
@@ -103,7 +104,7 @@ const jsonLd = {
         <div class="field">
           <label for="book-format">Formato preferido</label>
           <select id="book-format" name="format">
-            <option value="Me sirve cualquier formato">Me sirve cualquier formato</option>
+            <option value="">Me sirve cualquier formato</option>
             <option value="Libro físico">Libro físico</option>
             <option value="Edición digital">Edición digital</option>
             <option value="Original antiguo">Original antiguo</option>
@@ -114,6 +115,7 @@ const jsonLd = {
         <div class="field">
           <label for="language">Idioma</label>
           <select id="language" name="language">
+            <option value="">Me sirve cualquier idioma</option>
             <option value="Español">Español</option>
             <option value="Puede ser otro idioma">Puede ser otro idioma</option>
             <option value="Inglés">Inglés</option>
@@ -162,7 +164,7 @@ const jsonLd = {
           Si tenés una foto de la tapa, podés enviarla por WhatsApp al terminar.
         </p>
 
-        <p class="context-note field-wide">Te confirmamos la edición, el estado, el precio y el plazo estimado antes de que decidas reservar.</p>
+        <p class="context-note field-wide">{RESPONSE_TIME_TEXT} Te confirmamos la edición, el estado, el precio y el plazo estimado antes de que decidas reservar.</p>
 
         <div class="field field-wide">
           <label for="contact-name">¿Cómo te llamás?</label>
@@ -314,6 +316,7 @@ const jsonLd = {
       return {
         confirmed: response.status === 201 && data?.received === true && data?.notification_sent === true,
         code: typeof data?.request_code === 'string' ? data.request_code : '',
+        copySent: data?.confirmation_sent === true,
         error: typeof data?.error === 'string' ? data.error : 'No pudimos confirmar el envío. Reintentá o continuá por WhatsApp.',
       };
     } catch {
@@ -377,8 +380,8 @@ const jsonLd = {
     ];
     if (code) lines.push(`Pedido: ${code}`);
     if (authorIsbn) lines.push(`Autor, editorial o ISBN: ${authorIsbn}`);
-    lines.push(`Formato: ${data.get('format')}`);
-    lines.push(`Idioma: ${data.get('language')}`);
+    if (data.get('format')) lines.push(`Formato: ${data.get('format')}`);
+    if (data.get('language')) lines.push(`Idioma: ${data.get('language')}`);
     if (budget) lines.push(`Presupuesto aproximado: $${budget} UYU`);
     if (details) lines.push(`Otros datos: ${details}`);
     if (typeSelect.value === 'tapa') lines.push('Voy a mandar la foto de la tapa en el próximo mensaje.');
@@ -393,7 +396,7 @@ const jsonLd = {
     if (result.confirmed) {
       if (code) await trackSubmitted(type, code);
       form.hidden = true;
-      if (resultMessage) resultMessage.textContent = `Recibimos tu solicitud. Código: ${code}. El equipo te responderá al contacto que indicaste para confirmar opciones, precio y plazo.`;
+      if (resultMessage) resultMessage.textContent = `Recibimos tu solicitud. Código: ${code}. ${result.copySent ? 'Te enviamos una copia a tu correo. ' : ''}Te respondemos al contacto que indicaste dentro de las 24 horas de lunes a jueves, y dentro de las 72 horas si tu pedido llega un viernes o durante el fin de semana.`;
       const another = document.querySelector('#request-another');
       if (another) another.hidden = false;
     } else {
