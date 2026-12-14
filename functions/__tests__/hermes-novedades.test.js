@@ -47,3 +47,8 @@ test('la lista de novedades no lleva costo de compra ni datos del cliente, y va 
   }
   for (let i = 1; i < d.libros.length; i++) assert.ok(d.libros[i - 1].fecha >= d.libros[i].fecha);
 });
+
+test('los retenidos por ficha sin formato se vuelven a evaluar en las fuentes de papel (14/12/2026)', () => {
+  const pub = fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8');
+  assert.match(pub, /anotadoVigente = p => Boolean\(p\) && !\(arnoia && p\.omitido === 'ficha_formato_ausente'\)/);
+});
