@@ -1,0 +1,63 @@
+name: SEO - Control técnico semanal
+
+# Revisa cada lunes que la web esté sana para Google, sin IA y de solo lectura:
+# redirecciones, robots.txt, mapas del sitio, llms.txt, página de error y una muestra de
+# páginas que cambia cada semana. Deja el informe en el resumen de la corrida y lo manda por mail.
+# Reemplaza a la tarea programada de Claude "LIBROS - SEO Amado 4 - Control técnico (semanal)".
+# Código: scripts/seo/control-tecnico.mjs. No usa claves del sitio ni toca Mercado Libre.
+#
+# Lunes 04:38 de Montevideo (UTC-3), el mismo horario que tenía la tarea.
+# Destinatarios: variable del repositorio SEO_CONTROL_EMAIL_TO.
+on:
+  schedule:
+    - cron: '38 7 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/seo/control-tecnico.mjs'
+      - 'scripts/seo/control-tecnico.test.mjs'
+      - '.github/workflows/seo-control-tecnico.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seo-control-tecnico-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  control:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Pruebas del control
+        run: node --test scripts/seo/control-tecnico.test.mjs
+      - name: Revisar el sitio
+        id: revisar
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node scripts/seo/control-tecnico.mjs
+          cat artifacts/seo-control/informe.md >> "$GITHUB_STEP_SUMMARY"
+          echo "estado=$(node -p "require('./artifacts/seo-control/resumen.json').estado")" >> "$GITHUB_OUTPUT"
+      - name: Guardar el informe
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-control-tecnico
+          path: artifacts/seo-control/
+          retention-days: 90
+      - name: Mandar el informe por mail
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_EMAIL_FROM: Amado Libros <web@notificaciones.amadolibros.com>
+          REPORT_EMAIL_TO: ${{ vars.SEO_CONTROL_EMAIL_TO }}
+          REPORT_EMAIL_SUBJECT: "${{ github.event_name == 'pull_request' && 'PRUEBA - ' || '' }}Control técnico de SEO - Amado Libros: ${{ steps.revisar.outputs.estado }}"
+          REPORT_EMAIL_FILES: artifacts/seo-control/informe.md
+        run: node scripts/ops/send-report-email.mjs
