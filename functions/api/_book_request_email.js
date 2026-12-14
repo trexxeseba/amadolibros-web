@@ -5,20 +5,33 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
 
+const EXTERIOR_LABELS = Object.freeze({
+  'exterior-revistas': 'Revistas, diarios y papel antiguo',
+  'exterior-joyas': 'Joyas y accesorios',
+  'exterior-antiguedades': 'Antigüedades y colección',
+  'exterior-arte': 'Arte, láminas y fotografía',
+  'exterior-musica': 'Discos y música',
+  'exterior-moda': 'Moda y objetos de diseño',
+  'exterior-otro': 'Otro artículo',
+});
+
 export function buildBookRequestEmail({ value, code }) {
   const contact = value.reply_contact;
+  const exterior = EXTERIOR_LABELS[value.request_type];
+  const title = exterior ? 'Nuevo encargo del exterior' : 'Nueva búsqueda de libro';
   const rows = [
-    ['Código', code], ['Libro o búsqueda', value.query],
-    ['Autor, editorial o ISBN', value.author_isbn], ['Formato', value.format],
+    ['Nombre', value.contact_name], ['Código', code],
+    ...(exterior ? [['Rubro', exterior], ['Artículo', value.query]] : [['Libro o búsqueda', value.query]]),
+    [exterior ? 'Marca, autor o referencia' : 'Autor, editorial o ISBN', value.author_isbn], ['Formato', value.format],
     ['Idioma', value.language],
     ['Presupuesto UYU', value.budget_uyu === null ? '' : value.budget_uyu],
     ['Otros datos', value.details],
     [contact.type === 'email' ? 'Responder por correo' : 'Responder por WhatsApp', contact.value],
   ].filter(([, value]) => value !== null && value !== '');
   return {
-    subject: `Nueva búsqueda de libro · ${code}`,
+    subject: [title, exterior, value.contact_name, code].filter(Boolean).join(' · '),
     text: ['Solicitud recibida desde la web de Amado Libros.', ...rows.map(([label, value]) => `${label}: ${value}`)].join('\n'),
-    html: `<h1>Nueva búsqueda de libro</h1><p>Solicitud recibida desde la web de Amado Libros.</p><dl>${rows.map(([label, value]) => `<dt><strong>${escape(label)}</strong></dt><dd>${escape(value)}</dd>`).join('')}</dl>`,
+    html: `<h1>${title}</h1><p>Solicitud recibida desde la web de Amado Libros.</p><dl>${rows.map(([label, value]) => `<dt><strong>${escape(label)}</strong></dt><dd>${escape(value)}</dd>`).join('')}</dl>`,
     ...(contact.type === 'email' ? { reply_to: contact.value } : {}),
   };
 }
