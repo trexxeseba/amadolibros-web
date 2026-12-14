@@ -83,6 +83,8 @@ node --test scripts/__tests__/*.test.js
 node --test scripts/reports/__tests__/*.test.js
 # Partes automáticos sin IA (scripts/partes/): parte de Vintage y control de Precio Ganador.
 node --test scripts/__tests__/partes.test.mjs
+# Encabezado y pie de los mails automáticos (APP, PROYECTO, COMETIDO y cómo desactivarlos).
+node --test scripts/vintage-cloud/aviso-encabezado.test.mjs
 # Agentes diarios de Mercado Libre en la nube (agentes-ml/): cliente, guardas y jobs.
 node --test agentes-ml/test/*.test.mjs
 node --test poda/test/*.test.mjs
