@@ -3,6 +3,7 @@
 // Recorre todas las publicaciones de la cuenta y lista las riesgosas. No cambia nada.
 //
 //   node scripts/mercadolibre/auditoria-pi-libros.mjs
+import '../lib/ip-risk-auto.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';

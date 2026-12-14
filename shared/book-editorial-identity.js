@@ -127,6 +127,36 @@ export function editorialTitleFits(item, editorial, author = '') {
     && leftoverIsExplained(item, located, author);
 }
 
+// Excepciones de presentación verificadas contra la portada y el ISBN (PR #987).
+// La coincidencia exige la publicación y el texto observado. Si el proveedor
+// cambia el título, vuelve a regir la comprobación habitual, incluso para kits.
+const VERIFIED_DISPLAY = new Map([
+  ['MLU620259420', {
+    isbn: '9788433026958',
+    source: 'terapia de aceptacion y compromiso para parejas',
+    title: 'Terapia de Aceptación y Compromiso',
+    author: 'Steven C. Hayes, Kirk D. Strosahl y Kelly G. Wilson',
+  }],
+  ['MLU684295918', {
+    isbn: '9788433027375',
+    source: 'manual de terapia sistemica moreno alicia',
+    title: 'Manual de Terapia Sistémica',
+    author: 'Alicia Moreno Fernández (editora) y colaboradores',
+  }],
+  ['MLU682432764', {
+    isbn: '9788433020185',
+    source: 'invitacia n a amar camino a la contemplacia n',
+    title: 'Invitación a Amar. Camino a la Contemplación Cristiana',
+  }],
+]);
+
+function verifiedDisplay(item) {
+  const entry = VERIFIED_DISPLAY.get(item?.id);
+  if (!entry || String(item.isbn) !== entry.isbn) return null;
+  const source = identityTokens(item.title).join(' ').replace(/^libro /, '');
+  return source === entry.source ? entry : null;
+}
+
 function entryFor(item, data) {
   const isbn = String(item?.isbn ?? '').replace(/[^0-9Xx]/g, '');
   if (!isbn) return null;
@@ -145,7 +175,7 @@ export function editorialTitle(item, data = EDITORIAL_IDENTITY) {
 /** Autor editorial del libro, o '' cuando no hay uno que aplique. */
 export function editorialAuthor(item, data = EDITORIAL_IDENTITY) {
   const entry = entryFor(item, data);
-  return (entry && entry[1]) || '';
+  return verifiedDisplay(item)?.author || (entry && entry[1]) || '';
 }
 
 /**
@@ -153,7 +183,7 @@ export function editorialAuthor(item, data = EDITORIAL_IDENTITY) {
  * no, `fallback` (o el título de la publicación) con la limpieza de siempre.
  */
 export function displayBookTitle(item, fallback, data = EDITORIAL_IDENTITY) {
-  const editorial = editorialTitle(item, data);
+  const editorial = verifiedDisplay(item)?.title || editorialTitle(item, data);
   if (editorial) return presentBookTitle(editorial);
   return presentBookTitle(cutAuthorTail(fallback ?? item?.title, item?.author));
 }

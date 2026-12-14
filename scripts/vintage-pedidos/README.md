@@ -14,7 +14,7 @@ Entrega estimada y Seguimiento para ML forman el resumen de la venta.
 No se copian NOTAS completas. Estado venta ML y Estado envío ML son espejos
 de ML; no reemplazan el estado operativo ni certifican compra al proveedor.
 
-Una fila por orden, con todas sus líneas y cantidades. Precio de venta usa
+Una fila por orden, con todas sus líneas y cantidades. Precio (antes "Precio de venta", renombrado en Airtable) usa
 total_amount de la orden en UYU, no neto liquidado. No se infiere ISBN, teléfono,
 dirección, fecha de despacho ni recepción. No se fusionan consultas por título.
 No se modifican los importes manuales de registros existentes.

@@ -43,7 +43,7 @@ test('checkout shows all errors in visible order and focuses the first missing f
   flow.state.delivery = 'shipping';
   assert.equal(flow.context.validateCheckoutFields(true), false);
   assert.deepEqual(Array.from(flow.context.checkoutFieldErrors(true), x => x.field), [
-    'delivery-address', 'delivery-barrio', 'delivery-departamento', 'buyer-name', 'buyer-phone', 'buyer-email', 'payment-method',
+    'delivery-address', 'delivery-departamento', 'buyer-name', 'buyer-phone', 'payment-method',
   ]);
   assert.equal(flow.focused(), 'delivery-address');
   assert.equal(flow.field('err-buyer-phone').hidden, false);
@@ -60,7 +60,22 @@ test('correcting one field clears its error while other errors remain', () => {
   flow.context.clearCorrectedFieldErrors();
   assert.equal(flow.field('err-buyer-phone').hidden, true);
   assert.equal(flow.field('buyer-phone').attrs['aria-invalid'], undefined);
-  assert.equal(flow.field('err-buyer-email').hidden, false);
+  // CHECKOUT-SIMPLE: el correo es opcional, así que vacío no genera error.
+  assert.equal(flow.field('err-buyer-email').hidden, true);
+});
+
+test('un correo escrito a medias sí se marca, y vacío o bien escrito pasa', () => {
+  const flow = setup();
+  Object.assign(flow.state, { delivery: 'pickup', payment: 'transfer', pickup: true });
+  flow.field('buyer-name').value = 'Ana';
+  flow.field('buyer-phone').value = '+598 99 123 456';
+  flow.field('buyer-email').value = 'ana@';
+  assert.equal(flow.context.validateCheckoutFields(true), false);
+  assert.deepEqual(Array.from(flow.context.checkoutFieldErrors(true), x => x.field), ['buyer-email']);
+  flow.field('buyer-email').value = '';
+  assert.equal(flow.context.validateCheckoutFields(true), true);
+  flow.field('buyer-email').value = 'ana@example.test';
+  assert.equal(flow.context.validateCheckoutFields(true), true);
 });
 
 test('both payment flows accept valid contact only after pickup acknowledgement', () => {
