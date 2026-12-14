@@ -1,5 +1,6 @@
 import { getAccessToken, invalidateAccessToken, MeliAuthError } from './meli-auth.js';
 import {ipRisk} from './ip-risk.js';
+import {ensureIpRiskLists} from './ip-risk-env.js';
 import {fichaRisk} from './ficha-gate.js';
 import {SELLER_ID,PublicationError,canonicalIsbn,normalizedTitle} from './publication-policy.js';
 import {supplierBookMetadata} from './publication-book-metadata.js';
@@ -268,6 +269,7 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   throw error;
  }
  async function prepare(env,row,policy,price,trace=null){
+  await ensureIpRiskLists(env);
   const seller=await account(env);
   const found=await call(env,'/products/search?'+new URLSearchParams({site_id:'MLU',status:'active',product_identifier:row.isbn}));
   if(!Array.isArray(found.results))throw new PublicationError('product_search_invalid',502);
@@ -291,6 +293,7 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   if(product.domain_id!=='MLU-BOOKS'||(detailIsbn&&detailIsbn!==row.isbn)||(searchIsbn&&searchIsbn!==row.isbn)||(!detailIsbn&&!searchIsbn))throw new PublicationError('product_identity_mismatch',422);
   const strategy=fellBack?null:product.settings?.listing_strategy??found.results[0]?.settings?.listing_strategy??null;
   const catalogRequired=strategy==='catalog_required';
+  const originalProduct=product;
   let catalogProductId=null;
   if(catalogRequired){
    if(policy.catalogListing!=='required_only')throw new PublicationError('catalog_required_needs_review',422);
@@ -307,7 +310,9 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
    if(risk){await retener(risk);throw new PublicationError('ip_risk_'+risk,422);}
    if(sellerId==='2341378249'){
     // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
-    const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher,title:row.title,blockedCatalogIds});
+    // La fila normalizada de SBS usa kg. Solo suple el dato ausente, nunca contradicciones.
+    const supplierPaper=Number.isFinite(row.weightKg)&&row.weightKg>0&&row.weightKg<=30;
+    const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:row.publisher,title:row.title,blockedCatalogIds,supplierPaper,parent:originalProduct!==product?originalProduct:null});
     if(fichaMotivo){await retener(fichaMotivo);throw new PublicationError('ip_risk_'+fichaMotivo,422);}
    }
   }

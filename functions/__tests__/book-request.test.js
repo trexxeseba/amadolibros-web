@@ -7,7 +7,9 @@ import {
     createBookRequestHandler, validateBookRequest, generateRequestCode, RATE_LIMIT, REQUEST_TYPES, normalizeReplyContact,
 } from '../api/_book_request_handler.js';
 
-import { buildBookRequestEmail, createBookRequestNotifier } from '../api/_book_request_email.js';
+import {
+    buildBookRequestEmail, buildCustomerConfirmationEmail, createBookRequestNotifier, createBookRequestConfirmer, whatsappDigits,
+} from '../api/_book_request_email.js';
 
 const NOW = new Date('2026-11-10T15:00:00.000Z');
 
@@ -16,6 +18,7 @@ function d1() {
     const db = new DatabaseSync(':memory:');
     db.exec(readFileSync('migrations/0016_book_requests.sql', 'utf8'));
     db.exec(readFileSync('migrations/0023_book_request_contacts.sql', 'utf8'));
+    db.exec(readFileSync('migrations/0027_book_request_contact_name.sql', 'utf8'));
     db.exec('PRAGMA foreign_keys=ON');
     return {
         raw: db,
@@ -246,4 +249,69 @@ test('configuración ausente o rechazo de correo no produce un aviso exitoso', a
     assert.equal((await notify({ ...input, env: {} })).ok, false);
     assert.equal((await notify({ ...input, env: { RESEND_API_KEY: 'fake', SALES_NOTIFICATION_FROM: 'test@example.test', SALES_NOTIFICATION_TO: 'ops@example.test' } })).ok, false);
     assert.equal(buildBookRequestEmail({ value, code: input.code }).reply_to, undefined);
+});
+
+test('el aviso al equipo trae el nombre, un botón de WhatsApp con el mensaje armado y enlaces de búsqueda', () => {
+    const value = validateBookRequest({ ...VALID, query: 'Del reloj a la flor de loto', author_isbn: 'Ana Llamazares',
+        contact_name: 'Marta', reply_contact: '094199685', format: '', language: '' }).value;
+    const email = buildBookRequestEmail({ value, code: 'PL-261214-9SJZ' });
+    assert.match(email.subject, /Marta/);
+    assert.match(email.html, /https:\/\/wa\.me\/59894199685\?text=Hola%20Marta/);
+    assert.match(email.html, /catalogo\?q=Del%20reloj/);
+    assert.match(email.html, /google\.com\/search\?q=Del%20reloj%20a%20la%20flor%20de%20loto%20Ana%20Llamazares/);
+    assert.doesNotMatch(email.text, /Formato:|Idioma:/, 'lo que el cliente no eligió no ensucia el aviso');
+    const chosen = validateBookRequest({ ...VALID, reply_contact: '094199685', format: 'Libro físico', language: 'Inglés' }).value;
+    assert.match(buildBookRequestEmail({ value: chosen, code: 'PL-1' }).text, /Formato: Libro físico\nIdioma: Inglés/);
+});
+
+test('el número del cliente se convierte a formato de WhatsApp y un fijo queda sin botón', () => {
+    assert.equal(whatsappDigits('099 123 456'), '59899123456');
+    assert.equal(whatsappDigits('+598 99 123 456'), '59899123456');
+    assert.equal(whatsappDigits('0054 9 11 5555 4444'), '5491155554444');
+    assert.equal(whatsappDigits('2900 1234'), null);
+});
+
+test('el cliente que deja correo recibe una copia con código, plazo y todo lo que hacemos', async () => {
+    const value = validateBookRequest({ ...VALID, query: 'Libro <A>', contact_name: 'Marta', reply_contact: 'cliente@example.test' }).value;
+    const email = buildCustomerConfirmationEmail({ value, code: 'PL-261214-ABCD' });
+    assert.match(email.subject, /Recibimos tu búsqueda · PL-261214-ABCD/);
+    assert.match(email.text, /Hola Marta/);
+    assert.match(email.text, /24 horas de lunes a jueves.*72 horas/);
+    assert.match(email.html, /Libro &lt;A&gt;/);
+    for (const page of ['/catalogo', '/libros-por-encargo', '/encargos-del-exterior/', '/envios']) assert.ok(email.html.includes(page), page);
+    assert.match(email.html, /wa\.me\/59899841325/);
+    assert.doesNotMatch(email.text + email.html, /únicamente|sólo|cliente@example\.test/);
+
+    let payload;
+    const confirm = createBookRequestConfirmer({ fetchFn: async (url, options) => {
+        assert.equal(options.headers['Idempotency-Key'], 'book-request-confirm-test-id');
+        payload = JSON.parse(options.body);
+        return Response.json({ id: 'email-id' });
+    } });
+    const env = { RESEND_API_KEY: 'fake-key', SALES_NOTIFICATION_FROM: 'test@example.test', SALES_NOTIFICATION_TO: 'ops@example.test' };
+    assert.equal((await confirm({ env, value, code: 'PL-1', requestId: 'test-id' })).ok, true);
+    assert.deepEqual(payload.to, ['cliente@example.test']);
+    assert.equal(JSON.stringify(payload).includes('ops@example.test'), false, 'la casilla interna no viaja al cliente');
+    const phone = validateBookRequest({ ...VALID, reply_contact: '099 123 456' }).value;
+    assert.equal((await confirm({ env, value: phone, code: 'PL-1', requestId: 'x' })).ok, false);
+});
+
+test('la copia al cliente sale después del aviso al equipo y su falla no anula la solicitud', async () => {
+    const order = [];
+    const ok = await handler({ notify: async () => { order.push('equipo'); return { ok: true }; },
+        confirm: async () => { order.push('cliente'); return { ok: true }; } })({
+        request: post({ ...VALID, reply_contact: 'cliente@example.test' }), env: { ORDERS_DB: d1() } });
+    assert.deepEqual(order, ['equipo', 'cliente']);
+    assert.equal((await ok.json()).confirmation_sent, true);
+
+    const failed = await handler({ notify: async () => ({ ok: true }), confirm: async () => { throw new Error('caído'); } })({
+        request: post({ ...VALID, reply_contact: 'cliente@example.test' }), env: { ORDERS_DB: d1() } });
+    assert.equal(failed.status, 201);
+    assert.equal((await failed.json()).confirmation_sent, false);
+
+    let called = false;
+    const wa = await handler({ notify: async () => ({ ok: true }), confirm: async () => { called = true; return { ok: true }; } })({
+        request: post({ ...VALID, reply_contact: '099 123 456' }), env: { ORDERS_DB: d1() } });
+    assert.equal((await wa.json()).confirmation_sent, false);
+    assert.equal(called, false);
 });

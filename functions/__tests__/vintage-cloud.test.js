@@ -132,7 +132,7 @@ test('the request interval is configurable for the cloud, clamped between 0.25 a
 test('the committed campaign is stopped (Mercado Libre suspended Vintage on 08/11 for intellectual property)',async()=>{
  const c=JSON.parse(await fs.readFile(new URL('../../scripts/vintage-local/campaign.json',import.meta.url),'utf8'));
  const s=cloudSettings(c);
- assert.equal(s.real,true);assert.equal(s.modo,'real');assert.equal(s.tope_diario,300);assert.equal(s.tanda,15);assert.ok(s.intervalo_ms>=250);
+ assert.equal(s.real,true);assert.equal(s.modo,'real');assert.equal(s.tope_diario,200);assert.equal(s.tanda,15);assert.ok(s.intervalo_ms>=250);
 });
 
 test('the Vintage request clock spaces requests by the configured interval',async()=>{
@@ -318,6 +318,27 @@ test('reviews with a requeued code go back to pending; other reviews and listing
  const state=async n=>(await db2.prepare('SELECT state,error_code FROM ml_vintage_pub_jobs WHERE isbn=?').bind(isbnN(n)).first());
  assert.deepEqual({...await state(301)},{state:'pending',error_code:null});
  assert.deepEqual({...await state(302)},{state:'review',error_code:'ml_http_403'});
+});
+
+test('los retenidos por un motivo reencolable vuelven a pendiente una sola vez; otros motivos y una segunda retención quedan como están',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const rows=[1,2,3].map(i=>({isbn:isbnN(350+i),title:'R'+i,listArs:40000,weightKg:.5,stock:'2'}));
+ const f=await freshEngine(t,{rows});
+ const stop=Object.assign(new Error('stop_here'),{code:'stop_here'});
+ await assert.rejects(()=>run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:1,classifyOnly:true,maxMs:1,apiFactory:()=>({account:async()=>{throw stop;}}),brokerFactory:()=>async()=>({})}),/stop_here/);
+ const file=path.join(f.dir,'publisher.sqlite');
+ const marcar=async(n,code)=>{const db=openDatabase(file);await db.prepare("UPDATE ml_vintage_pub_jobs SET state='skipped_ip_risk',error_code=? WHERE isbn=?").bind(code,isbnN(n)).run();db.close();};
+ const estado=async n=>{const db=openDatabase(file);const r={...await db.prepare('SELECT state,error_code FROM ml_vintage_pub_jobs WHERE isbn=?').bind(isbnN(n)).first()};db.close();return r;};
+ const correr=async()=>{let calls=0;const api={async account(){if(++calls===1)return {id:2341378249};throw stop;}};try{await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,requeueSkippedOnce:['ip_risk_ficha_formato_ausente'],apiFactory:()=>api,brokerFactory:()=>async()=>{throw stop;},maxMs:60000,onStatus(){}});}catch{}};
+ await marcar(351,'ip_risk_ficha_formato_ausente');await marcar(352,'ip_risk_marca');
+ await correr();
+ assert.deepEqual(await estado(351),{state:'pending',error_code:null});
+ assert.deepEqual(await estado(352),{state:'skipped_ip_risk',error_code:'ip_risk_marca'});
+ // Si el filtro lo vuelve a retener, la segunda corrida ya no lo reencola.
+ await marcar(351,'ip_risk_ficha_formato_ausente');
+ await correr();
+ assert.deepEqual(await estado(351),{state:'skipped_ip_risk',error_code:'ip_risk_ficha_formato_ausente'});
 });
 
 test('a risky title is dropped before any Mercado Libre call and is never prepared nor created',async t=>{
