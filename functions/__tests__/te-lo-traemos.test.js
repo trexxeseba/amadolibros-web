@@ -40,8 +40,8 @@ test('la página de Onetti muestra ejemplares, índice con los 15 autores y sin 
 
 test('un autor todavía sin página lleva al pedido de libro con su nombre', () => {
   const html = traemosIndexHtml();
-  assert.match(html, /href="\/pedir-libro\/\?q=Jorge%20Luis%20Borges"/);
-  assert.equal(traemosAuthor('jorge-luis-borges'), null);
+  assert.match(html, /href="\/pedir-libro\/\?q=Felisberto%20Hern%C3%A1ndez"/);
+  assert.equal(traemosAuthor('felisberto-hernandez'), null);
 });
 
 test('las rutas responden: portada, autor y 404', async () => {
@@ -49,7 +49,7 @@ test('las rutas responden: portada, autor y 404', async () => {
   assert.equal(hub.status, 200);
   assert.match(await hub.text(), /Autores que traemos/);
   assert.equal(onRequestGet({ params: { path: ['juan-carlos-onetti'] } }).status, 200);
-  assert.equal(onRequestGet({ params: { path: ['jorge-luis-borges'] } }).status, 404);
+  assert.equal(onRequestGet({ params: { path: ['felisberto-hernandez'] } }).status, 404);
   assert.equal(onRequestGet({ params: { path: ['x', 'y'] } }).status, 404);
   assert.match(renderTraemosHubPage(), /Stephen King/);
 });
@@ -57,5 +57,5 @@ test('las rutas responden: portada, autor y 404', async () => {
 test('el sitemap incluye la portada y las páginas listas', () => {
   assert.ok(STATIC_SITEMAP_PAGES.includes('https://www.amadolibros.com/te-lo-traemos'));
   assert.ok(STATIC_SITEMAP_PAGES.includes('https://www.amadolibros.com/te-lo-traemos/juan-carlos-onetti'));
-  assert.ok(!STATIC_SITEMAP_PAGES.some(loc => loc.endsWith('/jorge-luis-borges')));
+  assert.ok(!STATIC_SITEMAP_PAGES.some(loc => loc.endsWith('/felisberto-hernandez')));
 });
