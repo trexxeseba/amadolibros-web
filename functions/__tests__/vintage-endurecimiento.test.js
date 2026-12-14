@@ -49,10 +49,10 @@ test('1b. 14/12/2026: si el proveedor lo vende en papel, la ficha sin formato pa
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Ebook')]),{isbn:'9788497592208',supplierPaper:true}),'ficha_formato_no_fisico');
 });
 
-test('1c. SBS confirma papel con el peso de su lista (campo weightKg) o con la tapa del título (HB/PB)',async()=>{
+test('1c. SBS confirma papel con el peso de su lista (campo weightKg) no con row.weight, que no existe',async()=>{
  const fs=await import('node:fs');
  const src=fs.readFileSync(new URL('../../worker-sync/publication-meli.js',import.meta.url),'utf8');
- assert.match(src,/supplierPaper:Number\(row\.weightKg\)>0\|\|/);
+ assert.match(src,/const supplierPaper=Number\.isFinite\(row\.weightKg\)&&row\.weightKg>0/);
  assert.doesNotMatch(src,/row\.weight\b(?!Kg)/);
 });
 
