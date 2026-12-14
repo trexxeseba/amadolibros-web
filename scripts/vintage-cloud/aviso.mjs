@@ -51,11 +51,11 @@ export function decide({report,failed,now=Date.now()}){
  return out;
 }
 
-export async function sendMail({asunto,texto,prefijo='Vintage nube',fetcher=fetch,env=process.env}){
+export async function sendMail({asunto,texto,html=null,prefijo='Vintage nube',fetcher=fetch,env=process.env}){
  const apiKey=env.RESEND_API_KEY,to=String(env.VINTAGE_EMAIL_TO||env.PRECIO_GANADOR_EMAIL_TO||'').split(',').map(s=>s.trim()).filter(Boolean);
  if(!apiKey||!to.length)return 'sin_credenciales';
- const armado=yaTieneEncabezado(texto)?null:formatoML({...fichaMail(prefijo,env),texto});
- const cuerpo=armado?{text:armado.texto,html:armado.html}:{text:texto};
+ const armado=yaTieneEncabezado(texto)?null:formatoML({...fichaMail(prefijo,env),texto,html});
+ const cuerpo=armado?{text:armado.texto,html:armado.html}:{text:texto,...(html?{html}:{})};
  const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),
   body:JSON.stringify({ scheduled_at: nextInternalEmailAt(),from:env.REPORT_EMAIL_FROM||'Amado Libros <web@notificaciones.amadolibros.com>',to,subject:`${prefijo}: ${asunto}`,...cuerpo})}).catch(()=>null);
  return res?.ok?'enviado':'error';

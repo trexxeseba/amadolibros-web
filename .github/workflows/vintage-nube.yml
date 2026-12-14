@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       accion:
-        description: 'liberar_freno = vuelve a permitir publicar después de una alarma de propiedad intelectual · clasificar = revisa candidatos en paralelo sin publicar · auto = lo mismo que la programada · prueba = números + qué pausaría + 5 altas preparadas sin enviar · numeros = sólo lista y conteo · publicar = real (exige las dos llaves) · keepalive = sólo el token'
+        description: 'listar_en_riesgo = muestra los libros digitales o sin papel confirmado que no se publicaron · liberar_freno = vuelve a permitir publicar después de una alarma de propiedad intelectual · clasificar = revisa candidatos en paralelo sin publicar · auto = lo mismo que la programada · prueba = números + qué pausaría + 5 altas preparadas sin enviar · numeros = sólo lista y conteo · publicar = real (exige las dos llaves) · keepalive = sólo el token'
         type: choice
-        options: [prueba, numeros, clasificar, publicar, keepalive, auto, liberar_freno]
+        options: [prueba, numeros, clasificar, publicar, keepalive, auto, liberar_freno, listar_en_riesgo]
         default: prueba
       tanda:
         description: 'Altas máximas en esta corrida (vacío = la de campaign.json)'
@@ -42,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 170
     env:
+      # Listas del filtro de propiedad intelectual: se bajan del repositorio privado al arrancar (scripts/lib/ip-risk-auto.mjs).
+      IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
       SBS_EMAIL: ${{ secrets.SBS_EMAIL }}
       SBS_PASSWORD: ${{ secrets.SBS_PASSWORD }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -75,7 +77,7 @@ jobs:
             ACCION="$IN_ACCION"
           fi
           if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Faltan los secretos de Cloudflare"; exit 1; fi
-          if [ "$ACCION" != "keepalive" ] && [ "$ACCION" != "liberar_freno" ] && { [ -z "$SBS_EMAIL" ] || [ -z "$SBS_PASSWORD" ]; }; then
+          if [ "$ACCION" != "keepalive" ] && [ "$ACCION" != "liberar_freno" ] && [ "$ACCION" != "listar_en_riesgo" ] && { [ -z "$SBS_EMAIL" ] || [ -z "$SBS_PASSWORD" ]; }; then
             echo "Faltan los secretos SBS_EMAIL y SBS_PASSWORD en GitHub (ver docs/vintage-nube.md): esta vuelta sólo cuida el token."
             if [ "$EVENTO" != "schedule" ]; then exit 1; fi
             ACCION=keepalive
@@ -111,11 +113,14 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           IN_TANDA: ${{ inputs.tanda }}
           IN_TOPE: ${{ inputs.tope }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           ARGS=(--accion "$ACCION" --dir "$RUNNER_TEMP/vintage" --salida "$RUNNER_TEMP/reporte")
           if [[ "$IN_TANDA" =~ ^[0-9]+$ ]]; then ARGS+=(--tanda "$IN_TANDA"); fi
           if [[ "$IN_TOPE" =~ ^[0-9]+$ ]]; then ARGS+=(--tope "$IN_TOPE"); fi
+          # Lo que ya publicó Hermes en Vintage: SBS no lo duplica (09/12/2026). Si no se puede leer, sigue sin la lista.
+          if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/publicadas-vintage.json?ref=hermes-datos" -o "$RUNNER_TEMP/hermes-publicadas.json"; then export VINTAGE_HERMES_PUBLICADAS="$RUNNER_TEMP/hermes-publicadas.json"; else echo "Sin la lista de Hermes: esta vuelta no filtra duplicados"; fi
           node --experimental-sqlite scripts/vintage-cloud/run.mjs "${ARGS[@]}"
 
       - name: Guardar la base del motor

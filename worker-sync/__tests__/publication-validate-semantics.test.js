@@ -8,6 +8,8 @@ import {PublicationStore} from '../publication-store.js';
 import {createPublicationService} from '../publication-engine.js';
 import {createPublicationMeli} from '../publication-meli.js';
 import {policyHash} from '../publication-policy.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 // Una sola semántica de /items/validate para prepare(), create() y shipping_probe:
 // un 400 validation_error sólo cuenta como validado cuando todas sus causas son
