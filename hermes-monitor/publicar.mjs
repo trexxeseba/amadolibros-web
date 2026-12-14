@@ -217,7 +217,9 @@ const descripcionDe = f => `${normalizarTitulo(f.titulo)}${f.autor ? ', de ' + n
 // 22/11/2026: lo que se salta por un motivo que no cambia solo (propiedad intelectual) o que puede cambiar en unos días (la fuente dejó de ofrecerlo, precio bajo
 // el mínimo) se ANOTA, y las tandas siguientes lo saltan sin gastar consultas. Antes se volvía a revisar en cada tanda: 240 libros revisados por tanda, 1 publicado.
 const diasDesdeHoy = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
-const anotadoVigente = p => Boolean(p) && !(p.reintentar_desde && new Date().toISOString().slice(0, 10) >= p.reintentar_desde);
+// 14/12/2026: los anotados por "ficha_formato_ausente" quedaron sin fecha de reintento y no se volvían a mirar nunca. Desde que el proveedor
+// de papel confirma el formato (Arnoia, Celesa, novedades), esos se vuelven a evaluar; en GLIC y NEIMOD siguen anotados.
+const anotadoVigente = p => Boolean(p) && !(arnoia && p.omitido === 'ficha_formato_ausente') && !(p.reintentar_desde && new Date().toISOString().slice(0, 10) >= p.reintentar_desde);
 const resolverHermes = async f => {
   if (conArroba(f)) return {omitir: true}; // arroba en los datos: ni se busca, ni se anota, ni gasta cupo de revisión (regla de Seba)
   if (publicadas[f.producto]?.item_id || f.mi_mlu || descartadas.has(f.producto) || anotadoVigente(publicadas[f.producto])) return {omitir: true};
