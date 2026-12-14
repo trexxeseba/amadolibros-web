@@ -77,3 +77,22 @@ test('la guía muestra los libros de King en stock y los packs', () => {
   assert.match(empty, /0 de 8 en stock hoy/);
   assert.doesNotMatch(empty, /guide-books-title/);
 });
+
+test('la guía de King muestra 20 ejemplares para traer, cada uno con tapa y consulta', async () => {
+  const fs = await import('node:fs');
+  const { KING_TRAEMOS, kingTraemosHtml, traemosWhatsAppMessage } = await import('../_shared/stephen-king.js');
+  assert.equal(KING_TRAEMOS.length, 20);
+  assert.equal(new Set(KING_TRAEMOS.map(edition => edition.id)).size, 20);
+  for (const edition of KING_TRAEMOS) {
+    assert.ok(fs.existsSync(new URL(`../../astro-front/public${edition.image}`, import.meta.url)), edition.image);
+    const message = traemosWhatsAppMessage(edition);
+    assert.match(message, new RegExp(edition.publisher.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')));
+  }
+  const html = kingTraemosHtml();
+  assert.equal((html.match(/class="king-ed"/g) || []).length, 20);
+  assert.match(html, /Podemos traerte estos ejemplares/);
+  assert.match(html, /¿Buscás otra edición\?/);
+  assert.doesNotMatch(html, /únicamente|sólo/);
+  const page = renderGuidePage(guideById('stephen-king'), []);
+  assert.match(page, /id="ejemplares"/);
+});

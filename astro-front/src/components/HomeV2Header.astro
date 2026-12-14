@@ -1,6 +1,9 @@
 ---
 import CartIcon from './CartIcon.astro';
+import { amadoFamilyHtml } from '../../../shared/amado-family.js';
 ---
+
+<Fragment set:html={amadoFamilyHtml({ current: 'libros' })} />
 
 <aside class="v2-topline" aria-label="Beneficios de compra">
   <div class="v2-topline-track" tabindex="0">
