@@ -70,7 +70,7 @@ const jsonLd = {
 <BaseLayout
   showSocialProof={false}
   title="Encargos del exterior: lo buscamos y te lo cotizamos | Amado Libros"
-  description="Revistas antiguas, joyas, discos, objetos de colección y libros del exterior. Contanos qué querés traer y te pasamos precio y plazo, sin compromiso."
+  description="Revistas antiguas, joyas, discos, objetos de colección y libros del exterior. Contanos qué querés traer y recibí una cotización con precio final y plazo de entrega."
   canonical="https://www.amadolibros.com/encargos-del-exterior/"
   jsonLd={jsonLd}
 >
@@ -88,7 +88,7 @@ const jsonLd = {
         <h1 id="ext-title">Si existe en algún lugar del mundo, lo buscamos para vos</h1>
         <p class="ext-lead">
           Libros, revistas de época, joyas, discos, objetos de colección. Contanos qué te gustaría
-          tener y te pasamos una cotización con precio y plazo, sin compromiso.
+          tener y te enviamos una cotización con precio final y plazo de entrega.
         </p>
         <p class="ext-ticker" aria-live="off">
           <span class="ext-ticker-label">Por ejemplo:</span>
@@ -96,7 +96,7 @@ const jsonLd = {
         </p>
         <ol class="ext-steps" aria-label="Cómo funciona">
           <li><span>1</span><div><strong>Nos contás</strong> qué buscás, con lo que sepas.</div></li>
-          <li><span>2</span><div><strong>Lo buscamos</strong> y te cotizamos precio y plazo puesto en Uruguay.</div></li>
+          <li><span>2</span><div><strong>Lo buscamos</strong> y te enviamos la cotización: precio final con entrega en Uruguay y plazo estimado.</div></li>
           <li><span>3</span><div><strong>Vos decidís</strong> con toda la información en la mano.</div></li>
         </ol>
       </section>
@@ -205,7 +205,7 @@ const jsonLd = {
           <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp-field">
           <button type="submit" id="ext-submit" class="ext-submit">Pedir mi cotización</button>
           <p class="ext-privacy">
-            Cotizar no te compromete a nada. Guardamos tu pedido con un código y tu contacto para responderte.
+            La cotización es informativa: la compra se confirma cuando vos la aprobás. Guardamos tu pedido con un código y tu contacto para responderte.
             <a href="/privacidad/">Cómo cuidamos tus datos</a>.
           </p>
         </fieldset>
@@ -240,7 +240,7 @@ const jsonLd = {
         <h2 id="ext-faq-title">Lo que suelen preguntarnos</h2>
         <details>
           <summary>¿Pedir una cotización tiene costo?</summary>
-          <p>No. Te pasamos precio y plazo, y decidís con calma si seguimos adelante.</p>
+          <p>No. Recibís el precio final y el plazo estimado, y la compra se confirma cuando vos la aprobás.</p>
         </details>
         <details>
           <summary>¿Cuánto demora en llegar?</summary>
@@ -248,7 +248,7 @@ const jsonLd = {
         </details>
         <details>
           <summary>¿El precio incluye todo?</summary>
-          <p>Te cotizamos el precio puesto en Uruguay, para que sepas desde el principio cuánto vas a pagar.</p>
+          <p>La cotización indica el precio final con entrega en Uruguay, para que conozcas el importe total antes de decidir.</p>
         </details>
         <details>
           <summary>¿Hay cosas que no se pueden traer?</summary>
@@ -468,7 +468,7 @@ const jsonLd = {
     if (result.confirmed) {
       form.hidden = true;
       resultTitle.textContent = '¡Listo, ya lo estamos buscando!';
-      resultMessage.textContent = `Tu código es ${code}. Te escribimos al contacto que nos dejaste con la cotización: precio puesto en Uruguay y plazo estimado.`;
+      resultMessage.textContent = `Tu código es ${code}. Te escribimos al contacto que nos dejaste con la cotización: precio final con entrega en Uruguay y plazo estimado.`;
       waLink.textContent = 'Mandar una foto por WhatsApp';
       document.querySelector('#ext-another').hidden = false;
     } else {
