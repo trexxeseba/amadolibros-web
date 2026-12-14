@@ -23,6 +23,17 @@ export const TRAEMOS_UPDATED = '2026-12-14';
 
 const ONETTI_IMG = '/images/te-lo-traemos/onetti';
 
+const editionsOf = (folder, rows) => rows.map(([id, title, edition, tag]) => ({
+  id, title, edition, tag, image: `/images/te-lo-traemos/${folder}/${id}.webp`,
+}));
+
+const defaultFaqs = author => [
+  ['¿Los ejemplares de la página están disponibles?', 'Son ejemplares que hoy están a la venta en el exterior. Antes de pasarte el precio confirmamos que el tuyo siga disponible; si ya se vendió, te buscamos otro de la misma edición.'],
+  [`¿Cuánto sale traer un libro de ${author.short}?`, 'Depende de la edición y del estado. Te pasamos el precio final en pesos uruguayos, con el traslado incluido, antes de que reserves.'],
+  [`¿Consiguen primeras ediciones de ${author.short}?`, 'Sí, las buscamos por encargo. Te confirmamos editorial, año y estado del ejemplar con fotos.'],
+  ['¿Puedo pedir un título que no está en la página?', 'Claro. Contanos el título y la edición que buscás y lo buscamos para vos.'],
+];
+
 export const TRAEMOS_AUTHORS = Object.freeze([
   {
     slug: 'juan-carlos-onetti',
@@ -71,20 +82,212 @@ export const TRAEMOS_AUTHORS = Object.freeze([
     ],
   },
   { slug: 'felisberto-hernandez', name: 'Felisberto Hernández', short: 'Felisberto', note: 'Nadie encendía las lámparas, Las Hortensias' },
-  { slug: 'mario-benedetti', name: 'Mario Benedetti', short: 'Benedetti', note: 'Primeras ediciones y poesía' },
+  {
+    slug: 'mario-benedetti',
+    name: 'Mario Benedetti',
+    short: 'Benedetti',
+    note: 'Paso de los Toros, 1920 · Montevideo, 2009',
+    ready: true,
+    h1: 'Libros de Mario Benedetti: ediciones que traemos para vos',
+    title: 'Libros de Mario Benedetti en Uruguay: ediciones difíciles de conseguir',
+    description: 'Ediciones de Mario Benedetti que traemos por encargo: La tregua, Montevideanos, Inventario, cuentos y poesía en Visor, Alianza y Alfaguara. Consultá por WhatsApp al 099 841 325.',
+    lead: 'Benedetti es de los autores uruguayos más editados fuera del país, y muchas de esas ediciones no llegan a las librerías de acá. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
+    sections: [
+      {
+        title: 'Qué ediciones de Benedetti conviene buscar',
+        paragraphs: [
+          'Montevideanos (1959) y La tregua (1960) salieron primero en Montevideo, por Alfa. Su poesía reunida se lee en Inventario, que Visor publicó en su colección de poesía y que sigue siendo la edición más buscada.',
+          'Alianza reunió su obra en la Biblioteca Benedetti, con tapas ilustradas y a buen precio, y Alfaguara publicó sus novelas y la biografía Un mito discretísimo.',
+        ],
+        list: [
+          'Para leer: la Biblioteca Benedetti de Alianza.',
+          'Para regalar: La tregua en tapa dura y las antologías de poemas de amor.',
+          'Para quien ama la poesía: Inventario y los tomos de Visor.',
+          'Para coleccionar: primeras ediciones de Alfa y Arca.',
+        ],
+      },
+    ],
+    editions: editionsOf('benedetti', [
+      ['inventario-visor', 'Inventario. Poesía 1948-1980', 'Visor de Poesía', ''],
+      ['la-tregua-tapa-dura', 'La tregua', 'Edición encuadernada', 'Tapa dura'],
+      ['primavera-con-una-esquina-rota', 'Primavera con una esquina rota', 'Alfaguara', ''],
+      ['el-amor-las-mujeres-y-la-vida', 'El amor, las mujeres y la vida', 'Visor de Poesía', ''],
+      ['la-tregua-alianza', 'La tregua', 'Alianza, Biblioteca Benedetti', ''],
+      ['esta-manana-montevideanos', 'Esta mañana. Montevideanos', 'Edición de bolsillo', ''],
+      ['antologia-poetica', 'Antología poética', 'Alianza, Biblioteca Benedetti', ''],
+      ['cuentos-biblioteca-benedetti', 'Cuentos', 'Alianza, edición ampliada y actualizada', ''],
+      ['cuentos-alianza', 'Cuentos', 'Alianza Editorial', ''],
+      ['un-mito-discretisimo', 'Un mito discretísimo', 'Biografía de Hortensia Campanella. Alfaguara', 'Biografía'],
+      ['montevideanos', 'Esta mañana. Montevideanos', 'Tapa blanda', ''],
+      ['el-cesped-y-otros-relatos', 'El césped y otros relatos', 'Biblioteca de Literatura Universal', ''],
+    ]),
+  },
   { slug: 'horacio-quiroga', name: 'Horacio Quiroga', short: 'Quiroga', note: 'Losada y ediciones antiguas' },
   { slug: 'eduardo-galeano', name: 'Eduardo Galeano', short: 'Galeano', note: 'Las venas abiertas, Memoria del fuego' },
   { slug: 'mario-levrero', name: 'Mario Levrero', short: 'Levrero', note: 'Trilogía involuntaria, La novela luminosa' },
   { slug: 'jorge-luis-borges', name: 'Jorge Luis Borges', short: 'Borges', note: 'Primeras ediciones de Emecé' },
   { slug: 'julio-cortazar', name: 'Julio Cortázar', short: 'Cortázar', note: 'Rayuela y Sudamericana' },
-  { slug: 'adolfo-bioy-casares', name: 'Adolfo Bioy Casares', short: 'Bioy Casares', note: 'Emecé y ediciones de colección' },
-  { slug: 'ernesto-sabato', name: 'Ernesto Sabato', short: 'Sabato', note: 'Sobre héroes y tumbas, El túnel' },
-  { slug: 'gabriel-garcia-marquez', name: 'Gabriel García Márquez', short: 'García Márquez', note: 'Cien años de soledad, primeras ediciones' },
+  {
+    slug: 'adolfo-bioy-casares',
+    name: 'Adolfo Bioy Casares',
+    short: 'Bioy Casares',
+    note: 'Buenos Aires, 1914 · Buenos Aires, 1999',
+    ready: true,
+    h1: 'Libros de Adolfo Bioy Casares: ediciones que traemos para vos',
+    title: 'Libros de Adolfo Bioy Casares en Uruguay: ediciones difíciles de conseguir',
+    description: 'Ediciones de Adolfo Bioy Casares que traemos por encargo: La invención de Morel, Plan de evasión, Dormir al sol, Descanso de caminantes y el Álbum del Premio Cervantes. WhatsApp 099 841 325.',
+    lead: 'Bioy Casares recibió el Premio Cervantes en 1990 y su obra se publicó en ediciones de bolsillo, anotadas y de colección que acá aparecen poco. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
+    sections: [
+      {
+        title: 'Qué ediciones de Bioy Casares conviene buscar',
+        paragraphs: [
+          'La invención de Morel salió en 1940 por Losada y Plan de evasión en 1945 por Emecé, la editorial que acompañó casi toda su obra. Los que aman, odian, la novela policial que escribió con Silvina Ocampo, es de las más pedidas.',
+          'Las ediciones de Alianza y Tusquets son las más fáciles de conseguir en buen estado. Cátedra tiene La invención de Morel con El gran Serafín, anotada, y Sudamericana publicó sus diarios en Descanso de caminantes.',
+        ],
+        list: [
+          'Para leer: Alianza y Tusquets, en tapa blanda.',
+          'Para regalar: el Álbum del Premio Cervantes y las tapas duras de Círculo de Lectores.',
+          'Para estudiar: Cátedra, con introducción y notas.',
+          'Para coleccionar: Emecé y los diarios de Sudamericana.',
+        ],
+      },
+    ],
+    editions: editionsOf('bioy', [
+      ['album-premio-cervantes', 'Álbum Adolfo Bioy Casares', 'Edición conmemorativa del Premio Cervantes 1990', 'Con estuche'],
+      ['descanso-de-caminantes', 'Descanso de caminantes', 'Sudamericana, 2001. Diarios íntimos', ''],
+      ['plan-de-evasion', 'Plan de evasión', 'Emecé', ''],
+      ['los-que-aman-odian', 'Los que aman, odian', 'Con Silvina Ocampo. Tusquets, 1989', ''],
+      ['la-invencion-de-morel-catedra', 'La invención de Morel. El gran Serafín', 'Cátedra, Letras Hispánicas', 'Edición anotada'],
+      ['historias-fantasticas', 'Historias fantásticas', 'Alianza Editorial', 'Descatalogado'],
+      ['dormir-al-sol', 'Dormir al sol', 'Círculo de Lectores', 'Tapa dura'],
+      ['un-campeon-desparejo-cervantes', 'Un campeón desparejo', 'Colección Premio Cervantes', 'Tapa dura'],
+      ['la-trama-celeste', 'La trama celeste', 'Alianza, Biblioteca Bioy Casares', ''],
+      ['el-lado-de-la-sombra', 'El lado de la sombra', 'Tusquets', ''],
+      ['una-muneca-rusa', 'Una muñeca rusa. El lado de la sombra', 'Tapa dura', 'Tapa dura'],
+      ['un-campeon-desparejo-tusquets', 'Un campeón desparejo', 'Tusquets, Andanzas', ''],
+    ]),
+  },
+  {
+    slug: 'ernesto-sabato',
+    name: 'Ernesto Sabato',
+    short: 'Sabato',
+    note: 'Rojas, 1911 · Santos Lugares, 2011',
+    ready: true,
+    h1: 'Libros de Ernesto Sabato: ediciones que traemos para vos',
+    title: 'Libros de Ernesto Sabato en Uruguay: ediciones difíciles de conseguir',
+    description: 'Ediciones de Ernesto Sabato que traemos por encargo: El túnel, Sobre héroes y tumbas y Abaddón el exterminador en Seix Barral, Cátedra, Edhasa y Círculo de Lectores. WhatsApp 099 841 325.',
+    lead: 'Tres novelas le alcanzaron a Sabato para ganar el Premio Cervantes en 1984, y cada una se publicó en ediciones muy distintas. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
+    sections: [
+      {
+        title: 'Qué ediciones de Sabato conviene buscar',
+        paragraphs: [
+          'El túnel apareció en 1948, Sobre héroes y tumbas en 1961 y Abaddón el exterminador en 1974. Las primeras ediciones argentinas son piezas de colección; las de Seix Barral son las que más circulan y las mejor cuidadas.',
+          'Para estudiar El túnel conviene la edición anotada de Cátedra. Para regalar, las tapas duras de Círculo de Lectores y las ediciones en dos tomos de Sobre héroes y tumbas.',
+        ],
+        list: [
+          'Para leer: Seix Barral, Edhasa y Planeta, en tapa blanda.',
+          'Para regalar: tapa dura de Círculo de Lectores y ediciones encuadernadas.',
+          'Para estudiar: Cátedra, con introducción y notas.',
+          'Para coleccionar: primeras ediciones y los Diálogos con Borges.',
+        ],
+      },
+    ],
+    editions: editionsOf('sabato', [
+      ['sobre-heroes-y-tumbas-circulo', 'Sobre héroes y tumbas', 'Círculo de Lectores, 1985', 'Tapa dura'],
+      ['abaddon-1984', 'Abaddón el exterminador', 'Edición de 1984, encuadernada', 'Tapa dura'],
+      ['sobre-heroes-y-tumbas-seix-barral', 'Sobre héroes y tumbas', 'Seix Barral, 1985', 'Tapa dura'],
+      ['dialogos-borges-sabato', 'Diálogos Borges-Sabato', 'Emecé', ''],
+      ['el-tunel-catedra', 'El túnel', 'Cátedra, edición de Ángel Leiva', 'Edición anotada'],
+      ['el-tunel-seix-barral', 'El túnel', 'Seix Barral, Biblioteca Breve', ''],
+      ['el-tunel-edhasa', 'El túnel', 'Edhasa, 1977', ''],
+      ['el-tunel-aniversario', 'El túnel', 'Seix Barral, edición del 70.º aniversario', ''],
+      ['sobre-heroes-y-tumbas-dos-tomos', 'Sobre héroes y tumbas', 'Edición en dos tomos', 'Dos tomos'],
+      ['abaddon-tapa-dura', 'Abaddón el exterminador', 'Tapa dura con sobrecubierta', 'Tapa dura'],
+      ['la-resistencia', 'La resistencia', 'Austral', ''],
+      ['el-tunel-planeta', 'El túnel', 'Planeta', ''],
+    ]),
+  },
+  {
+    slug: 'gabriel-garcia-marquez',
+    name: 'Gabriel García Márquez',
+    short: 'García Márquez',
+    note: 'Aracataca, 1927 · Ciudad de México, 2014',
+    ready: true,
+    h1: 'Libros de Gabriel García Márquez: ediciones que traemos para vos',
+    title: 'Libros de Gabriel García Márquez en Uruguay: ediciones difíciles de conseguir',
+    description: 'Ediciones de Gabriel García Márquez que traemos por encargo: Cien años de soledad conmemorativa, Relato de un náufrago de Tusquets, La hojarasca y primeras ediciones de Mondadori. WhatsApp 099 841 325.',
+    lead: 'De García Márquez hay ediciones para todos los gustos: conmemorativas, primeras ediciones en tapa dura y cuadernos que hoy son de colección. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
+    sections: [
+      {
+        title: 'Qué ediciones de García Márquez conviene buscar',
+        paragraphs: [
+          'Cien años de soledad se publicó en 1967 por Sudamericana, en Buenos Aires; esa primera edición es la pieza mayor para quien colecciona. La edición conmemorativa de la Real Academia Española, en tapa dura, es la más linda para regalar.',
+          'Relato de un náufrago salió en 1970 en los Cuadernos Marginales de Tusquets, con su tapa de puro texto. Las novelas de los noventa, como Noticia de un secuestro, tuvieron primera edición de Mondadori en tapa dura con sobrecubierta.',
+        ],
+        list: [
+          'Para leer: Debolsillo y Mondadori, en tapa blanda.',
+          'Para regalar: la edición conmemorativa de Cien años de soledad y las tapas duras de Círculo de Lectores.',
+          'Para coleccionar: Sudamericana, los Cuadernos Marginales de Tusquets y las primeras ediciones de Mondadori.',
+        ],
+      },
+    ],
+    editions: editionsOf('ggm', [
+      ['cien-anos-de-soledad-conmemorativa', 'Cien años de soledad', 'Edición conmemorativa. Real Academia Española', 'Tapa dura'],
+      ['relato-de-un-naufrago', 'Relato de un náufrago', 'Tusquets, Cuadernos Marginales', 'De colección'],
+      ['la-hojarasca', 'La hojarasca', 'Edición de 1979', ''],
+      ['noticia-de-un-secuestro', 'Noticia de un secuestro', 'Mondadori, 1996. Tapa dura con sobrecubierta', 'Primera edición'],
+      ['del-amor-y-otros-demonios', 'Del amor y otros demonios', 'Círculo de Lectores. Ejemplar sin abrir', 'Tapa dura'],
+      ['vivir-para-contarla', 'Vivir para contarla', 'Mondadori', ''],
+      ['el-amor-en-los-tiempos-del-colera', 'El amor en los tiempos del cólera', 'Debolsillo', ''],
+      ['cien-anos-de-soledad-debolsillo', 'Cien años de soledad', 'Debolsillo', ''],
+      ['cronica-de-una-muerte-anunciada', 'Crónica de una muerte anunciada', 'Debolsillo', ''],
+      ['cronica-de-una-muerte-anunciada-bolsillo', 'Crónica de una muerte anunciada', 'Edición de bolsillo', ''],
+    ]),
+  },
   { slug: 'roberto-bolano', name: 'Roberto Bolaño', short: 'Bolaño', note: 'Anagrama, primeras ediciones' },
   { slug: 'mario-vargas-llosa', name: 'Mario Vargas Llosa', short: 'Vargas Llosa', note: 'Seix Barral, primeras ediciones' },
-  { slug: 'pablo-neruda', name: 'Pablo Neruda', short: 'Neruda', note: 'Losada y obras completas' },
+  {
+    slug: 'pablo-neruda',
+    name: 'Pablo Neruda',
+    short: 'Neruda',
+    note: 'Parral, 1904 · Santiago de Chile, 1973',
+    ready: true,
+    h1: 'Libros de Pablo Neruda: ediciones que traemos para vos',
+    title: 'Libros de Pablo Neruda en Uruguay: ediciones difíciles de conseguir',
+    description: 'Ediciones de Pablo Neruda que traemos por encargo: Residencia en la tierra, Canto general, Confieso que he vivido, obras completas y el Álbum. Consultá por WhatsApp al 099 841 325.',
+    lead: 'La obra de Neruda, Premio Nobel en 1971, se publicó en ediciones de poesía muy cuidadas, obras completas y álbumes ilustrados. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
+    sections: [
+      {
+        title: 'Qué ediciones de Neruda conviene buscar',
+        paragraphs: [
+          'Veinte poemas de amor y una canción desesperada es de 1924 y Canto general de 1950. Durante décadas su editorial fue Losada, en Buenos Aires, y esas ediciones son las que busca quien colecciona.',
+          'Confieso que he vivido, sus memorias, apareció en 1974. La colección El Bardo publicó Canto general y Estravagario en tomos sobrios de tapa marrón, y Galaxia Gutenberg reunió las Obras completas.',
+        ],
+        list: [
+          'Para leer: Seix Barral, Austral y El Bardo.',
+          'Para regalar: las antologías en tapa dura y el Álbum con fotografías.',
+          'Para estudiar: las Obras completas, por tomos.',
+          'Para coleccionar: Losada y las primeras ediciones de las memorias.',
+        ],
+      },
+    ],
+    editions: editionsOf('neruda', [
+      ['residencia-en-la-tierra', 'Residencia en la tierra', 'Seix Barral, Biblioteca Breve, 1976', 'Primera edición'],
+      ['album-neruda', 'Álbum Pablo Neruda', 'Edición especial con fotografías', 'Con estuche'],
+      ['obras-completas-ii', 'Obras completas II', 'Galaxia Gutenberg', 'Tapa dura'],
+      ['confieso-que-he-vivido-1977', 'Confieso que he vivido', 'Edición de 1977', 'Tapa dura'],
+      ['canto-general', 'Canto general', 'Colección El Bardo', ''],
+      ['estravagario', 'Estravagario', 'Colección El Bardo', ''],
+      ['antologia-general', 'Antología general', 'Edición conmemorativa. Real Academia Española', 'Tapa dura'],
+      ['confieso-que-he-vivido-circulo', 'Confieso que he vivido', 'Círculo de Lectores, 1974', 'Tapa dura'],
+      ['obras-completas-i', 'Obras completas I', 'Edición de quiosco', 'Tapa dura'],
+      ['navegaciones-y-regresos', 'Navegaciones y regresos', 'Libro Amigo', ''],
+      ['veinte-poemas-versos-del-capitan', 'Veinte poemas de amor. Los versos del capitán', 'Tapa dura', 'Tapa dura'],
+      ['veinte-poemas-austral', 'Veinte poemas de amor y una canción desesperada', 'Austral', ''],
+    ]),
+  },
   { slug: 'juan-rulfo', name: 'Juan Rulfo', short: 'Rulfo', note: 'Pedro Páramo, El llano en llamas' },
-].map(author => Object.freeze({ ready: false, ...author })));
+].map(author => Object.freeze({ ready: false, ...author, faqs: author.faqs || defaultFaqs(author) })));
 
 // Stephen King ya tiene su guía propia: va en el índice con su enlace.
 const KING_LINK = Object.freeze({ name: 'Stephen King', note: 'Colección Jet y La Torre Oscura', href: '/libros-stephen-king-uruguay' });
