@@ -42,6 +42,13 @@ test('1. formato ausente (ni BOOK_FORMAT ni una tapa reconocida) retiene; una ta
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Otra cosa')]),{isbn:'9788497592208'}),'ficha_formato_ausente');
 });
 
+test('1b. 14/12/2026: si el proveedor lo vende en papel, la ficha sin formato pasa; lo digital sigue retenido',()=>{
+ const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
+ assert.equal(fichaRisk(ficha(base),{isbn:'9788497592208',supplierPaper:true}),null);
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','Digital')]),{isbn:'9788497592208',supplierPaper:true}),'ficha_formato_no_fisico');
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Ebook')]),{isbn:'9788497592208',supplierPaper:true}),'ficha_formato_no_fisico');
+});
+
 test('1. contradicciones: formato digital, tapa digital, -HB con tapa blanda, ISBN distinto o doble retienen',()=>{
  const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
  assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','Digital')]),{isbn:'9788497592208'}),'ficha_formato_no_fisico');
