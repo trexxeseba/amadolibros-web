@@ -32,7 +32,7 @@ export function fichaIsbns(...sources){
 
 // Devuelve el motivo para retener el libro, o null si la ficha pasa. isbn es el nuestro (puede faltar en Hermes,
 // donde la ficha es el origen: entonces la ficha tiene que traer su propio ISBN).
-export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,title=null,blockedCatalogIds=null}={}){
+export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,title=null,blockedCatalogIds=null,supplierPaper=false}={}){
  if(!product||typeof product!=='object')return 'ficha_ilegible';
  // 12/12/2026: estar en el catálogo no es garantía de nada. Una ficha de catálogo que ya tuvo una denuncia o un cierre queda bloqueada ella
  // misma (no sólo el ISBN): nadie la vuelve a publicar por otra vía.
@@ -59,7 +59,9 @@ export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,ti
  if(isbn&&!isbns.includes(digits(isbn)))return 'ficha_isbn_distinto';
  if(isbns.length>1)return 'ficha_isbn_multiple';
  // Los motivos específicos van primero; estos dos van al final para no tapar a los otros.
- if(!formatos.length&&!tapas.some(t=>TAPA_FISICA.test(t)))return 'ficha_formato_ausente';
+ // 14/12/2026 (Seba): si la ficha no dice formato ni tapa pero el proveedor lo vende en papel (SBS lo publica como físico y con
+ // peso; Arnoia, Celesa y Azeta son distribuidoras de libros en papel), el libro pasa. Las señales de digital ya se miraron arriba.
+ if(!formatos.length&&!tapas.some(t=>TAPA_FISICA.test(t))&&!supplierPaper)return 'ficha_formato_ausente';
  // Contradicción entre el título del proveedor (-HB / -PB) y la tapa de la ficha.
  const encuadernacion=/(?:-|–)\s*(HB|PB)\s*$/i.exec(String(title??''))?.[1]?.toUpperCase();
  if(tapas.length&&((encuadernacion==='HB'&&tapas.some(t=>BLANDA.test(t)))||(encuadernacion==='PB'&&tapas.some(t=>DURA.test(t)))))return 'ficha_formato_contradictorio';
