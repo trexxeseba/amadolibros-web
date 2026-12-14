@@ -25,9 +25,14 @@ import {openDatabase} from '../vintage-local/db.mjs';
 import {campaignNumbers} from './numbers.mjs';
 import {d1Client,loadStockState,saveStockState,STOCK_COLUMNS} from './d1.mjs';
 import {registrarEnRiesgo,resumenEnRiesgo,listarEnRiesgo} from './en-riesgo.mjs';
+import {pendientesDeMedir,medirFechas,medidosEnD1,cargarFechasLocal} from './fichas-fecha.mjs';
+import {hasSupplierStock} from '../../worker-sync/publication-policy.js';
+import {CUENTAS} from '../../precio-ganador/src/config.mjs';
+import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
+import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
 
-export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno','listar_en_riesgo'];
+export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno','listar_en_riesgo','fechas'];
 // Techo duro del día: el mismo VINTAGE_DAILY_CAP del servidor (functions/_shared/meli-vintage-bulk.js).
 export const HARD_MAX_PER_RUN=1000,HARD_MAX_PER_DAY=10000;
 // Ajustes del motor en la nube: lecturas cortadas a los 15 s (crear sigue en 60 s), estado del
@@ -132,6 +137,20 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.numeros=campaignNumbers(input.rows,c.receipts,policy);
   if(action==='numeros')return {...report,estado:'listo'};
   state.fase='stock';const q=query??d1Client();
+  // Acción "fechas" (14/12/2026): mide cuándo creó Mercado Libre la ficha de cada candidato. Solo lecturas; no publica ni toca stock.
+  if(action==='fechas'){
+   state.fase='fechas';
+   const publicados=new Set((c.receipts??[]).map(r=>String(r.isbn)));
+   const isbns=pendientesDeMedir(input.rows.filter(r=>hasSupplierStock(r.stock)).map(r=>r.isbn),publicados,await medidosEnD1(q));
+   const ml=deps.ml??crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3});
+   report.fechas=await (deps.medir??medirFechas)({query:q,ml,isbns,maxMs:Math.min(settings.minutos,45)*60000});
+   return {...report,estado:report.fechas.faltan?'fechas_en_curso':'fechas_completas'};
+  }
+  // La cola se ordena por novedad: se traen las fechas medidas a la base del motor. Si falla, la cola sigue como estaba.
+  if(action==='publicar'||action==='clasificar'){
+   const dbf=openDatabase(path.join(directory,'publisher.sqlite'));
+   try{report.orden_por_novedad=await (deps.cargarFechas??cargarFechasLocal)({query:q,db:dbf});}catch(error){report.orden_por_novedad={error:String(error?.code??error?.message??'fallo').slice(0,80)};}finally{dbf.close();}
+  }
   if(action!=='clasificar')report.stock=await (deps.sync??syncWithD1State)({query:q,directory,connection,excel,mode:action==='publicar'?'stock_only':'report',intervalMs:settings.intervalo_ms});
   if(action==='clasificar'){
    state.fase='clasificar';
@@ -180,6 +199,8 @@ export function markdown(r){
  if(r.stock)lines.push(`Stock: ${r.stock.mode==='report'?'(sólo informe) ':''}publicados ${r.stock.published??'—'}, con stock ${r.stock.in_stock??'—'}, faltan ${r.stock.missing??'—'}${r.stock.suspicious_feed?' (lista incompleta: no se pausa nada)':''}; pausados ${r.stock.paused??0}, reactivados ${r.stock.activated??0}.`,'');
  if(r.prueba){lines.push(`Prueba de altas (no se envió nada a Mercado Libre): ${r.prueba.estado}`,'','| ISBN | Estado | Precio | Título |','|---|---|---:|---|');for(const p of r.prueba.altas_preparadas)lines.push(`| ${p.isbn} | ${p.estado}${p.motivo?' ('+p.motivo+')':''} | ${peso(p.precio)} | ${(p.titulo??'').replace(/\|/g,'/')} |`);lines.push('');}
  if(r.clasificacion){const c=r.clasificacion;lines.push(`Clasificación (sin publicar): ${c.revisados} candidatos en ${c.minutos} min (${c.por_hora}/h), validados ${c.resultado?.validated??0} (${c.validados_por_hora}/h).`,'','```',JSON.stringify(c.resultado),'```','');}
+ if(r.fechas)lines.push(`Fechas de fichas: ${r.fechas.medidos} medidas en ${r.fechas.minutos} min (con ficha ${r.fechas.con_ficha}, sin ficha ${r.fechas.sin_ficha}, sin leer ${r.fechas.no_leidos}); faltan ${r.fechas.faltan}.`,'');
+ if(r.orden_por_novedad)lines.push(`Orden por novedad: ${r.orden_por_novedad.error?('no se pudo cargar ('+r.orden_por_novedad.error+')'):(r.orden_por_novedad.total+' fichas con fecha')}.`,'');
  if(r.freno)lines.push(`Freno: ${r.freno.altas_hoy} altas hoy, tope ${r.freno.tope_diario}, tanda de esta corrida ${r.freno.tanda}.`,'');
  if(r.publicacion)lines.push(`Publicación: ${r.publicacion.altas_de_esta_corrida} altas nuevas; total ${r.publicacion.publicados_total}.`,'');
  return lines.join('\n');
