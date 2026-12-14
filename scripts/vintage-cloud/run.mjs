@@ -14,6 +14,7 @@
 //              Mercado Libre, nunca POST /items). Lo validado lo aprovecha la próxima publicación.
 //   publicar   pausa/reactiva según la lista (nunca toca precios: eso es de Precio Ganador) y publica
 //              una tanda con freno diario. Exige campaign.json "ejecutor": "nube" y "nube.modo": "real".
+import '../lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -23,9 +24,10 @@ import {syncStock} from '../vintage-local/stock-sync.mjs';
 import {openDatabase} from '../vintage-local/db.mjs';
 import {campaignNumbers} from './numbers.mjs';
 import {d1Client,loadStockState,saveStockState,STOCK_COLUMNS} from './d1.mjs';
-import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns} from './vigia-pi.mjs';
+import {registrarEnRiesgo,resumenEnRiesgo,listarEnRiesgo} from './en-riesgo.mjs';
+import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
 
-export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno'];
+export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno','listar_en_riesgo'];
 // Techo duro del día: el mismo VINTAGE_DAILY_CAP del servidor (functions/_shared/meli-vintage-bulk.js).
 export const HARD_MAX_PER_RUN=1000,HARD_MAX_PER_DAY=10000;
 // Ajustes del motor en la nube: lecturas cortadas a los 15 s (crear sigue en 60 s), estado del
@@ -59,6 +61,14 @@ export function cloudSettings(campaign,{tanda,tope}={}){
   clasificar:{clasificadores:Math.min(6,Math.max(1,int(nube.clasificar?.clasificadores,4))),intervalo_ms:Math.min(2000,Math.max(250,int(nube.clasificar?.intervalo_ms,250)))},
   target_total:Number.isInteger(campaign?.target_total)?campaign.target_total:10000,
  };
+}
+// ISBN que Hermes ya publicó en Vintage (publicadas-vintage.json de la rama hermes-datos): SBS no los duplica.
+// Sin archivo o ilegible, conjunto vacío: el resto de la corrida sigue igual.
+export async function hermesIsbns(file){
+ if(!file)return new Set();
+ try{const d=JSON.parse(await fs.readFile(file,'utf8'));const out=new Set();
+  for(const [k,v] of Object.entries(d??{}))if(v&&typeof v==='object'&&v.item_id){const isbn=String(v.ean??k.split(':').pop());if(/^\d{13}$/.test(isbn))out.add(isbn);}
+  return out;}catch{return new Set();}
 }
 export function batchSize(settings,dailyCreated){return Math.max(0,Math.min(settings.tanda,settings.tope_diario-Math.max(0,Number(dailyCreated)||0)));}
 
@@ -94,14 +104,15 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
  state.fase='vigia_pi';
  const dq=query??d1Client();
  if(action==='liberar_freno'){await releaseBrake(dq);return {...report,estado:'freno_liberado'};}
- let vigiaOk=true;
+ if(action==='listar_en_riesgo'){report.en_riesgo=await listarEnRiesgo(dq);return {...report,estado:'listado_en_riesgo'};}
  try{report.vigia_pi=await (deps.vigia??(()=>watch({query:dq,...mlReaders(dq),runUrl:env.RUN_URL??null})))();}
- catch(error){vigiaOk=false;report.vigia_pi={error:[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'vigia_fallo'};}
+ catch(error){report.vigia_pi={error:[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'vigia_fallo'};}
  if(action==='publicar'){
-  // Freno puesto, o no se pudo mirar: no se publica (falla cerrada).
+  // Freno de denuncia o de cierre puesto: no se publica hasta que lo libere Seba.
+  // 13/12/2026 (Seba): si el vigía no puede leer la cuenta (falla, datos incompletos o desactualizado) YA NO frena la publicación:
+  // avisa por mail, pero se sigue publicando. Si Mercado Libre suspende la cuenta, él mismo no deja publicar.
   const brake=await brakeOn(dq);
   if(brake)return {...report,estado:'frenado_por_infraccion_pi',freno:brake};
-  if(!vigiaOk)return {...report,estado:'vigia_sin_datos'};
  }
  if(action==='keepalive')return {...report,estado:'token_vigente'};
  if(settings.modo==='apagado')return {...report,estado:'apagado'};
@@ -142,11 +153,12 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.freno={altas_hoy:status.daily_created,tope_diario:settings.tope_diario,tanda:n};
   if(n===0)return {...report,estado:'tope_diario_alcanzado'};
   let result;
-  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),blockedIsbns:await blockedIsbns(q),maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
+  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
   const after=await (deps.broker??makeBroker)(c)('status');
   // Con el total de la campaña y no con las altas del día: el contador del día vuelve a 0 a la
   // medianoche y una corrida que la cruza parecía no haber publicado nada.
   const ganadas=Number.isFinite(after.published_total)&&Number.isFinite(status.published_total)?after.published_total-status.published_total:after.daily_created-status.daily_created;
+  report.en_riesgo_resumen=await resumenEnRiesgo(dq);
   report.publicacion={estado:result.state,publicados_total:result.published_total,altas_de_esta_corrida:Math.max(0,ganadas)};
   return {...report,estado:result.state};
  }finally{
@@ -180,6 +192,7 @@ async function main(){
  try{
   const campaign=JSON.parse(await fs.readFile(CAMPAIGN,'utf8'));
   report=await cloudRun({action,directory,campaign,overrides:{tanda:get('--tanda'),tope:get('--tope')}});
+  if(report.estado==='stopped_close_failed')process.exitCode=1;
  }catch(error){
   const code=[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'fallo_nube';
   // Dónde falló: fase y primeras líneas de la pila con rutas del repo (sin valores ni claves).

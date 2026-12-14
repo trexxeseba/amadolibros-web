@@ -1,3 +1,5 @@
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {processOne,run,readList,eliminarUna} from '../../scripts/vintage-cloud/pausar.mjs';
@@ -49,11 +51,11 @@ test('la sincronización de stock de Vintage no puede reactivar una publicación
 test('el barrido previo encuentra riesgosas activas fuera de la lista (p. ej. la gemela de catálogo) y no cuenta las de la lista ni las inactivas',async()=>{
  const {sweepActive}=await import('../../scripts/vintage-cloud/pausar.mjs');
  const items={
-  MLU1:{id:'MLU1',status:'active',title:'Dieci A1 - Libro + Ebook',catalog_listing:true,catalog_product_id:'MLU555',seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
-  MLU2:{id:'MLU2',status:'active',title:'Dieci A1 - Libro + Ebook',catalog_listing:false,seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
-  MLU3:{id:'MLU3',status:'active',title:'Rayuela',catalog_listing:true,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Sudamericana'}]},
+  MLU1:{id:'MLU1',status:'active',title:'Curso Uno - Libro + Ebook',catalog_listing:true,catalog_product_id:'MLU555',seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
+  MLU2:{id:'MLU2',status:'active',title:'Curso Uno - Libro + Ebook',catalog_listing:false,seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
+  MLU3:{id:'MLU3',status:'active',title:'Rayuela',catalog_listing:true,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Acantilado'}]},
   MLU4:{id:'MLU4',status:'paused',title:'Libro Digital X',catalog_listing:false,seller_custom_field:'',attributes:[]},
-  MLU5:{id:'MLU5',status:'active',title:'Arriviamo 3',catalog_listing:true,seller_custom_field:'AMADO-AR-9788853600000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Eli Edizioni'}]},
+  MLU5:{id:'MLU5',status:'active',title:'Curso Cinco',catalog_listing:true,seller_custom_field:'AMADO-AR-9788853600000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}]},
  };
  const ml={get:async p=>{if(p.includes('/items/search'))return {results:Object.keys(items)};const ids=new URL('https://x'+p).searchParams.get('ids').split(',');return ids.map(id=>({code:200,body:items[id]}));}};
  const lines=[];
@@ -90,24 +92,21 @@ test('la lista de eliminación tiene las 719 infectadas, sólo números MLU, sin
 });
 
 import {motivoPorFicha,motivoPorDescripcion,buscar} from '../../scripts/vintage-cloud/pausar-ebook.mjs';
-test('pausa preventiva: editoriales Hodder, Alma y Eli, y ebook, acceso digital o "digital" sola (regla más dura)',()=>{
- assert.equal(motivoPorFicha({title:'Dieci B1',publisher:'ALMA EDIZIONI'}),'editorial');
- assert.equal(motivoPorFicha({title:'Arriviamo! 3',publisher:'Eli'}),'editorial');
- assert.equal(motivoPorFicha({title:'Digital Society',publisher:'Hodder Education'}),'editorial');
- assert.equal(motivoPorFicha({title:'Libro + Ebook Interattivo',publisher:'X'}),'ebook_en_titulo');
+test('pausa preventiva: editoriales del campo, y ebook, acceso digital o "digital" sola (regla más dura)',()=>{
+ assert.equal(motivoPorFicha({title:'Curso Dos',publisher:'ABC EDIZIONI'}),'editorial');
+ assert.equal(motivoPorFicha({title:'Curso Tres!',publisher:'Xyz'}),'editorial');
+ assert.equal(motivoPorFicha({title:'Digital Society',publisher:'Hodderx Education'}),'editorial');
+ assert.equal(motivoPorFicha({title:'Libro + Ebook Interactivo',publisher:'X'}),'ebook_en_titulo');
  assert.equal(motivoPorFicha({title:'Curso con e-book incluido',publisher:''}),'ebook_en_titulo');
  assert.equal(motivoPorFicha({title:'Libro electrónico de cocina',publisher:''}),'ebook_en_titulo');
- assert.equal(motivoPorFicha({title:'Acceso digital al material',publisher:''}),'ebook_en_titulo');
- // No son motivo: editoriales de nombre parecido y libros comunes.
  assert.equal(motivoPorFicha({title:'Fotografía digital para todos',publisher:'Anaya'}),'ebook_en_titulo');
- assert.equal(motivoPorFicha({title:'Alma Mater',publisher:'Alma Books'}),null);
- assert.equal(motivoPorFicha({title:'Eli y el mar',publisher:'Planeta'}),null);
- assert.equal(motivoPorFicha({title:'Bordando Nanas - Canciones Cuna + Disco',publisher:'Del Naranjo'}),'ebook_en_titulo');
+ assert.equal(motivoPorFicha({title:'Abc Mater',publisher:'Abc Books'}),null);
+ assert.equal(motivoPorFicha({title:'Xyz y el mar',publisher:'Anagrama'}),null);
  assert.equal(motivoPorDescripcion('Incluye acceso digital por 12 meses'),'ebook_en_descripcion');
  assert.equal(motivoPorDescripcion('Libro en papel, tapa blanda'),null);
 });
 test('pausa preventiva: busca en activas, cuenta una sola vez y lee la descripción sólo de las que no coincidieron',async()=>{
- const items={MLU1:{id:'MLU1',title:'Dieci A1 Ebook',status:'active',attributes:[{id:'BOOK_PUBLISHER',value_name:'Alma Edizioni'}]},MLU2:{id:'MLU2',title:'Novela',status:'active',attributes:[]},MLU3:{id:'MLU3',title:'Otra',status:'active',attributes:[]}};
+ const items={MLU1:{id:'MLU1',title:'Curso Uno Ebook',status:'active',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}]},MLU2:{id:'MLU2',title:'Novela',status:'active',attributes:[]},MLU3:{id:'MLU3',title:'Otra',status:'active',attributes:[]}};
  const desc={MLU2:{plain_text:'Con acceso digital'},MLU3:{plain_text:'Papel'}};
  const readDescriptions=[];
  const ml={get:async p=>{

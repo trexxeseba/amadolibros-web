@@ -1,0 +1,61 @@
+name: Club Amado — corrida nocturna
+
+# Suma los amaditos de la noche: ventas de WhatsApp de la planilla de Gaby,
+# pedidos web pagados, cumpleaños y la bienvenida de los clientes de antes.
+# No usa IA ni la PC de Seba. Todo es idempotente: repetirla no suma dos veces.
+#
+# Para pausarla: Actions → «Club Amado — corrida nocturna» → «Disable workflow».
+
+on:
+  schedule:
+    - cron: '17 6 * * *' # 03:17 de Montevideo
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Mirar sin escribir (1 = sí)'
+        required: false
+        default: '0'
+      base:
+        description: 'Base: production o preview'
+        required: false
+        default: production
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: club-amado-nocturno
+  cancel-in-progress: false
+
+jobs:
+  correr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Leer la planilla con la cuenta de servicio de Google
+        id: google_auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: amado-libros-analytics
+          workload_identity_provider: projects/667747565315/locations/global/workloadIdentityPools/github-actions/providers/amadolibros-web
+          service_account: ga4-reporter@amado-libros-analytics.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/spreadsheets.readonly
+          create_credentials_file: false
+
+      - name: Acreditar amaditos
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google_auth.outputs.access_token }}
+          CLUB_SHEET_ID: 1iayM4RiJJHWZRTpOobslYlmOzOnSo-nWdWiM7hze-FI
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLUB_D1_DATABASE_ID: ${{ (github.event.inputs.base || 'production') == 'preview' && '6fa387af-f29e-46dc-97e5-30298568b4a6' || '6dc8dc3a-2d4f-4045-b428-14323c7b0bcd' }}
+          CLUB_DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+        run: node scripts/club-amado/nocturno.mjs

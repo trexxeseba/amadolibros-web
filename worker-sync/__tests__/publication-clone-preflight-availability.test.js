@@ -7,6 +7,8 @@ import {sqliteD1} from './helpers/sqlite-d1.js';
 import {PublicationStore} from '../publication-store.js';
 import {createPublicationService,clonePreflightRunId} from '../publication-engine.js';
 import {policyHash,validPolicy,PublicationError} from '../publication-policy.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 // Decisión comercial: el clone de Catálogo puede llevar availabilityDays propio
 // (MANUFACTURING_TIME) dentro de la política y del policy_hash, sin tocar el

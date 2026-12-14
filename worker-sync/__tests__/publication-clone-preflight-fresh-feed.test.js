@@ -7,6 +7,8 @@ import {sqliteD1} from './helpers/sqlite-d1.js';
 import {PublicationStore} from '../publication-store.js';
 import {createPublicationService,clonePreflightRunId,CLONE_PREFLIGHT_FRESH_FEED_LIMIT} from '../publication-engine.js';
 import {policyHash,validPolicy,quoteMercadoLibre,PublicationError} from '../publication-policy.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 const policy={supplierDiscount:.2,arsPerUyu:40,usdPerUyu:40,freightUsdKg:10,laborUyu:0,margin:.2,mlFee:.15,deliveryUyu:200,minimumContributionUyu:100,minimumSaleUyu:1000,roundUyu:10,availabilityDays:10,additionalPricePct:0,listingTypeId:'gold_special'};
 const SOURCE_CODE='catalog_required_needs_review';
