@@ -153,7 +153,7 @@ export function kingPacksHtml(kingBooks) {
     </section>`;
 }
 
-// Ejemplares de King a la venta en España (Wallapop, 13/12/2026): fotos de
+// Ejemplares de King a la venta en el exterior (Wallapop, 13/12/2026): fotos de
 // cada aviso pasadas a WebP en /images/stephen-king/. Cada ejemplar se
 // consulta por WhatsApp: disponibilidad, precio y plazo se confirman en el
 // momento, así que acá no figura precio.
@@ -208,7 +208,7 @@ export function kingTraemosHtml() {
       </li>`).join('\n      ');
   return `<section class="guide-section king-traemos" id="ejemplares" aria-labelledby="king-traemos-title">
       <h2 id="king-traemos-title">Podemos traerte estos ejemplares</h2>
-      <p>Ejemplares de King que hoy están a la venta en España: primeras ediciones, la colección Jet de Plaza & Janés y tomos de La Torre Oscura. Consultá por cualquiera de ellos o por el que desees: te confirmamos que siga disponible y te pasamos su estado, el precio final en pesos y el plazo antes de que decidas.</p>
+      <p>Ejemplares de King que podemos traerte hoy: primeras ediciones, la colección Jet de Plaza & Janés y tomos de La Torre Oscura. Consultá por cualquiera de ellos o por el que desees: te confirmamos que siga disponible y te pasamos su estado, el precio final en pesos y el plazo antes de que decidas.</p>
       <ul class="king-eds">
       ${cards}
       <li class="king-ed king-ed-otra">
