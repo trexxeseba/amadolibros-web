@@ -216,3 +216,14 @@ export async function isbnsDeSbs(query, seller) {
   for (const r of await query('SELECT isbn FROM ml_vintage_cloud_stock_sync')) out.add(String(r.isbn));
   return out;
 }
+
+// Solo un cero explícito habilita evaluar la vía sin catálogo. Un error se reintenta
+// en otra tanda, sin guardar la ficha como ausente ni elegir el primer resultado.
+export function clasificarBusqueda(busqueda) {
+  const resultados = busqueda?.results, total = busqueda?.paging?.total;
+  if (busqueda?.error || !Array.isArray(resultados)) return 'ilegible';
+  if (resultados.length === 0) return total === 0 ? 'vacia' : 'ilegible';
+  if (resultados.length > 1 || total > 1) return 'ambigua';
+  if (total !== undefined && total !== 1) return 'ilegible';
+  return /^MLU\d+$/.test(resultados[0]?.id ?? '') ? 'unica' : 'ilegible';
+}
