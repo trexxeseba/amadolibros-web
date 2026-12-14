@@ -49,6 +49,13 @@ test('1b. 14/12/2026: si el proveedor lo vende en papel, la ficha sin formato pa
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Ebook')]),{isbn:'9788497592208',supplierPaper:true}),'ficha_formato_no_fisico');
 });
 
+test('1c. SBS confirma papel con el peso de su lista (campo weightKg) o con la tapa del título (HB/PB)',async()=>{
+ const fs=await import('node:fs');
+ const src=fs.readFileSync(new URL('../../worker-sync/publication-meli.js',import.meta.url),'utf8');
+ assert.match(src,/supplierPaper:Number\(row\.weightKg\)>0\|\|/);
+ assert.doesNotMatch(src,/row\.weight\b(?!Kg)/);
+});
+
 test('1. contradicciones: formato digital, tapa digital, -HB con tapa blanda, ISBN distinto o doble retienen',()=>{
  const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
  assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','Digital')]),{isbn:'9788497592208'}),'ficha_formato_no_fisico');
