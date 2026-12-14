@@ -18,17 +18,18 @@ import {leerFicha} from './chequeo.mjs';
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
 import {registrarEnRiesgo, resumenEnRiesgo} from '../scripts/vintage-cloud/en-riesgo.mjs';
 import {brakeOn, blockedIsbns, blockedCatalogIds, blockItems, registrarCierreFallido} from '../scripts/vintage-cloud/vigia-pi.mjs';
-import {ipRiskToPublish} from '../worker-sync/ip-risk.js';
-import {fichaRisk} from '../worker-sync/ficha-gate.js';
+import {normalizeText, riesgoVintage} from '../worker-sync/ip-risk.js';
+import {fichaRisk, fichaIsbns} from '../worker-sync/ficha-gate.js';
+import {canonicalIsbn} from '../worker-sync/publication-policy.js';
 import {postCreateControl, closeAndVerify} from '../worker-sync/post-control.js';
-import {normalizarTitulo, normalizarAutor, titulo1, textoNoPermitido} from './lib.mjs';
+import {normalizarTitulo, normalizarAutor, titulo1, textoNoPermitido, clasificarBusqueda} from './lib.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente} from './lib.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -58,8 +59,9 @@ const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de cat�
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
 // Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
-// Excepción (Seba, 13/12/2026): la prueba de novedades, que casi nunca tienen ficha en Uruguay. Solo con --fuente=novedades, --ambos, 30 por día y hasta el fin de la prueba.
-if (tradicional || (ambos && !novedades)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para la prueba de novedades y --tradicional está apagado.'); process.exit(1); }
+// Excepción (Seba, 13/12/2026): las novedades (Arnoia y Azeta) y Celesa, que casi nunca tienen ficha en Uruguay. Solo esas dos fuentes, con --ambos y 200 por día cada una.
+const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : null;
+if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades y Celesa, y --tradicional está apagado.'); process.exit(1); }
 if (novedades && !ambos) { console.log('La prueba de novedades corre con --ambos.'); process.exit(1); }
 if (novedades && !pilotoNovedadesVigente()) { console.log(`La prueba de novedades terminó el ${PILOTO_NOVEDADES.hasta}: no se publica nada.`); process.exit(0); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
@@ -119,12 +121,13 @@ console.log(`hoy: SBS ${hoySbs}, Hermes+Arnoia ${hoyHermes}, tope compartido ${T
 // El cupo solo limita publicar de verdad; validar no crea nada y se puede hacer sin cupo.
 if (real && cupo === 0) { console.log('Sin cupo diario: no se publica nada.'); process.exit(0); }
 max = real ? Math.min(maxPedido, cupo) : maxPedido;
-if (novedades) {
-  const hoyNovedades = Object.values(publicadas).filter(p => p.item_id && p.fuente === 'novedades' && Number(p.ts) >= inicio).length;
-  const cupoNovedades = Math.max(0, PILOTO_NOVEDADES.topeDiario - hoyNovedades);
-  console.log(`prueba de novedades: hoy ${hoyNovedades} de ${PILOTO_NOVEDADES.topeDiario}`);
-  if (real && cupoNovedades === 0) { console.log('Prueba de novedades: ya están las del día.'); process.exit(0); }
-  if (real) max = Math.min(max, cupoNovedades);
+if (fueraDeCatalogo && ambos) {
+  const tope = TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo];
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fueraDeCatalogo && Number(p.ts) >= inicio).length;
+  const cupoFuente = Math.max(0, tope - hoyFuente);
+  console.log(`${fueraDeCatalogo}: hoy ${hoyFuente} de ${tope}`);
+  if (real && cupoFuente === 0) { console.log(`${fueraDeCatalogo}: ya están las del día.`); process.exit(0); }
+  if (real) max = Math.min(max, cupoFuente);
 }
 
 const prefs = await ml.get(`/users/${seller}/shipping_preferences`).catch(() => null);
@@ -185,7 +188,8 @@ async function subirFoto(buf) {
   return typeof j?.id === 'string' ? j.id : null;
 }
 const buscarPortada = async (ean, urlPropia) => {
-  const candidatas = [...(urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
+  // urlPropia puede ser una lista (novedades: tapa de Arnoia grande y chica, y la de Azeta).
+  const candidatas = [...(Array.isArray(urlPropia) ? urlPropia : urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
   for (const url of candidatas) {
     const r = await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
     if (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? '')) continue;
@@ -213,7 +217,9 @@ const descripcionDe = f => `${normalizarTitulo(f.titulo)}${f.autor ? ', de ' + n
 // 22/11/2026: lo que se salta por un motivo que no cambia solo (propiedad intelectual) o que puede cambiar en unos días (la fuente dejó de ofrecerlo, precio bajo
 // el mínimo) se ANOTA, y las tandas siguientes lo saltan sin gastar consultas. Antes se volvía a revisar en cada tanda: 240 libros revisados por tanda, 1 publicado.
 const diasDesdeHoy = n => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
-const anotadoVigente = p => Boolean(p) && !(p.reintentar_desde && new Date().toISOString().slice(0, 10) >= p.reintentar_desde);
+// 14/12/2026: los anotados por "ficha_formato_ausente" quedaron sin fecha de reintento y no se volvían a mirar nunca. Desde que el proveedor
+// de papel confirma el formato (Arnoia, Celesa, novedades), esos se vuelven a evaluar; en GLIC y NEIMOD siguen anotados.
+const anotadoVigente = p => Boolean(p) && !(arnoia && p.omitido === 'ficha_formato_ausente') && !(p.reintentar_desde && new Date().toISOString().slice(0, 10) >= p.reintentar_desde);
 const resolverHermes = async f => {
   if (conArroba(f)) return {omitir: true}; // arroba en los datos: ni se busca, ni se anota, ni gasta cupo de revisión (regla de Seba)
   if (publicadas[f.producto]?.item_id || f.mi_mlu || descartadas.has(f.producto) || anotadoVigente(publicadas[f.producto])) return {omitir: true};
@@ -244,9 +250,12 @@ const resolverArnoia = async f => {
   if (previo?.sin_catalogo && !tradicional && !ambos) return {omitir: true};
   await pausa(500);
   const busq = await ml.get('/products/search?' + new URLSearchParams({site_id: 'MLU', status: 'active', product_identifier: f.ean})).catch(() => null);
-  const id = busq?.results?.[0]?.id;
-  if (!/^MLU\d+$/.test(id ?? '')) {
+  const resultado = clasificarBusqueda(busq);
+  if (resultado === 'ilegible') return {etiqueta: f.ean, saltar: 'busqueda_no_legible'};
+  if (resultado === 'ambigua') return {etiqueta: f.ean, clave, saltar: 'ficha_ambigua', marcar: {omitido: 'ficha_ambigua', reintentar_desde: diasDesdeHoy(30)}};
+  if (resultado === 'vacia') {
     if (!tradicional && !ambos) return {etiqueta: f.ean, clave, saltar: 'sin_catalogo', marcar: {sin_catalogo: true}};
+    if (!normalizeText(f.titulo) || !normalizeText(f.editorial)) return {etiqueta: f.ean, saltar: 'sin_titulo_o_editorial'};
     if (vetadas.some(r => r.test(f.titulo))) return {etiqueta: f.ean, saltar: 'serie_vetada_por_fotos'};
     if (previo?.portada_rechazada || previo?.sin_autor) return {omitir: true};
     // Mercado Libre exige el autor en la publicación normal: sin autor no se valida (20/11/2026: 5 seguidos sin autor frenaron la tanda con solo 7 altas).
@@ -260,8 +269,7 @@ const resolverArnoia = async f => {
     const payload = armarPayloadTradicional({ean: f.ean, titulo: f.titulo, autor: f.autor, editorial: f.editorial, precio: f.precio, plazoDias: PLAZO_DIAS, usaFamilyName, imagenes: [portada], pesoGramos: f.peso_g});
     return {etiqueta: f.ean, clave, producto: null, prod: {attributes: []}, isbn: f.ean, precio: f.precio, payload, autor: f.autor, registro: {ean: f.ean, tradicional: true, ...(f.compra ? {compra: f.compra} : {}), ...(por.limpiada ? {portada_limpiada: por.limpiada} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, editorial: f.editorial, descripcion: descripcionDe(f), aprobado: f.aprobado_por_seba === true};
   }
-  // Más de una ficha para el mismo ISBN: no se elige ninguna (03/12/2026, filtro ultra forzoso).
-  if ((busq?.paging?.total ?? busq.results.length) !== 1 || busq.results.length !== 1) return {etiqueta: f.ean, clave, saltar: 'ficha_ambigua', marcar: {omitido: 'ficha_ambigua', reintentar_desde: diasDesdeHoy(30)}};
+  const id = busq.results[0].id;
   if (publicadas[id]?.item_id) return {omitir: true}; // esa ficha de catálogo ya la publicó GLIC o Hermes: no se duplica
   if (tradicional) return {omitir: true};
   await pausa(500);
@@ -285,15 +293,20 @@ for (const f of fichas) {
     continue;
   }
   const {prod} = ctx;
-  const isbn = ctx.isbn ?? (prod.attributes ?? []).find(a => a.id === 'GTIN' || a.id === 'ISBN')?.value_name ?? null;
+  // El detalle a veces omite el GTIN o solo lo trae en values[]. Usar también
+  // el ISBN del proveedor y de la búsqueda antes de comprobar bloqueos y duplicados.
+  const original = ctx.isbnPropio ?? ctx.isbn ?? fichaIsbns(prod, ctx.busqueda)[0];
+  let isbn;
+  try { isbn = canonicalIsbn(original); }
+  catch { filas.push({n: ctx.etiqueta, resultado: 'isbn_ausente_o_invalido'}); continue; }
   if (isbn && yaEnSbs.has(String(isbn))) {
     filas.push({n: ctx.etiqueta, resultado: 'ya_publicado_por_sbs'}); console.log(`${ctx.etiqueta}\tsalteada: SBS ya lo tiene publicado`);
     if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'ya_publicado_por_sbs', fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
     continue;
   }
-  if (isbn && bloqueados.has(String(isbn))) { filas.push({n: ctx.etiqueta, resultado: 'isbn_bloqueado_por_denuncia'}); console.log(`${ctx.etiqueta}\tsalteada: ISBN bloqueado por denuncia`); continue; }
+  if (bloqueados.has(String(isbn)) || bloqueados.has(String(original))) { filas.push({n: ctx.etiqueta, resultado: 'isbn_bloqueado_por_denuncia'}); console.log(`${ctx.etiqueta}\tsalteada: ISBN bloqueado por denuncia`); continue; }
   const editorial = (prod.attributes ?? []).find(a => ['BOOK_PUBLISHER', 'PUBLISHER'].includes(a.id))?.value_name;
-  const riesgo = ipRiskToPublish([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial || ctx.editorial);
+  const riesgo = riesgoVintage([prod.name, prod.family_name, ctx.titulo, ctx.autor].filter(Boolean).join(' '), editorial, ctx.editorial);
   // Libros que Seba aprobó a mano: solo se exime del grupo "copia" (palabras sueltas como pirata, estilo, tipo); el resto de los grupos sigue frenando.
   // 13/12/2026: esta exención no se tocó (el pedido era dejar el control prendido en las dos cuentas, no quitar aprobaciones de Seba).
   if (riesgo && !(ctx.aprobado && riesgo === 'copia')) {
@@ -303,7 +316,7 @@ for (const f of fichas) {
     continue;
   }
   // Control de la ficha (03/12/2026): formato, texto escolar, atributos de texto e ISBN. Toda asociación a catálogo pasa por acá.
-  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: editorial || ctx.editorial, title: ctx.titulo ?? null, blockedCatalogIds: catalogosBloqueados}) : null;
+  const motivoFicha = ctx.producto ? fichaRisk(prod, {isbn: ctx.isbnPropio ?? null, searchResult: ctx.busqueda ?? null, publisher: ctx.editorial, title: ctx.titulo ?? null, blockedCatalogIds: catalogosBloqueados, supplierPaper: arnoia, copiaProveedorAprobada: ctx.aprobado === true}) : null;
   if (motivoFicha) {
     filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
     if (real) await registrarEnRiesgo(query, {isbn: ctx.isbnPropio ?? isbn, title: ctx.titulo ?? prod.name, publisher: editorial || ctx.editorial, motivo: motivoFicha, origen: 'Hermes (ficha)', catalogId: prod?.id ?? null});

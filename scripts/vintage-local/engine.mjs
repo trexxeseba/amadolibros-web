@@ -64,18 +64,22 @@ export function amendmentChain(amendments,from,to){
  while(next.has(at)&&!seen.has(at)){seen.add(at);at=next.get(at);if(at===to)return true;}
  return false;
 }
+// Fecha en que Mercado Libre creó la ficha de catálogo de cada ISBN: da el orden de la cola (lo más nuevo primero).
+export const FICHA_FECHAS_LOCAL='CREATE TABLE IF NOT EXISTS vintage_ficha_fechas (isbn TEXT PRIMARY KEY,creada TEXT,checked_at INTEGER NOT NULL DEFAULT 0)';
 export async function inspectWorkbook(file){
  const bytes=await fs.readFile(file),input=readFullStock(bytes);
  return {...input,source_sha256:await sha256('vintage-bulk-positive-v1:'+await sha256(bytes))};
 }
-export async function run({excel,connection,directory,target=1000,raiseTargetTo=0,intervalMs=2000,requestTimeoutMs=60000,statusEvery=1,keepIndexDays=0,classifiers=0,classifyOnly=false,maxValidated=300,trustPreparedMs=0,deferPictures=false,productNotFoundAsMissing=false,requeueReviewCodes=[],blockedIsbns=null,blockedCatalogIds=null,duplicateIsbns=null,catalogOnly=false,shouldStop=null,stopCheckMs=15000,onCloseFailed=null,onClosed=null,onRetenido=null,validateOnly=0,limitNew=0,maxMs=0,onStatus=console.log,apiFactory=createPublicationMeli,brokerFactory=makeBroker,readWorkbook=inspectWorkbook,waitFor=pause}){
+export async function run({excel,connection,directory,target=1000,raiseTargetTo=0,intervalMs=2000,requestTimeoutMs=60000,statusEvery=1,keepIndexDays=0,classifiers=0,classifyOnly=false,maxValidated=300,trustPreparedMs=0,deferPictures=false,productNotFoundAsMissing=false,requeueReviewCodes=[],requeueSkippedOnce=[],blockedIsbns=null,blockedCatalogIds=null,duplicateIsbns=null,catalogOnly=false,shouldStop=null,stopCheckMs=15000,onCloseFailed=null,onClosed=null,onRetenido=null,validateOnly=0,limitNew=0,maxMs=0,onStatus=console.log,apiFactory=createPublicationMeli,brokerFactory=makeBroker,readWorkbook=inspectWorkbook,waitFor=pause}){
  if(!Number.isInteger(target)||target<5||target>MAX_TARGET_TOTAL||!Number.isInteger(validateOnly)||validateOnly<0||validateOnly>5)throw new Error('invalid_local_limits');
  const c=JSON.parse(await fs.readFile(connection,'utf8')),policy=checkConfiguration(c);
  if(await policyHash(policy)!==c.policy_hash)throw new Error('connection_policy_changed');
  const input=await readWorkbook(excel);
  if(!stockIsFresh(input.source_date,Date.now(),VINTAGE_STOCK_MAX_HOURS)||input.source_sha256!==c.source_sha256||Date.parse(input.source_date)!==Date.parse(c.source_date))throw new Error('workbook_does_not_match_current_approved_stock');
  await fs.mkdir(directory,{recursive:true});
- const db=openDatabase(path.join(directory,validateOnly?'validation.sqlite':'publisher.sqlite')),broker=brokerFactory(c),env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id,ML_PUBLISHER_MODE:'enabled',ML_PUBLISH_QUEUE_ENABLED:'false'};
+ const db=openDatabase(path.join(directory,validateOnly?'validation.sqlite':'publisher.sqlite'));
+ await db.prepare(FICHA_FECHAS_LOCAL).run();
+ const broker=brokerFactory(c),env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id,ML_PUBLISHER_MODE:'enabled',ML_PUBLISH_QUEUE_ENABLED:'false'};
  let api,tokenCache=null,reservationsThisProcess=0,failedReadback=false,failedClose=false,capHit=false,sliceDone=false,brakeStop=false;
  const limited=createVintageBulkFetch({intervalMs,cooldownFloorMs:intervalMs<2000?15000:120000,parallel:classifiers>0,cacheTtlMs:classifiers>0?7*86400000:1800000}),rateLog=path.join(directory,'rate-limit-events.jsonl');let listingQuotaHit=false;
  // Records which endpoint got a real 429 (no ids or tokens) and notices the listing-quota refusal.
@@ -103,11 +107,14 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   // completo de hace menos de N días. No abre duplicados: los recibos, la reserva por ISBN en el
   // servidor y la búsqueda por SKU de cada candidato siguen igual.
   // El publicador no toma un candidato que un clasificador está revisando en este momento.
+  // 14/12/2026 (Seba): la cola va por novedad. Primero los libros cuya ficha de catálogo es más nueva en Mercado Libre
+  // (tabla vintage_ficha_fechas, que llena la acción "fechas" de la nube); los que no tienen fecha medida siguen el orden
+  // de la planilla, como antes. La planilla de SBS viene por abecedario y no trae fecha de edición.
   async nextJob(id,now,publishing=true){
-   if(!inFlight.size)return super.nextJob(id,now,publishing);
-   const rows=(await this.stmt("SELECT j.* FROM ml_pub_jobs j JOIN ml_pub_runs r ON r.id=j.run_id LEFT JOIN ml_pub_stock s ON s.feed_id=r.feed_id AND s.isbn=j.isbn WHERE j.run_id=? AND j.state IN ('pending','validated','retry') AND (?=1 OR j.state<>'validated') AND j.next_at<=? ORDER BY CASE j.state WHEN 'validated' THEN 0 ELSE 1 END,s.rowid IS NULL,s.rowid,j.isbn LIMIT ?",id,publishing?1:0,now,inFlight.size+1).all()).results;
+   const rows=(await this.stmt("SELECT j.* FROM ml_pub_jobs j JOIN ml_pub_runs r ON r.id=j.run_id LEFT JOIN ml_pub_stock s ON s.feed_id=r.feed_id AND s.isbn=j.isbn LEFT JOIN vintage_ficha_fechas f ON f.isbn=j.isbn WHERE j.run_id=? AND j.state IN ('pending','validated','retry') AND (?=1 OR j.state<>'validated') AND j.next_at<=? ORDER BY CASE j.state WHEN 'validated' THEN 0 ELSE 1 END,f.creada IS NULL,f.creada DESC,s.rowid IS NULL,s.rowid,j.isbn LIMIT ?",id,publishing?1:0,now,inFlight.size+1).all()).results;
    return rows.find(r=>!inFlight.has(r.isbn))??null;
   }
+  async openJobs(id,now,limit=50,offset=0){return (await this.stmt("SELECT j.isbn FROM ml_pub_jobs j JOIN ml_pub_runs r ON r.id=j.run_id LEFT JOIN ml_pub_stock s ON s.feed_id=r.feed_id AND s.isbn=j.isbn LEFT JOIN vintage_ficha_fechas f ON f.isbn=j.isbn WHERE j.run_id=? AND j.state IN ('pending','retry') AND j.next_at<=? ORDER BY f.creada IS NULL,f.creada DESC,s.rowid IS NULL,s.rowid,j.isbn LIMIT ? OFFSET ?",id,now,limit,offset).all()).results.map(r=>r.isbn);}
   async attachFeed(id,feedId){
    const before=await this.run(id);let keep=null,rows=null;
    try{keep=JSON.parse(before?.index_json??'null');}catch{}
@@ -218,6 +225,15 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   // Revisiones que con la configuración actual se pueden volver a intentar (p. ej. ficha 404 que
   // ahora se publica sin catálogo): vuelven a pendiente. Nunca toca altas hechas ni dudosas.
   for(const code of requeueReviewCodes)if(/^[a-z0-9_]{1,60}$/.test(code))await s.stmt("UPDATE ml_pub_jobs SET state='pending',error_code=NULL,payload_json=NULL,next_at=0 WHERE run_id=? AND state='review' AND error_code=? AND item_id IS NULL",BULK_RUN,code).run();
+  // Retenidos por un motivo que una regla nueva pudo haber resuelto (14/12/2026: ficha sin formato, cuando el proveedor confirma papel):
+  // vuelven a pendiente UNA sola vez por motivo, para que el filtro los evalúe de nuevo. Si los retiene otra vez, ahí quedan.
+  await s.stmt('CREATE TABLE IF NOT EXISTS vintage_reencolados (code TEXT PRIMARY KEY,at INTEGER NOT NULL,jobs INTEGER NOT NULL)').run();
+  for(const code of requeueSkippedOnce)if(/^ip_risk_[a-z0-9_]{1,60}$/.test(code)&&!(await s.stmt('SELECT 1 FROM vintage_reencolados WHERE code=?',code).first())){
+   const r=await s.stmt("UPDATE ml_pub_jobs SET state='pending',error_code=NULL,payload_json=NULL,next_at=0 WHERE run_id=? AND state='skipped_ip_risk' AND error_code=? AND item_id IS NULL",BULK_RUN,code).run();
+   const jobs=Number(r?.meta?.changes??r?.changes??0);
+   await s.stmt('INSERT INTO vintage_reencolados (code,at,jobs) VALUES (?,?,?)',code,Date.now(),jobs).run();
+   onStatus(JSON.stringify({reencolados:{code,jobs}}));
+  }
   // ISBN de publicaciones pausadas por riesgo de propiedad intelectual: nunca se vuelven a dar de alta.
   if(blockedIsbns&&blockedIsbns.size)for(const isbn of blockedIsbns)if(/^\d{13}$/.test(isbn))await s.stmt("UPDATE ml_pub_jobs SET state='skipped_ip_risk',error_code='ip_risk_bloqueada',payload_json=NULL WHERE run_id=? AND isbn=? AND state IN ('pending','validated','retry','review')",BULK_RUN,isbn).run();
   // ISBN que Hermes (Arnoia, Celesa, GLIC) ya publicó en Vintage: SBS no los duplica. Mercado Libre marca los

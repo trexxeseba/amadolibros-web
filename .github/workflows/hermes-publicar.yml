@@ -100,18 +100,18 @@ jobs:
           # Catálogo ampliado de Arnoia (22/11/2026): 32.567 libros que no estaban en la lista anterior.
           arnoia2() { node hermes-monitor/publicar.mjs hermes-monitor/data/arnoia-catalogo-22-11.json "$DATOS" --fuente=arnoia $REAL --max="$1" --minutos="${2:-25}"; }
           # Prueba de novedades (Seba, 13/12/2026): novedades de Arnoia y Azeta, con ficha si existe y si no publicación normal con portada.
-          # 30 por día hasta el 20/12/2026 (topes en lib.mjs, PILOTO_NOVEDADES). Va primera en la tanda: lo nuevo es lo que nadie tiene.
+          # 200 por día (topes en lib.mjs, TOPES_FUERA_DE_CATALOGO). Va primera en la tanda: lo nuevo es lo que nadie tiene.
           novedades() { node hermes-monitor/publicar.mjs hermes-monitor/data/novedades-2026-12-13.json "$DATOS" --fuente=novedades --ambos $REAL --max="$1" --minutos="${2:-25}"; }
-          celesa() { node hermes-monitor/publicar.mjs hermes-monitor/data/celesa-catalogo-22-11.json "$DATOS" --fuente=celesa $REAL --max="$1" --minutos="${2:-25}"; }
+          celesa() { node hermes-monitor/publicar.mjs hermes-monitor/data/celesa-catalogo-22-11.json "$DATOS" --fuente=celesa --ambos $REAL --max="$1" --minutos="${2:-25}"; }
           # Reapertura del 02/12/2026: 7 por corrida para repartir las 100 del día (el techo real está en lib.mjs).
           case "$FUENTE" in
-            todo) novedades 1 8 || echo "::warning::la parte de novedades terminó con error; sigue NEIMOD"; neimod 2 9 || echo "::warning::la parte de NEIMOD terminó con error; sigue GLIC"; glic 1 5 || echo "::warning::la parte de GLIC terminó con error; sigue Arnoia"; arnoia 1 3 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 2 10 || echo "::warning::la parte de Arnoia ampliado terminó con error; sigue Celesa"; celesa 1 12 ;;
+            todo) novedades 5 18 || echo "::warning::la parte de novedades terminó con error; sigue NEIMOD"; celesa 5 15 || echo "::warning::la parte de Celesa terminó con error; sigue NEIMOD"; neimod 1 4 || echo "::warning::la parte de NEIMOD terminó con error; sigue GLIC"; glic 1 4 || echo "::warning::la parte de GLIC terminó con error; sigue Arnoia"; arnoia 1 2 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 1 5 ;;
             neimod) neimod "${CANTIDAD:-60}" ;;
             arnoia2) arnoia2 "${CANTIDAD:-90}" ;;
             celesa) celesa "${CANTIDAD:-80}" ;;
             glic) glic "${CANTIDAD:-60}" ;;
             arnoia) arnoia "${CANTIDAD:-70}" ;;
-            novedades) novedades "${CANTIDAD:-30}" ;;
+            novedades) novedades "${CANTIDAD:-40}" ;;
             *) node hermes-monitor/publicar.mjs "$RUNNER_TEMP/fichas.json" "$DATOS" $REAL --max="${CANTIDAD:-25}" ;;
           esac
       - name: Guardar lo publicado

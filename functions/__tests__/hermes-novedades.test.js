@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {NOVEDADES, pesoNovedad, precioNovedad, noEsNovedadSimple, PILOTO_NOVEDADES, pilotoNovedadesVigente} from '../../hermes-monitor/lib.mjs';
+import {NOVEDADES, pesoNovedad, precioNovedad, noEsNovedadSimple, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_DIARIO_COMPARTIDO, SBS_RESERVA_DIARIA, cupoParaOtros} from '../../hermes-monitor/lib.mjs';
 
 test('precio de novedad: costo + flete + envío + ganancia, sobre 0,83, redondeo a 10 y mínimo $1.200', () => {
   const libro = 10 * NOVEDADES.eurUyu, flete = 0.55 * 16 * NOVEDADES.usdUyu;
@@ -26,11 +26,13 @@ test('fuera de la prueba: estuches, packs, obras en varios tomos y libros de act
   for (const t of ['La sombra del viento', 'Marshal Bass integral volumen 3', 'Las legiones malditas (Trilogía Africanus 2)', 'Dune vol. 2', 'Los tomos de la vida']) assert.equal(noEsNovedadSimple(t), false, t);
 });
 
-test('la prueba dura una semana con 30 por día', () => {
-  assert.equal(PILOTO_NOVEDADES.topeDiario, 30);
-  assert.equal(pilotoNovedadesVigente('2026-12-13'), true);
-  assert.equal(pilotoNovedadesVigente('2026-12-20'), true);
-  assert.equal(pilotoNovedadesVigente('2026-12-21'), false);
+test('novedades y Celesa: 200 por día cada una, sin fecha de corte (Seba, 13/12/2026)', () => {
+  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 200, celesa: 200});
+  assert.equal(PILOTO_NOVEDADES.hasta, null);
+  assert.equal(pilotoNovedadesVigente('2027-06-01'), true);
+  assert.equal(TOPE_DIARIO_COMPARTIDO, 600);
+  assert.equal(SBS_RESERVA_DIARIA, 200);
+  assert.equal(cupoParaOtros(200, 0), 400);
 });
 
 test('la lista de novedades no lleva costo de compra ni datos del cliente, y va de lo más nuevo a lo más viejo', () => {
@@ -40,7 +42,13 @@ test('la lista de novedades no lleva costo de compra ni datos del cliente, y va 
   assert.deepEqual([...campos].sort(), ['autor', 'compra', 'ean', 'editorial', 'fecha', 'peso_g', 'precio', 'titulo', 'url_portada']);
   for (const l of d.libros) {
     assert.match(l.ean, /^\d{13}$/);
+    assert.ok(Array.isArray(l.url_portada) && l.url_portada.length === 3, l.ean);
     assert.ok(l.autor && l.precio >= 1200 && ['arnoia', 'azeta'].includes(l.compra), l.ean);
   }
   for (let i = 1; i < d.libros.length; i++) assert.ok(d.libros[i - 1].fecha >= d.libros[i].fecha);
+});
+
+test('los retenidos por ficha sin formato se vuelven a evaluar en las fuentes de papel (14/12/2026)', () => {
+  const pub = fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8');
+  assert.match(pub, /anotadoVigente = p => Boolean\(p\) && !\(arnoia && p\.omitido === 'ficha_formato_ausente'\)/);
 });

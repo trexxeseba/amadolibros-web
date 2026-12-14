@@ -90,11 +90,12 @@ export const CUENTA_HERMES = 'vintage';
 // 02/12/2026 (Seba): reapertura después de la suspensión preventiva. 200 por día en total (SBS 100 + el resto 100); se duplica
 // después de cada semana sin infracciones y vuelve un escalón atrás ante cualquier infracción.
 // 09/12/2026: primera semana limpia (0 infracciones de propiedad intelectual desde el 02/12), sube a 400 (SBS 200 + el resto 200).
-export const TOPE_DIARIO_COMPARTIDO = 400;
+// 13/12/2026 (Seba): 600 por día. SBS 200, novedades de Arnoia y Azeta 200 y Celesa 200. Las demás fuentes (NEIMOD, GLIC, Arnoia de catálogo) usan lo que sobre.
+export const TOPE_DIARIO_COMPARTIDO = 600;
 // SBS tiene prioridad (Seba, 22/11/2026): sube hasta 2.000 por día (campaign.json) y esa parte queda RESERVADA: Arnoia y GLIC solo pueden usar lo que
 // sobra del techo después de la reserva de SBS, así nunca le quitan lugar.
 // 10/12/2026 (Seba: "quiero seguir subiendo de SBS"): dentro del mismo tope de 400, SBS 300 y el resto 100.
-export const SBS_RESERVA_DIARIA = 300;
+export const SBS_RESERVA_DIARIA = 200;
 export const cupoParaOtros = (sbsHoy, otrosHoy) => Math.max(0, TOPE_DIARIO_COMPARTIDO - Math.max(Number(sbsHoy) || 0, SBS_RESERVA_DIARIA) - (Number(otrosHoy) || 0));
 export const POR_CORRIDA = 25;
 export const inicioDiaUy = (now = Date.now()) => { const d = new Date(now - 3 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3; };
@@ -173,9 +174,12 @@ export function precioNovedad(costoEur, pesoG, c = NOVEDADES) {
 // Fuera de la prueba: estuches, packs, colecciones y obras en varios tomos (peso y armado imprevisibles), y libros de actividades.
 // Un tomo suelto de una serie ("volumen 3", "Trilogía Africanus 2") es un libro solo y entra (13/12/2026).
 export const noEsNovedadSimple = titulo => /\b(estuches?|packs?|box ?set|colecci[oó]n completa|obra completa|saga completa|serie completa|en una lata|\d+\s*(tomos|vol(s|[uú]menes)?\.?)|pegatinas|stickers|colorear|recortables)\b|\(\s*\d+\s*vol/i.test(String(titulo ?? ''));
-// Piloto: 30 por día durante una semana. Pasada la fecha, la fuente deja de publicar sola.
-export const PILOTO_NOVEDADES = {topeDiario: 30, hasta: '2026-12-20'};
-export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => hoyIso <= PILOTO_NOVEDADES.hasta;
+// Empezó como prueba de 30 por día por una semana. El mismo 13/12/2026 Seba pidió seguir sin fecha de corte y con 200 por día,
+// y sumar Celesa con la misma regla (ficha si existe; si no, publicación normal con portada). hasta: null = sin fecha de corte.
+export const PILOTO_NOVEDADES = {topeDiario: 200, hasta: null};
+export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => !PILOTO_NOVEDADES.hasta || hoyIso <= PILOTO_NOVEDADES.hasta;
+// Fuentes que pueden publicar fuera de catálogo y su tope diario propio.
+export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 200};
 
 // Medidas y peso del paquete que exige Mercado Libre (misma regla que el publicador de la cola: bandas por peso).
 const PACKAGE_BANDS = [[.4, 25, 18, 4], [.8, 30, 22, 6], [1.5, 35, 25, 10], [Infinity, 40, 30, 15]];
@@ -211,4 +215,15 @@ export async function isbnsDeSbs(query, seller) {
   for (const r of await query("SELECT isbn FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published'", [String(seller)])) out.add(String(r.isbn));
   for (const r of await query('SELECT isbn FROM ml_vintage_cloud_stock_sync')) out.add(String(r.isbn));
   return out;
+}
+
+// Solo un cero explícito habilita evaluar la vía sin catálogo. Un error se reintenta
+// en otra tanda, sin guardar la ficha como ausente ni elegir el primer resultado.
+export function clasificarBusqueda(busqueda) {
+  const resultados = busqueda?.results, total = busqueda?.paging?.total;
+  if (busqueda?.error || !Array.isArray(resultados)) return 'ilegible';
+  if (resultados.length === 0) return total === 0 ? 'vacia' : 'ilegible';
+  if (resultados.length > 1 || total > 1) return 'ambigua';
+  if (total !== undefined && total !== 1) return 'ilegible';
+  return /^MLU\d+$/.test(resultados[0]?.id ?? '') ? 'unica' : 'ilegible';
 }
