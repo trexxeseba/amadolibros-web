@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPublicationMeli,sellerPackageAttributes,SELLER_PACKAGE_IDS} from '../publication-meli.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 // Mercado Libre rechazó el preflight con item.attribute.missing.seller.package.dimensions.
 // El paquete se estima desde el peso del libro y siempre llega a /items/validate,

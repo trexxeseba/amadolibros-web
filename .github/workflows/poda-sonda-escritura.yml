@@ -1,0 +1,33 @@
+name: Poda - prueba de permiso de escritura en Mercado Ads
+
+# Prueba manual: ¿Mercado Libre ya deja pausar anuncios de Mercado Ads por la API?
+# Corre poda/src/sonda-escritura.mjs, que NO cambia nada: a anuncios que ya están pausados
+# les manda "pausar" y relee el estado antes y después. Si alguno cambiara, frena.
+# El 14/11/2026 la respuesta fue 401 "User does not have permission to write".
+# Si un día responde 2xx, la poda puede pausar sola desde la nube, sin la PC.
+#
+# El log es público: sólo salen rutas con marcadores y códigos HTTP. Ni títulos, ni montos, ni IDs.
+# Para quitarla: borrar este archivo o desactivarla en Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Sonda de escritura (no cambia nada)
+        run: node poda/src/sonda-escritura.mjs

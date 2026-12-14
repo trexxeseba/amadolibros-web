@@ -23,3 +23,12 @@ No escribe nada: solo `GET` a Mercado Libre y `SELECT` a D1. Antes de leer verif
   por eso este informe tiene su propio lector (`src/costos.mjs`).
 - Una publicación con promoción a la vista (`original_price`) queda fuera de Precio
   Ganador: mientras dure la promo no compite por precio.
+
+## Promos para las que no tienen (escribe, Seba 11/12/2026)
+
+- `src/sin-promo.mjs` + `src/sin-promo-logica.mjs`, workflow `Vintage promos (las que no tienen)`.
+- Saca el cupón de la tienda de $200 y carga en la campaña del vendedor "Vintage diciembre" (14 días)
+  las publicaciones activas sin promo de precio, con el mayor descuento que entra: hasta 15 % visible,
+  16 % total con el cupón más fuerte que quede, nunca debajo del piso, y 5 % como mínimo.
+- Sin costo conocido (Arnoia, Hermes) no se arma: no hay piso contra el cual medir.
+- `prueba` arma la lista sin escribir; `real` escribe, sólo desde main.

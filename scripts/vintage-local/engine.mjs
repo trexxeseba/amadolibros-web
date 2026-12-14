@@ -1,3 +1,4 @@
+import '../lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -10,6 +11,7 @@ import {createSbsStock} from '../../worker-sync/sbs-supplier-stock.js';
 import {VintageBulkStore,createVintageBulkFetch,BULK_RUN} from '../../functions/_shared/meli-vintage-bulk.js';
 import {vintagePolicy,VINTAGE_COMPETITIVE_MINIMUM_UYU} from '../../worker-sync/vintage-pricing.js';
 import {openDatabase} from './db.mjs';
+import {postCreateControl} from '../../worker-sync/post-control.js';
 export const SELLER='2341378249';
 // Tope duro del objetivo total (incluye los 5 del piloto). El objetivo vigente vive en la base
 // (ml_vintage_pub_run_targets) y se sube con scripts/vintage-local/set-target.mjs.
@@ -66,7 +68,7 @@ export async function inspectWorkbook(file){
  const bytes=await fs.readFile(file),input=readFullStock(bytes);
  return {...input,source_sha256:await sha256('vintage-bulk-positive-v1:'+await sha256(bytes))};
 }
-export async function run({excel,connection,directory,target=1000,raiseTargetTo=0,intervalMs=2000,requestTimeoutMs=60000,statusEvery=1,keepIndexDays=0,classifiers=0,classifyOnly=false,maxValidated=300,trustPreparedMs=0,deferPictures=false,productNotFoundAsMissing=false,requeueReviewCodes=[],blockedIsbns=null,catalogOnly=false,shouldStop=null,stopCheckMs=15000,validateOnly=0,limitNew=0,maxMs=0,onStatus=console.log,apiFactory=createPublicationMeli,brokerFactory=makeBroker,readWorkbook=inspectWorkbook,waitFor=pause}){
+export async function run({excel,connection,directory,target=1000,raiseTargetTo=0,intervalMs=2000,requestTimeoutMs=60000,statusEvery=1,keepIndexDays=0,classifiers=0,classifyOnly=false,maxValidated=300,trustPreparedMs=0,deferPictures=false,productNotFoundAsMissing=false,requeueReviewCodes=[],blockedIsbns=null,blockedCatalogIds=null,duplicateIsbns=null,catalogOnly=false,shouldStop=null,stopCheckMs=15000,onCloseFailed=null,onClosed=null,onRetenido=null,validateOnly=0,limitNew=0,maxMs=0,onStatus=console.log,apiFactory=createPublicationMeli,brokerFactory=makeBroker,readWorkbook=inspectWorkbook,waitFor=pause}){
  if(!Number.isInteger(target)||target<5||target>MAX_TARGET_TOTAL||!Number.isInteger(validateOnly)||validateOnly<0||validateOnly>5)throw new Error('invalid_local_limits');
  const c=JSON.parse(await fs.readFile(connection,'utf8')),policy=checkConfiguration(c);
  if(await policyHash(policy)!==c.policy_hash)throw new Error('connection_policy_changed');
@@ -74,7 +76,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
  if(!stockIsFresh(input.source_date,Date.now(),VINTAGE_STOCK_MAX_HOURS)||input.source_sha256!==c.source_sha256||Date.parse(input.source_date)!==Date.parse(c.source_date))throw new Error('workbook_does_not_match_current_approved_stock');
  await fs.mkdir(directory,{recursive:true});
  const db=openDatabase(path.join(directory,validateOnly?'validation.sqlite':'publisher.sqlite')),broker=brokerFactory(c),env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id,ML_PUBLISHER_MODE:'enabled',ML_PUBLISH_QUEUE_ENABLED:'false'};
- let api,tokenCache=null,reservationsThisProcess=0,failedReadback=false,capHit=false,sliceDone=false,brakeStop=false;
+ let api,tokenCache=null,reservationsThisProcess=0,failedReadback=false,failedClose=false,capHit=false,sliceDone=false,brakeStop=false;
  const limited=createVintageBulkFetch({intervalMs,cooldownFloorMs:intervalMs<2000?15000:120000,parallel:classifiers>0,cacheTtlMs:classifiers>0?7*86400000:1800000}),rateLog=path.join(directory,'rate-limit-events.jsonl');let listingQuotaHit=false;
  // Records which endpoint got a real 429 (no ids or tokens) and notices the listing-quota refusal.
  const watched=async(url,options)=>{
@@ -85,7 +87,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   }catch{}
   return response;
  };
- api=apiFactory({sellerId:SELLER,timeouts:{request:requestTimeoutMs,create:60000},trustPreparedMs,productNotFoundAsMissing,catalogOnly,tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<Date.now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>watched(url,options)});
+ api=apiFactory({sellerId:SELLER,timeouts:{request:requestTimeoutMs,create:60000},trustPreparedMs,productNotFoundAsMissing,catalogOnly,blockedCatalogIds,onRetenido,tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<Date.now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>watched(url,options)});
  const inFlight=new Set();
  class LocalStore extends VintageBulkStore{
   async reserve(seller,isbn,runId,now,cap,lease){
@@ -121,13 +123,14 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
      const job=await this.stmt('SELECT payload_json FROM ml_pub_jobs WHERE run_id=? AND isbn=?',BULK_RUN,isbn).first();
      // Sin payload (alta de otra corrida o de una base nueva) no se sabe qué precio se envió:
      // se verifica la identidad del alta sin exigir el precio exacto (checkCreated con null).
-     let price=null;try{price=JSON.parse(job?.payload_json??'null')?.price??null;}catch{}
+     let price=null,sentPublisher=null;try{const sent=JSON.parse(job?.payload_json??'null');price=sent?.price??null;sentPublisher=(sent?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??null;}catch{}
      if(!Number.isFinite(price))price=null;
      // Mercado Libre downloads pictures after the create, so a new item is briefly paused for that
      // reason only. Wait a bounded time for that exact state; any other mismatch fails at once.
+     let created=null;
      for(let attempt=0;;attempt++){
       const item=await api.call(env,'/items/'+itemId);
-      try{checkCreated(item,isbn,price,{picturesPending:deferPictures});break;}
+      try{checkCreated(item,isbn,price,{picturesPending:deferPictures});created=item;break;}
       catch(error){
        if(item?.status!=='paused'||!(item.sub_status??[]).includes('picture_download_pending'))throw error;
        // Pictures still downloading after the wait: defer this book (the service retries it without a new POST
@@ -136,6 +139,12 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
        await waitFor(PICTURE_WAIT_MS);
       }
      }
+     // Control posterior (12/12/2026): lo que quedó publicado (título y atributos que puso la ficha) vuelve a pasar por el filtro de
+     // propiedad intelectual, sin excepción por formato físico en digital/digitalización. Si no pasa se cierra y se RELEE para comprobarlo;
+     // si no quedó cerrado se registra el MLU, se frena la tanda y se avisa. Corre también cuando el alta se reintenta o se reconcilia.
+     const control=await postCreateControl({item:created,itemId,isbn,publisher:sentPublisher,put:(i,body)=>api.call(env,'/items/'+i,{method:'PUT',body}),get:i=>api.call(env,'/items/'+i),wait:waitFor,onCloseFailed,onClosed});
+     if(control.cerrada===false){failedClose=true;throw new MercadoLibreError('post_control_close_failed',409);}
+     if(control.cerrada)onStatus(JSON.stringify({state:'post_control_closed',item_id:itemId,motivo:control.riesgo}));
     }catch(error){if(error.code==='created_item_check_failed')failedReadback=true;throw error;}
    }
    await broker('report',{isbn,state,...(itemId?{item_id:itemId}:{})});return super.receiptState(seller,isbn,state,itemId);
@@ -204,13 +213,16 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
    }
    return {index:{...next,pending:next.pending.slice(consumed.length),seen:next.seen+items.length},items};
   },async skuItems(e,isbn){const ids=new Set(await api.skuItems(e,isbn)),q=new URLSearchParams({seller_sku:'AMADO-AR-'+isbn,limit:'100'}),result=await api.call(e,`/users/${SELLER}/items/search?${q}`);if(!Array.isArray(result.results)||result.results.some(x=>!/^MLU\d+$/.test(x)))throw new Error('sku_lookup_invalid');result.results.forEach(x=>ids.add(x));return [...ids];}};
-  const service=createPublicationService({sellerId:SELLER,api:localApi,storeFactory:()=>s,maxJobsPerTick:1,maxIndexSlicesPerTick:1,stockMaxHours:VINTAGE_STOCK_MAX_HOURS});
+  const service=createPublicationService({sellerId:SELLER,api:localApi,storeFactory:()=>s,maxJobsPerTick:1,maxIndexSlicesPerTick:1,stockMaxHours:VINTAGE_STOCK_MAX_HOURS,onRetenido});
   const identity=await api.account(env);if(String(identity.id)!==SELLER)throw new Error('seller_mismatch');
   // Revisiones que con la configuración actual se pueden volver a intentar (p. ej. ficha 404 que
   // ahora se publica sin catálogo): vuelven a pendiente. Nunca toca altas hechas ni dudosas.
   for(const code of requeueReviewCodes)if(/^[a-z0-9_]{1,60}$/.test(code))await s.stmt("UPDATE ml_pub_jobs SET state='pending',error_code=NULL,payload_json=NULL,next_at=0 WHERE run_id=? AND state='review' AND error_code=? AND item_id IS NULL",BULK_RUN,code).run();
   // ISBN de publicaciones pausadas por riesgo de propiedad intelectual: nunca se vuelven a dar de alta.
   if(blockedIsbns&&blockedIsbns.size)for(const isbn of blockedIsbns)if(/^\d{13}$/.test(isbn))await s.stmt("UPDATE ml_pub_jobs SET state='skipped_ip_risk',error_code='ip_risk_bloqueada',payload_json=NULL WHERE run_id=? AND isbn=? AND state IN ('pending','validated','retry','review')",BULK_RUN,isbn).run();
+  // ISBN que Hermes (Arnoia, Celesa, GLIC) ya publicó en Vintage: SBS no los duplica. Mercado Libre marca los
+  // duplicados (DUPLIS) y da de baja una de las dos (09/12/2026).
+  if(duplicateIsbns&&duplicateIsbns.size)for(const isbn of duplicateIsbns)if(/^\d{13}$/.test(isbn))await s.stmt("UPDATE ml_pub_jobs SET state='skipped_duplicate',error_code='ya_publicado_por_hermes',payload_json=NULL WHERE run_id=? AND isbn=? AND state IN ('pending','validated','retry','review')",BULK_RUN,isbn).run();
   // Clasificadores: revisan candidatos pendientes en paralelo (sólo lecturas a Mercado Libre) y los
   // dejan 'validated' o descartados. Nunca reservan ni crean: las altas las hace sólo el publicador,
   // de a una, con la reserva por ISBN del servidor.
@@ -273,9 +285,9 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
    const extra=reservationsThisProcess-reservationsAtStatus,remote={...remoteCache,daily_created:(remoteCache.daily_created??0)+extra,published_total:(remoteCache.published_total??0)+extra},hasUncertain=(await s.counts(BULK_RUN)).some(x=>['creating','uncertain'].includes(x.state)&&x.n>0);const dailyCap=Number.isInteger(remote.daily_cap)&&remote.daily_cap>0?remote.daily_cap:1000;if(!validateOnly)await s.stmt('UPDATE ml_pub_runs SET daily_cap=? WHERE id=? AND daily_cap<>?',dailyCap,BULK_RUN,dailyCap).run();if(remote.daily_created>=dailyCap&&!validateOnly&&!hasUncertain){capHit=true;const capped={at:new Date().toISOString(),seller_id:SELLER,state:'daily_cap_reached',published_total:remote.published_total};await fs.writeFile(path.join(directory,'status.json'),JSON.stringify(capped,null,2));onStatus(JSON.stringify(capped));break;}
    if(!validateOnly&&(remote.published_total>=target||limitNew&&reservationsThisProcess>=limitNew))break;
    const result=await service.tick(env,BULK_RUN),summary=await s.summary(BULK_RUN),published=5+await s.publishedCount(BULK_RUN),status={at:new Date().toISOString(),seller_id:SELLER,mode:validateOnly?'validate_only':'publish',published_total:published,run:summary,state:result.state??summary.state,...(result.error?{error:result.error}:{})};
-   if(failedReadback)status.state='stopped_item_readback_failed';else if(listingQuotaHit)status.state='stopped_listing_quota';
+   if(failedClose)status.state='stopped_close_failed';else if(failedReadback)status.state='stopped_item_readback_failed';else if(listingQuotaHit)status.state='stopped_listing_quota';
    await fs.writeFile(path.join(directory,'status.json'),JSON.stringify(status,null,2));onStatus(JSON.stringify(status));
-   if(failedReadback||listingQuotaHit)break;
+   if(failedClose||failedReadback||listingQuotaHit)break;
    if(validateOnly&&summary.state==='ready'||['stock_stale','auth_error','complete','complete_with_review'].includes(summary.state))break;
    const activeRun=await s.run(BULK_RUN);
    let wait=Math.max(statusEvery>1?200:1000,activeRun.backoff_until-Date.now(),result.state==='busy'?Math.min(15000,Math.max(1000,activeRun.lease_until-Date.now())):0,remote.daily_created>=dailyCap?60000:0);
@@ -284,7 +296,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   }
   stopClassify=true;if(pool)await pool;
   if(validateOnly)await fs.writeFile(path.join(directory,'items.preview.json'),JSON.stringify(await s.preview(BULK_RUN),null,2));
-  const final=brakeStop?'stopped_brake':failedReadback?'stopped_item_readback_failed':listingQuotaHit?'stopped_listing_quota':capHit?'daily_cap_reached':sliceDone?'time_slice_done':(await s.run(BULK_RUN)).state;
+  const final=failedClose?'stopped_close_failed':brakeStop?'stopped_brake':failedReadback?'stopped_item_readback_failed':listingQuotaHit?'stopped_listing_quota':capHit?'daily_cap_reached':sliceDone?'time_slice_done':(await s.run(BULK_RUN)).state;
   if(sliceDone)await fs.writeFile(path.join(directory,'status.json'),JSON.stringify({at:new Date().toISOString(),seller_id:SELLER,state:final,published_total:5+await s.publishedCount(BULK_RUN)},null,2));
   return {state:final,published_total:5+await s.publishedCount(BULK_RUN),...(classifiers>0?{classified:classifyStats}:{})};
  }finally{if(stopPool)await stopPool();db.close();}

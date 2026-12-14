@@ -50,6 +50,24 @@ export function normalizeBuyerEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
+// CHECKOUT-SIMPLE: el correo es opcional. Vacío o ausente es válido; si la
+// persona escribió algo, tiene que ser un correo bien formado.
+export function buyerEmailError(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') return 'Correo del comprador inválido.';
+  if (value.trim() === '') return null;
+  return normalizeBuyerEmail(value) ? null : 'Correo del comprador inválido.';
+}
+
+// CHECKOUT-SIMPLE: el barrio viaja dentro de la dirección. La base exige una
+// localidad no vacía en los pedidos con envío, así que si no llega se usa el
+// departamento, que siempre está.
+export function shippingLocality(shipping) {
+  const locality = typeof shipping?.locality === 'string' ? shipping.locality.trim() : '';
+  if (locality) return locality;
+  return typeof shipping?.department === 'string' ? shipping.department.trim() : '';
+}
+
 export function normalizeAnalyticsAttribution(value) {
   if (!isRecord(value)) return { clientId: null, sessionId: null };
   const rawClientId = typeof value.client_id === 'string' ? value.client_id.trim() : '';
@@ -98,7 +116,8 @@ export function validateBody(body) {
   if (!isNonEmptyString(body.buyer.phone)) return 'Teléfono del comprador requerido.';
   if (body.buyer.phone.trim().length > MAX_PHONE_LEN) return 'Teléfono demasiado largo.';
   if (!contactValidation.validPhone(body.buyer.phone)) return 'Ingresá un teléfono o WhatsApp válido, con código de país si es del exterior.';
-  if (!normalizeBuyerEmail(body.buyer.email)) return 'Correo del comprador inválido.';
+  const emailError = buyerEmailError(body.buyer.email);
+  if (emailError) return emailError;
 
   if (body.delivery_type === 'shipping') {
     if (!isRecord(body.shipping)) return 'Falta shipping.';
@@ -107,8 +126,8 @@ export function validateBody(body) {
     if (!isNonEmptyString(shipping.address)) return 'Dirección requerida.';
     if (shipping.address.trim().length > MAX_ADDRESS_LEN) return 'Dirección demasiado larga.';
 
-    if (!isNonEmptyString(shipping.locality)) return 'Localidad requerida.';
-    if (shipping.locality.trim().length > MAX_LOCALITY_LEN) return 'Localidad demasiado larga.';
+    if (shipping.locality !== undefined && shipping.locality !== null && typeof shipping.locality !== 'string') return 'Localidad inválida.';
+    if (typeof shipping.locality === 'string' && shipping.locality.trim().length > MAX_LOCALITY_LEN) return 'Localidad demasiado larga.';
 
     if (!isNonEmptyString(shipping.department)) return 'Departamento requerido.';
     if (shipping.department.trim().length > MAX_DEPARTMENT_LEN) return 'Departamento demasiado largo.';
@@ -128,6 +147,9 @@ export function validateBody(body) {
       if (shipping.notes.trim().length > MAX_NOTES_LEN) return 'Notas demasiado largas.';
     }
   }
+
+  // Club Amado (opcional): el cliente pide usar sus amaditos. El monto lo decide el servidor.
+  if (body.usar_amaditos !== undefined && typeof body.usar_amaditos !== 'boolean') return 'Pedido de amaditos inválido.';
 
   // Premio de la Rueda o el Acertijo (opcional). El formato se valida después.
   if (body.premio_code !== undefined && body.premio_code !== null) {
@@ -454,11 +476,12 @@ export function generateFingerprint(body, consolidatedItems) {
 
   const premioCode = typeof body.premio_code === 'string' ? body.premio_code.trim().toUpperCase() : '';
   if (premioCode) fingerprint.premio_code = premioCode;
+  if (body.usar_amaditos === true) fingerprint.usar_amaditos = true;
 
   if (body.delivery_type === 'shipping') {
     fingerprint.shipping = {
       address: body.shipping.address.trim(),
-      locality: body.shipping.locality.trim(),
+      locality: shippingLocality(body.shipping),
       department: body.shipping.department.trim(),
       requested_date: body.shipping.requested_date || '',
       requested_from: body.shipping.requested_from || '',

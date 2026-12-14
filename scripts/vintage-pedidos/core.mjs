@@ -9,7 +9,7 @@ export const F = {
  shipping:'Estado envío ML', follow:'Seguimiento para ML', sync:'Sincronización ML',
  noteId:'Nota ML ID', noteText:'Nota ML sincronizada', synced:'Última sincronización ML',
  category:'Categoría', title:'Título', date:'Fecha consulta', state:'Estado', channel:'Canal',
- detail:'Detalle canal', price:'Precio de venta', payment:'Medio de pago',
+ detail:'Detalle canal', price:'Precio', payment:'Medio de pago',
  notes:'NOTAS', responsible:'Responsable', supplier:'Pedido en', bought:'Fecha compra',
  eta:'Entrega estimada', seen:'Visto'
 };
@@ -96,7 +96,7 @@ export function newFields(o,shipment) {
  return {...importedFields(o,shipment),
   [F.title]:o.order_items.map(i=>clean(i.item?.title)+' × '+i.quantity).join('\n'),
   [F.date]:o.date_created,[F.state]:shipment?.status==='delivered'?'entregado':'pago_total',[F.channel]:'Otros',
-  [F.category]:'Por encargo',[F.follow]:'Verificar si ya se compró al proveedor y completar seguimiento.',
+  [F.follow]:'Verificar si ya se compró al proveedor y completar seguimiento.',
   [F.detail]:'Mercado Libre | AMADO_VINTAGE | Venta '+id(o.id),
   [F.price]:o.total_amount,[F.payment]:'Mercado Pago',[F.seen]:false,
   [F.notes]:'Venta importada por API. Importe total de la orden en UYU; no es el neto liquidado. Pago del cliente confirmado; compra al proveedor NO confirmada.\nDetalle: https://www.mercadolibre.com.uy/ventas/'+id(o.id)+'/detalle\n'+o.order_items.map(i=>'Publicación '+clean(i.item?.id)+' | cantidad '+i.quantity+' | precio unitario '+i.unit_price).join('\n')

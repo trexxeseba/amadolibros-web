@@ -8,6 +8,7 @@
 // 3. Las publicaciones infractoras: catálogo o no, día de creación y si las creó la campaña (D1).
 //
 //   node scripts/vintage-cloud/moderadas.mjs --salida <carpeta> [--mail-local <usuario del mail>]
+import '../lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
