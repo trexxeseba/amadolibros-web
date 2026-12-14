@@ -1,0 +1,45 @@
+name: Búsquedas sin responder
+
+# Cada mañana (9:07 de Montevideo) manda por correo las búsquedas de libros de la
+# web que siguen sin responder, con el enlace a /panel/busquedas. Solo lee D1 y no
+# imprime datos de clientes: el repo es público. Sin pendientes, no manda nada.
+on:
+  schedule:
+    - cron: '7 12 * * *'
+  workflow_dispatch:
+    inputs:
+      prueba:
+        description: Mandar un ejemplo con datos inventados
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: busquedas-pendientes
+  cancel-in-progress: false
+
+jobs:
+  avisar:
+    name: Avisar pendientes
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Leer D1 y mandar el aviso
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          AVISO_FROM: Amado Libros <web@notificaciones.amadolibros.com>
+          AVISO_TO: undiaes@gmail.com
+          AVISO_PRUEBA: ${{ inputs.prueba && '1' || '' }}
+        run: node scripts/ops/busquedas-pendientes.mjs
