@@ -1,5 +1,6 @@
 import { WHATSAPP_NUMBER } from '../../shared/whatsapp-messages.js';
 import { RESPONSE_TIME_TEXT, SERVICES } from '../../shared/book-request-copy.js';
+import { BRAND } from '../_shared/brand.js';
 
 const ENDPOINT = 'https://api.resend.com/emails';
 const SITE = 'https://www.amadolibros.com';
@@ -106,18 +107,47 @@ export function buildCustomerConfirmationEmail({ value, code }) {
       'Todo lo que hacemos en Amado Libros:',
       ...SERVICES.map(service => `- ${service.title}: ${service.text} ${service.url}`),
     ].join('\n'),
-    html: `<!doctype html><html lang="es"><body style="font-family:Arial,sans-serif;color:#222;line-height:1.5;max-width:640px">
-    <h1 style="font-size:22px">${escape(heading)}</h1>
-    <p>${escape(hello)}<br>${escape(intro)}</p>
-    <p>${rows.map(([label, value]) => `<strong>${escape(label)}:</strong> ${escape(value)}`).join('<br>')}</p>
-    <p><strong>${escape(RESPONSE_TIME_TEXT)}</strong></p>
-    <p>${escape(promise)}</p>
-    <p>${escape(help)}</p>
-    <p><a href="${escape(waLink)}" style="${BUTTON};background:#1a7a48">Escribirnos por WhatsApp</a></p>
-    <h2 style="font-size:17px;margin-top:28px">Todo lo que hacemos en Amado Libros</h2>
-    <ul style="padding-left:18px">${SERVICES.map(service => `<li style="margin-bottom:8px"><a href="${escape(service.url)}" style="color:#b4442a;font-weight:bold">${escape(service.title)}</a><br>${escape(service.text)}</li>`).join('')}</ul>
-  </body></html>`,
+    html: customerHtml({ heading, hello, intro, rows, promise, help, waLink }),
   };
+}
+
+// Tablas y estilos en línea: es lo que respetan Gmail, Outlook y los correos de celular.
+function customerHtml({ heading, hello, intro, rows, promise, help, waLink }) {
+  const ink = '#1F1B18', soft = '#5A524B', line = '#E4DCCF', paper = '#FAF6EF', action = '#B4442A';
+  const serif = "Georgia,'Times New Roman',serif";
+  const summary = rows.map(([label, value]) => `<tr>
+      <td style="padding:6px 12px 6px 0;color:${soft};font-size:13px;vertical-align:top;white-space:nowrap">${escape(label)}</td>
+      <td style="padding:6px 0;font-weight:bold;word-break:break-word">${escape(value)}</td></tr>`).join('');
+  const services = SERVICES.map(service => `<tr><td style="padding:12px 0;border-top:1px solid ${line}">
+      <a href="${escape(service.url)}" style="color:${action};font-weight:bold;text-decoration:none">${escape(service.title)} &rarr;</a><br>
+      <span style="color:${soft};font-size:14px">${escape(service.text)}</span></td></tr>`).join('');
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:${paper}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${paper};font-family:Arial,Helvetica,sans-serif;color:${ink};line-height:1.55">
+    <tr><td align="center" style="padding:24px 12px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid ${line};border-radius:12px">
+        <tr><td align="center" bgcolor="#f6f6f6" style="padding:16px 28px;background:#f6f6f6;border-radius:11px 11px 0 0;border-bottom:3px solid ${action}">
+          <a href="${SITE}/"><img src="${SITE}/images/logo-amado.jpg" width="96" alt="Amado Libros" style="display:block;border:0;font-family:${serif};font-size:22px;color:${ink}"></a>
+        </td></tr>
+        <tr><td style="padding:28px">
+          <h1 style="margin:0 0 14px;font-family:${serif};font-size:26px;line-height:1.2">${escape(heading)}</h1>
+          <p style="margin:0 0 18px">${escape(hello)}<br>${escape(intro)}</p>
+          <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${paper};border-radius:8px"><tr><td style="padding:12px 16px">
+            <table role="presentation" cellpadding="0" cellspacing="0">${summary}</table>
+          </td></tr></table>
+          <p style="margin:18px 0;padding:14px 16px;border-left:4px solid ${action};background:#fff7f3;font-weight:bold">${escape(RESPONSE_TIME_TEXT)}</p>
+          <p style="margin:0 0 14px">${escape(promise)}</p>
+          <p style="margin:0 0 18px">${escape(help)}</p>
+          <p style="margin:0"><a href="${escape(waLink)}" style="${BUTTON};background:#1a7a48;margin:0">Escribirnos por WhatsApp</a></p>
+          <h2 style="margin:32px 0 8px;font-family:${serif};font-size:20px">Todo lo que hacemos en Amado Libros</h2>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${services}</table>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 28px;border-top:1px solid ${line};color:${soft};font-size:13px">
+          ${escape(BRAND.tagline)}<br><a href="${SITE}/" style="color:${action}">www.amadolibros.com</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table></body></html>`;
 }
 
 async function send({ fetchFn, timeoutMs, apiKey, payload, idempotencyKey }) {
