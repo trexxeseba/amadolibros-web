@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarPromo, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct } from '../src/promos-logica.mjs';
+import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct } from '../src/promos-logica.mjs';
 import { LIMITES, evaluarEscritura, aplicarPedidoSeba, evaluarGastoAds } from '../src/guardas.mjs';
 
 const promos = [
@@ -143,4 +143,13 @@ test('relistar: parsea MLU=precio y rechaza otra cosa', async () => {
   const { parsearRelistar } = await import('../src/promos-logica.mjs');
   assert.deepEqual([...parsearRelistar('MLU718021028=3950, mlu1234567=2300')], [['MLU718021028', 3950], ['MLU1234567', 2300]]);
   assert.throws(() => parsearRelistar('MLU1=abc'));
+});
+
+test('buscarCupon: sólo cupones y sólo por nombre exacto', () => {
+  assert.equal(buscarCupon(promos, 'amado300').cupon.id, 'P-MLU4');
+  assert.equal(buscarCupon(promos, 'AMADO').error, 'no_encontrado'); // parcial: nunca
+  assert.equal(buscarCupon(promos, 'Amado 15').error, 'no_encontrado'); // no es cupón
+  assert.equal(buscarCupon(promos, '').error, 'nombre_vacio');
+  const dobles = [...promos, { id: 'P-MLU9', type: 'SELLER_COUPON_CAMPAIGN', status: 'started', name: 'Amado300' }];
+  assert.equal(buscarCupon(dobles, 'AMADO300').error, 'ambiguo');
 });
