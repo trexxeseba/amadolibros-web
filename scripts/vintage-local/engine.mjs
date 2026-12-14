@@ -64,6 +64,8 @@ export function amendmentChain(amendments,from,to){
  while(next.has(at)&&!seen.has(at)){seen.add(at);at=next.get(at);if(at===to)return true;}
  return false;
 }
+// Fecha en que Mercado Libre creó la ficha de catálogo de cada ISBN: da el orden de la cola (lo más nuevo primero).
+export const FICHA_FECHAS_LOCAL='CREATE TABLE IF NOT EXISTS vintage_ficha_fechas (isbn TEXT PRIMARY KEY,creada TEXT,checked_at INTEGER NOT NULL DEFAULT 0)';
 export async function inspectWorkbook(file){
  const bytes=await fs.readFile(file),input=readFullStock(bytes);
  return {...input,source_sha256:await sha256('vintage-bulk-positive-v1:'+await sha256(bytes))};
@@ -75,7 +77,9 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
  const input=await readWorkbook(excel);
  if(!stockIsFresh(input.source_date,Date.now(),VINTAGE_STOCK_MAX_HOURS)||input.source_sha256!==c.source_sha256||Date.parse(input.source_date)!==Date.parse(c.source_date))throw new Error('workbook_does_not_match_current_approved_stock');
  await fs.mkdir(directory,{recursive:true});
- const db=openDatabase(path.join(directory,validateOnly?'validation.sqlite':'publisher.sqlite')),broker=brokerFactory(c),env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id,ML_PUBLISHER_MODE:'enabled',ML_PUBLISH_QUEUE_ENABLED:'false'};
+ const db=openDatabase(path.join(directory,validateOnly?'validation.sqlite':'publisher.sqlite'));
+ await db.prepare(FICHA_FECHAS_LOCAL).run();
+ const broker=brokerFactory(c),env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id,ML_PUBLISHER_MODE:'enabled',ML_PUBLISH_QUEUE_ENABLED:'false'};
  let api,tokenCache=null,reservationsThisProcess=0,failedReadback=false,failedClose=false,capHit=false,sliceDone=false,brakeStop=false;
  const limited=createVintageBulkFetch({intervalMs,cooldownFloorMs:intervalMs<2000?15000:120000,parallel:classifiers>0,cacheTtlMs:classifiers>0?7*86400000:1800000}),rateLog=path.join(directory,'rate-limit-events.jsonl');let listingQuotaHit=false;
  // Records which endpoint got a real 429 (no ids or tokens) and notices the listing-quota refusal.
@@ -103,11 +107,14 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   // completo de hace menos de N días. No abre duplicados: los recibos, la reserva por ISBN en el
   // servidor y la búsqueda por SKU de cada candidato siguen igual.
   // El publicador no toma un candidato que un clasificador está revisando en este momento.
+  // 14/12/2026 (Seba): la cola va por novedad. Primero los libros cuya ficha de catálogo es más nueva en Mercado Libre
+  // (tabla vintage_ficha_fechas, que llena la acción "fechas" de la nube); los que no tienen fecha medida siguen el orden
+  // de la planilla, como antes. La planilla de SBS viene por abecedario y no trae fecha de edición.
   async nextJob(id,now,publishing=true){
-   if(!inFlight.size)return super.nextJob(id,now,publishing);
-   const rows=(await this.stmt("SELECT j.* FROM ml_pub_jobs j JOIN ml_pub_runs r ON r.id=j.run_id LEFT JOIN ml_pub_stock s ON s.feed_id=r.feed_id AND s.isbn=j.isbn WHERE j.run_id=? AND j.state IN ('pending','validated','retry') AND (?=1 OR j.state<>'validated') AND j.next_at<=? ORDER BY CASE j.state WHEN 'validated' THEN 0 ELSE 1 END,s.rowid IS NULL,s.rowid,j.isbn LIMIT ?",id,publishing?1:0,now,inFlight.size+1).all()).results;
+   const rows=(await this.stmt("SELECT j.* FROM ml_pub_jobs j JOIN ml_pub_runs r ON r.id=j.run_id LEFT JOIN ml_pub_stock s ON s.feed_id=r.feed_id AND s.isbn=j.isbn LEFT JOIN vintage_ficha_fechas f ON f.isbn=j.isbn WHERE j.run_id=? AND j.state IN ('pending','validated','retry') AND (?=1 OR j.state<>'validated') AND j.next_at<=? ORDER BY CASE j.state WHEN 'validated' THEN 0 ELSE 1 END,f.creada IS NULL,f.creada DESC,s.rowid IS NULL,s.rowid,j.isbn LIMIT ?",id,publishing?1:0,now,inFlight.size+1).all()).results;
    return rows.find(r=>!inFlight.has(r.isbn))??null;
   }
+  async openJobs(id,now,limit=50,offset=0){return (await this.stmt("SELECT j.isbn FROM ml_pub_jobs j JOIN ml_pub_runs r ON r.id=j.run_id LEFT JOIN ml_pub_stock s ON s.feed_id=r.feed_id AND s.isbn=j.isbn LEFT JOIN vintage_ficha_fechas f ON f.isbn=j.isbn WHERE j.run_id=? AND j.state IN ('pending','retry') AND j.next_at<=? ORDER BY f.creada IS NULL,f.creada DESC,s.rowid IS NULL,s.rowid,j.isbn LIMIT ? OFFSET ?",id,now,limit,offset).all()).results.map(r=>r.isbn);}
   async attachFeed(id,feedId){
    const before=await this.run(id);let keep=null,rows=null;
    try{keep=JSON.parse(before?.index_json??'null');}catch{}

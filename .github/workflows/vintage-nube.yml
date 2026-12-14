@@ -14,12 +14,14 @@ name: Vintage publicador (nube)
 on:
   schedule:
     - cron: '37 * * * *'
+    # Fechas de las fichas de catálogo (14/12/2026): de madrugada, solo lecturas, para ordenar la cola por novedad.
+    - cron: '7 4-10 * * *'
   workflow_dispatch:
     inputs:
       accion:
         description: 'listar_en_riesgo = muestra los libros digitales o sin papel confirmado que no se publicaron · liberar_freno = vuelve a permitir publicar después de una alarma de propiedad intelectual · clasificar = revisa candidatos en paralelo sin publicar · auto = lo mismo que la programada · prueba = números + qué pausaría + 5 altas preparadas sin enviar · numeros = sólo lista y conteo · publicar = real (exige las dos llaves) · keepalive = sólo el token'
         type: choice
-        options: [prueba, numeros, clasificar, publicar, keepalive, auto, liberar_freno, listar_en_riesgo]
+        options: [prueba, numeros, clasificar, publicar, keepalive, auto, liberar_freno, listar_en_riesgo, fechas]
         default: prueba
       tanda:
         description: 'Altas máximas en esta corrida (vacío = la de campaign.json)'
@@ -58,13 +60,14 @@ jobs:
           node-version: '22'
 
       - name: Tests
-        run: node --experimental-sqlite --test functions/__tests__/vintage-cloud.test.js functions/__tests__/vintage-stock-sync-local.test.js functions/__tests__/vintage-cloud-aviso.test.js
+        run: node --experimental-sqlite --test functions/__tests__/vintage-cloud.test.js functions/__tests__/vintage-fichas-fecha.test.js functions/__tests__/vintage-stock-sync-local.test.js functions/__tests__/vintage-cloud-aviso.test.js
 
       - name: Decidir qué hacer
         id: decidir
         env:
           GH_TOKEN: ${{ github.token }}
           EVENTO: ${{ github.event_name }}
+          CRON: ${{ github.event.schedule }}
           IN_ACCION: ${{ inputs.accion }}
         shell: bash
         run: |
@@ -73,6 +76,8 @@ jobs:
           if [ "$EVENTO" = "schedule" ] || [ "$IN_ACCION" = "auto" ]; then EVENTO=schedule; fi
           if [ "$EVENTO" = "schedule" ]; then
             if [ "$REAL" = "si" ]; then ACCION=publicar; else ACCION=keepalive; fi
+            # La corrida de madrugada del minuto 7 mide fechas de fichas (solo lecturas).
+            if [ "$CRON" = "7 4-10 * * *" ]; then ACCION=fechas; fi
           else
             ACCION="$IN_ACCION"
           fi
