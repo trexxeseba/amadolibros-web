@@ -1,4 +1,4 @@
-// /te-lo-traemos y /te-lo-traemos/<autor>: ejemplares que traemos de España.
+// /te-lo-traemos y /te-lo-traemos/<autor>: ejemplares que traemos por encargo.
 import { renderTraemosAuthorPage, renderTraemosHubPage, traemosAuthor } from '../_shared/te-lo-traemos.js';
 
 const html = (body, status = 200) => new Response(body, {
