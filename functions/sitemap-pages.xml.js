@@ -4,6 +4,9 @@ import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
 import { orderHubPaginationEntries } from './_shared/order-hub.js';
 import { SEO_GUIDES } from './_shared/seo-guides.js';
+import { TRAEMOS_AUTHORS, TRAEMOS_PATH, TRAEMOS_UPDATED, traemosAuthorPath } from './_shared/te-lo-traemos.js';
+
+const TRAEMOS_PAGES = [`${BASE}${TRAEMOS_PATH}`, ...TRAEMOS_AUTHORS.filter(author => author.ready).map(author => `${BASE}${traemosAuthorPath(author)}`)];
 
 export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/`,
@@ -17,6 +20,7 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/liquidacion`,
   `${BASE}/regalos`,
   ...SEO_GUIDES.map(guide => `${BASE}${guide.path}`),
+  ...TRAEMOS_PAGES,
   ...SEO_AUTHORS.map(author => `${BASE}${author.path}`),
   `${BASE}/politicas/`,
   `${BASE}/envios/`,
@@ -39,6 +43,7 @@ const SIGNIFICANT_PAGE_UPDATES = Object.freeze({
   [`${BASE}/regalos`]: '2026-11-21',
   [`${BASE}/quienes-somos/`]: '2026-12-08',
   ...Object.fromEntries(SEO_GUIDES.map(guide => [`${BASE}${guide.path}`, guide.updated])),
+  ...Object.fromEntries(TRAEMOS_PAGES.map(loc => [loc, TRAEMOS_UPDATED])),
   ...Object.fromEntries(SEO_AUTHORS.map(author => [`${BASE}${author.path}`, '2026-08-14'])),
 });
 
