@@ -339,6 +339,7 @@ async function topePromo() {
 // sacarSiNoDeja: baja al tope y, si Mercado Libre no lo acepta, la saca de esa promo. En prueba sólo lista.
 // El log es público: ids, título no, promo y porcentajes (ya visibles en Mercado Libre).
 const ESTADOS_BARRIDO = ['started', 'pending'];
+const SOLO_PROMO = String(env.SOLO_PROMO ?? '').trim();
 async function entradasDePromo(promo) {
   const out = [];
   for (const st of ESTADOS_BARRIDO) {
@@ -358,6 +359,12 @@ async function barridoTope() {
   // Seba, 10/12/2026 ("todo todo"): entra todo, también la Liquidación de diciembre. "Amado Week" sigue afuera.
   const esLiquidacion = p => /amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   const promos = (await leerPromosCuenta()).filter(p => p?.id && TIPOS_ESCRIBIBLES.has(p.type) && !TIPOS_PROHIBIDOS.has(p.type) && !esLiquidacion(p) && ESTADOS_BARRIDO.includes(String(p.status ?? '').toLowerCase()));
+  // SOLO_PROMO (Seba, 14/12/2026: "Navidad y Reyes al 14 %"): el barrido se limita a esa promoción, por nombre.
+  if (SOLO_PROMO) {
+    const b = buscarPromo(promos, SOLO_PROMO);
+    if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+    promos.splice(0, promos.length, b.promo);
+  }
   imprimir('promos_a_recorrer', promos.map(resumenPromo));
   const pasan = [];
   const porPromo = {};
