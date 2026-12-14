@@ -50,6 +50,21 @@ Si el motor se vuelve a prender hay que apagar uno de los dos: se pisarían.
 
 Piso opcional por publicación: `pisos/libros.json`, con el formato `{ "MLU123": 900 }`.
 
+## Tanteo de subidas (Amado Libros, desde el 08/12/2026)
+
+Paso "Tanteo de subidas" del workflow, después de cada corrida normal. Código: `src/tantear.mjs`.
+Mercado Libre no deja leer los precios de los competidores por API (403 desde el 23/11/2026), así que
+sube tanteando: en las fichas de catálogo que ganamos (`winning`) sube 5 %; si en la corrida siguiente
+perdimos, la corrida normal baja al precio para ganar y el tanteo no reintenta por 7 días.
+
+- Modo en `precio-ganador/tanteo.json`: `"simulacro"` sólo arma la lista, `"real"` cambia precios, `"off"` lo apaga.
+- Frenos: nada con descuento a la vista, promoción o automatización de ML; tope de 40 % sobre el precio base;
+  2 escalones por publicación por día; 20 subidas por corrida y 60 por día; piso de la cuenta.
+- Si subió y pasan 21 días sin vender una unidad, vuelve al precio base.
+- Memoria en `state/tanteo-libros.json` (repo privado). La lista del día sale por mail con la corrida de las 21:00
+  y queda en `tanteo-libros.md` junto a la salida de la corrida.
+- `src/subidas.mjs` tiene las reglas para cuando hay una lectura de competencia (por Chrome); hoy no está conectada.
+
 ## Horarios
 
 Un workflow por cuenta desde el desenganche de cuentas (Seba, 27/11/2026): ningún job usa las dos.

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {watch,watchSignals,isSerious,brakeOn,releaseBrake,isIp,similarTo,makeReact,blockedIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 function d1(t){const db=openDatabase(':memory:');t.after(()=>db.close());return async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};}
 const inf=(id,sub,reason='',item='MLU1')=>({id,filter_subgroup:sub,reason,element_id:item,date_created:'2026-11-09T10:00:00-0400'});
@@ -41,33 +43,40 @@ test('image-rights reports (PPPI6) count as IP, and a new open BPP case brakes w
  assert.equal(mails.length,0);
  const r=await watch({query,getInfractions:pages(existing),getCases:async()=>[{id:'c1',current_status:'closed'},{id:'c2',current_status:'pending_seller_response',item_id:'MLU77',due_date:'2026-11-11'}],send});
  assert.equal(r.nuevas_pi,1);assert.equal(r.denuncias_abiertas,1);assert.equal(mails.length,1);
- assert.match(mails[0].texto,/Brand Protection Program/);assert.match(mails[0].texto,/2026-11-11/);
+ assert.match(mails[0].texto,/Brand Protection Program/);assert.match(mails[0].texto,/2026-11-11/);assert.match(mails[0].texto,/CÓMO RESPONDER LA DENUNCIA \(antes de 72 horas\)/);
  assert.ok(await brakeOn(query));
- // Si la consulta de denuncias falla, no se frena por eso, pero se informa.
- await releaseBrake(query);
- const r2=await watch({query,getInfractions:pages(existing),getCases:async()=>{throw new Error('x');},send});
- assert.equal(r2.denuncias_abiertas,null);assert.equal(await brakeOn(query),null);
+ // 13/12/2026 (Seba): si la consulta de denuncias falla se AVISA por mail pero NO se frena la publicación.
+ await releaseBrake(query);mails.length=0;
+ await assert.rejects(()=>watch({query,getInfractions:pages(existing),getCases:async()=>{throw new Error('x');},send}),{code:'x'});
+ assert.equal(await brakeOn(query),null,'una lectura fallida no frena');
+ const aviso=mails.find(m=>/no pudo leer/.test(m.asunto));
+ assert.ok(aviso,'avisa por mail');assert.match(aviso.asunto,/Se sigue publicando/);
+ assert.match(aviso.texto,/^APP: /);assert.match(aviso.texto,/PROYECTO: /);assert.match(aviso.texto,/COMETIDO: /);assert.match(aviso.texto,/Cómo desactivarlo o modificarlo/);
 });
 
 test('similar listings = same publisher or same IP pattern, only active ones, never the denounced itself',()=>{
- const den={id:'MLU1',title:'Dieci A1 - Libro + Ebook Interattivo',publisher:'Alma Edizioni'};
- const cands=[{id:'MLU1',status:'active',title:'x',publisher:'Alma Edizioni'},{id:'MLU2',status:'active',title:'Dieci B1',publisher:'Alma Edizioni'},{id:'MLU3',status:'active',title:'Nuovo Espresso + Ebook',publisher:'Otra'},{id:'MLU4',status:'paused',title:'Dieci A2',publisher:'Alma Edizioni'},{id:'MLU5',status:'active',title:'Cien años de soledad',publisher:'Sudamericana'}];
+ const den={id:'MLU1',title:'Curso Uno - Libro + Ebook',publisher:'Abc Edizioni'};
+ const cands=[{id:'MLU1',status:'active',title:'x',publisher:'Abc Edizioni'},{id:'MLU2',status:'active',title:'Curso Dos',publisher:'Abc Edizioni'},{id:'MLU3',status:'active',title:'Otro Curso + Ebook',publisher:'Otra'},{id:'MLU4',status:'paused',title:'Curso Tres',publisher:'Abc Edizioni'},{id:'MLU5',status:'active',title:'Cien años de soledad',publisher:'Sudamericana'}];
  assert.deepEqual(similarTo(den,cands).map(c=>c.id),['MLU2','MLU3']);
 });
 
-test('on a new IP report the watcher pauses the denounced listing and the similar ones, blocks them and says so in the mail',async t=>{
+test('13/12/2026: on a new IP report the watcher DELETES the denounced listing (never reactivated), pauses the similar ones, blocks all and says so in the mail',async t=>{
  const query=d1(t),mails=[],puts=[];const send=async m=>{mails.push(m);return 'enviado';};
- const items={MLU1:{id:'MLU1',title:'Dieci A1 - Libro + Ebook',status:'active',seller_id:2341378249,seller_custom_field:'AMADO-AR-9788861826885',attributes:[{id:'BOOK_PUBLISHER',value_name:'Alma Edizioni'}]},
-  MLU2:{id:'MLU2',title:'Dieci B1',status:'active',seller_id:2341378249,seller_custom_field:'AMADO-AR-9788861826892',attributes:[{id:'BOOK_PUBLISHER',value_name:'Alma Edizioni'}]},
+ const items={MLU1:{id:'MLU1',title:'Curso Uno - Libro + Ebook',status:'active',seller_id:2341378249,seller_custom_field:'AMADO-AR-9788861826885',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}]},
+  MLU2:{id:'MLU2',title:'Curso Dos',status:'active',seller_id:2341378249,seller_custom_field:'AMADO-AR-9788861826892',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}]},
   MLU3:{id:'MLU3',title:'Rayuela',status:'active',seller_id:2341378249,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Sudamericana'}]}};
  const ml={get:async p=>{if(p.includes('/items/search'))return {results:Object.keys(items)};const one=p.match(/^\/items\/(MLU\d+)/);if(one)return items[one[1]];const ids=new URL('https://x'+p).searchParams.get('ids').split(',');return ids.map(id=>({code:200,body:items[id]}));},put:async(p,b)=>{puts.push([p.match(/MLU\d+/)[0],b]);}};
  await watch({query,getInfractions:async()=>[],send});// baseline
- const r=await watch({query,getInfractions:async o=>o?[]:[inf('n1','COPIAS_REPLICAS','propiedad intelectual','MLU1')],getItemTitle:async()=>'Dieci A1 - Libro + Ebook',react:makeReact(ml,query),send});
- assert.equal(r.reaccion.pausadas.length,2);
- assert.deepEqual(puts.map(x=>x[0]).sort(),['MLU1','MLU2']);
+ const r=await watch({query,getInfractions:async o=>o?[]:[inf('n1','COPIAS_REPLICAS','propiedad intelectual','MLU1')],getItemTitle:async()=>'Curso Uno - Libro + Ebook',react:makeReact(ml,query),send});
+ assert.equal(r.reaccion.eliminadas.length,1);assert.equal(r.reaccion.eliminadas[0].id,'MLU1');
+ assert.equal(r.reaccion.pausadas.length,1);assert.equal(r.reaccion.pausadas[0].id,'MLU2');
+ // La marcada: se cierra y se borra (en ese orden). La parecida: sólo se pausa.
+ assert.deepEqual(puts.filter(x=>x[0]==='MLU1').map(x=>x[1]),[{status:'closed'},{deleted:'true'}]);
+ assert.deepEqual(puts.filter(x=>x[0]==='MLU2').map(x=>x[1]),[{status:'paused'}]);
+ assert.ok(!puts.some(x=>x[1].status==='active'),'nada se reactiva');
  assert.deepEqual([...await blockedIds(query)].sort(),['MLU1','MLU2']);
  assert.deepEqual([...await blockedIsbns(query)].sort(),['9788861826885','9788861826892']);
- assert.match(mails[0].texto,/Se pausaron 2 publicaciones/);assert.ok(!/Responder desde la publicación/.test(mails[0].texto));
+ assert.match(mails[0].texto,/Se eliminaron 1 publicaciones marcadas por Mercado Libre \(sin reactivarlas\) y se pausaron 1 parecidas/);assert.ok(!/Responder desde la publicación/.test(mails[0].texto));
  assert.ok(await brakeOn(query));
 });
 
@@ -84,10 +93,10 @@ test('an old BPP case seen for the first time is recorded without alarm; a recen
  await watch({query,getInfractions:pages([]),send,now});
  const old={case_id:1,item_id:'MLU1',current_status:'DOCUMENTATION_NOT_PRESENTED',date_created:'2026-10-01T10:00:00Z'};
  const r=await watch({query,getInfractions:pages([]),getCases:async()=>[old,{total:1,offset:0,limit:50}],send,now});
- assert.equal(r.nuevas_pi,0);assert.equal(mails.length,0);assert.equal(await brakeOn(query),null);
+ assert.equal(r.nuevas_pi,0);assert.equal(mails.length,0);assert.equal(await brakeOn(query,{now}),null);
  const recent={case_id:2,item_id:'MLU2',current_status:'WAITING_DOCUMENTATION',date_created:'2026-11-10T09:00:00Z',due_date:'2026-11-17T09:00:00Z'};
  const r2=await watch({query,getInfractions:pages([]),getCases:async()=>[old,recent],send,now});
- assert.equal(r2.nuevas_pi,1);assert.equal(mails.length,1);assert.ok(await brakeOn(query));
+ assert.equal(r2.nuevas_pi,1);assert.equal(mails.length,1);assert.ok(await brakeOn(query,{now}));
 });
 
 test('BPP cases that were rejected, discarded or approved are not open cases',async t=>{
@@ -163,7 +172,7 @@ test('a warning notice (possible sanction) brakes even if it is not about intell
 
 test('a worse reputation level, or cancellations or claims over the reference, brake; a better level does not',async t=>{
  const mails=[],send=async m=>{mails.push(m);return 'enviado';};
- const rep=(level,cancel,claims)=>({level_id:level,metrics:{sales:{completed:150},cancellations:{rate:cancel},claims:{rate:claims},delayed_handling_time:{rate:.007}}});
+ const rep=(level,cancel,claims,nCancel=1,ventas=150)=>({level_id:level,metrics:{sales:{completed:ventas},cancellations:{rate:cancel,value:nCancel},claims:{rate:claims,value:0},delayed_handling_time:{rate:.007}}});
  const d=Date.parse('2026-11-13T12:00:00Z'),day=86400000;
  const q1=d1(t);
  await watchSignals({query:q1,getReputation:async()=>rep('4_light_green',.006,0),send,now:d});
@@ -173,8 +182,15 @@ test('a worse reputation level, or cancellations or claims over the reference, b
  assert.ok(await brakeOn(q1),'bajar de nivel frena');
  const q2=d1(t);
  await watchSignals({query:q2,getReputation:async()=>rep('5_green',.006,0),send,now:d});
- await watchSignals({query:q2,getReputation:async()=>rep('5_green',.03,0),send,now:d+day});
- assert.ok(await brakeOn(q2),'cancelaciones sobre 1,5 % frenan');
+ await watchSignals({query:q2,getReputation:async()=>rep('5_green',.03,0,2),send,now:d+day});
+ assert.ok(await brakeOn(q2),'una cancelación nueva con la tasa sobre 1,5 % frena');
+ // 07/12/2026: ML achicó el período (365 a 120 días) y la misma cancelación vieja pasó de 0,6 % a 2,2 %: no frena.
+ const q3=d1(t);
+ await watchSignals({query:q3,getReputation:async()=>rep('5_green',.0063,0,1,151),send,now:d});
+ await watchSignals({query:q3,getReputation:async()=>rep('5_green',.0222,0,1,44),send,now:d+day});
+ assert.equal(await brakeOn(q3),null,'la misma cancelación con un período más corto no frena');
+ await watchSignals({query:q3,getReputation:async()=>rep('5_green',.044,0,2,45),send,now:d+2*day});
+ assert.ok(await brakeOn(q3),'una cancelación nueva sí frena');
 });
 
 test('an account without permission to sell or list brakes once and mails once',async t=>{
@@ -184,4 +200,19 @@ test('an account without permission to sell or list brakes once and mails once',
  await watchSignals({query,getAccountStatus:async()=>({vender:false,publicar:true,codigos:['suspended']}),send});
  await watchSignals({query,getAccountStatus:async()=>({vender:false,publicar:true,codigos:['suspended']}),send});
  assert.ok(await brakeOn(query));assert.equal(mails.filter(m=>/restringió la cuenta/.test(m.asunto)).length,1);
+});
+
+test('13/12/2026: una lectura fallida del vigía (señales) avisa una vez y no frena; la denuncia sí frena y sólo Seba la libera',async t=>{
+ const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
+ await watchSignals({query,getNotices:async()=>{throw Object.assign(new Error('caido'),{code:'caido'});},send});
+ assert.equal(await brakeOn(query),null);
+ assert.equal(mails.length,1);assert.match(mails[0].asunto,/Se sigue publicando/);
+ const n=mails.length;
+ await watchSignals({query,getNotices:async()=>{throw Object.assign(new Error('caido'),{code:'caido'});},send});
+ assert.equal(mails.length,n,'el mismo fallo no repite el mail');
+ await watch({query,getInfractions:pages([]),send});
+ await watch({query,getInfractions:pages([inf('p1','COPIAS_REPLICAS','propiedad intelectual','MLU9')]),send});
+ const b=await brakeOn(query);assert.ok(b);assert.equal(b.tipo,'denuncia');
+ await watchSignals({query,getNotices:async()=>[],send});
+ assert.ok(await brakeOn(query),'una lectura limpia no levanta el freno de denuncia');
 });

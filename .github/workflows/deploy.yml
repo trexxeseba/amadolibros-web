@@ -197,6 +197,24 @@ jobs:
           printf '%s' "$PANEL_GITHUB_TOKEN" |
             npx wrangler@3.114.17 pages secret put PANEL_GITHUB_TOKEN --project-name amadolibros-web
 
+      - name: Sync private word-list token to Cloudflare Pages
+        # 13/12/2026: las listas del filtro de propiedad intelectual viven en el repo privado.
+        # Pages las baja con esta llave de solo lectura (panel de lote y piloto de Vintage).
+        # Si falta NO corta el deploy: sin llave el filtro queda cerrado (no publica), nunca abierto.
+        env:
+          IP_RISK_LISTS_TOKEN: ${{ secrets.IP_RISK_LISTS_TOKEN }}
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          TOKEN="${IP_RISK_LISTS_TOKEN:-$ESTADO_TOKEN}"
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::Sin IP_RISK_LISTS_TOKEN ni ESTADO_TOKEN: el panel de lote/piloto de Vintage no puede cargar las listas y no publica."
+            exit 0
+          fi
+          printf '%s' "$TOKEN" |
+            npx wrangler@3.114.17 pages secret put IP_RISK_LISTS_TOKEN --project-name amadolibros-web
+
       # Qué commit sirve producción, en un archivo público y sin datos
       # sensibles. Lo lee deploy-freshness.yml para avisar (y relanzar una vez)
       # cuando un deploy se cancela y main queda sin publicar.

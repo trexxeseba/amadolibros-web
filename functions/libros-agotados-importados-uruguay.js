@@ -6,13 +6,14 @@ import { BASE } from './_shared/catalog.js';
 import { BRAND, CONTACT, FOOTER_LINKS, faviconHeadHtml } from './_shared/brand.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { WHATSAPP_NUMBER } from '../shared/whatsapp-messages.js';
+import { STORE_FACTS } from '../shared/store-facts.js';
 import { googleRatingHtml, googleReviewsHtml } from '../shared/google-reviews.js';
 import { purchaseTrustHtml } from '../shared/purchase-trust.js';
 
 const PATH = '/libros-agotados-importados-uruguay';
 const TITLE = 'Libros agotados e importados en Uruguay | Amado Libros';
 const DESCRIPTION = 'Buscamos libros agotados, importados y difíciles de conseguir en Europa y otros mercados. Consultá por título, autor, ISBN o foto desde Uruguay.';
-const LAST_REVIEWED_ISO = '2026-11-24';
+const LAST_REVIEWED_ISO = '2026-12-08';
 const LAST_REVIEWED_LABEL = new Intl.DateTimeFormat('es-UY', {
     dateStyle: 'long',
     timeZone: 'UTC',
@@ -44,8 +45,7 @@ export async function onRequest({ request } = {}) {
                 'name': BRAND.name,
                 'url': `${BASE}/`,
                 'logo': `${BASE}/images/logo-amado.webp`,
-                'telephone': `+${WHATSAPP_NUMBER}`,
-                'email': CONTACT.email,
+                ...STORE_FACTS,
             },
             {
                 '@type': 'WebPage',
@@ -64,6 +64,15 @@ export async function onRequest({ request } = {}) {
                 'name': 'Búsqueda de libros agotados e importados por encargo',
                 'description': DESCRIPTION,
                 'url': canonical,
+                'areaServed': { '@type': 'Country', 'name': 'Uruguay' },
+                'provider': { '@id': `${BASE}/#bookstore` },
+            },
+            {
+                '@type': 'Service',
+                '@id': `${canonical}#impresion-a-pedido`,
+                'name': 'Impresión a pedido de libros descatalogados de libre circulación',
+                'description': 'Impresión a pedido de títulos descatalogados de libre circulación, con encuadernación térmica Unibind y tapas semirrígidas.',
+                'url': `${canonical}#impresion-a-pedido`,
                 'areaServed': { '@type': 'Country', 'name': 'Uruguay' },
                 'provider': { '@id': `${BASE}/#bookstore` },
             },
@@ -301,7 +310,7 @@ export async function onRequest({ request } = {}) {
         <p class="kicker hero-kicker">Búsqueda por encargo</p>
         ${googleRatingHtml()}
         <h1 id="titulo">Buscamos libros<br><em>agotados</em> e<br>importados.</h1>
-        <p class="hero-lead">¿Buscás un libro difícil de encontrar en Uruguay? Contanos lo que sabés. Nuestro equipo revisa tu consulta y busca opciones para vos.</p>
+        <p class="hero-lead">Para conseguir un libro agotado o descatalogado en Uruguay, mandanos el título, el autor o el ISBN: una persona de Amado Libros lo busca en España, Estados Unidos, Argentina, Francia y otros países, y te confirma edición, precio y plazo antes de reservar.</p>
         <p class="commitment"><span aria-hidden="true">✓</span> Consultá sin costo ni compromiso.</p>
         <figure class="bookplate">
           <svg aria-hidden="true" viewBox="0 0 156 60" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
@@ -390,6 +399,7 @@ export async function onRequest({ request } = {}) {
           <li><h3>Libros importados</h3><p>Consultamos opciones de España, Argentina, Estados Unidos y otros mercados, según el título.</p></li>
           <li><h3>Textos técnicos y universitarios</h3><p>Manuales, bibliografía profesional y ediciones pedidas para estudio.</p></li>
           <li><h3>Ediciones específicas y ejemplares usados</h3><p>Una editorial, un año, un idioma o el formato que querés encontrar.</p></li>
+          <li id="impresion-a-pedido"><h3>Impresión a pedido</h3><p>Para títulos descatalogados de libre circulación ofrecemos impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas.</p></li>
         </ul>
         <div class="specialties">
           <h3>Libros técnicos por especialidad</h3>
@@ -421,6 +431,10 @@ export async function onRequest({ request } = {}) {
         <details>
           <summary>¿Qué pasa si no encuentran el libro? <span aria-hidden="true">+</span></summary>
           <p>Te contamos qué pudimos verificar. Si encontramos una alternativa, te explicamos en qué se diferencia para que puedas decidir.</p>
+        </details>
+        <details>
+          <summary>¿Pueden imprimir un libro descatalogado? <span aria-hidden="true">+</span></summary>
+          <p>Sí, cuando el título es de libre circulación. Lo imprimimos a pedido, con encuadernación térmica Unibind y tapas semirrígidas, y te confirmamos precio y plazo antes de empezar.</p>
         </details>
         <details>
           <summary>¿Hacen envíos al interior? <span aria-hidden="true">+</span></summary>

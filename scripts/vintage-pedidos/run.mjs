@@ -11,7 +11,19 @@ export function clients({env=process.env,fetcher=fetch,tokenSource}={}) {
   let res;
   try{res=await fetcher(url,{...options,redirect:'error',signal:AbortSignal.timeout(25000)});}
   catch{throw fail(service+'_transporte');}
-  if(!res.ok)throw fail(service+'_http_'+res.status);
+  if(!res.ok){
+   // Airtable error type and which known field names appear in the message; never the message itself.
+   let extra='';
+   if(service==='airtable'&&res.status===422){
+    try{
+     const b=await res.json();const t=String(b?.error?.type||''),m=String(b?.error?.message||'');
+     const known={...F,archive:'Respaldo notas manuales ML'};
+     const hit=Object.entries(known).filter(([,n])=>m.includes(n)).map(([k])=>k.toLowerCase());
+     if(/^[A-Z_]{3,60}$/.test(t))extra='_'+t.toLowerCase()+(hit.length?'_'+hit.join('_'):'');
+    }catch{}
+   }
+   throw fail(service+'_http_'+res.status+extra);
+  }
   try{return await res.json();}catch{throw fail(service+'_json_invalido');}
  }
  async function mlRequest(method,path,body){
