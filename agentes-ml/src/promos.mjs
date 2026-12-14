@@ -15,9 +15,9 @@
 import { readFileSync, appendFileSync } from 'node:fs';
 import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
 import { crearCliente } from './ml.mjs';
-import { texto, elegir, detalleError } from './sanear.mjs';
+import { texto, elegir, detalleError, forma } from './sanear.mjs';
 import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, LIMITES } from './guardas.mjs';
-import { buscarPromo, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar } from './promos-logica.mjs';
+import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
 
@@ -44,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar', 'cupon-apagar'].includes(ACCION);
 const HILOS = Math.min(16, Math.max(1, Number(env.HILOS) || 4)); // el barrido largo sube a 12; un 429 pausa a todos
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: HILOS, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
@@ -339,6 +339,7 @@ async function topePromo() {
 // sacarSiNoDeja: baja al tope y, si Mercado Libre no lo acepta, la saca de esa promo. En prueba sólo lista.
 // El log es público: ids, título no, promo y porcentajes (ya visibles en Mercado Libre).
 const ESTADOS_BARRIDO = ['started', 'pending'];
+const SOLO_PROMO = String(env.SOLO_PROMO ?? '').trim();
 async function entradasDePromo(promo) {
   const out = [];
   for (const st of ESTADOS_BARRIDO) {
@@ -358,6 +359,12 @@ async function barridoTope() {
   // Seba, 10/12/2026 ("todo todo"): entra todo, también la Liquidación de diciembre. "Amado Week" sigue afuera.
   const esLiquidacion = p => /amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
   const promos = (await leerPromosCuenta()).filter(p => p?.id && TIPOS_ESCRIBIBLES.has(p.type) && !TIPOS_PROHIBIDOS.has(p.type) && !esLiquidacion(p) && ESTADOS_BARRIDO.includes(String(p.status ?? '').toLowerCase()));
+  // SOLO_PROMO (Seba, 14/12/2026: "Navidad y Reyes al 14 %"): el barrido se limita a esa promoción, por nombre.
+  if (SOLO_PROMO) {
+    const b = buscarPromo(promos, SOLO_PROMO);
+    if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+    promos.splice(0, promos.length, b.promo);
+  }
   imprimir('promos_a_recorrer', promos.map(resumenPromo));
   const pasan = [];
   const porPromo = {};
@@ -418,6 +425,33 @@ async function barridoTope() {
   imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, publicaciones_que_quedan: quedan, por_estado: porEstado });
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `quedan=${quedan}\n`);
   if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
+}
+
+// cupon-apagar (Seba, 14/12/2026, "opción 1": campaña al 14 % y cupones apagados, para que nadie vea más de
+// 14 %): termina UNA campaña de cupón del vendedor, por nombre exacto. Es la única escritura sobre cupones y
+// pide pedido_seba. Antes imprime la configuración del cupón (ya visible en Mercado Libre) para poder
+// recrearlo a mano: por API no se crean. Nunca imprime presupuesto ni uso del cupón (el log es público).
+const CLAVE_PRIVADA_CUPON = /budget|presupuesto|used|usado|redeem|canje|spent|gast|consum|remaining|restante|buyers|orders|sales|ventas/i;
+const sinPrivados = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, CLAVE_PRIVADA_CUPON.test(k) ? '(no se imprime)' : (v && typeof v === 'object' ? forma(v) : v)])) : null;
+async function cuponApagar() {
+  const b = buscarCupon(await leerPromosCuenta(), PROMOCION);
+  if (!b.cupon) return fallo('cupon_' + b.error, { candidatas: b.candidatas ?? [] });
+  const cupon = b.cupon;
+  const ruta = `/seller-promotions/promotions/${encodeURIComponent(cupon.id)}?promotion_type=SELLER_COUPON_CAMPAIGN&${V2}`;
+  const det = await ml.sonda(ruta);
+  const muestra = await ml.sonda(`/seller-promotions/promotions/${encodeURIComponent(cupon.id)}/items?promotion_type=SELLER_COUPON_CAMPAIGN&${V2}&limit=1`);
+  imprimir('cupon', { resumen: resumenPromo(cupon), http: det.status, configuracion: det.ok ? sinPrivados(det.json) : null, entrada_de_muestra: sinPrivados(lista(muestra.json)[0] ?? null) });
+  if (!['started', 'pending'].includes(String(cupon.status ?? '').toLowerCase())) return imprimir('resultado', { ok: true, modo, accion: ACCION, cupon: cupon.name, no_estaba_activo: true, estado: cupon.status ?? null });
+  if (modo !== 'real') return imprimir('resultado', { ok: true, modo, accion: ACCION, cupon: cupon.name, haria: 'apagar' });
+  if (!PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  let del;
+  try { del = await ml.delete(ruta); }
+  catch (e) { return fallo('delete_fallo', { cupon: cupon.name, detalle: detalleError(e) }); }
+  await sleep(5000);
+  const despues = (await leerPromosCuenta()).find(p => p?.id === cupon.id);
+  const sigue = ['started', 'pending'].includes(String(despues?.status ?? '').toLowerCase());
+  imprimir('resultado', { ok: !sigue, modo, accion: ACCION, cupon: cupon.name, respuesta: elegir(del ?? {}, ['status', 'message']), estado_despues: despues?.status ?? 'ya_no_figura' });
+  if (sigue) process.exitCode = 1;
 }
 
 // relistar (Seba, 2/12/2026): publicaciones en una promo que quedaron con el precio de lista bajo (el precio
@@ -564,7 +598,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);

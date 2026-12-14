@@ -1,0 +1,766 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import WAFloat from '../components/WAFloat.astro';
+import { googleRatingHtml } from '../../../shared/google-reviews.js';
+
+// Rubros que el cliente puede pedir. Los valores coinciden con EXTERIOR_TYPES
+// de functions/api/_book_request_handler.js.
+const categories = [
+  {
+    value: 'exterior-revistas',
+    title: 'Revistas y diarios',
+    hint: 'Ediciones antiguas, números especiales, papel de época',
+    icon: '<path d="M5 5h11v14H6a1 1 0 0 1-1-1V5Z"/><path d="M16 9h3v9a1 1 0 0 1-1 1h-2"/><path d="M8 9h5M8 12h5M8 15h3"/>',
+  },
+  {
+    value: 'exterior-joyas',
+    title: 'Joyas y accesorios',
+    hint: 'Collares, anillos, relojes, piezas de autor',
+    icon: '<path d="M7 4h10l3 5-8 11L4 9l3-5Z"/><path d="M4 9h16M9.5 4 12 9l2.5-5M12 9v11"/>',
+  },
+  {
+    value: 'exterior-antiguedades',
+    title: 'Antigüedades y colección',
+    hint: 'Objetos de época, porcelana, postales, sellos',
+    icon: '<path d="M8 3h8M9 3v3a5 5 0 0 0-3 4.6V20h12v-9.4A5 5 0 0 0 15 6V3"/><path d="M6 14h12"/>',
+  },
+  {
+    value: 'exterior-arte',
+    title: 'Arte y láminas',
+    hint: 'Grabados, afiches, fotografía, ediciones numeradas',
+    icon: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="m4 16 5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="8.5" r="1.5"/>',
+  },
+  {
+    value: 'exterior-musica',
+    title: 'Discos y música',
+    hint: 'Vinilos, ediciones originales, partituras',
+    icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 4a8 8 0 0 1 8 8"/>',
+  },
+  {
+    value: 'exterior-moda',
+    title: 'Moda y diseño',
+    hint: 'Pañuelos, carteras, objetos de diseño, papelería fina',
+    icon: '<path d="M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3a4 4 0 0 1-8 0Z"/>',
+  },
+  {
+    value: 'exterior-otro',
+    title: 'Otra cosa',
+    hint: 'Si lo tenés en mente, contanos y lo vemos',
+    icon: '<circle cx="12" cy="12" r="8"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>',
+  },
+];
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: 'Encargos del exterior',
+  serviceType: 'Búsqueda y cotización de libros y artículos del exterior por encargo',
+  areaServed: { '@type': 'Country', name: 'Uruguay' },
+  provider: {
+    '@type': 'OnlineStore',
+    '@id': 'https://www.amadolibros.com/#bookstore',
+    name: 'Amado Libros',
+    url: 'https://www.amadolibros.com/',
+  },
+};
+---
+
+<BaseLayout
+  showSocialProof={false}
+  title="Encargos del exterior: lo buscamos y te lo cotizamos | Amado Libros"
+  description="Revistas antiguas, joyas, discos, objetos de colección y libros del exterior. Contanos qué querés traer y recibí una cotización con precio final y plazo de entrega."
+  canonical="https://www.amadolibros.com/encargos-del-exterior/"
+  jsonLd={jsonLd}
+>
+  <Header current="pedir" />
+  <main class="ext-page">
+    <div class="ext-shell">
+      <nav class="breadcrumbs" aria-label="Migas de pan">
+        <a href="/">Inicio</a><span aria-hidden="true">›</span><span>Encargos del exterior</span>
+      </nav>
+
+      <section class="ext-hero" aria-labelledby="ext-title">
+        <div class="ext-hero-glow" aria-hidden="true"></div>
+        <p class="eyebrow">Encargos del exterior</p>
+        <Fragment set:html={googleRatingHtml({ dark: true })} />
+        <h1 id="ext-title">Si existe en algún lugar del mundo, lo buscamos para vos</h1>
+        <p class="ext-lead">
+          Libros, revistas de época, joyas, discos, objetos de colección. Contanos qué te gustaría
+          tener y te enviamos una cotización con precio final y plazo de entrega.
+        </p>
+        <p class="ext-ticker" aria-live="off">
+          <span class="ext-ticker-label">Por ejemplo:</span>
+          <span id="ext-example" class="ext-example">un collar de plata de un taller de París</span>
+        </p>
+        <ol class="ext-steps" aria-label="Cómo funciona">
+          <li><span>1</span><div><strong>Nos contás</strong> qué buscás, con lo que sepas.</div></li>
+          <li><span>2</span><div><strong>Lo buscamos</strong> y te enviamos la cotización: precio final con entrega en Uruguay y plazo estimado.</div></li>
+          <li><span>3</span><div><strong>Vos decidís</strong> con toda la información en la mano.</div></li>
+        </ol>
+      </section>
+
+      <form id="exterior-request" class="ext-form" novalidate>
+        <fieldset class="ext-step">
+          <legend><span class="ext-step-num">1</span> ¿Qué te gustaría traer?</legend>
+          <div class="ext-cats" role="radiogroup" aria-label="Rubro">
+            <a class="ext-cat ext-cat-book" href="/pedir-libro/?tipo=exacto">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2V5Z"/><path d="M4 20a2 2 0 0 0 2 2h12v-4"/><path d="M8 7h6"/></svg>
+              <strong>Un libro</strong>
+              <small>Agotados, importados, técnicos. Te llevamos a la búsqueda de libros</small>
+            </a>
+            {categories.map((cat, index) => (
+              <label class="ext-cat">
+                <input type="radio" name="request_type" value={cat.value} required={index === 0}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" set:html={cat.icon} />
+                <strong>{cat.title}</strong>
+                <small>{cat.hint}</small>
+              </label>
+            ))}
+          </div>
+          <small id="cat-error" class="ext-error" role="alert" hidden>Elegí un rubro para seguir.</small>
+        </fieldset>
+
+        <fieldset class="ext-step" id="ext-details-step">
+          <legend><span class="ext-step-num">2</span> <span id="ext-step2-title">Contanos qué es</span></legend>
+          <div class="ext-grid">
+            <div class="field field-wide">
+              <label for="ext-query">¿Qué estás buscando?</label>
+              <input id="ext-query" name="query" type="text" required minlength="2" maxlength="300"
+                autocomplete="off" placeholder="Describilo con tus palabras">
+              <small id="ext-query-help">No hace falta tener todos los datos: con una idea alcanza para empezar.</small>
+            </div>
+
+            <div class="field">
+              <label for="ext-ref">Marca, autor, época o referencia</label>
+              <input id="ext-ref" name="author_isbn" type="text" maxlength="180" autocomplete="off" placeholder="Opcional">
+            </div>
+
+            <div class="field">
+              <label for="ext-origin">¿De dónde lo querés?</label>
+              <select id="ext-origin" name="origin">
+                <option value="">De donde se consiga</option>
+                <option>Francia</option>
+                <option>España</option>
+                <option>Italia</option>
+                <option>Portugal</option>
+                <option>Reino Unido</option>
+                <option>Alemania</option>
+                <option>Estados Unidos</option>
+                <option>Argentina</option>
+                <option>Brasil</option>
+                <option>México</option>
+                <option>Japón</option>
+                <option value="otro">Otro país (lo cuento abajo)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ext-condition">Estado</label>
+              <select id="ext-condition" name="condition">
+                <option value="">Me sirve nuevo o usado</option>
+                <option>Nuevo</option>
+                <option>Usado, vintage o de época</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="ext-budget">Presupuesto aproximado en pesos</label>
+              <input id="ext-budget" name="budget" type="number" min="0" max="9999999" step="100"
+                inputmode="numeric" placeholder="Opcional">
+            </div>
+
+            <div class="field field-wide">
+              <label for="ext-link">Enlace de referencia</label>
+              <input id="ext-link" name="link" type="url" maxlength="300" autocomplete="off"
+                placeholder="Si lo viste en una web, pegá el enlace (opcional)">
+            </div>
+
+            <div class="field field-wide">
+              <label for="ext-details">Algo más que nos ayude</label>
+              <textarea id="ext-details" name="details" rows="3" maxlength="800"
+                placeholder="Medidas, color, talle, para quién es, si es un regalo y para cuándo lo necesitás"></textarea>
+            </div>
+          </div>
+          <p class="ext-note">Si tenés una foto, al terminar podés mandárnosla por WhatsApp junto con tu código.</p>
+        </fieldset>
+
+        <fieldset class="ext-step">
+          <legend><span class="ext-step-num">3</span> ¿Dónde te respondemos?</legend>
+          <div class="ext-grid">
+          <div class="field">
+            <label for="ext-name">¿Cómo te llamás?</label>
+            <input id="ext-name" name="contact_name" type="text" required maxlength="80"
+              autocomplete="name" placeholder="Tu nombre">
+          </div>
+          <div class="field">
+            <label for="ext-contact">Tu correo o WhatsApp</label>
+            <input id="ext-contact" name="reply_contact" type="text" required maxlength="254"
+              autocomplete="email" placeholder="tu@email.com o 099 123 456" aria-describedby="ext-contact-help ext-contact-error">
+            <small id="ext-contact-help">Lo usamos para mandarte la cotización de este encargo.</small>
+            <small id="ext-contact-error" class="ext-error" role="alert" hidden></small>
+          </div>
+          </div>
+          <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp-field">
+          <button type="submit" id="ext-submit" class="ext-submit">Pedir mi cotización</button>
+          <p class="ext-privacy">
+            La cotización es informativa: la compra se confirma cuando vos la aprobás. Guardamos tu pedido con un código y tu contacto para responderte.
+            <a href="/privacidad/">Cómo cuidamos tus datos</a>.
+          </p>
+        </fieldset>
+      </form>
+
+      <section id="ext-result" class="ext-result" role="status" aria-live="polite" tabindex="-1" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="ext-result-icon"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.5L16 9.5"/></svg>
+        <h2 id="ext-result-title">¡Listo, ya lo estamos buscando!</h2>
+        <p id="ext-result-message"></p>
+        <div class="ext-result-actions">
+          <a id="ext-wa" class="ext-wa" href="https://wa.me/59899841325" target="_blank" rel="noopener noreferrer">Mandar una foto por WhatsApp</a>
+          <a id="ext-another" href="/encargos-del-exterior/" hidden>Pedir otra cosa</a>
+        </div>
+      </section>
+
+      <section class="ext-ideas" aria-labelledby="ext-ideas-title">
+        <h2 id="ext-ideas-title">Ideas que nos encantaría buscarte</h2>
+        <p>Tocá una y armamos el pedido por vos.</p>
+        <div class="ext-chips">
+          <button type="button" data-cat="exterior-revistas" data-q="Revista de moda francesa de los años 60">Una revista francesa de los años 60</button>
+          <button type="button" data-cat="exterior-revistas" data-q="Diario del día en que nací" data-d="Fecha y país del diario:">El diario del día en que naciste</button>
+          <button type="button" data-cat="exterior-joyas" data-q="Collar de plata de diseño francés">Un collar de plata de diseño francés</button>
+          <button type="button" data-cat="exterior-joyas" data-q="Reloj vintage" data-r="Marca y modelo si los sabés">Un reloj vintage</button>
+          <button type="button" data-cat="exterior-musica" data-q="Vinilo en primera edición" data-r="Artista y disco">Un vinilo en primera edición</button>
+          <button type="button" data-cat="exterior-arte" data-q="Afiche original de cine" data-r="Película y año">Un afiche original de cine</button>
+          <button type="button" data-cat="exterior-antiguedades" data-q="Postales antiguas de una ciudad" data-r="Ciudad y época">Postales antiguas de tu ciudad favorita</button>
+          <button type="button" data-cat="exterior-moda" data-q="Pañuelo de seda italiano">Un pañuelo de seda italiano</button>
+        </div>
+      </section>
+
+      <section class="ext-faq" aria-labelledby="ext-faq-title">
+        <h2 id="ext-faq-title">Lo que suelen preguntarnos</h2>
+        <details>
+          <summary>¿Pedir una cotización tiene costo?</summary>
+          <p>No. Recibís el precio final y el plazo estimado, y la compra se confirma cuando vos la aprobás.</p>
+        </details>
+        <details>
+          <summary>¿Cuánto demora en llegar?</summary>
+          <p>Depende del país, del vendedor y del envío. En la cotización te decimos el plazo estimado de tu encargo antes de que confirmes.</p>
+        </details>
+        <details>
+          <summary>¿El precio incluye todo?</summary>
+          <p>La cotización indica el precio final con entrega en Uruguay, para que conozcas el importe total antes de decidir.</p>
+        </details>
+        <details>
+          <summary>¿Hay cosas que no se pueden traer?</summary>
+          <p>Algunas tienen restricciones de importación, como alimentos, medicamentos, líquidos o baterías sueltas. Si lo que buscás tiene alguna, te lo contamos al cotizar y vemos alternativas.</p>
+        </details>
+        <details>
+          <summary>¿Y si no sé exactamente qué quiero?</summary>
+          <p>Contanos la idea, para quién es y tu presupuesto. Te proponemos opciones y elegís la que más te guste.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+  <Footer />
+  <WAFloat />
+</BaseLayout>
+
+<script>
+  import { contactValidation } from '../../../shared/contact-validation.js';
+  const WA_NUMBER = '59899841325';
+  const LABELS = {
+    'exterior-revistas': 'Revistas, diarios y papel antiguo',
+    'exterior-joyas': 'Joyas y accesorios',
+    'exterior-antiguedades': 'Antigüedades y colección',
+    'exterior-arte': 'Arte, láminas y fotografía',
+    'exterior-musica': 'Discos y música',
+    'exterior-moda': 'Moda y objetos de diseño',
+    'exterior-otro': 'Otro artículo',
+  };
+  const PROMPTS = {
+    'exterior-revistas': ['¿Qué revista o diario buscás?', 'Ej.: revista Paris Match de 1969, diario del día de tu boda', 'Título, número, fecha o país'],
+    'exterior-joyas': ['¿Qué joya o accesorio buscás?', 'Ej.: collar de plata con piedra azul, reloj de bolsillo', 'Marca, diseñador o material'],
+    'exterior-antiguedades': ['¿Qué objeto buscás?', 'Ej.: taza de porcelana inglesa, colección de sellos', 'Época, fabricante o procedencia'],
+    'exterior-arte': ['¿Qué obra o lámina buscás?', 'Ej.: grabado japonés, afiche original de una película', 'Artista, título o año'],
+    'exterior-musica': ['¿Qué disco o música buscás?', 'Ej.: vinilo original de un álbum, partitura', 'Artista, disco y edición'],
+    'exterior-moda': ['¿Qué prenda u objeto buscás?', 'Ej.: pañuelo de seda, cartera de cuero, lapicera fina', 'Marca, talle o color'],
+    'exterior-otro': ['¿Qué te gustaría que te traigamos?', 'Describilo con tus palabras', 'Marca, modelo o cualquier referencia'],
+  };
+  const EXAMPLES = [
+    'un collar de plata de un taller de París',
+    'la revista que leía tu abuela en 1965',
+    'un vinilo en primera edición',
+    'el diario del día en que naciste',
+    'un grabado japonés para tu living',
+    'una novela agotada en su edición original',
+    'un pañuelo de seda italiano',
+    'postales antiguas de Lisboa',
+  ];
+
+  const form = document.querySelector('#exterior-request');
+  const queryInput = document.querySelector('#ext-query');
+  const queryLabel = document.querySelector('label[for="ext-query"]');
+  const refInput = document.querySelector('#ext-ref');
+  const detailsInput = document.querySelector('#ext-details');
+  const step2Title = document.querySelector('#ext-step2-title');
+  const catError = document.querySelector('#cat-error');
+  const submitButton = document.querySelector('#ext-submit');
+  const contactField = document.querySelector('#ext-contact');
+  const contactError = document.querySelector('#ext-contact-error');
+  const radios = [...document.querySelectorAll('input[name="request_type"]')];
+
+  // Ejemplos que rotan en la portada (se respeta "reducir movimiento").
+  const exampleEl = document.querySelector('#ext-example');
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (exampleEl && !reduceMotion) {
+    let i = 0;
+    setInterval(() => {
+      i = (i + 1) % EXAMPLES.length;
+      exampleEl.classList.add('is-out');
+      setTimeout(() => { exampleEl.textContent = EXAMPLES[i]; exampleEl.classList.remove('is-out'); }, 320);
+    }, 3200);
+  }
+
+  function selectedType() {
+    return radios.find(r => r.checked)?.value || '';
+  }
+
+  function applyCategory(type) {
+    const [label, placeholder, ref] = PROMPTS[type] || PROMPTS['exterior-otro'];
+    queryLabel.textContent = label;
+    queryInput.placeholder = placeholder;
+    refInput.placeholder = `${ref} (opcional)`;
+    step2Title.textContent = `Contanos qué ${type === 'exterior-otro' ? 'es' : 'buscás'}`;
+    catError.hidden = true;
+  }
+
+  radios.forEach(radio => radio.addEventListener('change', () => {
+    applyCategory(radio.value);
+    if (window.matchMedia?.('(max-width: 719px)').matches) {
+      document.querySelector('#ext-details-step')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }
+    setTimeout(() => queryInput.focus({ preventScroll: true }), 250);
+  }));
+
+  // Las ideas arman el pedido: eligen el rubro y completan la descripción.
+  document.querySelectorAll('.ext-chips button').forEach(chip => chip.addEventListener('click', () => {
+    const radio = radios.find(r => r.value === chip.dataset.cat);
+    if (radio) { radio.checked = true; applyCategory(radio.value); }
+    queryInput.value = chip.dataset.q || '';
+    if (chip.dataset.r) refInput.placeholder = `${chip.dataset.r} (opcional)`;
+    if (chip.dataset.d && !detailsInput.value) detailsInput.value = `${chip.dataset.d} `;
+    form.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    setTimeout(() => queryInput.focus({ preventScroll: true }), 400);
+  }));
+
+  // Permite llegar con el rubro elegido: /encargos-del-exterior/?rubro=joyas
+  const params = new URLSearchParams(window.location.search);
+  const preset = params.get('rubro');
+  const presetRadio = preset && radios.find(r => r.value === `exterior-${preset}`);
+  if (presetRadio) { presetRadio.checked = true; applyCategory(presetRadio.value); }
+  const presetQuery = (params.get('q') || '').trim().slice(0, 300);
+  if (presetQuery) queryInput.value = presetQuery;
+
+  function validateContact(showError = true) {
+    const valid = contactValidation.replyContact(contactField.value || '');
+    const message = valid ? '' : 'Dejanos un correo o un WhatsApp válido para poder responderte.';
+    contactField.setCustomValidity(message);
+    if (valid) contactField.removeAttribute('aria-invalid');
+    else if (showError) contactField.setAttribute('aria-invalid', 'true');
+    if (showError || valid) { contactError.textContent = message; contactError.hidden = Boolean(valid); }
+    return Boolean(valid);
+  }
+  contactField.addEventListener('input', () => validateContact(contactField.hasAttribute('aria-invalid')));
+  contactField.addEventListener('blur', () => { if (contactField.value.trim()) validateContact(); });
+
+  async function registerRequest(payload) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch('/api/book-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+      const data = await response.json().catch(() => null);
+      return {
+        confirmed: response.status === 201 && data?.received === true && data?.notification_sent === true,
+        code: typeof data?.request_code === 'string' ? data.request_code : '',
+        error: typeof data?.error === 'string' ? data.error : 'No pudimos confirmar el envío. Reintentá o seguí por WhatsApp.',
+      };
+    } catch {
+      return { confirmed: false, code: '', error: 'No pudimos confirmar el envío. Reintentá o seguí por WhatsApp.' };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  let submitting = false;
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitting) return;
+    const type = selectedType();
+    if (!type) {
+      catError.hidden = false;
+      radios[0]?.focus();
+      radios[0]?.closest('fieldset')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (!queryInput.value.trim() || queryInput.value.trim().length < 2) { queryInput.reportValidity(); queryInput.focus(); return; }
+    const nameInput = document.querySelector('#ext-name');
+    if (!nameInput.value.trim()) { nameInput.reportValidity(); nameInput.focus(); return; }
+    if (!validateContact()) { contactField.focus(); contactField.reportValidity(); return; }
+    const linkInput = document.querySelector('#ext-link');
+    if (linkInput && !linkInput.checkValidity()) { linkInput.reportValidity(); return; }
+
+    submitting = true;
+    submitButton.disabled = true;
+    submitButton.textContent = 'Enviando tu pedido…';
+
+    const data = new FormData(form);
+    const val = key => String(data.get(key) || '').trim();
+    const query = val('query');
+    const reference = val('author_isbn');
+    const origin = val('origin');
+    const condition = val('condition');
+    const link = val('link');
+    const budget = val('budget');
+    const extra = val('details');
+    const detailLines = [];
+    if (origin) detailLines.push(`Origen preferido: ${origin === 'otro' ? 'otro país' : origin}`);
+    if (condition) detailLines.push(`Estado: ${condition}`);
+    if (link) detailLines.push(`Enlace: ${link}`);
+    if (extra) detailLines.push(extra);
+
+    const result = await registerRequest({
+      request_type: type,
+      reply_contact: val('reply_contact'),
+      contact_name: val('contact_name'),
+      query,
+      author_isbn: reference,
+      budget: budget === '' ? null : Number(budget),
+      details: detailLines.join(' · '),
+      source_url: window.location.href,
+      website: val('website'),
+    });
+
+    const code = result.code;
+    const wa = window.AmadoWhatsApp;
+    const lines = [
+      `Hola, ${val('contact_name') ? 'soy ' + val('contact_name') + ', ' : ''}quisiera traer algo del exterior con Amado Libros.`,
+      '',
+      `Rubro: ${LABELS[type]}`,
+      `Artículo: ${query}`,
+    ];
+    if (code) lines.push(`Pedido: ${code}`);
+    if (reference) lines.push(`Referencia: ${reference}`);
+    detailLines.forEach(line => lines.push(line));
+    if (budget) lines.push(`Presupuesto aproximado: $${budget} UYU`);
+    lines.push('', 'Les mando una foto de referencia en el próximo mensaje.');
+    const waHref = wa ? wa.href(lines.join('\n')) : `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+
+    const resultBox = document.querySelector('#ext-result');
+    const resultTitle = document.querySelector('#ext-result-title');
+    const resultMessage = document.querySelector('#ext-result-message');
+    const waLink = document.querySelector('#ext-wa');
+    waLink.href = waHref;
+    if (result.confirmed) {
+      form.hidden = true;
+      resultTitle.textContent = '¡Listo, ya lo estamos buscando!';
+      resultMessage.textContent = `Tu código es ${code}. Te escribimos al contacto que nos dejaste con la cotización: precio final con entrega en Uruguay y plazo estimado.`;
+      waLink.textContent = 'Mandar una foto por WhatsApp';
+      document.querySelector('#ext-another').hidden = false;
+    } else {
+      resultTitle.textContent = 'Casi listo';
+      resultMessage.textContent = `${result.error}${code ? ' Código: ' + code + '.' : ''}`;
+      waLink.textContent = 'Seguir por WhatsApp';
+      submitting = false;
+      submitButton.disabled = false;
+      submitButton.textContent = 'Pedir mi cotización';
+    }
+    resultBox.hidden = false;
+    resultBox.focus();
+    resultBox.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+  });
+</script>
+
+<style>
+  .hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+  .ext-page {
+    padding: 0 1rem 4rem;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(228, 153, 130, 0.16), transparent 30%),
+      radial-gradient(circle at 90% 40%, rgba(180, 68, 42, 0.07), transparent 35%),
+      var(--bg);
+  }
+  .ext-shell { width: 100%; max-width: 1000px; margin: 0 auto; }
+
+  .breadcrumbs { display: flex; gap: 0.45rem; padding: 1rem 0; color: var(--ink-2); font-size: 0.78rem; }
+  .breadcrumbs a { color: var(--salmon-hover); text-decoration: underline; text-underline-offset: 0.15em; }
+
+  /* Portada */
+  .ext-hero {
+    position: relative;
+    overflow: hidden;
+    padding: clamp(1.6rem, 6vw, 3.4rem);
+    border-radius: 1.3rem;
+    background: var(--ink);
+    color: #fff;
+  }
+  .ext-hero > *:not(.ext-hero-glow) { position: relative; }
+  .ext-hero-glow {
+    position: absolute;
+    inset: -40% -20% auto auto;
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(228, 153, 130, 0.35), transparent 65%);
+    animation: ext-float 14s ease-in-out infinite alternate;
+  }
+  @keyframes ext-float { to { transform: translate(-12%, 18%) scale(1.1); } }
+
+  .eyebrow { color: var(--salmon); font-size: 0.7rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; }
+  .ext-hero h1 {
+    max-width: 17ch;
+    margin-top: 0.55rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.1rem, 7.5vw, 3.8rem);
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+  }
+  .ext-lead { max-width: 58ch; margin-top: 1rem; color: rgba(255, 255, 255, 0.8); font-size: 1rem; line-height: 1.55; }
+
+  .ext-ticker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    align-items: baseline;
+    margin-top: 1.1rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.05rem, 3.4vw, 1.35rem);
+  }
+  .ext-ticker-label { color: rgba(255, 255, 255, 0.55); font-family: var(--font-ui); font-size: 0.8rem; font-weight: 700; }
+  .ext-example { color: var(--salmon); font-style: italic; transition: opacity .3s ease, transform .3s ease; }
+  .ext-example.is-out { opacity: 0; transform: translateY(6px); }
+
+  .ext-steps { display: grid; gap: 0.7rem; margin: 1.6rem 0 0; padding: 0; list-style: none; }
+  .ext-steps li {
+    display: flex;
+    gap: 0.7rem;
+    align-items: flex-start;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0.8rem;
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(255, 255, 255, 0.82);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+  .ext-steps li span {
+    display: grid;
+    flex: none;
+    width: 1.7rem;
+    height: 1.7rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--salmon);
+    color: var(--ink);
+    font-weight: 800;
+    font-size: 0.8rem;
+  }
+  .ext-steps strong { color: #fff; }
+
+  /* Formulario por pasos */
+  .ext-form { display: grid; gap: 1.1rem; margin-top: 1.4rem; }
+  .ext-form[hidden] { display: none; }
+  .ext-step {
+    min-width: 0;
+    margin: 0;
+    padding: clamp(1.1rem, 4vw, 2rem);
+    border: 1px solid var(--border);
+    border-radius: 1.1rem;
+    background: #fff;
+    box-shadow: 0 10px 30px -22px rgba(30, 20, 10, 0.35);
+  }
+  .ext-step legend {
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    float: left;
+    width: 100%;
+    margin-bottom: 1.1rem;
+    padding: 0;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 4vw, 1.6rem);
+    letter-spacing: -0.02em;
+  }
+  .ext-step legend + * { clear: both; }
+  .ext-step-num {
+    display: grid;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border-radius: 50%;
+    background: #b4442a;
+    color: #fff;
+    font-family: var(--font-ui);
+    font-size: 0.9rem;
+    font-weight: 800;
+  }
+
+  .ext-cats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .ext-cat {
+    position: relative;
+    display: flex;
+    min-height: 132px;
+    flex-direction: column;
+    gap: 0.3rem;
+    padding: 0.95rem;
+    border: 1.5px solid #e6ddd2;
+    border-radius: 0.9rem;
+    background: var(--bg);
+    color: var(--ink);
+    cursor: pointer;
+    transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .ext-cat:hover { border-color: var(--salmon); transform: translateY(-2px); box-shadow: 0 12px 24px -18px rgba(180, 68, 42, 0.6); }
+  .ext-cat input { position: absolute; opacity: 0; pointer-events: none; }
+  .ext-cat svg {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 0.25rem;
+    fill: none;
+    stroke: #b4442a;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ext-cat strong { font-size: 0.92rem; line-height: 1.2; }
+  .ext-cat small { color: var(--ink-2); font-size: 0.74rem; line-height: 1.35; }
+  .ext-cat:has(input:checked) {
+    border-color: #b4442a;
+    background: #fff3ee;
+    box-shadow: 0 0 0 3px rgba(180, 68, 42, 0.14);
+  }
+  .ext-cat:has(input:checked)::after {
+    content: '';
+    position: absolute;
+    top: 0.7rem;
+    right: 0.7rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: #b4442a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 12.5 4 4L18 8'/%3E%3C/svg%3E") center / 70% no-repeat;
+  }
+  .ext-cat:has(input:focus-visible) { outline: 3px solid #b4442a; outline-offset: 3px; }
+  .ext-cat-book { border-style: dashed; text-decoration: none; }
+
+  .ext-grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+  .field { display: flex; min-width: 0; flex-direction: column; gap: 0.4rem; }
+  .field label { color: var(--ink); font-size: 0.8rem; font-weight: 800; }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    min-height: 50px;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid #d7cec3;
+    border-radius: 0.7rem;
+    outline: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 500 1rem/1.35 var(--font-ui);
+  }
+  .field textarea { min-height: 104px; resize: vertical; }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--salmon-hover);
+    box-shadow: 0 0 0 3px rgba(228, 153, 130, 0.18);
+  }
+  .field small, .ext-privacy { color: var(--ink-2); font-size: 0.74rem; line-height: 1.45; }
+  .ext-error { color: #a52a20; font-weight: 700; font-size: 0.78rem; }
+  .ext-error[hidden] { display: none; }
+  #ext-contact[aria-invalid="true"] { border-color: #a52a20; }
+
+  .ext-note {
+    margin-top: 1rem;
+    padding: 0.75rem 0.9rem;
+    border-left: 3px solid var(--salmon);
+    background: #fff7f3;
+    color: var(--ink-2);
+    font-size: 0.78rem;
+  }
+
+  .ext-submit {
+    width: 100%;
+    min-height: 56px;
+    margin-top: 1rem;
+    border: 0;
+    border-radius: 0.8rem;
+    background: #b4442a;
+    color: #fff;
+    font: 800 1rem var(--font-ui);
+    cursor: pointer;
+    transition: background .18s ease, transform .18s ease;
+  }
+  .ext-submit:hover { background: #963820; transform: translateY(-1px); }
+  .ext-submit:disabled { opacity: .65; cursor: wait; transform: none; }
+  .ext-privacy { margin-top: 0.8rem; }
+  .ext-privacy a { color: var(--salmon-hover); text-decoration: underline; }
+
+  /* Resultado */
+  .ext-result {
+    margin-top: 1.4rem;
+    padding: clamp(1.4rem, 5vw, 2.4rem);
+    border: 1px solid var(--border);
+    border-radius: 1.1rem;
+    background: #fff;
+    text-align: center;
+  }
+  .ext-result[hidden] { display: none; }
+  .ext-result-icon { width: 54px; height: 54px; fill: none; stroke: #2f7d4f; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ext-result h2 { margin-top: 0.5rem; font-family: var(--font-display); font-size: clamp(1.4rem, 4.5vw, 1.9rem); }
+  .ext-result p { max-width: 52ch; margin: 0.6rem auto 0; color: var(--ink-2); }
+  .ext-result-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 1.1rem; }
+  .ext-result-actions a { display: inline-flex; min-height: 48px; align-items: center; padding: 0 1.1rem; border-radius: 0.7rem; font-weight: 800; }
+  .ext-result-actions a[hidden] { display: none; }
+  .ext-wa { background: var(--wa); color: #102516; }
+  #ext-another { border: 1px solid var(--border); color: var(--ink); }
+
+  /* Ideas */
+  .ext-ideas { margin-top: 2.4rem; }
+  .ext-ideas h2, .ext-faq h2 { font-family: var(--font-display); font-size: clamp(1.4rem, 4.5vw, 1.9rem); letter-spacing: -0.02em; }
+  .ext-ideas > p { margin-top: 0.3rem; color: var(--ink-2); font-size: 0.88rem; }
+  .ext-chips { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 1rem; }
+  .ext-chips button {
+    min-height: 44px;
+    padding: 0.55rem 0.95rem;
+    border: 1px solid #e0d5c8;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font: 600 0.84rem var(--font-ui);
+    cursor: pointer;
+    transition: border-color .18s ease, background .18s ease;
+  }
+  .ext-chips button:hover { border-color: #b4442a; background: #fff3ee; }
+
+  /* Preguntas */
+  .ext-faq { margin-top: 2.4rem; }
+  .ext-faq details { margin-top: 0.7rem; border: 1px solid var(--border); border-radius: 0.8rem; background: #fff; }
+  .ext-faq summary { padding: 0.95rem 1rem; font-weight: 700; cursor: pointer; }
+  .ext-faq details p { padding: 0 1rem 1rem; color: var(--ink-2); font-size: 0.9rem; line-height: 1.55; }
+
+  @media (min-width: 720px) {
+    .ext-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ext-cats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .ext-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .field-wide { grid-column: 1 / -1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ext-hero-glow { animation: none; }
+    .ext-cat, .ext-submit, .ext-example { transition: none; }
+  }
+</style>

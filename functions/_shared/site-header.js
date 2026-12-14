@@ -12,6 +12,7 @@
  */
 
 import { BRAND } from './brand.js';
+import { amadoFamilyHtml } from '../../shared/amado-family.js';
 
 export const SITE_HEADER_NAV = Object.freeze([
     { id: 'libros', label: 'Libros', href: '/catalogo' },
@@ -45,7 +46,7 @@ export function siteHeaderHtml({ current = '', query = '', showSearch = true } =
         const isCurrent = item.id === current;
         return `<a class="${classes.join(' ')}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>${item.label}</a>`;
     }).join('');
-    return `<header class="site-header">
+    return `${amadoFamilyHtml({ current: 'libros' })}<header class="site-header">
   <aside class="announcement-bar" aria-label="Beneficio de envío"><span>${SITE_ANNOUNCEMENT}</span></aside>
   <div class="header-inner">
     <a href="/" class="brand-link" aria-label="Amado Libros — inicio">

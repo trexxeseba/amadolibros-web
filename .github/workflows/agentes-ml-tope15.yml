@@ -19,6 +19,16 @@ on:
         required: false
         default: '330'
         type: string
+      tope_pct:
+        description: 'Descuento máximo que queda en cada publicación, en % (por defecto 15)'
+        required: false
+        default: '15'
+        type: string
+      promocion:
+        description: 'Sólo esta promoción, por nombre (vacío = todas las promos escribibles)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -39,6 +49,8 @@ jobs:
       ACCION: barrido-tope
       PEDIDO_SEBA: 'true'
       PRESUPUESTO_MIN: ${{ inputs.presupuesto_min }}
+      TOPE_PCT: ${{ inputs.tope_pct }}
+      SOLO_PROMO: ${{ inputs.promocion }}
       HILOS: '12'
     steps:
       - name: Modo real sólo desde main
@@ -65,4 +77,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "Quedan ${{ steps.correr.outputs.quedan }} publicaciones: se lanza la corrida siguiente."
-          gh workflow run agentes-ml-tope15.yml --repo "$GITHUB_REPOSITORY" --ref main -f modo=real -f presupuesto_min="${{ inputs.presupuesto_min }}"
+          gh workflow run agentes-ml-tope15.yml --repo "$GITHUB_REPOSITORY" --ref main -f modo=real -f presupuesto_min="$PRESUPUESTO_MIN" -f tope_pct="$TOPE_PCT" -f promocion="$SOLO_PROMO"

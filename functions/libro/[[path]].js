@@ -66,6 +66,7 @@ import { deliveryBadgeHtml, DELIVERY_BADGE_STYLES } from '../../shared/delivery-
 import { googleReviewsHtml } from '../../shared/google-reviews.js';
 import { purchaseTrustHtml } from '../../shared/purchase-trust.js';
 import { pruebaSocialHtml } from '../../shared/prueba-social.js';
+import { familyCrossHtml, familyThemeForBook } from '../../shared/amado-family-cross.js';
 
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
 
@@ -531,6 +532,12 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     });
     const waLink = whatsappHref(waMessage);
     const relatedBooksHtml = renderRelatedBooks(relatedBooks, displayAuthor, !isPreview);
+    // Cruce con Amado Vintage por tema (tango -> Discos y música, etc.).
+    const familyCross = familyCrossHtml(familyThemeForBook({
+        title: item.title,
+        genre: bibliographic.genre,
+        subjects: bibliographic.subjects,
+    }));
     const viewItemAnalytics = {
         dedupeKey: `view_item_${item.id}`,
         ...(sellableInCheckout ? { value: price } : {}),
@@ -747,12 +754,30 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
 
     const trustHtml = inStock ? purchaseTrustHtml({ compact: true }) : '';
 
-    // Cuando el libro se compra acá, el enlace a Mercado Libre va al pie de
-    // la ficha: al lado del botón de compra se leía como mandar al cliente a
-    // otra tienda. Si la web no lo puede cobrar (otra moneda), sigue arriba
-    // porque es la forma de comprarlo.
-    const otherChannelHtml = sellableInCheckout && item.permalink
-        ? `<p class="other-channel">Este libro también está en nuestra tienda de MercadoLibre: <a href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
+    // Quien prefiere comprar por Mercado Libre tiene que llegar a NUESTRA
+    // publicación: si el enlace queda chico al pie, la persona busca el libro
+    // por su cuenta en Mercado Libre y puede terminar comprándole a otro
+    // vendedor. Por eso va como botón, junto a la compra, y abre la
+    // publicación exacta de este libro. Lleva el amarillo, el logo y la
+    // letra de Mercado Libre (pedido de Seba) para que se reconozca al toque.
+    // En publicaciones de catálogo el enlace puede abrir la página del
+    // producto, donde vende quien gana la posición principal: ahí queda el
+    // aviso chico al pie, para no mandar la venta a otro vendedor.
+    const mlCatalogListing = item.catalog_listing === true
+        || /\/(?:p|up)\/MLU/i.test(String(item.permalink || ''));
+    const showMlChannel = sellableInCheckout && Boolean(item.permalink);
+    const otherChannelHtml = showMlChannel && !mlCatalogListing
+        ? `<div class="other-channel">
+      <span class="other-channel-label">¿Preferís comprarlo por MercadoLibre?</span>
+      <a class="btn btn-ml-own" data-cta-location="ficha_boton" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
+        <img class="btn-ml-own-logo" src="/images/mercadolibre-logo.webp" alt="" width="134" height="34" loading="lazy" decoding="async">
+        <span class="btn-ml-own-text">Comprar en MercadoLibre</span>
+        <span class="btn-ml-own-store">tienda Amado Libros</span>
+      </a>
+    </div>`
+        : '';
+    const otherChannelFootHtml = showMlChannel && mlCatalogListing
+        ? `<p class="other-channel-foot">Este libro también está en nuestra tienda de MercadoLibre: <a data-cta-location="ficha_enlace" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
         Comprar en MercadoLibre
       </a></p>`
         : '';
@@ -773,7 +798,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
       <a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
         Consultar sobre el libro o la entrega
       </a>
-      </div>`
+      </div>
+      ${otherChannelHtml}`
         : inStock
           ? `<a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
         Consultar precio y forma de pago
@@ -963,8 +989,16 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .purchase-alternatives .btn{background:transparent;border:0;padding:.6rem .25rem;min-height:44px;box-sizing:border-box;text-align:left;font-size:.875rem;font-weight:600;text-decoration:underline;text-underline-offset:3px}
     .purchase-alternatives .btn-wa{color:#176637}
     .purchase-alternatives .btn-ml{color:#635225}
-    .other-channel{font-size:.8rem;color:#64748b;margin-top:.6rem;padding:0 .25rem}
-    .other-channel a{color:#635225;font-weight:600;text-underline-offset:3px;display:inline-block;padding:.5rem 0}
+    .other-channel{margin-top:.35rem;padding-top:.75rem;border-top:1px solid #e6dfd4;display:grid;gap:.4rem}
+    .other-channel-label{font-size:.85rem;font-weight:700;color:#3a342c}
+    .other-channel-foot{font-size:.8rem;color:#64748b;margin-top:.6rem;padding:0 .25rem}
+    .other-channel-foot a{color:#635225;font-weight:600;text-underline-offset:3px;display:inline-block;padding:.5rem 0}
+    .btn-ml-own{background:#ffe600;color:#2d3277;border:0;font-family:"Proxima Nova",-apple-system,Roboto,Arial,sans-serif;font-weight:600;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.8rem 1rem}
+    .btn-ml-own-logo{display:block;width:134px;height:34px}
+    .btn-ml-own-text{font-size:1rem}
+    .btn-ml-own-store{font-size:.8rem;font-weight:400;color:#2d3277}
+    .btn-ml-own:hover{background:#ffec2e;opacity:1}
+    .btn-ml-own:focus-visible{outline:3px solid #1f2a44;outline-offset:2px}
     .purchase-alternatives .btn:focus-visible{outline:3px solid #b4442a;outline-offset:2px}
     /* Jerarquía de compra: el carrito es la acción principal (sólido, alto
        contraste); WhatsApp acompaña con contorno verde; Mercado Libre queda
@@ -1088,8 +1122,9 @@ ${siteHeaderHtml()}
       ? 'Disponible en Uruguay: en stock, con entrega en el día en Montevideo según zona, horario y confirmación · Envíos a todo el país · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
       : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
-    ${otherChannelHtml}
+    ${otherChannelFootHtml}
   </div>
+  ${familyCross}
   ${relatedBooksHtml}
 </main>
 
