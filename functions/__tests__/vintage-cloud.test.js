@@ -320,6 +320,27 @@ test('reviews with a requeued code go back to pending; other reviews and listing
  assert.deepEqual({...await state(302)},{state:'review',error_code:'ml_http_403'});
 });
 
+test('los retenidos por un motivo reencolable vuelven a pendiente una sola vez; otros motivos y una segunda retención quedan como están',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const rows=[1,2,3].map(i=>({isbn:isbnN(350+i),title:'R'+i,listArs:40000,weightKg:.5,stock:'2'}));
+ const f=await freshEngine(t,{rows});
+ const stop=Object.assign(new Error('stop_here'),{code:'stop_here'});
+ await assert.rejects(()=>run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:1,classifyOnly:true,maxMs:1,apiFactory:()=>({account:async()=>{throw stop;}}),brokerFactory:()=>async()=>({})}),/stop_here/);
+ const file=path.join(f.dir,'publisher.sqlite');
+ const marcar=async(n,code)=>{const db=openDatabase(file);await db.prepare("UPDATE ml_vintage_pub_jobs SET state='skipped_ip_risk',error_code=? WHERE isbn=?").bind(code,isbnN(n)).run();db.close();};
+ const estado=async n=>{const db=openDatabase(file);const r={...await db.prepare('SELECT state,error_code FROM ml_vintage_pub_jobs WHERE isbn=?').bind(isbnN(n)).first()};db.close();return r;};
+ const correr=async()=>{let calls=0;const api={async account(){if(++calls===1)return {id:2341378249};throw stop;}};try{await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,requeueSkippedOnce:['ip_risk_ficha_formato_ausente'],apiFactory:()=>api,brokerFactory:()=>async()=>{throw stop;},maxMs:60000,onStatus(){}});}catch{}};
+ await marcar(351,'ip_risk_ficha_formato_ausente');await marcar(352,'ip_risk_marca');
+ await correr();
+ assert.deepEqual(await estado(351),{state:'pending',error_code:null});
+ assert.deepEqual(await estado(352),{state:'skipped_ip_risk',error_code:'ip_risk_marca'});
+ // Si el filtro lo vuelve a retener, la segunda corrida ya no lo reencola.
+ await marcar(351,'ip_risk_ficha_formato_ausente');
+ await correr();
+ assert.deepEqual(await estado(351),{state:'skipped_ip_risk',error_code:'ip_risk_ficha_formato_ausente'});
+});
+
 test('a risky title is dropped before any Mercado Libre call and is never prepared nor created',async t=>{
  const {run}=await import('../../scripts/vintage-local/engine.mjs');
  const rows=[{isbn:isbnN(401),title:'Libro Digital Society For The Ib Diploma',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(402),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'}];
