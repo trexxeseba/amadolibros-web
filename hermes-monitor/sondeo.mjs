@@ -1,11 +1,12 @@
-// Sondeo de SOLO LECTURA: cuenta los libros retenidos por ficha_formato_ausente.
+// Sondeo de SOLO LECTURA: dónde quedaron los retenidos por ficha_formato_ausente.
 import {d1Client} from '../scripts/vintage-cloud/d1.mjs';
 const q=d1Client();
-const tablas=(await q("SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE '%pub%' OR name LIKE '%riesgo%')",[])).map(r=>r.name);
-console.log('TABLAS',tablas.join(','));
-for(const t of tablas){
+const isbns=(await q("SELECT isbn FROM ml_vintage_en_riesgo WHERE motivo='ficha_formato_ausente' AND origen='sbs_ficha'",[])).map(r=>r.isbn);
+console.log('N',isbns.length);
+for(const t of ['ml_vintage_pub_receipts','ml_vintage_pub_jobs','ml_vintage_pub_index','ml_vintage_pub_verifications']){
  const cols=(await q(`PRAGMA table_info(${t})`,[])).map(c=>c.name);
- const c=cols.find(x=>/error_code|motivo/.test(x)); if(!c)continue;
- const filas=await q(`SELECT ${c} k,${cols.includes('state')?'state':"''"} s,COUNT(*) n FROM ${t} WHERE ${c} LIKE '%formato_ausente%' GROUP BY 1,2`,[]).catch(e=>[{k:'ERR '+e.message}]);
+ if(!cols.includes('isbn')){console.log('T',t,'sin isbn',cols.join('|'));continue;}
+ const sel=['state','error_code','status','reason'].filter(c=>cols.includes(c));
+ const filas=await q(`SELECT ${sel.join(',')||"'x'"},COUNT(*) n FROM ${t} WHERE isbn IN (${isbns.map(()=>'?').join(',')}) GROUP BY ${sel.map((_,i)=>i+1).join(',')||1}`,isbns).catch(e=>[{err:e.message}]);
  console.log('T',t,cols.join('|'),JSON.stringify(filas));
 }
