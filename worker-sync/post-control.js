@@ -2,18 +2,19 @@
 // y SBS (scripts/vintage-local/engine.mjs). Dos piezas puras, sin red propia (reciben put/get):
 // - itemPostRisk: lo que quedó publicado (título y atributos de texto que puso la ficha) vuelve a pasar por el filtro.
 // - closeAndVerify: cierra la publicación y la VUELVE A LEER para comprobar que quedó cerrada. Un PUT sin error no alcanza.
-import {riesgoVintage,normalizeText} from './ip-risk.js';
+import {riesgoVintage,ipRiskToPublish} from './ip-risk.js';
 import {textoAtributos,formatoNoFisico,editoriales} from './ficha-gate.js';
 
 // Devuelve el motivo de riesgo del ítem ya creado, o null. Sin excepción por formato físico en digital/digitalización.
 export function itemPostRisk(item,{publisher=null}={}){
  if(!item||typeof item!=='object')return 'item_ilegible';
- if(!normalizeText(item.title))return 'sin_titulo';
+ const titulo=ipRiskToPublish(item.title,publisher);
+ if(titulo&&titulo!=='copia')return titulo;
  const texto=[item.title,item.family_name,textoAtributos(item)].filter(Boolean).join(' ');
  const riesgo=riesgoVintage(texto,publisher,...editoriales(item));
  if(riesgo&&riesgo!=='copia')return riesgo;
  if(formatoNoFisico(item))return 'formato_no_fisico';
- return riesgo;
+ return riesgo||titulo;
 }
 
 const codeOf=e=>String(e?.code??e?.message??'fallo').replace(/[^a-z0-9_ .:-]/gi,'').slice(0,80)||'fallo';

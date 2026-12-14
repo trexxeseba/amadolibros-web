@@ -17,15 +17,18 @@ const base=[a('GTIN',isbn),a('BOOK_PUBLISHER',publisher)];
 const ficha={id:'MLU555',name:title,status:'active',domain_id:'MLU-BOOKS',attributes:base};
 const sellerId='2341378249';
 
-function preparar({fila=row,extra=[],busqueda=[],blockedCatalogIds}={}){
+function preparar({fila=row,extra=[],busqueda=[],blockedCatalogIds,padre}={}){
  const api=createPublicationMeli({sellerId,blockedCatalogIds,catalogOnly:true,tokenProvider:async()=>'prueba',
   fetcher:async url=>{
    const p=new URL(url).pathname;
    switch(p){
     case '/users/me': return Response.json({id:sellerId,site_id:'MLU'});
     case '/products/search': return Response.json({paging:{total:1},results:[{id:ficha.id,name:title,attributes:[a('GTIN',isbn),...busqueda]}]});
-    case '/products/MLU555': return Response.json({...ficha,settings:{listing_strategy:'catalog_required'},category_id:'MLU1196',
+    case '/products/MLU555':
+     if(padre)return Response.json({...ficha,settings:{listing_strategy:'catalog_required'},children_ids:['MLU556'],attributes:[...base,padre]});
+     return Response.json({...ficha,settings:{listing_strategy:'catalog_required'},category_id:'MLU1196',
      pictures:[{id:'portada-123'}],attributes:[...base,...extra]});
+    case '/products/MLU556': return Response.json({...ficha,id:'MLU556',category_id:'MLU1196',pictures:[{id:'portada-456'}]});
     case '/categories/MLU1196': return Response.json({settings:{listing_allowed:true}});
     case '/categories/MLU1196/attributes': return Response.json([{id:'GTIN'}]);
     case '/sites/MLU/listing_prices': return Response.json({currency_id:'UYU',listing_type_id:'gold_special',sale_fee_amount:100,listing_fee_amount:0});
@@ -111,4 +114,24 @@ test('el respaldo de papel no oculta tapas opuestas ni acepta valores no boolean
  assert.equal(fichaRisk(dura,{isbn,searchResult,supplierPaper:true}),'ficha_formato_contradictorio');
  assert.equal(fichaRisk(ficha,{isbn,supplierPaper:'false'}),'ficha_formato_ausente');
  assert.equal(fichaRisk(ficha,{isbn,supplierPaper:true}),null);
+});
+
+test('una variante de SBS no pierde las advertencias del detalle original',async()=>{
+ await assert.rejects(preparar({padre:a('BOOK_FORMAT','Digital')}),{code:'ip_risk_ficha_formato_no_fisico'});
+ await assert.rejects(preparar({padre:a('BOOK_VERSION','Con PDF')}),{code:'ip_risk_ficha_pi_ebook'});
+ const payload=await preparar({padre:a('BOOK_FORMAT','Físico')});
+ assert.equal(payload.catalog_product_id,'MLU556');
+ const parent={...ficha,attributes:[...base,a('BOOK_COVER','Dura')]};
+ assert.equal(fichaRisk(ficha,{isbn,parent}),'ficha_formato_ausente');
+});
+
+test('una aprobación de copia del proveedor no exime a la ficha ni omite validar el ISBN',()=>{
+ const opts={isbn,title:'La copia',supplierPaper:true};
+ assert.equal(fichaRisk(ficha,opts),'ficha_pi_copia');
+ const aprobado={...opts,copiaProveedorAprobada:true};
+ assert.equal(fichaRisk(ficha,aprobado),null);
+ assert.equal(fichaRisk({...ficha,name:'La copia'},aprobado),'ficha_pi_copia');
+ assert.equal(fichaRisk(ficha,{...aprobado,isbn:'9788861826885'}),'ficha_isbn_distinto');
+ assert.equal(fichaRisk(ficha,{...aprobado,publisher:'Abc'}),'ficha_pi_editorial_educativa');
+ assert.equal(fichaRisk(ficha,{...aprobado,title:'La copia digital'}),'ficha_pi_digital');
 });

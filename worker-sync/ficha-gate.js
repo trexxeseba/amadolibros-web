@@ -33,26 +33,34 @@ export function fichaIsbns(...sources){
 
 // Devuelve el motivo para retener el libro, o null si la ficha pasa. isbn es el nuestro (puede faltar en Hermes,
 // donde la ficha es el origen: entonces la ficha tiene que traer su propio ISBN).
-export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,title=null,blockedCatalogIds=null,supplierPaper=false}={}){
+export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,title=null,blockedCatalogIds=null,supplierPaper=false,parent=null,copiaProveedorAprobada=false}={}){
  if(!product||typeof product!=='object')return 'ficha_ilegible';
  // 12/12/2026: estar en el catálogo no es garantía de nada. Una ficha de catálogo que ya tuvo una denuncia o un cierre queda bloqueada ella
  // misma (no sólo el ISBN): nadie la vuelve a publicar por otra vía.
- if(blockedCatalogIds?.size&&[product.id,searchResult?.id,searchResult?.catalog_product_id].some(id=>id&&blockedCatalogIds.has(String(id))))return 'ficha_bloqueada_por_denuncia';
+ if(blockedCatalogIds?.size&&[product.id,parent?.id,searchResult?.id,searchResult?.catalog_product_id].some(id=>id&&blockedCatalogIds.has(String(id))))return 'ficha_bloqueada_por_denuncia';
  if(product.status!==undefined&&product.status!=='active')return 'ficha_inactiva';
  if(product.domain_id!=='MLU-BOOKS')return 'ficha_no_libro';
  // Una omisión en el detalle no invalida un dato explícito de la búsqueda.
+ // El padre de una variante puede vetarla, pero no acredita su ISBN, tapa o formato físico.
+ if(parent&&formatoNoFisico(parent))return 'ficha_formato_no_fisico';
  const fuentes=[product,searchResult].filter(Boolean);
+ const alertas=parent?[...fuentes,parent]:fuentes;
  const valores=id=>fuentes.flatMap(f=>attr(f,id)).map(normalizeText);
  const formatos=valores('BOOK_FORMAT');
  if(formatos.some(f=>f!=='fisico'))return 'ficha_formato_no_fisico';
  const tapas=valores('BOOK_COVER');
  if(tapas.some(t=>DIGITAL_FORMATO.test(t)))return 'ficha_formato_no_fisico';
- const generos=['BOOK_GENRE','BOOK_SUBGENRES','NARRATION_TYPE'].flatMap(valores).join(' ');
+ const generos=alertas.flatMap(f=>['BOOK_GENRE','BOOK_SUBGENRES','NARRATION_TYPE'].flatMap(id=>attr(f,id))).map(normalizeText).join(' ');
  if(ESCOLAR.test(generos))return 'ficha_escolar';
- const texto=[title,...fuentes.flatMap(f=>[f.name,f.family_name,textoAtributos(f)])].filter(Boolean).join(' ');
+ const texto=alertas.flatMap(f=>[f.name,f.family_name,textoAtributos(f)]).filter(Boolean).join(' ');
  const sellos=[publisher,...fuentes.flatMap(editoriales)];
- const riesgo=riesgoVintage(texto,...sellos);
+ const riesgo=riesgoVintage(texto,...sellos,...editoriales(parent));
  if(riesgo)return 'ficha_pi_'+riesgo;
+ // La excepción manual solo es para el título del proveedor, nunca para la ficha.
+ if(title){
+  const delProveedor=riesgoVintage(title,publisher);
+  if(delProveedor&&!(delProveedor==='copia'&&copiaProveedorAprobada===true))return 'ficha_pi_'+delProveedor;
+ }
  // 09/12/2026: sin editorial (ni en la ficha ni en el proveedor) no se publica: un ISBN sin editorial es la señal de copia
  // que buscan los denunciantes. Toda alta real pasa por esta ficha.
  if(!sellos.some(normalizeText))return 'ficha_pi_sin_editorial';
