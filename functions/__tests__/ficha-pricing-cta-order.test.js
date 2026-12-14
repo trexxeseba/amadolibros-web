@@ -82,11 +82,12 @@ test('4. Orden: Agregar al carrito → WhatsApp → Mercado Libre en el bloque .
     const waIdx = cta.indexOf('btn-wa');
     assert.ok(cartIdx > -1 && waIdx > -1, 'carrito y WhatsApp deben estar en el bloque de compra');
     assert.ok(cartIdx < waIdx, 'Carrito debe aparecer antes que WhatsApp');
-    // Mercado Libre va último y como botón de contorno: quien prefiere comprar
+    // Mercado Libre va último, con su amarillo y su logo: quien prefiere comprar
     // ahí llega a nuestra publicación en vez de buscar el libro por su cuenta.
     const mlIdx = cta.indexOf('btn-ml-own');
     assert.ok(mlIdx > waIdx, 'Mercado Libre va después de WhatsApp');
-    assert.match(html, /\.btn-ml-own\{background:#fff;/, 'de contorno, sin relleno amarillo');
+    assert.match(html, /\.btn-ml-own\{background:#ffe600;color:#2d3277/, 'con los colores de Mercado Libre');
+    assert.match(cta, /src="\/images\/mercadolibre-logo\.webp" alt=""/);
 });
 
 test('5. Mercado Libre no usa el estilo visual principal (sin relleno amarillo dominante)', () => {
@@ -119,7 +120,7 @@ test('7. El enlace de Mercado Libre sigue siendo válido (permalink real, escapa
     const permalink = 'https://articulo.mercadolibre.com.uy/MLU-999-otro-libro';
     const html = renderPage(book({ permalink }), 'otro-libro', false, '');
     assert.match(html, new RegExp(`href="${permalink.replace(/\//g, '\\/')}"`));
-    assert.match(html, /target="_blank" rel="noopener noreferrer">\s*Comprar en MercadoLibre/);
+    assert.match(html, /target="_blank" rel="noopener noreferrer">\s*<img class="btn-ml-own-logo"[^>]*>\s*<span class="btn-ml-own-text">Comprar en MercadoLibre/);
 });
 
 test('8. Ficha con Mercado Libre: carrito, WhatsApp y el enlace a Mercado Libre están presentes', () => {

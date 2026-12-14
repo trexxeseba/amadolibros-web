@@ -751,8 +751,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     // publicación: si el enlace queda chico al pie, la persona busca el libro
     // por su cuenta en Mercado Libre y puede terminar comprándole a otro
     // vendedor. Por eso va como botón, junto a la compra, y abre la
-    // publicación exacta de este libro. Es de contorno para que el carrito
-    // siga siendo la acción principal.
+    // publicación exacta de este libro. Lleva el amarillo, el logo y la
+    // letra de Mercado Libre (pedido de Seba) para que se reconozca al toque.
     // En publicaciones de catálogo el enlace puede abrir la página del
     // producto, donde vende quien gana la posición principal: ahí queda el
     // aviso chico al pie, para no mandar la venta a otro vendedor.
@@ -763,7 +763,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         ? `<div class="other-channel">
       <span class="other-channel-label">¿Preferís comprarlo por MercadoLibre?</span>
       <a class="btn btn-ml-own" data-cta-location="ficha_boton" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener noreferrer">
-        Comprar en MercadoLibre
+        <img class="btn-ml-own-logo" src="/images/mercadolibre-logo.webp" alt="" width="134" height="34" loading="lazy" decoding="async">
+        <span class="btn-ml-own-text">Comprar en MercadoLibre</span>
         <span class="btn-ml-own-store">tienda Amado Libros</span>
       </a>
     </div>`
@@ -985,9 +986,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .other-channel-label{font-size:.85rem;font-weight:700;color:#3a342c}
     .other-channel-foot{font-size:.8rem;color:#64748b;margin-top:.6rem;padding:0 .25rem}
     .other-channel-foot a{color:#635225;font-weight:600;text-underline-offset:3px;display:inline-block;padding:.5rem 0}
-    .btn-ml-own{background:#fff;color:#1f2a44;border:2px solid #d9bf00;font-weight:700;text-align:center;text-decoration:none}
-    .btn-ml-own-store{display:block;font-size:.8rem;font-weight:600;color:#4a5568}
-    .btn-ml-own:hover{background:#fffbe0;opacity:1}
+    .btn-ml-own{background:#ffe600;color:#2d3277;border:0;font-family:"Proxima Nova",-apple-system,Roboto,Arial,sans-serif;font-weight:600;text-align:center;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:.3rem;padding:.8rem 1rem}
+    .btn-ml-own-logo{display:block;width:134px;height:34px}
+    .btn-ml-own-text{font-size:1rem}
+    .btn-ml-own-store{font-size:.8rem;font-weight:400;color:#2d3277}
+    .btn-ml-own:hover{background:#ffec2e;opacity:1}
     .btn-ml-own:focus-visible{outline:3px solid #1f2a44;outline-offset:2px}
     .purchase-alternatives .btn:focus-visible{outline:3px solid #b4442a;outline-offset:2px}
     /* Jerarquía de compra: el carrito es la acción principal (sólido, alto
