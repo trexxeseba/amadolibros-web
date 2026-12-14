@@ -3,7 +3,7 @@
  * y se avisan al equipo; solo se confirma el envío cuando el aviso fue aceptado.
  * El contacto no se incluye en analítica, respuestas públicas ni logs.
  */
-import { notifyBookRequest } from './_book_request_email.js';
+import { notifyBookRequest, confirmBookRequest } from './_book_request_email.js';
 import { contactValidation } from '../../shared/contact-validation.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
@@ -129,7 +129,7 @@ function sameOrigin(request) {
     try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 
-export function createBookRequestHandler({ getNow = () => new Date(), random = () => crypto.getRandomValues(new Uint8Array(4)), notify = notifyBookRequest } = {}) {
+export function createBookRequestHandler({ getNow = () => new Date(), random = () => crypto.getRandomValues(new Uint8Array(4)), notify = notifyBookRequest, confirm = confirmBookRequest } = {}) {
     return async function onRequest(context) {
         const { request, env } = context;
         if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405, { Allow: 'POST' });
@@ -204,7 +204,12 @@ export function createBookRequestHandler({ getNow = () => new Date(), random = (
                         }
                         await db.prepare('UPDATE book_request_contacts SET notification_sent_at=? WHERE request_id=?')
                             .bind(createdAt, requestId).run().catch(() => console.error('[book-request] notification status unavailable'));
-                        return json({ ok: true, received: true, notification_sent: true, request_code: code }, 201);
+                        // Copia al cliente que dejó correo. Si falla, la solicitud sigue confirmada.
+                        const confirmation = v.reply_contact.type === 'email'
+                            ? await confirm({ env, value: v, code, requestId }).catch(() => ({ ok: false }))
+                            : { ok: false };
+                        return json({ ok: true, received: true, notification_sent: true,
+                            confirmation_sent: confirmation?.ok === true, request_code: code }, 201);
                     }
                     return json({ ok: true, received: true, request_code: code }, 201);
                 }
