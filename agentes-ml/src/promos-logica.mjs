@@ -24,6 +24,17 @@ export function buscarPromo(promos, nombre) {
   return parciales.length ? { error: 'ambiguo', candidatas: parciales.map(p => `${p.id} ${p.type} ${p.status} "${p.name}"`) } : { error: 'no_encontrada' };
 }
 
+// Cupón del vendedor por nombre EXACTO (sin tildes ni mayúsculas). Nunca por coincidencia parcial: el 6/11/2026
+// se borraron dos cupones por error al leer mal el nombre. Sólo devuelve campañas de cupón.
+export function buscarCupon(promos, nombre) {
+  const n = normalizar(nombre);
+  if (!n) return { error: 'nombre_vacio' };
+  const cupones = lista(promos).filter(p => p && p.id && p.type === 'SELLER_COUPON_CAMPAIGN');
+  const exactas = cupones.filter(p => normalizar(p.name) === n);
+  if (exactas.length === 1) return { cupon: exactas[0] };
+  return { error: exactas.length ? 'ambiguo' : 'no_encontrado', candidatas: (exactas.length ? exactas : cupones).map(p => `${p.id} ${p.status} "${p.name}"`) };
+}
+
 // Entrada de la publicación en la promo (GET /seller-promotions/items/{MLU} devuelve un array).
 export function entradaEnPromo(entradas, promo) {
   const arr = lista(entradas);
