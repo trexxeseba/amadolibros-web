@@ -28,7 +28,9 @@ test('la página de Onetti muestra ejemplares, índice con los 15 autores y sin 
   const page = renderTraemosAuthorPage(author);
   assert.equal((page.match(/class="tlt-ed"/g) || []).length, author.editions.length);
   assert.equal((page.match(/class="tlt-author[ "]/g) || []).length, 16);
-  assert.equal((page.match(/<a[^>]+aria-current="page"/g) || []).length, 1);
+  // Se cuenta dentro de la página: la franja Familia Amado de la cabecera
+  // marca aparte la tienda actual.
+  assert.equal((page.slice(page.indexOf('<main')).match(/<a[^>]+aria-current="page"/g) || []).length, 1);
   assert.match(page, /"@type":"FAQPage"/);
   assert.match(page, /rel="canonical" href="https:\/\/www\.amadolibros\.com\/te-lo-traemos\/juan-carlos-onetti"/);
   const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
