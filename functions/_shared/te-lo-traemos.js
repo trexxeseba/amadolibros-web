@@ -1,5 +1,5 @@
 // "Te lo traemos": páginas por autor con ejemplares que hoy están a la venta
-// en España y que Amado Libros trae por encargo. Cada página explica qué
+// en el exterior y que Amado Libros trae por encargo. Cada página explica qué
 // ediciones conviene buscar, muestra los ejemplares con foto y un botón de
 // consulta por WhatsApp, y lleva al costado el índice con los demás autores.
 //
@@ -30,16 +30,16 @@ export const TRAEMOS_AUTHORS = Object.freeze([
     short: 'Onetti',
     note: 'Montevideo, 1909 · Madrid, 1994',
     ready: true,
-    h1: 'Libros de Juan Carlos Onetti: ediciones que te traemos de España',
-    title: 'Libros de Juan Carlos Onetti en Uruguay: ediciones traídas de España',
-    description: 'Ediciones de Juan Carlos Onetti que te traemos de España: La vida breve de 1950, El astillero, Juntacadáveres, cuentos y obras completas. Consultá por WhatsApp al 099 841 325.',
-    lead: 'Onetti vivió en Madrid desde 1975 y recibió el Premio Cervantes en 1980, y por eso en España circulan ediciones suyas que en Uruguay cuesta encontrar. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
+    h1: 'Libros de Juan Carlos Onetti: ediciones que traemos para vos',
+    title: 'Libros de Juan Carlos Onetti en Uruguay: ediciones difíciles de conseguir',
+    description: 'Ediciones de Juan Carlos Onetti que traemos por encargo: La vida breve de 1950, El astillero, Juntacadáveres, cuentos y obras completas. Consultá por WhatsApp al 099 841 325.',
+    lead: 'Onetti recibió el Premio Cervantes en 1980 y su obra se publicó en decenas de ediciones que en Uruguay cuesta encontrar. Elegí un ejemplar y te confirmamos su estado, el precio final en pesos y el plazo antes de que decidas.',
     sections: [
       {
         title: 'Qué ediciones de Onetti conviene buscar',
         paragraphs: [
           'Las primeras ediciones salieron en el Río de la Plata: La vida breve por Sudamericana en 1950, El astillero por la Compañía General Fabril Editora en 1961 y Juntacadáveres por Alfa, en Montevideo, en 1964. Son las piezas que busca quien colecciona.',
-          'Las ediciones españolas son las que más aparecen y las mejor conservadas: Seix Barral, Bruguera, Círculo de Lectores y Alfaguara, además de la edición anotada de El astillero en Cátedra y las Obras completas de Galaxia Gutenberg.',
+          'Las ediciones que más aparecen y mejor se conservan son las de Seix Barral, Bruguera, Círculo de Lectores y Alfaguara, además de la edición anotada de El astillero en Cátedra y las Obras completas de Galaxia Gutenberg.',
         ],
         list: [
           'Para leer: Seix Barral, Bruguera y Alfaguara, en bolsillo o tapa blanda.',
@@ -64,10 +64,10 @@ export const TRAEMOS_AUTHORS = Object.freeze([
       ['la-muerte-y-la-nina', 'La muerte y la niña', 'Edición de bolsillo', ''],
     ].map(([id, title, edition, tag]) => ({ id, title, edition, tag, image: `${ONETTI_IMG}/${id}.webp` })),
     faqs: [
-      ['¿Los ejemplares de la página están disponibles?', 'Son ejemplares que hoy están a la venta en España. Antes de pasarte el precio confirmamos que el tuyo siga disponible; si ya se vendió, te buscamos otro de la misma edición.'],
+      ['¿Los ejemplares de la página están disponibles?', 'Son ejemplares que hoy están a la venta en el exterior. Antes de pasarte el precio confirmamos que el tuyo siga disponible; si ya se vendió, te buscamos otro de la misma edición.'],
       ['¿Cuánto sale traer un libro de Onetti?', 'Depende de la edición y del estado. Te pasamos el precio final en pesos uruguayos, con el traslado incluido, antes de que reserves.'],
       ['¿Consiguen primeras ediciones de Onetti?', 'Sí, las buscamos por encargo. Te confirmamos editorial, año y estado del ejemplar con fotos.'],
-      ['¿Puedo pedir un título que no está en la página?', 'Claro. Contanos el título y la edición que buscás y lo rastreamos en España y en otros países.'],
+      ['¿Puedo pedir un título que no está en la página?', 'Claro. Contanos el título y la edición que buscás y lo buscamos para vos.'],
     ],
   },
   { slug: 'felisberto-hernandez', name: 'Felisberto Hernández', short: 'Felisberto', note: 'Nadie encendía las lámparas, Las Hortensias' },
@@ -112,7 +112,7 @@ const initials = name => name.split(' ').filter(word => /^[A-ZÁÉÍÓÚÑ]/.tes
 
 export function editionWhatsAppMessage(author, edition) {
   return buildWhatsAppMessage({
-    motive: 'Ejemplar para traer de España',
+    motive: 'Ejemplar para traer por encargo',
     book: `${edition.title} (${edition.edition})`,
     author: author.name,
     page: `${BASE}${traemosAuthorPath(author)}`,
@@ -122,7 +122,7 @@ export function editionWhatsAppMessage(author, edition) {
 
 function authorWhatsAppMessage(author) {
   return buildWhatsAppMessage({
-    motive: 'Libro para traer de España',
+    motive: 'Libro para traer por encargo',
     author: author.name,
     page: `${BASE}${author.ready ? traemosAuthorPath(author) : TRAEMOS_PATH}`,
     closing: `Busco un libro de ${author.name}. Les cuento cuál. Gracias.`,
@@ -248,7 +248,7 @@ export function renderTraemosAuthorPage(author) {
     ${traemosIndexHtml(author.slug)}
     <main class="tlt-main">
       <header class="tlt-hero">
-        <p class="tlt-eyebrow">Te lo traemos de España</p>
+        <p class="tlt-eyebrow">Te lo traemos</p>
         <h1>${escapeHtml(author.h1)}</h1>
         <p class="tlt-note">${escapeHtml(author.note)}</p>
         <p class="tlt-lead">${escapeHtml(author.lead)}</p>
@@ -294,7 +294,7 @@ export function renderTraemosAuthorPage(author) {
 export function renderTraemosHubPage() {
   const canonical = `${BASE}${TRAEMOS_PATH}`;
   const waMessage = buildWhatsAppMessage({
-    motive: 'Libro para traer de España',
+    motive: 'Libro para traer por encargo',
     page: canonical,
     closing: 'Busco un libro que no consigo en Uruguay. Les cuento cuál. Gracias.',
   });
@@ -311,9 +311,9 @@ export function renderTraemosHubPage() {
   <div class="tlt-layout tlt-layout-hub">
     <main class="tlt-main">
       <header class="tlt-hero">
-        <p class="tlt-eyebrow">Te lo traemos de España</p>
+        <p class="tlt-eyebrow">Te lo traemos</p>
         <h1>Ediciones que en Uruguay cuesta encontrar, traídas para vos</h1>
-        <p class="tlt-lead">Buscamos en España ejemplares de los autores más pedidos: primeras ediciones, tapas duras y colecciones que acá ya no circulan. Elegí un autor, mirá los ejemplares y consultá por el que te guste.</p>
+        <p class="tlt-lead">Buscamos para vos ejemplares de los autores más pedidos: primeras ediciones, tapas duras y colecciones que acá ya no circulan. Elegí un autor, mirá los ejemplares y consultá por el que te guste.</p>
         <div class="tlt-hero-actions">
           <a class="tlt-btn tlt-btn-wa" href="${escapeHtml(whatsappHref(waMessage))}" target="_blank" rel="noopener noreferrer">Pedir un libro por WhatsApp</a>
         </div>
@@ -339,8 +339,8 @@ export function renderTraemosHubPage() {
     </main>
   </div>`;
   return pageShell({
-    title: 'Te lo traemos de España: ediciones difíciles de conseguir en Uruguay',
-    description: 'Ediciones de Onetti, Borges, Cortázar, Benedetti y otros autores que Amado Libros trae de España por encargo. Mirá los ejemplares y consultá por WhatsApp al 099 841 325.',
+    title: 'Te lo traemos: ediciones difíciles de conseguir en Uruguay',
+    description: 'Ediciones de Onetti, Borges, Cortázar, Benedetti y otros autores que Amado Libros trae por encargo. Mirá los ejemplares y consultá por WhatsApp al 099 841 325.',
     canonical,
     body,
     waMessage,

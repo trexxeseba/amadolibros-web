@@ -1,4 +1,4 @@
-// "Te lo traemos": páginas por autor con ejemplares para traer de España.
+// "Te lo traemos": páginas por autor con ejemplares para traer por encargo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,6 +33,9 @@ test('la página de Onetti muestra ejemplares, índice con los 15 autores y sin 
   assert.match(page, /rel="canonical" href="https:\/\/www\.amadolibros\.com\/te-lo-traemos\/juan-carlos-onetti"/);
   const main = page.slice(page.indexOf('<main'), page.indexOf('</main>'));
   assert.doesNotMatch(main, /únicamente|sólo|€|\$\s?\d/);
+  const hub = renderTraemosHubPage();
+  assert.doesNotMatch(main + hub.slice(hub.indexOf('<main'), hub.indexOf('</main>')), /España|español/i);
+  assert.doesNotMatch(page.slice(0, page.indexOf('<style>')), /España/);
 });
 
 test('un autor todavía sin página lleva al pedido de libro con su nombre', () => {
