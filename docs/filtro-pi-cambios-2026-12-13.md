@@ -18,6 +18,10 @@ Mails automáticos nuevos o cambiados: llevan arriba APP / PROYECTO / COMETIDO y
 - Las pruebas con palabras reales están en el repositorio privado (`filtro/pruebas-reales/`).
 - Comprobación de equivalencia: las listas movidas dan el mismo resultado que el módulo anterior en más de 55.000 comparaciones.
 
+## Cambio del 13/12/2026 (tarde): Cloudflare Pages y Worker conectados a las listas
+- El motor de publicación (`worker-sync/publication-engine.js`, `publication-meli.js`) carga las listas antes de revisar (`worker-sync/ip-risk-env.js`). Cubre el piloto y la carga masiva de Vintage (Pages) y el Worker.
+- Las baja del repo privado con la llave `IP_RISK_LISTS_TOKEN` (o `IP_RISK_LISTS_JSON` si algún día se carga el contenido directo; ojo: Cloudflare limita un secreto a 5 KB y el archivo pesa unos 11 KB).
+- Los despliegues (`deploy.yml` y `deploy-worker-sync.yml`) le pasan a Cloudflare esa llave desde el secreto de GitHub `IP_RISK_LISTS_TOKEN`, o `ESTADO_TOKEN` si no existe. Si no hay ninguna, el filtro queda cerrado: no publica.
+
 ## Pendiente conocido
-- Las funciones de Cloudflare Pages del piloto y la carga masiva de Vintage (`meli-vintage-pilot`, `meli-vintage-bulk`) no cargan listas: si se usaran en producción retendrían todo.
 - El historial de git de este repositorio todavía contiene las listas anteriores (no se reescribió).

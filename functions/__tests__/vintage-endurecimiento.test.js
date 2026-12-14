@@ -42,6 +42,20 @@ test('1. formato ausente (ni BOOK_FORMAT ni una tapa reconocida) retiene; una ta
  assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Otra cosa')]),{isbn:'9788497592208'}),'ficha_formato_ausente');
 });
 
+test('1b. 14/12/2026: si el proveedor lo vende en papel, la ficha sin formato pasa; lo digital sigue retenido',()=>{
+ const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
+ assert.equal(fichaRisk(ficha(base),{isbn:'9788497592208',supplierPaper:true}),null);
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','Digital')]),{isbn:'9788497592208',supplierPaper:true}),'ficha_formato_no_fisico');
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_COVER','Ebook')]),{isbn:'9788497592208',supplierPaper:true}),'ficha_formato_no_fisico');
+});
+
+test('1c. SBS confirma papel con el peso de su lista (campo weightKg) no con row.weight, que no existe',async()=>{
+ const fs=await import('node:fs');
+ const src=fs.readFileSync(new URL('../../worker-sync/publication-meli.js',import.meta.url),'utf8');
+ assert.match(src,/const supplierPaper=Number\.isFinite\(row\.weightKg\)&&row\.weightKg>0/);
+ assert.doesNotMatch(src,/row\.weight\b(?!Kg)/);
+});
+
 test('1. contradicciones: formato digital, tapa digital, -HB con tapa blanda, ISBN distinto o doble retienen',()=>{
  const base=[A('GTIN','9788497592208'),A('BOOK_PUBLISHER','Impedimenta'),A('BOOK_GENRE','Literatura y ficción')];
  assert.equal(fichaRisk(ficha([...base,A('BOOK_FORMAT','Digital')]),{isbn:'9788497592208'}),'ficha_formato_no_fisico');

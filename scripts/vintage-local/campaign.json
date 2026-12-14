@@ -5,7 +5,7 @@
   "nube": {
     "modo": "real",
     "tanda": 15,
-    "tope_diario": 300,
+    "tope_diario": 200,
     "minutos": 50,
     "intervalo_ms": 500,
     "clasificadores": 1,
