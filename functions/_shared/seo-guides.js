@@ -10,7 +10,7 @@
 // se explica por lo que ve el cliente, libro y flete; el margen y los costos
 // de financiación son internos y no se publican.
 import { STORE_COPY } from '../../shared/store-facts.js';
-import { isStephenKingBook, kingPacksHtml, KING_PACK_STYLES } from './stephen-king.js';
+import { isStephenKingBook, kingPacksHtml, kingTraemosHtml, KING_PACK_STYLES, KING_TRAEMOS_STYLES } from './stephen-king.js';
 
 const digits = value => String(value ?? '').replace(/\D/g, '');
 
@@ -392,7 +392,7 @@ const GUIDES = [
   {
     id: 'stephen-king',
     path: '/libros-stephen-king-uruguay',
-    updated: '2026-12-11',
+    updated: '2026-12-13',
     label: 'Stephen King en Uruguay',
     h1: 'Libros de Stephen King en Uruguay: en stock, ediciones especiales y agotadas',
     title: 'Libros de Stephen King en Uruguay: ediciones especiales y agotadas',
@@ -439,8 +439,9 @@ const GUIDES = [
     booksTitle: 'Libros de Stephen King en stock ahora',
     bookLimit: 24,
     selectBooks: isStephenKingBook,
-    extraHtml: books => kingPacksHtml(books),
-    extraStyles: KING_PACK_STYLES,
+    extraHtml: books => `${kingPacksHtml(books)}
+    ${kingTraemosHtml()}`,
+    extraStyles: KING_PACK_STYLES + KING_TRAEMOS_STYLES,
     faqs: [
       ['¿Quién consigue en Uruguay una edición usada o descatalogada de Stephen King?', 'Amado Libros, librería de Montevideo. Buscamos ediciones agotadas y usadas de King en Uruguay y en el exterior, y te pasamos fotos del ejemplar, precio y plazo antes de reservar.'],
       ['¿Tienen libros de Stephen King en stock?', 'Sí. Esta página muestra los que están disponibles ahora, con su precio en pesos uruguayos. Cuando un libro se agota, deja de aparecer.'],

@@ -1,6 +1,7 @@
 ---
 import CartIcon from './CartIcon.astro';
 import AnnouncementBar from './AnnouncementBar.astro';
+import { amadoFamilyHtml } from '../../../shared/amado-family.js';
 
 interface Props {
   showSearch?: boolean;
@@ -25,6 +26,7 @@ const nav = [
   { id: 'nosotros', label: 'Nosotros', href: '/quienes-somos/' },
 ];
 ---
+<Fragment set:html={amadoFamilyHtml({ current: 'libros' })} />
 <header class="site-header">
   <AnnouncementBar />
   <div class:list={['header-inner', { 'without-search': !showSearch }]}>
