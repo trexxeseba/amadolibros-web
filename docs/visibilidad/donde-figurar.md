@@ -17,7 +17,7 @@ barrio, Ciudad Vieja.
 
 | # | Lugar | Qué se gana | Cómo se pide | Costo | Estado |
 |---|---|---|---|---|---|
-| 1 | Ficha de Google de la librería (ya existe) | Es la fuente que más leen los buscadores y los asistentes | Entrar a la ficha y dejar nombre, web, WhatsApp, horario y descripción iguales a los de `quienes-somos-textos.md` | Gratis | Existe: 4,9 con 87 reseñas |
+| 1 | Ficha de Google de la librería (ya existe) | Es la fuente que más leen los buscadores y los asistentes | Entrar a la ficha y dejar nombre, web, WhatsApp, horario y descripción iguales a los de `quienes-somos-textos.md` | Gratis | Existe: 4,9 con 92 reseñas (12/12/2026) |
 | 2 | Bing Places, https://www.bing.com/forbusiness/ | Ficha en los mapas de Bing, de donde leen varios asistentes | Crear la ficha; ofrece importar la de Google | Gratis | Dirección comprobada; condiciones a comprobar al crearla |
 | 3 | Apple Business, https://businessconnect.apple.com/ | Ficha en los mapas de Apple | Crear cuenta y registrar la librería | A comprobar | Uruguay figura como país; falta ver si acepta negocio sin local a la calle |
 | 4 | Cámara Uruguaya del Libro, https://cul.com.uy/hacete-socio/ | Figurar en la lista de socios (https://cul.com.uy/socios/), que es la referencia de librerías del país, y tener una credencial para la prensa | Formulario web; el Directorio resuelve y avisa por correo. Consultas: comunicacion@cul.com.uy. Piden vender al público, seis meses de antigüedad y domicilio en Uruguay | Cuota mensual, monto sin publicar. Hay categoría adherente más barata | Comprobado |
