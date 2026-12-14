@@ -5,6 +5,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WAFloat from '../components/WAFloat.astro';
 import { googleRatingHtml } from '../../../shared/google-reviews.js';
+import { RESPONSE_TIME_TEXT } from '../../../shared/book-request-copy.js';
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -46,8 +47,12 @@ const jsonLd = {
         <ul aria-label="Cómo funciona">
           <li><strong>1.</strong> Completás lo que sabés.</li>
           <li><strong>2.</strong> Recibimos tu solicitud y cómo contactarte.</li>
-          <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde.</li>
+          <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde en un plazo de 24 a 72 horas.</li>
         </ul>
+        <a class="exterior-cta" href="/encargos-del-exterior/">
+          <span>¿Buscás algo más que un libro?</span>
+          <strong>Revistas, joyas, discos y objetos del exterior: te los cotizamos</strong>
+        </a>
       </section>
 
       <form id="manual-book-request" class="request-form">
@@ -99,7 +104,7 @@ const jsonLd = {
         <div class="field">
           <label for="book-format">Formato preferido</label>
           <select id="book-format" name="format">
-            <option value="Me sirve cualquier formato">Me sirve cualquier formato</option>
+            <option value="">Me sirve cualquier formato</option>
             <option value="Libro físico">Libro físico</option>
             <option value="Edición digital">Edición digital</option>
             <option value="Original antiguo">Original antiguo</option>
@@ -110,6 +115,7 @@ const jsonLd = {
         <div class="field">
           <label for="language">Idioma</label>
           <select id="language" name="language">
+            <option value="">Me sirve cualquier idioma</option>
             <option value="Español">Español</option>
             <option value="Puede ser otro idioma">Puede ser otro idioma</option>
             <option value="Inglés">Inglés</option>
@@ -158,7 +164,13 @@ const jsonLd = {
           Si tenés una foto de la tapa, podés enviarla por WhatsApp al terminar.
         </p>
 
-        <p class="context-note field-wide">Te confirmamos la edición, el estado, el precio y el plazo estimado antes de que decidas reservar.</p>
+        <p class="context-note field-wide">{RESPONSE_TIME_TEXT} Te confirmamos la edición, el estado, el precio y el plazo estimado antes de que decidas reservar.</p>
+
+        <div class="field field-wide">
+          <label for="contact-name">¿Cómo te llamás?</label>
+          <input id="contact-name" name="contact_name" type="text" required maxlength="80"
+            autocomplete="name" placeholder="Tu nombre">
+        </div>
 
         <div class="field field-wide">
           <label for="reply-contact">Tu correo o WhatsApp</label>
@@ -304,6 +316,7 @@ const jsonLd = {
       return {
         confirmed: response.status === 201 && data?.received === true && data?.notification_sent === true,
         code: typeof data?.request_code === 'string' ? data.request_code : '',
+        copySent: data?.confirmation_sent === true,
         error: typeof data?.error === 'string' ? data.error : 'No pudimos confirmar el envío. Reintentá o continuá por WhatsApp.',
       };
     } catch {
@@ -345,6 +358,7 @@ const jsonLd = {
     const result = await registerRequest({
       request_type: type,
       reply_contact: String(data.get('reply_contact') || '').trim(),
+      contact_name: String(data.get('contact_name') || '').trim(),
       query,
       author_isbn: authorIsbn,
       format: String(data.get('format') || ''),
@@ -357,7 +371,7 @@ const jsonLd = {
 
     const code = result.code;
     const lines = [
-      'Hola, estoy buscando un libro en Amado Libros y quisiera que me ayudaran.',
+      `Hola, ${String(data.get('contact_name') || '').trim() ? 'soy ' + String(data.get('contact_name')).trim() + ', ' : ''}estoy buscando un libro en Amado Libros y quisiera que me ayudaran.`,
       '',
       `Motivo: ${typeLabels[type] || typeLabels.exacto}`,
       `Libro: ${query}`,
@@ -366,8 +380,8 @@ const jsonLd = {
     ];
     if (code) lines.push(`Pedido: ${code}`);
     if (authorIsbn) lines.push(`Autor, editorial o ISBN: ${authorIsbn}`);
-    lines.push(`Formato: ${data.get('format')}`);
-    lines.push(`Idioma: ${data.get('language')}`);
+    if (data.get('format')) lines.push(`Formato: ${data.get('format')}`);
+    if (data.get('language')) lines.push(`Idioma: ${data.get('language')}`);
     if (budget) lines.push(`Presupuesto aproximado: $${budget} UYU`);
     if (details) lines.push(`Otros datos: ${details}`);
     if (typeSelect.value === 'tapa') lines.push('Voy a mandar la foto de la tapa en el próximo mensaje.');
@@ -382,7 +396,7 @@ const jsonLd = {
     if (result.confirmed) {
       if (code) await trackSubmitted(type, code);
       form.hidden = true;
-      if (resultMessage) resultMessage.textContent = `Recibimos tu solicitud. Código: ${code}. El equipo te responderá al contacto que indicaste para confirmar opciones, precio y plazo.`;
+      if (resultMessage) resultMessage.textContent = `Recibimos tu solicitud. Código: ${code}. ${result.copySent ? 'Te enviamos una copia a tu correo. ' : ''}Te respondemos al contacto que indicaste dentro de las 24 horas de lunes a jueves, y dentro de las 72 horas si tu pedido llega un viernes o durante el fin de semana.`;
       const another = document.querySelector('#request-another');
       if (another) another.hidden = false;
     } else {
@@ -485,6 +499,23 @@ const jsonLd = {
   }
 
   .request-intro li strong { color: var(--salmon); }
+
+  .exterior-cta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin-top: 1.2rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid rgba(228, 153, 130, 0.45);
+    border-radius: 0.8rem;
+    background: rgba(228, 153, 130, 0.1);
+    color: #fff;
+    transition: background .18s ease;
+  }
+  .exterior-cta:hover { background: rgba(228, 153, 130, 0.2); }
+  .exterior-cta span { color: var(--salmon); font-size: 0.74rem; font-weight: 800; }
+  .exterior-cta strong { font-size: 0.9rem; }
+  .exterior-cta strong::after { content: ' →'; color: var(--salmon); }
 
   .request-form {
     display: grid;
