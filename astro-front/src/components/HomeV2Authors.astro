@@ -1,0 +1,529 @@
+---
+// Mazo de autores: las cartas llegan juntas, en abanico, y se despliegan al
+// tocarlas. Cada carta trae un dato del autor, tres portadas y sus
+// efemérides, y lleva a su página de ediciones. Sin JavaScript el mazo se
+// muestra desplegado y todos los enlaces funcionan.
+import { AUTHOR_DECK, longDate } from '../../../shared/autores-mazo.js';
+
+const total = AUTHOR_DECK.length;
+const cards = AUTHOR_DECK.map((author, index) => {
+  const spread = index - (total - 1) / 2;
+  return {
+    ...author,
+    tilt: (spread * 2.2).toFixed(2),
+    drop: (Math.abs(spread) ** 1.6 * 1.1).toFixed(1),
+    years: `${author.born.slice(0, 4)}${author.died ? ` – ${author.died.slice(0, 4)}` : ''}`,
+    bornText: `Nació el ${longDate(author.born)}`,
+    diedText: author.died ? `Murió el ${longDate(author.died)}` : '',
+  };
+});
+---
+
+<section id="v2-autores" class="v2-deck" aria-labelledby="v2-deck-title" data-deck data-state="open">
+  <div class="v2-deck-head">
+    <div>
+      <p class="v2-deck-eyebrow">Autores</p>
+      <h2 id="v2-deck-title">Un mazo de autores para descubrir.</h2>
+      <p class="v2-deck-lead">Cada carta trae un dato del autor, sus portadas y sus efemérides. Elegí una y mirá las ediciones que traemos para vos.</p>
+    </div>
+    <div class="v2-deck-actions">
+      <p class="v2-deck-efem" data-deck-efem hidden>
+        <span>Próxima efeméride</span>
+        <a data-deck-efem-link href="/te-lo-traemos"></a>
+      </p>
+      <button class="v2-deck-toggle" type="button" data-deck-toggle aria-controls="v2-deck-cards" aria-expanded="true" hidden>
+        <span data-deck-toggle-label>Juntar el mazo</span>
+      </button>
+      <span class="v2-deck-arrows" data-deck-arrows hidden>
+        <button type="button" data-deck-move="-1" aria-label="Cartas anteriores">←</button>
+        <button type="button" data-deck-move="1" aria-label="Cartas siguientes">→</button>
+      </span>
+    </div>
+  </div>
+
+  <ol id="v2-deck-cards" class="v2-deck-cards" data-deck-cards>
+    {cards.map(author => (
+      <li class="v2-deck-item" style={`--tilt:${author.tilt}deg;--drop:${author.drop}px`} data-born={author.born} data-died={author.died || ''} data-short={author.short}>
+        <a class="v2-card" href={author.href}>
+          <span class="v2-card-spine" aria-hidden="true">{author.short}</span>
+          <span class="v2-card-covers">
+            {author.covers.map((cover, i) => (
+              <img
+                class={`v2-card-cover v2-card-cover-${i + 1}`}
+                src={cover.image}
+                alt={i === 0 ? `Portada de ${cover.title}, de ${author.name}` : ''}
+                width="480"
+                height="640"
+                loading="lazy"
+                decoding="async"
+              />
+            ))}
+          </span>
+          <span class="v2-card-body">
+            <small class="v2-card-place">{author.place}, {author.years}</small>
+            <strong class="v2-card-name">{author.name}</strong>
+            <span class="v2-card-bio">{author.bio}</span>
+            <span class="v2-card-dates">
+              <span>{author.bornText}</span>
+              {author.diedText && <span>{author.diedText}</span>}
+            </span>
+            <span class="v2-card-efem" data-card-efem hidden></span>
+            <span class="v2-card-cta">Ver sus ediciones <span aria-hidden="true">→</span></span>
+          </span>
+        </a>
+      </li>
+    ))}
+  </ol>
+
+  <p class="v2-deck-foot">
+    <a href="/te-lo-traemos">Ver todos los autores <span aria-hidden="true">→</span></a>
+  </p>
+</section>
+
+<style>
+  .v2-deck {
+    background: #1b1714;
+    color: #fffaf3;
+    padding: 3.5rem 1rem 3.2rem;
+  }
+
+  .v2-deck-head,
+  .v2-deck-cards,
+  .v2-deck-foot {
+    width: min(100%, 1360px);
+    margin-inline: auto;
+  }
+
+  .v2-deck-head {
+    display: grid;
+    gap: 1.2rem;
+    margin-bottom: 1.8rem;
+  }
+
+  .v2-deck-eyebrow {
+    margin-bottom: 0.35rem;
+    color: #ef8a68;
+    font-size: 0.68rem;
+    font-weight: 850;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .v2-deck-head h2 {
+    max-width: 14ch;
+    color: #fffaf3;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 5vw, 4.1rem);
+    letter-spacing: -0.04em;
+    line-height: 0.98;
+  }
+
+  .v2-deck-lead {
+    max-width: 46ch;
+    margin-top: 0.9rem;
+    color: #d9cfc3;
+    font-size: 0.98rem;
+    line-height: 1.5;
+  }
+
+  .v2-deck-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.9rem 1.2rem;
+  }
+
+  .v2-deck-efem {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0.7rem 0.95rem;
+    border: 1px solid #4a3f37;
+    border-radius: 12px;
+    max-width: 34ch;
+  }
+
+  .v2-deck-efem[hidden],
+  .v2-deck-toggle[hidden],
+  .v2-card-efem[hidden] { display: none; }
+
+  .v2-deck-efem span {
+    color: #ef8a68;
+    font-size: 0.64rem;
+    font-weight: 850;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .v2-deck-efem a {
+    color: #fffaf3;
+    font-size: 0.92rem;
+    line-height: 1.35;
+    text-decoration: underline;
+    text-decoration-color: #7a6a5e;
+    text-underline-offset: 4px;
+  }
+
+  .v2-deck-toggle {
+    min-height: 48px;
+    padding: 0 1.4rem;
+    border: 0;
+    border-radius: 999px;
+    background: #ef6844;
+    color: #1b1714;
+    font: inherit;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+
+  .v2-deck-toggle:hover { background: #ff7d58; }
+
+  .v2-deck-arrows { display: none; gap: 0.5rem; }
+  .v2-deck-arrows button {
+    width: 48px;
+    height: 48px;
+    border: 1px solid #5a4d43;
+    border-radius: 50%;
+    background: transparent;
+    color: #fffaf3;
+    font-size: 1.15rem;
+    cursor: pointer;
+  }
+  .v2-deck-arrows button:hover { border-color: #ef6844; color: #ef8a68; }
+  .v2-deck-arrows button:focus-visible { outline: 3px solid #ffd9a8; outline-offset: 3px; }
+  .v2-deck-toggle:focus-visible,
+  .v2-card:focus-visible { outline: 3px solid #ffd9a8; outline-offset: 3px; }
+
+  /* Desplegado: en el celular se deslizan de costado; en pantallas anchas, grilla. */
+  .v2-deck-cards {
+    list-style: none;
+    padding: 0.4rem 0 1rem;
+    display: flex;
+    gap: 0.9rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: #5a4d43 transparent;
+  }
+
+  .v2-deck-item {
+    flex: 0 0 min(78vw, 270px);
+    scroll-snap-align: start;
+  }
+
+  .v2-deck-item.is-next { order: -1; }
+
+  .v2-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    border-radius: 16px;
+    background: #fffaf3;
+    color: #1b1714;
+    text-decoration: none;
+    overflow: hidden;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+    transition: transform 0.22s ease, box-shadow 0.22s ease;
+  }
+
+  .v2-card-spine { display: none; }
+
+  .v2-card-covers {
+    position: relative;
+    display: block;
+    height: 190px;
+    background: #ead8cd;
+    overflow: hidden;
+  }
+
+  .v2-card-cover {
+    position: absolute;
+    bottom: -18px;
+    width: 104px;
+    height: auto;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 6px;
+    box-shadow: 0 8px 18px rgba(27, 23, 20, 0.35);
+    transition: transform 0.25s ease;
+  }
+
+  .v2-card-cover-1 { left: 50%; margin-left: -52px; z-index: 3; bottom: -8px; width: 118px; margin-left: -59px; }
+  .v2-card-cover-2 { left: 50%; margin-left: -138px; transform: rotate(-9deg); z-index: 2; }
+  .v2-card-cover-3 { left: 50%; margin-left: 34px; transform: rotate(9deg); z-index: 1; }
+
+  .v2-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex: 1;
+    padding: 1rem 1.05rem 1.1rem;
+  }
+
+  .v2-card-place {
+    color: #8a5a48;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .v2-card-name {
+    font-family: var(--font-display);
+    font-size: 1.45rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+
+  .v2-card-bio { color: #4b4038; font-size: 0.9rem; line-height: 1.42; }
+
+  .v2-card-dates {
+    display: grid;
+    gap: 0.1rem;
+    margin-top: 0.15rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid #ead8cd;
+    color: #6b5b50;
+    font-size: 0.78rem;
+  }
+
+  .v2-card-efem {
+    align-self: flex-start;
+    padding: 0.3rem 0.6rem;
+    border-radius: 8px;
+    background: #fbe3d8;
+    color: #8f3520;
+    font-size: 0.76rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .v2-card-cta {
+    margin-top: auto;
+    padding-top: 0.5rem;
+    color: #b4442a;
+    font-size: 0.86rem;
+    font-weight: 800;
+  }
+
+  .v2-deck-foot { margin-top: 0.6rem; }
+
+  .v2-deck-foot a {
+    color: #fffaf3;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: #7a6a5e;
+    text-underline-offset: 5px;
+  }
+
+  @media (hover: hover) {
+    .v2-deck[data-state='open'] .v2-card:hover { transform: translateY(-6px); box-shadow: 0 18px 34px rgba(0, 0, 0, 0.45); }
+    .v2-deck[data-state='open'] .v2-card:hover .v2-card-cover-2 { transform: rotate(-13deg) translateX(-6px); }
+    .v2-deck[data-state='open'] .v2-card:hover .v2-card-cover-3 { transform: rotate(13deg) translateX(6px); }
+  }
+
+  /* Mazo junto: las cartas se enciman en abanico y muestran portada y lomo. */
+  .v2-deck[data-state='closed'] .v2-deck-cards {
+    gap: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+    justify-content: center;
+    max-width: 1020px;
+    padding: 1.6rem 0 2.6rem;
+    cursor: pointer;
+  }
+
+  .v2-deck[data-state='closed'] .v2-deck-item {
+    flex: 1 1 0;
+    min-width: 0;
+    order: 0;
+    height: 232px;
+    transform: translateY(var(--drop)) rotate(var(--tilt));
+    transform-origin: 50% 120%;
+  }
+
+  .v2-deck[data-state='closed'] .v2-deck-item:last-child { flex: 0 0 168px; }
+
+  .v2-deck[data-state='closed'] .v2-card {
+    width: 168px;
+    height: 232px;
+    border: 3px solid #fffaf3;
+    box-shadow: -8px 8px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .v2-deck[data-state='closed'] .v2-card-body,
+  .v2-deck[data-state='closed'] .v2-card-cover-2,
+  .v2-deck[data-state='closed'] .v2-card-cover-3 { display: none; }
+
+  .v2-deck[data-state='closed'] .v2-card-covers { height: 100%; }
+
+  .v2-deck[data-state='closed'] .v2-card-cover-1 {
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    .v2-deck[data-state='closed'] .v2-deck-item:hover .v2-card { transform: translateY(-18px); }
+  }
+
+  .v2-deck-hint { display: none; }
+
+  @media (min-width: 720px) {
+    .v2-deck { padding: 4.5rem 1.5rem 4rem; }
+
+    .v2-deck-head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+    }
+
+    .v2-deck-actions { justify-content: flex-end; }
+    .v2-deck[data-state='open'] .v2-deck-arrows:not([hidden]) { display: inline-flex; }
+
+    .v2-deck-item { flex-basis: 262px; }
+    .v2-deck[data-state='open'] .v2-deck-cards { gap: 1.1rem; padding-bottom: 1.4rem; }
+
+    .v2-deck[data-state='closed'] .v2-deck-item { height: 300px; }
+    .v2-deck[data-state='closed'] .v2-deck-item:last-child { flex-basis: 218px; }
+    .v2-deck[data-state='closed'] .v2-card { width: 218px; height: 300px; }
+
+    .v2-deck[data-state='closed'] .v2-card-spine {
+      display: block;
+      position: absolute;
+      z-index: 4;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 30px;
+      padding: 0.7rem 0;
+      background: #fffaf3;
+      color: #1b1714;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      text-align: right;
+      line-height: 30px;
+      overflow: hidden;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .v2-card,
+    .v2-card-cover { transition: none; }
+  }
+</style>
+
+<script>
+  import { nextEfemeride } from '../../../shared/autores-mazo.js';
+
+  const deck = document.querySelector('[data-deck]');
+  const list = deck?.querySelector('[data-deck-cards]');
+  const toggle = deck?.querySelector('[data-deck-toggle]');
+  const label = deck?.querySelector('[data-deck-toggle-label]');
+
+  if (deck && list && toggle && label) {
+    const items = () => Array.from(list.querySelectorAll('.v2-deck-item'));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Efemérides con la fecha de Uruguay: la más cercana va arriba del mazo.
+    try {
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Montevideo' }).format(new Date());
+      let nearest = null;
+      for (const item of items()) {
+        const efem = nextEfemeride({ born: item.dataset.born, died: item.dataset.died || null }, today);
+        if (!efem) continue;
+        if (efem.days <= 60) {
+          const badge = item.querySelector('[data-card-efem]');
+          badge.textContent = efem.text;
+          badge.hidden = false;
+        }
+        if (!nearest || efem.days < nearest.efem.days) nearest = { item, efem };
+      }
+      if (nearest) {
+        nearest.item.classList.add('is-next');
+        list.appendChild(nearest.item);
+        // El abanico se calcula por posición: al mover la carta se recalcula.
+        const all = items();
+        all.forEach((item, index) => {
+          const spread = index - (all.length - 1) / 2;
+          item.style.setProperty('--tilt', `${(spread * 2.2).toFixed(2)}deg`);
+          item.style.setProperty('--drop', `${(Math.abs(spread) ** 1.6 * 1.1).toFixed(1)}px`);
+        });
+        const box = deck.querySelector('[data-deck-efem]');
+        const link = deck.querySelector('[data-deck-efem-link]');
+        const name = nearest.item.querySelector('.v2-card-name').textContent;
+        const text = nearest.efem.text;
+        link.textContent = `${name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
+        link.href = nearest.item.querySelector('.v2-card').getAttribute('href');
+        box.hidden = false;
+      }
+    } catch (error) {
+      // Sin fecha local las cartas quedan con sus fechas de nacimiento y muerte.
+    }
+
+    const centers = () => new Map(items().map(item => {
+      const rect = item.getBoundingClientRect();
+      return [item, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }];
+    }));
+
+    const setState = (state, animate) => {
+      const before = animate && !reduceMotion ? centers() : null;
+      deck.dataset.state = state;
+      const closed = state === 'closed';
+      toggle.setAttribute('aria-expanded', String(!closed));
+      label.textContent = closed ? 'Desplegar el mazo' : 'Juntar el mazo';
+      for (const link of list.querySelectorAll('.v2-card')) {
+        if (closed) link.setAttribute('tabindex', '-1');
+        else link.removeAttribute('tabindex');
+      }
+      if (!closed) list.scrollLeft = 0;
+      if (!before) return;
+      const after = centers();
+      items().forEach((item, index) => {
+        const from = before.get(item);
+        const to = after.get(item);
+        const final = getComputedStyle(item).transform;
+        const end = final === 'none' ? 'translate(0, 0)' : final;
+        item.animate(
+          [
+            { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(0.8)`, opacity: 0.6 },
+            { transform: end, opacity: 1 },
+          ],
+          { duration: 520, delay: index * 22, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'backwards' },
+        );
+      });
+    };
+
+    const arrows = deck.querySelector('[data-deck-arrows]');
+    if (arrows) {
+      arrows.hidden = false;
+      arrows.addEventListener('click', event => {
+        const button = event.target.closest('[data-deck-move]');
+        if (!button) return;
+        list.scrollBy({ left: Number(button.dataset.deckMove) * list.clientWidth * 0.8, behavior: reduceMotion ? 'auto' : 'smooth' });
+      });
+    }
+
+    toggle.hidden = false;
+    setState('closed', false);
+
+    toggle.addEventListener('click', () => setState(deck.dataset.state === 'closed' ? 'open' : 'closed', true));
+
+    // Con el mazo junto, tocar cualquier carta lo despliega en lugar de navegar.
+    list.addEventListener('click', event => {
+      if (deck.dataset.state !== 'closed') return;
+      event.preventDefault();
+      setState('open', true);
+    });
+  }
+</script>

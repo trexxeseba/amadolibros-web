@@ -17,6 +17,7 @@ import { amadoFamilyHtml } from '../../shared/amado-family.js';
 export const SITE_HEADER_NAV = Object.freeze([
     { id: 'libros', label: 'Libros', href: '/catalogo' },
     { id: 'temas', label: 'Temas', href: '/temas' },
+    { id: 'autores', label: 'Autores', href: '/te-lo-traemos' },
     { id: 'regalos', label: 'Regalos', href: '/regalos', highlight: true },
     { id: 'liquidacion', label: 'Liquidación', href: '/liquidacion', highlight: true },
     { id: 'pedir', label: 'Pedir un libro', href: '/pedir-libro/?tipo=exacto', highlight: true },
