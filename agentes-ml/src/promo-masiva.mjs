@@ -19,13 +19,16 @@ import { CUENTA } from './config.mjs';
 import { crearCliente } from './ml.mjs';
 import { detalleError } from './sanear.mjs';
 import { esLibroMedico } from './guardas.mjs';
+import { precioDelTope } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 
 // Seba 26/11: promo hasta 26 % en libros y también en lo que no es libro (decisión del 26/11 a la noche);
 // el cupón se puede sumar, pero el total con el cupón más fuerte nunca baja del 60 % del regular.
 // Las promos no llevan piso de $500 (Seba 26/11: ese piso es de Precio Ganador, no del motor de promos).
 // Seba, 10/12/2026: tope de 15 % en todas las promos (reemplaza el 26 % del 26/11).
-export const TOPES = Object.freeze({ visibleMaxPct: 15, visibleNoLibroMaxPct: 15, totalConCuponMaxPct: 40, pisoPct: 60 });
+// Seba, 15/12/2026: "dale con el 5 % en todas": tope de 5 %. Tiene que ser el mismo que usa el barrido: el 15/12
+// esta corrida diaria, todavía en 15 %, deshizo a las 06:00 lo que el barrido había dejado la tarde anterior.
+export const TOPES = Object.freeze({ visibleMaxPct: 5, visibleNoLibroMaxPct: 5, totalConCuponMaxPct: 40, pisoPct: 60 });
 const V2 = 'app_version=v2';
 const lista = j => Array.isArray(j) ? j : Array.isArray(j?.results) ? j.results : [];
 const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
@@ -48,7 +51,8 @@ export function precioConTopes({ regular, techo, min = null, max = null, cupones
   const R = num(regular), T = num(techo);
   if (!(R > 0) || !(T > 0)) return { error: 'sin_precio' };
   const total = d => (R - d + cuponMaximo(d, cupones)) / R * 100;
-  const desde = Math.max(Math.ceil(R * (1 - topes.visibleMaxPct / 100)), Math.ceil(R * topes.pisoPct / 100), num(min) ?? 0);
+  // precioDelTope: si el redondeo hacia arriba pasa por centavos el máximo que acepta la promo, se usa ese máximo.
+  const desde = Math.max(precioDelTope(R, topes.visibleMaxPct, max), Math.ceil(R * topes.pisoPct / 100), num(min) ?? 0);
   const hasta = Math.min(Math.floor(T), num(max) ?? Infinity);
   for (let d = desde; d <= hasta; d++) {
     if (total(d) <= topes.totalConCuponMaxPct + 1e-9) return { precio: d, pct: Math.round((1 - d / R) * 10000) / 100, total_pct: Math.round(total(d) * 100) / 100 };
