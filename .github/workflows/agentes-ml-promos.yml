@@ -69,8 +69,9 @@ on:
 permissions:
   contents: read
 
+# Las acciones de sólo lectura no esperan detrás de un barrido largo: van en su propio grupo.
 concurrency:
-  group: agentes-ml-promos
+  group: agentes-ml-promos${{ (inputs.modo != 'real' || inputs.accion == 'estado' || inputs.accion == 'fuera-de-promo' || inputs.accion == 'seleccion' || inputs.accion == 'ads-gasto') && '-lectura' || '' }}
   cancel-in-progress: false
 
 jobs:
