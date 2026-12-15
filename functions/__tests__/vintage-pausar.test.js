@@ -114,9 +114,25 @@ test('pausa preventiva: busca en activas, cuenta una sola vez y lee la descripci
   if(p.startsWith('/items?ids='))return p.split('ids=')[1].split('&')[0].split(',').map(id=>({code:200,body:items[id]}));
   const m=p.match(/\/items\/(MLU\d+)\/description/);if(m){readDescriptions.push(m[1]);return desc[m[1]];}
   throw Error('x');}};
- const r=await buscar(ml,{log:()=>{}});
+ const r=await buscar(ml,{log:()=>{},espera:async()=>{}});
  assert.deepEqual(r.coincidencias.map(h=>[h.id,h.motivo]).sort(),[['MLU1','editorial'],['MLU2','ebook_en_descripcion']]);
  assert.deepEqual(readDescriptions.sort(),['MLU2','MLU3'],'no lee la descripción de la que ya coincidió');
+});
+
+test('el barrido reintenta una lectura rechazada y cuenta aparte lo que no pudo leer (15/12/2026: un 403 dejaba el conteo en cero)',async()=>{
+ const items={MLU1:{id:'MLU1',title:'Curso Uno Ebook',status:'active',attributes:[]},MLU2:{id:'MLU2',title:'Novela',status:'active',attributes:[]}};
+ const e403=Object.assign(new Error('http_403'),{code:'http_403'});
+ let lecturas=0;const esperas=[];
+ const ml={get:async p=>{
+  if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};
+  if(p.startsWith('/items?ids=')){if(++lecturas<3)throw e403;return Object.keys(items).map(id=>({code:200,body:items[id]}));}
+  throw Error('x');}};
+ const r=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async ms=>{esperas.push(ms);}});
+ assert.equal(lecturas,3);assert.equal(r.no_leidas,0);
+ assert.deepEqual(r.coincidencias.map(h=>h.id),['MLU1']);
+ const siempre={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:['MLU1','MLU2'],scroll_id:'s'};throw e403;}};
+ const f=await buscar(siempre,{conDescripciones:false,log:()=>{},espera:async()=>{}});
+ assert.equal(f.no_leidas,2);assert.equal(f.coincidencias.length,0);
 });
 
 test('la lista de eliminación del 11/11 tiene las 5 que quedan de propiedad intelectual y ninguna de las 719 ya borradas',async()=>{
