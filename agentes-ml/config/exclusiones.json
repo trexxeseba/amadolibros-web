@@ -1,6 +1,7 @@
 {
   "_nota": "Lista editable de lo que NUNCA entra a una promoción. Se lee en cada corrida. Para sumar un libro a mano, agregar su MLU en 'items'. Para ajustar qué se considera libro médico, editar 'palabras_medicas' (se busca dentro del título, sin tildes ni mayúsculas). Se evitó a propósito 'anatomia', 'clinica', 'terapeutica' y 'cuerpo' solos porque atrapan esoterismo, psicoanálisis y psicología. La primera prueba de 5 días lista qué libros excluye esta lista para que Seba la ajuste.",
   "_items_nota": "08/12/2026 (Seba): 9 títulos que ganan la ficha con el siguiente lejos; se sacaron de la promo y se les puso el precio a mano con Precio manual. Están acá para que el motor de promos no los vuelva a adherir.",
+  "_items_nota_15_12": "15/12/2026 (Seba): 4 títulos que Mercado Libre vendía muy por debajo del precio de lista porque toma un precio de referencia más bajo (MLU615168013, MLU643218179, MLU617502383, MLU675810374). Se sacaron de NAVIDAD Y REYES y quedan acá para que no vuelvan a entrar.",
   "items": [
     "MLU672583506",
     "MLU673178500",
@@ -15,7 +16,11 @@
     "MLU863292840",
     "MLU644725123",
     "MLU635371595",
-    "MLU666903326"
+    "MLU666903326",
+    "MLU615168013",
+    "MLU643218179",
+    "MLU617502383",
+    "MLU675810374"
   ],
   "palabras_medicas": [
     "atlas de anatomia",
