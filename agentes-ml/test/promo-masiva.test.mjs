@@ -18,19 +18,23 @@ test('el cupón sólo cuenta si la compra llega al mínimo y el de porcentaje re
   assert.equal(cuponMaximo(3000, cupones), 400);
   assert.equal(cuponMaximo(5000, cupones), 700);
 });
-test('libro: promo hasta 15 % (Seba, 10/12/2026)', () => {
+test('libro: promo hasta 14 % (Seba, 14/12/2026)', () => {
   const r = precioConTopes({ regular: 1500, techo: 1425, cupones });
-  assert.equal(r.precio, 1275); assert.equal(r.pct, 15);
+  assert.equal(r.precio, 1290); assert.equal(r.pct, 14);
 });
-test('lo que no es libro: también hasta 15 % (decisión del 10/12)', () => {
+test('lo que no es libro: también hasta 14 % (decisión del 14/12)', () => {
   const r = precioConTopes({ regular: 1500, techo: 1425, cupones, topes: { ...TOPES, visibleMaxPct: TOPES.visibleNoLibroMaxPct } });
-  assert.equal(r.pct, 15);
+  assert.equal(r.pct, 14);
+});
+test('una publicación que ya está en 14 % no vuelve a 15 % (pasó el 15/12/2026)', () => {
+  const r = precioConTopes({ regular: 3650, techo: 3139, cupones: [] });
+  assert.equal(r.precio, 3139); assert.equal(r.pct, 14);
 });
 test('con el cupón más fuerte el total nunca baja del 60 % del regular', () => {
   for (const R of [2500, 3000, 4000, 4800, 5000, 9000]) {
     const r = precioConTopes({ regular: R, techo: R * 0.95, cupones });
     assert.ok(!r.error, String(R));
-    assert.ok(r.pct <= 15, `${R}: ${r.pct}`);
+    assert.ok(r.pct <= 14, `${R}: ${r.pct}`);
     assert.ok(r.precio - cuponMaximo(r.precio, cupones) >= R * 0.6 - 1e-9, `${R}: ${r.precio}`);
   }
 });

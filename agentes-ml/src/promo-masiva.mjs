@@ -25,7 +25,9 @@ import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 // el cupón se puede sumar, pero el total con el cupón más fuerte nunca baja del 60 % del regular.
 // Las promos no llevan piso de $500 (Seba 26/11: ese piso es de Precio Ganador, no del motor de promos).
 // Seba, 10/12/2026: tope de 15 % en todas las promos (reemplaza el 26 % del 26/11).
-export const TOPES = Object.freeze({ visibleMaxPct: 15, visibleNoLibroMaxPct: 15, totalConCuponMaxPct: 40, pisoPct: 60 });
+// Seba, 14/12/2026: tope de 14 %. El 15/12 esta corrida diaria volvió a dejar en 15 % las 5.767 publicaciones
+// de NAVIDAD Y REYES que el barrido había subido a 14 % la tarde anterior: el tope tiene que ser el mismo acá.
+export const TOPES = Object.freeze({ visibleMaxPct: 14, visibleNoLibroMaxPct: 14, totalConCuponMaxPct: 40, pisoPct: 60 });
 const V2 = 'app_version=v2';
 const lista = j => Array.isArray(j) ? j : Array.isArray(j?.results) ? j.results : [];
 const num = v => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v))) ? null : Number(v);
