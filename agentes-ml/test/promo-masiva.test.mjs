@@ -18,25 +18,33 @@ test('el cupón sólo cuenta si la compra llega al mínimo y el de porcentaje re
   assert.equal(cuponMaximo(3000, cupones), 400);
   assert.equal(cuponMaximo(5000, cupones), 700);
 });
-test('libro: promo hasta 15 % (Seba, 10/12/2026)', () => {
-  const r = precioConTopes({ regular: 1500, techo: 1425, cupones });
-  assert.equal(r.precio, 1275); assert.equal(r.pct, 15);
+test('libro: promo hasta 5 % (Seba, 15/12/2026)', () => {
+  const r = precioConTopes({ regular: 1500, techo: 1500, cupones });
+  assert.equal(r.precio, 1425); assert.equal(r.pct, 5);
 });
-test('lo que no es libro: también hasta 15 % (decisión del 10/12)', () => {
-  const r = precioConTopes({ regular: 1500, techo: 1425, cupones, topes: { ...TOPES, visibleMaxPct: TOPES.visibleNoLibroMaxPct } });
-  assert.equal(r.pct, 15);
+test('lo que no es libro: también hasta 5 % (decisión del 15/12)', () => {
+  const r = precioConTopes({ regular: 1500, techo: 1500, cupones, topes: { ...TOPES, visibleMaxPct: TOPES.visibleNoLibroMaxPct } });
+  assert.equal(r.pct, 5);
+});
+test('una publicación que ya está en 5 % queda igual y una que sigue en 15 % no se toca (pasó el 15/12/2026)', () => {
+  assert.equal(precioConTopes({ regular: 1750, techo: 1663, cupones: [] }).precio, 1663);
+  assert.equal(precioConTopes({ regular: 1750, techo: 1488, cupones: [] }).error, 'sin_rango'); // nunca sube un precio
+});
+test('candidata cuyo máximo es 5 % justo: entra con el máximo redondeado hacia abajo', () => {
+  const r = precioConTopes({ regular: 1750, techo: 1750, min: 350, max: 1662.5, cupones: [] });
+  assert.equal(r.precio, 1662);
 });
 test('con el cupón más fuerte el total nunca baja del 60 % del regular', () => {
   for (const R of [2500, 3000, 4000, 4800, 5000, 9000]) {
     const r = precioConTopes({ regular: R, techo: R * 0.95, cupones });
     assert.ok(!r.error, String(R));
-    assert.ok(r.pct <= 15, `${R}: ${r.pct}`);
+    assert.ok(r.pct <= 5, `${R}: ${r.pct}`);
     assert.ok(r.precio - cuponMaximo(r.precio, cupones) >= R * 0.6 - 1e-9, `${R}: ${r.precio}`);
   }
 });
 test('nunca sube el precio y respeta el rango de la promo', () => {
   assert.equal(precioConTopes({ regular: 5000, techo: 3600, cupones }).error, 'sin_rango');
-  assert.equal(precioConTopes({ regular: 1000, techo: 950, min: 900, cupones: [] }).precio, 900);
+  assert.equal(precioConTopes({ regular: 1000, techo: 980, min: 960, cupones: [] }).precio, 960);
   assert.equal(precioConTopes({ regular: 1000, techo: 950, max: 700, cupones: [] }).error, 'sin_rango');
 });
 test('la corrida diaria toma las promos de ML vigentes o que empiezan en 3 días, nunca las propias, cupones ni liquidación', async () => {
