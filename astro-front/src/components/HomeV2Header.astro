@@ -36,6 +36,7 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
       <a class="v2-nav-highlight" href="/liquidacion">Liquidación</a>
       <a class="v2-nav-highlight" href="/pedir-libro/?tipo=exacto">Pedir un libro</a>
       <a href="/quienes-somos/">Nosotros</a>
+      <a href="/mi-cuenta/">Club Amado</a>
       <a href="#v2-recomendados">Recomendados</a>
       <a href="#v2-ideas">Ideas</a>
     </nav>
@@ -64,6 +65,7 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
     <a href="/liquidacion">Liquidación</a>
     <a href="/pedir-libro/?tipo=exacto">Pedir un libro</a>
     <a href="/quienes-somos/">Nosotros</a>
+    <a href="/mi-cuenta/">Club Amado</a>
     <a href="#v2-recomendados">Recomendados</a>
     <a href="#v2-ideas">Ideas</a>
   </nav>
@@ -255,12 +257,16 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
     .v2-header-main { min-height: 88px; padding: 0 2rem; }
     .v2-brand img { width: 54px; height: 54px; }
     .v2-brand strong { font-size: 1.15rem; }
-    .v2-nav { display: flex; }
+    .v2-brand { flex: 0 0 auto; }
+    .v2-nav { display: flex; gap: 0; }
+    .v2-nav a { padding: 0.58rem 0.42rem; font-size: 0.88rem; white-space: nowrap; }
+    .v2-nav .v2-nav-highlight { font-size: 0.78rem; }
     .v2-mobile-nav { display: none; }
   }
 
-  @media (min-width: 1240px) {
-    .v2-nav { gap: 0.35rem; }
-    .v2-nav a { padding-right: 0.85rem; padding-left: 0.85rem; font-size: 1rem; }
+  @media (min-width: 1440px) {
+    .v2-nav { gap: 0.1rem; }
+    .v2-nav a { padding-right: 0.6rem; padding-left: 0.6rem; font-size: 0.95rem; }
+    .v2-nav .v2-nav-highlight { font-size: 0.82rem; }
   }
 </style>
