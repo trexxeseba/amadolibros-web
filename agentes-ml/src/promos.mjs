@@ -16,7 +16,7 @@ import { readFileSync, appendFileSync } from 'node:fs';
 import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
 import { crearCliente } from './ml.mjs';
 import { texto, elegir, detalleError, forma } from './sanear.mjs';
-import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, LIMITES } from './guardas.mjs';
+import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, esLibroMedico, LIMITES } from './guardas.mjs';
 import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar, precioDelTope } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
@@ -539,6 +539,53 @@ async function envioGratis() {
   if (!ok) process.exitCode = 1;
 }
 
+// fuera-de-promo (Seba, 15/12/2026: "¿cuáles quedaron por fuera? quiero todo mi catálogo con un 5 %"): sólo
+// lectura. Cruza las publicaciones activas con las entradas de la promoción y cuenta cuáles no tienen el
+// descuento, separando las que Mercado Libre invitó (candidatas) de las que no. De una muestra de las no
+// invitadas lee qué otras promociones aceptan, para saber por dónde darles el 5 %.
+async function fueraDePromo() {
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  const promo = b.promo;
+  const activas = []; let scroll = null;
+  for (let i = 0; i < 400; i++) {
+    const d = await ml.get(`/users/${CUENTA.sellerId}/items/search?status=active&search_type=scan&limit=100${scroll ? `&scroll_id=${encodeURIComponent(scroll)}` : ''}`);
+    const r = d?.results ?? []; if (!r.length) break;
+    activas.push(...r); scroll = d?.scroll_id; if (!scroll) break;
+  }
+  const ids = [...new Set(activas)];
+  const porEstado = { started: new Set(), pending: new Set(), candidate: new Set() };
+  for (const st of Object.keys(porEstado)) {
+    let token = null;
+    for (let i = 0; i < 400; i++) {
+      const r = await ml.get(`/seller-promotions/promotions/${encodeURIComponent(promo.id)}/items?promotion_type=${promo.type}&status=${st}&${V2}&limit=50${token ? `&search_after=${encodeURIComponent(token)}` : ''}`);
+      const res = lista(r); for (const e of res) porEstado[st].add(e.id);
+      token = r?.paging?.searchAfter ?? r?.paging?.search_after ?? null;
+      if (!res.length || !token) break;
+    }
+  }
+  const dentro = new Set([...porEstado.started, ...porEstado.pending]);
+  const fuera = ids.filter(id => !dentro.has(id));
+  const invitadas = fuera.filter(id => porEstado.candidate.has(id)), noInvitadas = fuera.filter(id => !porEstado.candidate.has(id));
+  const items = await leerItems(fuera.slice(0, 4000));
+  const esMedico = t => esLibroMedico(t, config), excluidosLista = new Set((config.items ?? []).map(x => String(x).toUpperCase()));
+  const motivo = it => !(it.available_quantity > 0) ? 'sin_stock' : esMedico(it.title) ? 'libro_medico' : excluidosLista.has(it.id) ? 'lista_manual' : 'sin_motivo_a_la_vista';
+  const cuenta = lista => lista.reduce((a, it) => { const m = motivo(it); a[m] = (a[m] ?? 0) + 1; return a; }, {});
+  const porId = new Map(items.map(it => [it.id, it]));
+  const deInvitadas = invitadas.map(id => porId.get(id)).filter(Boolean), deNoInvitadas = noInvitadas.map(id => porId.get(id)).filter(Boolean);
+  // Muestra de no invitadas con stock: qué promociones aceptan hoy (tipo, estado y rango en %; sin montos).
+  const muestra = [];
+  for (const it of deNoInvitadas.filter(it => motivo(it) === 'sin_motivo_a_la_vista').slice(0, 12)) {
+    const entradas = await leerPromosItem(it.id);
+    const pct = (v, o) => Number(v) > 0 && Number(o) > 0 ? Math.round((1 - Number(v) / Number(o)) * 1000) / 10 : null;
+    muestra.push({ item: it.id, titulo: texto(it.title).slice(0, 60), precio: it.price, alta: String(it.date_created ?? '').slice(0, 10), promos: entradas.map(e => ({ tipo: e.type, nombre: e.name || null, estado: e.status, desc_min_pct: pct(e.max_discounted_price, e.original_price), desc_hoy_pct: pct(e.price, e.original_price) })) });
+  }
+  imprimir('fuera_de_promo', { promo: resumenPromo(promo), activas: ids.length, con_el_descuento: ids.filter(id => dentro.has(id)).length, en_la_promo_pero_no_activas: [...dentro].filter(id => !ids.includes(id)).length, fuera: fuera.length, invitadas_sin_sumar: { cantidad: invitadas.length, por_motivo: cuenta(deInvitadas) }, no_invitadas: { cantidad: noInvitadas.length, por_motivo: cuenta(deNoInvitadas) } });
+  imprimir('muestra_no_invitadas', muestra);
+  resumen(`### Fuera de ${texto(promo.name)}\n\nActivas: ${ids.length} · con el descuento: ${ids.length - fuera.length} · fuera: ${fuera.length} (invitadas sin sumar: ${invitadas.length}; no invitadas: ${noInvitadas.length}).`);
+  imprimir('resultado', { ok: true, modo, accion: ACCION, fuera: fuera.length });
+}
+
 async function seleccion() {
   const hoy = fechaMontevideo(), desde = fechaCorrida(-DIAS_VENTAS);
   const ordenes = []; let totalOrdenes = null;
@@ -601,7 +648,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
