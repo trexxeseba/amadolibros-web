@@ -40,7 +40,7 @@ export const HARD_MAX_PER_RUN=1000,HARD_MAX_PER_DAY=10000;
 // Además: no repite en create lo que validó prepare hace menos de 2 h, ni espera la descarga de fotos.
 // Ficha de catálogo que da 404: se publica sin catálogo (Seba, 08/11/2026), y las que habían
 // quedado en revisión por eso vuelven a la cola.
-export const CLOUD_ENGINE={requestTimeoutMs:15000,statusEvery:10,keepIndexDays:3,trustPreparedMs:2*3600000,deferPictures:true,productNotFoundAsMissing:false,requeueReviewCodes:['ml_http_403'],requeueSkippedOnce:['ip_risk_ficha_formato_ausente'],catalogOnly:true};
+export const CLOUD_ENGINE={requestTimeoutMs:15000,statusEvery:10,keepIndexDays:3,trustPreparedMs:2*3600000,deferPictures:true,productNotFoundAsMissing:false,requeueReviewCodes:['ml_http_403'],requeueSkippedOnce:['ip_risk_ficha_formato_ausente','ip_risk_acceso'],catalogOnly:true};
 // 03/12/2026: los libros que quedaron en revisión por un 403 (ofertas de la ficha ocultas, y altas rechazadas durante la suspensión)
 // vuelven a la cola; el 403 de las ofertas ya no los manda a revisión.
 // Plan de retorno (Seba, 08/11/2026): sólo catálogo con ISBN, 25 altas por día, revisión diaria de
