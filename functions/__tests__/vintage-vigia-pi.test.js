@@ -193,6 +193,22 @@ test('a worse reputation level, or cancellations or claims over the reference, b
  assert.ok(await brakeOn(q3),'una cancelación nueva sí frena');
 });
 
+test('las demoras de despacho sobre 10 % frenan si además hay una demora nueva; por debajo, o sin demora nueva, no',async t=>{
+ const mails=[],send=async m=>{mails.push(m);return 'enviado';};
+ const rep=(demora,n)=>({level_id:'5_green',metrics:{sales:{completed:150},cancellations:{rate:0,value:0},claims:{rate:0,value:0},delayed_handling_time:{rate:demora,value:n}}});
+ const d=Date.parse('2026-12-15T12:00:00Z'),day=86400000;
+ const q1=d1(t);
+ await watchSignals({query:q1,getReputation:async()=>rep(.05,7),send,now:d});
+ await watchSignals({query:q1,getReputation:async()=>rep(.08,12),send,now:d+day});
+ assert.equal(await brakeOn(q1),null,'8 % no frena');
+ await watchSignals({query:q1,getReputation:async()=>rep(.12,12),send,now:d+2*day});
+ assert.equal(await brakeOn(q1),null,'la tasa sube sin demoras nuevas (período más corto): avisa, no frena');
+ assert.match(mails.at(-1).asunto,/demoras de despacho/);
+ await watchSignals({query:q1,getReputation:async()=>rep(.13,14),send,now:d+3*day});
+ assert.ok(await brakeOn(q1),'demora nueva con la tasa sobre 10 % frena');
+ assert.match(mails.at(-1).asunto,/FRENADO/);
+});
+
 test('an account without permission to sell or list brakes once and mails once',async t=>{
  const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
  await watchSignals({query,getAccountStatus:async()=>({vender:true,publicar:true,codigos:[]}),send});
