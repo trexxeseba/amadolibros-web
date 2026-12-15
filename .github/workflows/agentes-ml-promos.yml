@@ -19,7 +19,7 @@ on:
       accion:
         description: 'Qué hacer'
         type: choice
-        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, barrido-tope, relistar, cupon-apagar, fuera-de-promo, sumar-fuera, seleccion, ads-gasto]
+        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, barrido-tope, relistar, cupon-apagar, fuera-de-promo, auditar-promo, sumar-fuera, seleccion, ads-gasto]
         default: estado
       item:
         description: 'Publicación (MLU... o el número)'
@@ -71,7 +71,7 @@ permissions:
 
 # Las acciones de sólo lectura no esperan detrás de un barrido largo: van en su propio grupo.
 concurrency:
-  group: agentes-ml-promos${{ (inputs.modo != 'real' || inputs.accion == 'estado' || inputs.accion == 'fuera-de-promo' || inputs.accion == 'seleccion' || inputs.accion == 'ads-gasto') && '-lectura' || '' }}
+  group: agentes-ml-promos${{ (inputs.modo != 'real' || inputs.accion == 'estado' || inputs.accion == 'fuera-de-promo' || inputs.accion == 'auditar-promo' || inputs.accion == 'seleccion' || inputs.accion == 'ads-gasto') && '-lectura' || '' }}
   cancel-in-progress: false
 
 jobs:

@@ -590,6 +590,41 @@ async function fueraDePromo() {
   imprimir('resultado', { ok: true, modo, accion: ACCION, fuera: fuera.length });
 }
 
+// auditar-promo (15/12/2026): sólo lectura. Para cada publicación con la promoción en curso compara el precio
+// con descuento contra el precio de lista de la publicación. Marca las que quedaron con más descuento que
+// TOPE_PCT y las que la promoción toma con otro precio de lista. De una muestra lee el precio visible.
+async function auditarPromo() {
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  const promo = b.promo, entradas = new Map();
+  for (const st of ['started', 'pending']) {
+    let token = null;
+    for (let i = 0; i < 400; i++) {
+      const r = await ml.get(`/seller-promotions/promotions/${encodeURIComponent(promo.id)}/items?promotion_type=${promo.type}&status=${st}&${V2}&limit=50${token ? `&search_after=${encodeURIComponent(token)}` : ''}`);
+      const res = lista(r); for (const e of res) entradas.set(e.id, e);
+      token = r?.paging?.searchAfter ?? r?.paging?.search_after ?? null;
+      if (!res.length || !token) break;
+    }
+  }
+  const items = await leerItems([...entradas.keys()]);
+  const pct = (v, o) => Number(v) > 0 && Number(o) > 0 ? Math.round((1 - Number(v) / Number(o)) * 1000) / 10 : null;
+  const filas = items.map(it => { const e = entradas.get(it.id); return { item: it.id, titulo: texto(it.title).slice(0, 50), estado: it.status, lista: it.price, promo_lista: Number(e.original_price) || null, promo_precio: Number(e.price) || null, pct_sobre_lista: pct(e.price, it.price), pct_segun_promo: pct(e.price, e.original_price) }; });
+  const activas = filas.filter(f => f.estado === 'active');
+  const pasadas = activas.filter(f => f.pct_sobre_lista !== null && f.pct_sobre_lista > TOPE_PCT + 0.5).sort((a, c) => c.pct_sobre_lista - a.pct_sobre_lista);
+  const otraLista = activas.filter(f => f.promo_lista !== null && Math.abs(f.promo_lista - f.lista) >= 1);
+  const tramos = pasadas.reduce((a, f) => { const k = f.pct_sobre_lista > 30 ? 'mas_de_30' : f.pct_sobre_lista > 15 ? '15_a_30' : f.pct_sobre_lista > 10 ? '10_a_15' : 'hasta_10'; a[k] = (a[k] ?? 0) + 1; return a; }, {});
+  const muestra = [];
+  for (const f of pasadas.slice(0, 25)) {
+    const [venta, precios, crudas] = await Promise.all([leerSalePrice(f.item), ml.sonda(`/items/${f.item}/prices`).then(r => r.ok ? r.json : null), leerPromosItem(f.item)]);
+    muestra.push({ ...f, visible: venta ? elegir(venta, ['amount', 'regular_amount']) : null, precios: (precios?.prices ?? []).map(x => ({ tipo: x.type, monto: x.amount, tachado: x.regular_amount ?? null, canal: x.conditions?.context_restrictions ?? null })), entrada: resumenEntrada(entradaEnPromo(crudas, promo)) });
+  }
+  imprimir('auditoria', { promo: resumenPromo(promo), tope_pct: TOPE_PCT, entradas: entradas.size, activas: activas.length, con_mas_descuento_que_el_tope: pasadas.length, por_tramo: tramos, promo_con_otro_precio_de_lista: otraLista.length });
+  imprimir('pasadas', pasadas.slice(0, 400).map(f => elegir(f, ['item', 'lista', 'promo_lista', 'promo_precio', 'pct_sobre_lista', 'pct_segun_promo'])));
+  imprimir('muestra', muestra);
+  resumen(`### Auditoría de ${texto(promo.name)}\n\nEn curso: ${activas.length} · con más de ${TOPE_PCT} % sobre el precio de lista: ${pasadas.length} (${JSON.stringify(tramos)}).`);
+  imprimir('resultado', { ok: true, modo, accion: ACCION, pasadas: pasadas.length });
+}
+
 // sumar-fuera (Seba, 15/12/2026: "quiero todo mi catálogo con un 5 %"): suma a la promoción, con TOPE_PCT de
 // descuento, las publicaciones activas que hoy no lo tienen. Quedan afuera, como siempre, los libros médicos,
 // la lista manual y las que no tienen stock; y las que la promo sólo acepta con más descuento que el tope.
@@ -679,7 +714,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, 'sumar-fuera': sumarFuera, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, 'auditar-promo': auditarPromo, 'sumar-fuera': sumarFuera, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
