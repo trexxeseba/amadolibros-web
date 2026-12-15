@@ -11,7 +11,7 @@ import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import '../lib/ip-risk-auto.mjs';
-import {normalizeText} from '../../worker-sync/ip-risk.js';
+import {normalizeText,ipRisk} from '../../worker-sync/ip-risk.js';
 import {getIpRiskLists} from '../../worker-sync/ip-risk-lists.js';
 import {processOne,SELLER} from './pausar.mjs';
 
@@ -27,12 +27,15 @@ export function motivoPorFicha({title,publisher}){
  if(ebook.test(tit))return 'ebook_en_titulo';
  return null;
 }
+// 15/12/2026: lo que el filtro general frena hoy por editorial (Oxford, Macmillan, Longman, etc.). Solo para CONTAR lo ya publicado:
+// la pausa real sigue usando la lista corta de arriba.
+export function motivoAmplio({title,publisher}){let r=null;try{r=ipRisk(title,publisher);}catch{}return /^editorial/.test(r??'')?'editorial_filtro':null;}
 export const motivoPorDescripcion=text=>getIpRiskLists().pausarEbook.ebook.test(normalizeText(text))?'ebook_en_descripcion':null;
 const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??'';
 
 export async function listActive(ml,log=console.log){
  const all=[];let scroll=null;
- for(let page=0;page<400;page++){
+ for(let page=0;page<800;page++){
   const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);
   let r;try{r=await ml.get(`/users/${SELLER}/items/search?${q}`);}catch(e){log(JSON.stringify({barrido:'error_busqueda',error:e.code??String(e)}));break;}
   if(!Array.isArray(r?.results)||!r.results.length)break;all.push(...r.results);scroll=r.scroll_id??null;if(!scroll)break;
@@ -42,14 +45,20 @@ export async function listActive(ml,log=console.log){
 
 // Devuelve {revisadas,coincidencias:[{id,title,motivo}]}. Primero título y editorial; la descripción
 // (una lectura por publicación) sólo para las que no coincidieron, salvo conDescripciones=false.
-export async function buscar(ml,{conDescripciones=true,concurrency=4,log=console.log}={}){
- const all=await listActive(ml,log),hits=new Map(),rest=[];
+export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=4,log=console.log,espera=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+ const all=await listActive(ml,log),hits=new Map(),rest=[];let noLeidas=0;
  for(let i=0;i<all.length;i+=20){
   const group=all.slice(i,i+20);
-  let r;try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,attributes`);}catch(e){log(JSON.stringify({barrido:'error_detalle',error:e.code??String(e)}));continue;}
+  // 15/12/2026: Mercado Libre rechazó con 403 cuatro de cada cinco lecturas seguidas y el conteo dio cero sin serlo. Se reintenta con espera
+  // y lo que no se pudo leer se informa aparte (no_leidas): un cero con lecturas fallidas no es un cero.
+  let r=null,falla=null;
+  for(let intento=0;intento<5;intento++){try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,attributes`);falla=null;break;}catch(e){falla=e;await espera(2000*2**intento);}}
+  if(falla){noLeidas+=group.length;log(JSON.stringify({barrido:'error_detalle',error:falla.code??String(falla)}));continue;}
+  await espera(120);
   for(const e of r??[]){
    const it=e?.body;if(e?.code!==200||!it||it.status!=='active')continue;
-   const motivo=motivoPorFicha({title:it.title,publisher:publisherOf(it)});
+   const ficha={title:it.title,publisher:publisherOf(it)};
+   const motivo=motivoPorFicha(ficha)??(amplio?motivoAmplio(ficha):null);
    if(motivo)hits.set(it.id,{id:it.id,title:it.title,motivo});else rest.push({id:it.id,title:it.title});
   }
  }
@@ -65,15 +74,15 @@ export async function buscar(ml,{conDescripciones=true,concurrency=4,log=console
  }
  const coincidencias=[...hits.values()];
  for(const h of coincidencias)log('EBOOK\t'+[h.id,h.motivo,String(h.title??'').replace(/[\t\n]/g,' ')].join('\t'));
- return {revisadas:all.length,sin_descripcion:sinDescripcion,coincidencias};
+ return {revisadas:all.length,no_leidas:noLeidas,sin_descripcion:sinDescripcion,coincidencias};
 }
 
 async function main(){
  const args=process.argv.slice(2),get=n=>args.includes(n)?args[args.indexOf(n)+1]:undefined,real=args.includes('--real');
  const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:4});
- const found=await buscar(ml,{conDescripciones:!args.includes('--sin-descripciones')});
+ const found=await buscar(ml,{amplio:!real,conDescripciones:!args.includes('--sin-descripciones')});
  const porMotivo={};for(const h of found.coincidencias)porMotivo[h.motivo]=(porMotivo[h.motivo]??0)+1;
- console.log('=== BUSQUEDA ===');console.log(JSON.stringify({revisadas:found.revisadas,sin_descripcion:found.sin_descripcion,a_pausar:found.coincidencias.length,por_motivo:porMotivo}));
+ console.log('=== BUSQUEDA ===');console.log(JSON.stringify({revisadas:found.revisadas,no_leidas:found.no_leidas,sin_descripcion:found.sin_descripcion,a_pausar:found.coincidencias.length,por_motivo:porMotivo}));
  if(found.coincidencias.length>MAX_PAUSAR){console.log(JSON.stringify({pausa:'no_se_hace',motivo:'demasiadas_coincidencias',tope:MAX_PAUSAR}));process.exitCode=1;return;}
  if(!real)return;
  const archivo=get('--respaldo')??'artifacts/vintage/respaldo-ebook.jsonl';
