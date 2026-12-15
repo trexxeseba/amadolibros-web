@@ -19,7 +19,7 @@ on:
       accion:
         description: 'Qué hacer'
         type: choice
-        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, barrido-tope, relistar, cupon-apagar, fuera-de-promo, seleccion, ads-gasto]
+        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, barrido-tope, relistar, cupon-apagar, fuera-de-promo, sumar-fuera, seleccion, ads-gasto]
         default: estado
       item:
         description: 'Publicación (MLU... o el número)'
@@ -46,12 +46,12 @@ on:
         type: boolean
         default: false
       tanda:
-        description: 'Sólo para barrido-tope en modo real: cuántas publicaciones por corrida (1 a 600)'
+        description: 'Sólo para barrido-tope y sumar-fuera: cuántas publicaciones por corrida (1 a 600)'
         required: false
         default: '150'
         type: string
       tope_pct:
-        description: 'Sólo para tope-promo, tope-reponer y barrido-tope: descuento máximo que queda, en % (por defecto 15)'
+        description: 'Sólo para tope-promo, tope-reponer, barrido-tope y sumar-fuera: descuento que queda, en % (por defecto 15)'
         required: false
         default: '15'
         type: string

@@ -44,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar', 'cupon-apagar'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar', 'cupon-apagar', 'sumar-fuera'].includes(ACCION);
 const HILOS = Math.min(16, Math.max(1, Number(env.HILOS) || 4)); // el barrido largo sube a 12; un 429 pausa a todos
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: HILOS, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
@@ -271,7 +271,10 @@ async function topeUno(id, promo, { reponer = false, sacarSiNoDeja = false, esta
     if (reponer && String(entrada?.status ?? '').toLowerCase() === 'candidate') {
       const original = Number(entrada.original_price);
       if (!(original > 0)) return out('error', { error: 'entrada_sin_precios' });
-      const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+      const objetivo = precioDelTope(original, TOPE_PCT, entrada.max_discounted_price);
+      // La promo pide más descuento que el tope para esta publicación (precio más bajo en su historial): no entra.
+      const maxPromo = Number(entrada.max_discounted_price);
+      if (maxPromo > 0 && objetivo > maxPromo) return out('pide_mas_descuento', { desc_min_pct: Math.round((1 - maxPromo / original) * 1000) / 10 });
       if (modo !== 'real') return out('haria', { objetivo });
       try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, objetivo, entrada)); }
       catch (e) { return out('error', { error: 'post_rechazado', detalle: detalleError(e), objetivo }); }
@@ -543,10 +546,7 @@ async function envioGratis() {
 // lectura. Cruza las publicaciones activas con las entradas de la promoción y cuenta cuáles no tienen el
 // descuento, separando las que Mercado Libre invitó (candidatas) de las que no. De una muestra de las no
 // invitadas lee qué otras promociones aceptan, para saber por dónde darles el 5 %.
-async function fueraDePromo() {
-  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
-  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
-  const promo = b.promo;
+async function leerFuera(promo) {
   const activas = []; let scroll = null;
   for (let i = 0; i < 400; i++) {
     const d = await ml.get(`/users/${CUENTA.sellerId}/items/search?status=active&search_type=scan&limit=100${scroll ? `&scroll_id=${encodeURIComponent(scroll)}` : ''}`);
@@ -566,24 +566,55 @@ async function fueraDePromo() {
   }
   const dentro = new Set([...porEstado.started, ...porEstado.pending]);
   const fuera = ids.filter(id => !dentro.has(id));
-  const invitadas = fuera.filter(id => porEstado.candidate.has(id)), noInvitadas = fuera.filter(id => !porEstado.candidate.has(id));
   const items = await leerItems(fuera.slice(0, 4000));
-  const esMedico = t => esLibroMedico(t, config), excluidosLista = new Set((config.items ?? []).map(x => String(x).toUpperCase()));
-  const motivo = it => !(it.available_quantity > 0) ? 'sin_stock' : esMedico(it.title) ? 'libro_medico' : excluidosLista.has(it.id) ? 'lista_manual' : 'sin_motivo_a_la_vista';
-  const cuenta = lista => lista.reduce((a, it) => { const m = motivo(it); a[m] = (a[m] ?? 0) + 1; return a; }, {});
-  const porId = new Map(items.map(it => [it.id, it]));
-  const deInvitadas = invitadas.map(id => porId.get(id)).filter(Boolean), deNoInvitadas = noInvitadas.map(id => porId.get(id)).filter(Boolean);
-  // Muestra de no invitadas con stock: qué promociones aceptan hoy (tipo, estado y rango en %; sin montos).
+  const excluidosLista = new Set((config.items ?? []).map(x => String(x).toUpperCase()));
+  const motivo = it => !(it.available_quantity > 0) ? 'sin_stock' : esLibroMedico(it.title, config) ? 'libro_medico' : excluidosLista.has(it.id) ? 'lista_manual' : 'sin_motivo_a_la_vista';
+  return { ids, dentro, fuera, items, motivo, invitadasLista: porEstado.candidate };
+}
+async function fueraDePromo() {
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  const promo = b.promo;
+  const { ids, dentro, fuera, items, motivo } = await leerFuera(promo);
+  const cuenta = items.reduce((a, it) => { const m = motivo(it); a[m] = (a[m] ?? 0) + 1; return a; }, {});
+  // Muestra de las que no tienen motivo a la vista: qué promociones aceptan hoy (tipo, estado y rango en %).
   const muestra = [];
-  for (const it of deNoInvitadas.filter(it => motivo(it) === 'sin_motivo_a_la_vista').slice(0, 12)) {
+  for (const it of items.filter(it => motivo(it) === 'sin_motivo_a_la_vista').slice(0, 12)) {
     const entradas = await leerPromosItem(it.id);
     const pct = (v, o) => Number(v) > 0 && Number(o) > 0 ? Math.round((1 - Number(v) / Number(o)) * 1000) / 10 : null;
     muestra.push({ item: it.id, titulo: texto(it.title).slice(0, 60), precio: it.price, alta: String(it.date_created ?? '').slice(0, 10), promos: entradas.map(e => ({ tipo: e.type, nombre: e.name || null, estado: e.status, desc_min_pct: pct(e.max_discounted_price, e.original_price), desc_hoy_pct: pct(e.price, e.original_price) })) });
   }
-  imprimir('fuera_de_promo', { promo: resumenPromo(promo), activas: ids.length, con_el_descuento: ids.filter(id => dentro.has(id)).length, en_la_promo_pero_no_activas: [...dentro].filter(id => !ids.includes(id)).length, fuera: fuera.length, invitadas_sin_sumar: { cantidad: invitadas.length, por_motivo: cuenta(deInvitadas) }, no_invitadas: { cantidad: noInvitadas.length, por_motivo: cuenta(deNoInvitadas) } });
-  imprimir('muestra_no_invitadas', muestra);
-  resumen(`### Fuera de ${texto(promo.name)}\n\nActivas: ${ids.length} · con el descuento: ${ids.length - fuera.length} · fuera: ${fuera.length} (invitadas sin sumar: ${invitadas.length}; no invitadas: ${noInvitadas.length}).`);
+  imprimir('fuera_de_promo', { promo: resumenPromo(promo), activas: ids.length, con_el_descuento: ids.length - fuera.length, en_la_promo_pero_no_activas: [...dentro].filter(id => !ids.includes(id)).length, fuera: fuera.length, por_motivo: cuenta });
+  imprimir('muestra_fuera', muestra);
+  resumen(`### Fuera de ${texto(promo.name)}\n\nActivas: ${ids.length} · con el descuento: ${ids.length - fuera.length} · fuera: ${fuera.length} (${JSON.stringify(cuenta)}).`);
   imprimir('resultado', { ok: true, modo, accion: ACCION, fuera: fuera.length });
+}
+
+// sumar-fuera (Seba, 15/12/2026: "quiero todo mi catálogo con un 5 %"): suma a la promoción, con TOPE_PCT de
+// descuento, las publicaciones activas que hoy no lo tienen. Quedan afuera, como siempre, los libros médicos,
+// la lista manual y las que no tienen stock; y las que la promo sólo acepta con más descuento que el tope.
+// De a TANDA por corrida (hasta 600). No saca ni cambia ninguna que ya esté adentro.
+async function sumarFuera() {
+  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  if (TIPOS_PROHIBIDOS.has(b.promo.type) || !TIPOS_ESCRIBIBLES.has(b.promo.type)) return fallo('tipo_no_permitido', { tipo: b.promo.type });
+  const { fuera, items, motivo } = await leerFuera(b.promo);
+  const sumables = items.filter(it => motivo(it) === 'sin_motivo_a_la_vista').map(it => it.id);
+  const tanda = Math.min(600, Math.max(1, Number(env.TANDA) || 150));
+  imprimir('lote', { promo: resumenPromo(b.promo), tope_pct: TOPE_PCT, fuera: fuera.length, sumables: sumables.length, tanda, modo });
+  const cola = sumables.slice(0, tanda), resultados = [];
+  await Promise.all(Array.from({ length: HILOS }, async () => {
+    while (cola.length) {
+      const id = cola.shift();
+      const r = await topeUno(id, b.promo, { reponer: true });
+      resultados.push(r);
+      console.log(`- ${id} ${r.estado}${r.error ? ' ' + r.error : ''}`);
+    }
+  }));
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  imprimir('resultados', resultados.map(r => ({ item: r.item, estado: r.estado, error: r.error ?? null, desc_min_pct: r.desc_min_pct ?? null })));
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, quedan_para_otra_corrida: Math.max(0, sumables.length - resultados.length), por_estado: porEstado });
 }
 
 async function seleccion() {
@@ -648,7 +679,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, 'sumar-fuera': sumarFuera, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);
