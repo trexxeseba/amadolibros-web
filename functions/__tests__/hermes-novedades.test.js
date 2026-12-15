@@ -30,9 +30,9 @@ test('novedades y Celesa: 200 por día cada una, sin fecha de corte (Seba, 13/12
   assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 200, celesa: 200});
   assert.equal(PILOTO_NOVEDADES.hasta, null);
   assert.equal(pilotoNovedadesVigente('2027-06-01'), true);
-  assert.equal(TOPE_DIARIO_COMPARTIDO, 600);
-  assert.equal(SBS_RESERVA_DIARIA, 200);
-  assert.equal(cupoParaOtros(200, 0), 400);
+  assert.equal(TOPE_DIARIO_COMPARTIDO, 800);
+  assert.equal(SBS_RESERVA_DIARIA, 400);
+  assert.equal(cupoParaOtros(400, 0), 400);
 });
 
 test('la lista de novedades no lleva costo de compra ni datos del cliente, y va de lo más nuevo a lo más viejo', () => {
