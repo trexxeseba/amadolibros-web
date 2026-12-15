@@ -50,6 +50,11 @@ on:
         required: false
         default: '150'
         type: string
+      tope_pct:
+        description: 'Sólo para tope-promo, tope-reponer y barrido-tope: descuento máximo que queda, en % (por defecto 15)'
+        required: false
+        default: '15'
+        type: string
       dias_ventas:
         description: 'Sólo para seleccion: días de ventas hacia atrás (7 a 180)'
         required: false
@@ -84,6 +89,7 @@ jobs:
       PEDIDO_SEBA: ${{ inputs.pedido_seba }}
       DIAS_VENTAS: ${{ inputs.dias_ventas }}
       TANDA: ${{ inputs.tanda }}
+      TOPE_PCT: ${{ inputs.tope_pct }}
     steps:
       - name: Modo real sólo desde main
         if: inputs.modo == 'real' && github.ref != 'refs/heads/main'
