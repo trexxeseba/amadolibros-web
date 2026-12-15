@@ -5,7 +5,7 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
 
 interface Props {
   showSearch?: boolean;
-  current?: 'libros' | 'temas' | 'liquidacion' | 'pedir' | 'nosotros' | '';
+  current?: 'libros' | 'temas' | 'liquidacion' | 'pedir' | 'nosotros' | 'club' | '';
 }
 
 const {
@@ -24,6 +24,7 @@ const nav = [
   { id: 'liquidacion', label: 'Liquidación', href: '/liquidacion', highlight: true },
   { id: 'pedir', label: 'Pedir un libro', href: '/pedir-libro/?tipo=exacto', highlight: true },
   { id: 'nosotros', label: 'Nosotros', href: '/quienes-somos/' },
+  { id: 'club', label: 'Club Amado', href: '/mi-cuenta/' },
 ];
 ---
 <Fragment set:html={amadoFamilyHtml({ current: 'libros' })} />

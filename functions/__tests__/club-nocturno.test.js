@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { correr } from '../../scripts/club-amado/nocturno.mjs';
+import { correr, leerPlanillaOSeguir } from '../../scripts/club-amado/nocturno.mjs';
 import { estadoMiembro, miembroPorLlave } from '../_shared/club-db.js';
 import { clubD1, insertarPedido } from './helpers/club-d1.js';
 
@@ -48,4 +48,14 @@ test('en modo prueba no escribe nada', async () => {
   const r = await correr({ db, hojas: HOJAS, now: NOW, dryRun: true, log: () => {} });
   assert.equal(r.ventas_acreditadas, 1);
   assert.equal(db.raw.prepare('SELECT COUNT(*) n FROM club_miembros').get().n, 0);
+});
+
+test('si la planilla no se puede leer, la web y las bienvenidas se acreditan igual', async () => {
+  const db = clubD1();
+  insertarPedido(db, { id: 'web1', email: 'web@example.com', paidAt: '2026-12-12T12:00:00.000Z' });
+  const { hojas, errorPlanilla } = await leerPlanillaOSeguir(async () => { throw new Error('403'); });
+  assert.equal(errorPlanilla, '403');
+  const r = await correr({ db, hojas, now: NOW, log: () => {} });
+  assert.deepEqual(r.web, { acreditados: 1, amaditos: 60 });
+  assert.equal(r.ventas_acreditadas, 0);
 });

@@ -55,7 +55,12 @@ revisa con los datos del club después de los primeros meses.
 Para leerla, la cuenta de servicio
 `ga4-reporter@amado-libros-analytics.iam.gserviceaccount.com` necesita permiso
 de lector sobre la planilla, y el proyecto `amado-libros-analytics` tiene que
-tener activada la API de Google Sheets.
+tener activada la API de Google Sheets (se enciende corriendo la nocturna a mano
+con `habilitar_planilla = 1`). Si la planilla no se puede leer, la web, los
+cumpleaños y las bienvenidas corren igual y la corrida queda en rojo.
+
+Las listas de personas (campañas de regalo) van en el secreto `CLUB_REGALO_JSON`,
+nunca en el repositorio.
 
 ## Seguridad
 

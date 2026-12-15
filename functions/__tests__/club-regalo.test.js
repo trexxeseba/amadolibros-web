@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
 
-import { normalizarTelefono, regaloFrecuente } from '../_shared/club-logic.js';
+import { regaloFrecuente } from '../_shared/club-logic.js';
 import { estadoMiembro, miembroPorLlave } from '../_shared/club-db.js';
 import { correrRegalo } from '../../scripts/club-amado/regalo-frecuentes.mjs';
 import { clubD1 } from './helpers/club-d1.js';
@@ -21,20 +21,11 @@ test('el regalo es 8 % de lo gastado, entre 100 y 1000, de a 50', () => {
   assert.equal(regaloFrecuente(24707620), 1000);
 });
 
-test('el archivo de la campaña es coherente con la regla', () => {
-  const datos = JSON.parse(readFileSync('data/club-regalo-frecuentes-2026-12.json', 'utf8'));
-  assert.equal(datos.personas.length, 46);
-  const telefonos = new Set();
-  for (const p of datos.personas) {
-    assert.equal(p.regalo, regaloFrecuente(p.gastado_uyu), p.nombre);
-    if (p.retener) continue;
-    const tel = normalizarTelefono(p.telefono);
-    assert.ok(tel, `${p.nombre} necesita un celular válido`);
-    assert.ok(!telefonos.has(tel), `${p.nombre}: celular repetido`);
-    telefonos.add(tel);
-  }
-  const activos = datos.personas.filter(p => !p.retener);
-  assert.equal(activos.reduce((s, p) => s + p.regalo, 0), 19450);
+test('ninguna lista de personas con celular se guarda en data/', () => {
+  const conCelular = readdirSync('data', { recursive: true })
+    .filter(f => String(f).endsWith('.json'))
+    .filter(f => /"(telefono|celular)"\s*:\s*"\+?[\d ]{8,}"/i.test(readFileSync(`data/${f}`, 'utf8')));
+  assert.deepEqual(conCelular, []);
 });
 
 test('el regalo se suma una sola vez, con bienvenida a quien aún no estaba, y no toca a los retenidos', async () => {
