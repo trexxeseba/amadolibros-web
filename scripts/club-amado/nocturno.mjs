@@ -77,6 +77,15 @@ async function leerPlanilla({ sheetId, token, fetchFn = fetch }) {
   return hojas;
 }
 
+/** Si la planilla no se puede leer, la web, los cumpleaños y las bienvenidas corren igual. */
+export async function leerPlanillaOSeguir(leer) {
+  try {
+    return { hojas: await leer(), errorPlanilla: null };
+  } catch (error) {
+    return { hojas: [], errorPlanilla: error.message };
+  }
+}
+
 async function llavesExistentes(db, tipo) {
   const { results } = await db.prepare('SELECT valor FROM club_llaves WHERE tipo = ?').bind(tipo).all();
   return new Set((results || []).map(r => r.valor));
@@ -171,12 +180,13 @@ async function main() {
   if (faltan.length) throw new Error(`Faltan variables: ${faltan.join(', ')}`);
   const dryRun = env.CLUB_DRY_RUN === '1';
   const db = d1Rest({ accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, databaseId: env.CLUB_D1_DATABASE_ID || D1_PRODUCCION });
-  const hojas = await leerPlanilla({ sheetId: env.CLUB_SHEET_ID, token: env.GOOGLE_ACCESS_TOKEN });
-  console.log(`Planilla: ${hojas.length} hojas leídas.`);
+  const { hojas, errorPlanilla } = await leerPlanillaOSeguir(() => leerPlanilla({ sheetId: env.CLUB_SHEET_ID, token: env.GOOGLE_ACCESS_TOKEN }));
+  console.log(errorPlanilla ? `Planilla sin leer: ${errorPlanilla}` : `Planilla: ${hojas.length} hojas leídas.`);
   const resumen = await correr({ db, hojas, dryRun });
   const texto = [
     `## Club Amado — corrida ${fechaMontevideo()}${dryRun ? ' (sin escribir)' : ''}`,
     '',
+    ...(errorPlanilla ? ['- ATENCIÓN: no se pudo leer la planilla de WhatsApp. Lo demás sí corrió; esas ventas suman solas cuando vuelva a leerse.'] : []),
     `- Ventas de WhatsApp acreditadas: ${resumen.ventas_acreditadas} (${resumen.amaditos_whatsapp} amaditos)`,
     `- Filas nuevas para revisar en /panel/club: ${resumen.para_revisar}`,
     `- Señas esperando su saldo: ${resumen.senas_esperando}`,
@@ -187,6 +197,8 @@ async function main() {
   ].join('\n');
   console.log(texto);
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, texto + '\n');
+  // La corrida queda en rojo para que se note, pero después de haber acreditado el resto.
+  if (errorPlanilla) throw new Error(`No se pudo leer la planilla: ${errorPlanilla}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
