@@ -154,6 +154,15 @@ export function evaluarCambioPrecio(entrada, precioNuevo, { piso = PISO_PROMO_UY
   return { ok: true, antes, despues: nuevo, pct };
 }
 
+// Precio que deja `topePct` de descuento sobre el precio normal. Si la promo informa su precio máximo (el
+// descuento mínimo que acepta) y el redondeo hacia arriba lo pasa por menos de un peso, se usa ese máximo
+// redondeado hacia abajo: con tope 5 %, $1.750 da 1662,5 y Mercado Libre acepta 1662, no 1663.
+export function precioDelTope(original, topePct, maxPromo = null) {
+  const o = Number(original), objetivo = Math.ceil(o * (1 - Number(topePct) / 100));
+  const max = num(maxPromo);
+  return max !== null && max > 0 && objetivo > max && objetivo - max < 1 ? Math.floor(max) : objetivo;
+}
+
 // relistar: "MLU1=3950,MLU2=2300" -> Map id -> precio de lista pedido.
 export function parsearRelistar(texto) {
   const out = new Map();

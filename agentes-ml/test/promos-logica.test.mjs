@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct } from '../src/promos-logica.mjs';
+import { buscarPromo, buscarCupon, precioDelTope, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct } from '../src/promos-logica.mjs';
 import { LIMITES, evaluarEscritura, aplicarPedidoSeba, evaluarGastoAds } from '../src/guardas.mjs';
 
 const promos = [
@@ -152,4 +152,12 @@ test('buscarCupon: sólo cupones y sólo por nombre exacto', () => {
   assert.equal(buscarCupon(promos, '').error, 'nombre_vacio');
   const dobles = [...promos, { id: 'P-MLU9', type: 'SELLER_COUPON_CAMPAIGN', status: 'started', name: 'Amado300' }];
   assert.equal(buscarCupon(dobles, 'AMADO300').error, 'ambiguo');
+});
+
+test('precioDelTope: redondea hacia arriba salvo que pase el máximo de la promo por menos de un peso', () => {
+  assert.equal(precioDelTope(1750, 14), 1505);
+  assert.equal(precioDelTope(1750, 5), 1663);
+  assert.equal(precioDelTope(1750, 5, 1662.5), 1662); // el máximo de la promo manda
+  assert.equal(precioDelTope(2000, 5, 1900), 1900);
+  assert.equal(precioDelTope(1750, 5, 1500), 1663); // lejos del máximo: no se toca (lo rechazará la promo)
 });
