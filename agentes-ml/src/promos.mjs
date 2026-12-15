@@ -17,7 +17,7 @@ import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
 import { crearCliente } from './ml.mjs';
 import { texto, elegir, detalleError, forma } from './sanear.mjs';
 import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, LIMITES } from './guardas.mjs';
-import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar } from './promos-logica.mjs';
+import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar, precioDelTope } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
 
@@ -284,7 +284,7 @@ async function topeUno(id, promo, { reponer = false, sacarSiNoDeja = false, esta
     if (!(original > 0) || !(antes > 0)) return out('error', { error: 'entrada_sin_precios' });
     const pctHoy = Math.round((1 - antes / original) * 1000) / 10;
     if (pctHoy <= TOPE_PCT + 0.05) return out('ya_dentro', { antes, pct: pctHoy });
-    const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+    let objetivo = precioDelTope(original, TOPE_PCT, entrada.max_discounted_price);
     if (objetivo <= antes) return out('error', { error: 'objetivo_no_sube', antes, objetivo });
     if (modo !== 'real') return out('haria', { antes, objetivo, pct_hoy: pctHoy });
     try { await ml.delete(`/seller-promotions/items/${id}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}&${V2}`); }
@@ -292,6 +292,9 @@ async function topeUno(id, promo, { reponer = false, sacarSiNoDeja = false, esta
     await sleep(4000);
     const cand = entradaEnPromo(await leerPromosItem(id), promo);
     const sumarCon = async precio => { try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, precio, cand)); return null; } catch (e) { return detalleError(e); } };
+    // Ya fuera de la promo, la entrada candidata trae el precio máximo que acepta: el objetivo no lo pasa por el redondeo.
+    const objetivoFinal = precioDelTope(original, TOPE_PCT, cand?.max_discounted_price);
+    if (objetivoFinal > antes) objetivo = objetivoFinal;
     const err = await sumarCon(objetivo);
     if (err && sacarSiNoDeja) {
       // Seba, 10/12/2026: "bajar a 15 % y si no deja, sacar". Mercado Libre no aceptó el precio del tope: la
