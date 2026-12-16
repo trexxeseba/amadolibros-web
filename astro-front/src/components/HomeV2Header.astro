@@ -31,6 +31,7 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
     <nav class="v2-nav" aria-label="Navegación principal">
       <a href="/catalogo">Libros</a>
       <a href="/temas">Temas</a>
+      <a class="v2-nav-highlight" href="/oraculos/">Oráculos</a>
       <a href="/te-lo-traemos">Autores</a>
       <a class="v2-nav-highlight" href="/regalos">Regalos</a>
       <a class="v2-nav-highlight" href="/liquidacion">Liquidación</a>
@@ -60,6 +61,7 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
   <nav class="v2-mobile-nav" aria-label="Accesos de portada">
     <a href="/catalogo">Libros</a>
     <a href="/temas">Temas</a>
+    <a href="/oraculos/">Oráculos</a>
     <a href="/te-lo-traemos">Autores</a>
     <a href="/regalos">Regalos</a>
     <a href="/liquidacion">Liquidación</a>
@@ -241,6 +243,8 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
     line-height: 1;
   }
 
+  .v2-mobile-nav a[href="/oraculos/"] { color: #b4442a; }
+
   @media (max-width: 520px) {
     .v2-topline-track {
       justify-content: flex-start;
@@ -253,7 +257,7 @@ import { amadoFamilyHtml } from '../../../shared/amado-family.js';
     .v2-brand small { display: none; }
   }
 
-  @media (min-width: 1200px) {
+  @media (min-width: 1320px) {
     .v2-header-main { min-height: 88px; padding: 0 2rem; }
     .v2-brand img { width: 54px; height: 54px; }
     .v2-brand strong { font-size: 1.15rem; }
