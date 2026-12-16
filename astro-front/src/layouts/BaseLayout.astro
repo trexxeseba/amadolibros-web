@@ -24,12 +24,21 @@ const {
   analytics: analyticsProp,
   showSocialProof = true,
   canonical,
-  image = 'https://www.amadolibros.com/images/logo-amado.webp',
+  image,
   imageAlt = 'Amado Libros, librería uruguaya',
-  imageWidth,
-  imageHeight,
+  imageWidth: imageWidthProp,
+  imageHeight: imageHeightProp,
   jsonLd,
 } = Astro.props;
+
+// Imagen para compartir (WhatsApp, Facebook): 1200x630, el formato que esas
+// apps muestran grande. Antes era el logo cuadrado en webp, que se veía chico
+// o no se veía. Una página con imagen propia sigue usando la suya.
+const DEFAULT_SHARE_IMAGE = 'https://www.amadolibros.com/images/compartir-amado-libros.jpg';
+const usesDefaultImage = !image;
+const shareImage  = image || DEFAULT_SHARE_IMAGE;
+const imageWidth  = imageWidthProp ?? (usesDefaultImage ? 1200 : undefined);
+const imageHeight = imageHeightProp ?? (usesDefaultImage ? 630 : undefined);
 
 const indexable  = indexableProp !== undefined ? indexableProp : import.meta.env.PUBLIC_INDEXABLE === 'true';
 const gaId       = import.meta.env.PUBLIC_GA_ID;
@@ -63,14 +72,14 @@ import { pruebaSocialHtml } from '../../../shared/prueba-social.js';
   <meta property="og:title" content={title}>
   <meta property="og:description" content={description}>
   <meta property="og:url" content={socialUrl}>
-  <meta property="og:image" content={image}>
+  <meta property="og:image" content={shareImage}>
   <meta property="og:image:alt" content={imageAlt}>
   {imageWidth && <meta property="og:image:width" content={String(imageWidth)}>}
   {imageHeight && <meta property="og:image:height" content={String(imageHeight)}>}
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content={title}>
   <meta name="twitter:description" content={description}>
-  <meta name="twitter:image" content={image}>
+  <meta name="twitter:image" content={shareImage}>
   <meta name="twitter:image:alt" content={imageAlt}>
   {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)}></script>}
   {enableGA4 && (

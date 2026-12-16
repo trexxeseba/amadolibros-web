@@ -211,7 +211,9 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
   <meta property="og:url" content="${escapeHtml(canonical)}">
   <meta property="og:title" content="${escapeHtml(pageTitle)}">
   <meta property="og:description" content="${escapeHtml(guide.description)}">
-  <meta property="og:image" content="${BASE}/images/logo-amado.png">
+  <meta property="og:image" content="${BASE}/images/compartir-amado-libros.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:locale" content="${texts.ogLocale}">
   ${guideSchemas(guide, featured).map(schema => `<script type="application/ld+json">${safeJson(schema)}</script>`).join('\n  ')}
   <style>

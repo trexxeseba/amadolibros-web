@@ -271,7 +271,7 @@ test('19d. el catálogo expone Open Graph y Twitter completos', async () => {
   const { html } = await render(BASE_URL);
   assert.match(html, /<meta property="og:title" content="Comprar libros disponibles y por encargo \| Amado Libros">/);
   assert.match(html, /<meta property="og:url" content="https:\/\/www\.amadolibros\.com\/catalogo">/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/www\.amadolibros\.com\/images\/logo-amado\.webp">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/www\.amadolibros\.com\/images\/compartir-amado-libros\.jpg">/);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
   assert.match(html, /<meta name="twitter:description"/);
 });

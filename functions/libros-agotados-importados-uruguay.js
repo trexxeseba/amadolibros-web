@@ -114,12 +114,14 @@ export async function onRequest({ request } = {}) {
   <meta property="og:title" content="${TITLE}">
   <meta property="og:description" content="${DESCRIPTION}">
   <meta property="og:url" content="${canonical}">
-  <meta property="og:image" content="${BASE}/images/logo-amado.webp">
+  <meta property="og:image" content="${BASE}/images/compartir-amado-libros.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Amado Libros, librería uruguaya">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${TITLE}">
   <meta name="twitter:description" content="${DESCRIPTION}">
-  <meta name="twitter:image" content="${BASE}/images/logo-amado.webp">
+  <meta name="twitter:image" content="${BASE}/images/compartir-amado-libros.jpg">
   <script type="application/ld+json">${JSON.stringify(schema)}</script>
   <style>
     :root {
