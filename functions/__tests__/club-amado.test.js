@@ -201,6 +201,34 @@ test('panel: Gaby suma a un cliente, genera el enlace y descuenta en una venta',
   assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 50);
 });
 
+test('panel: anular un descuento, restablecerlo y el mismo formulario enviado dos veces', async () => {
+  const db = clubD1();
+  await panel(db, { accion: 'sumar', quien: '094197233' });
+  const clave = '11111111-2222-4333-8444-555555555555';
+  const campos = { accion: 'usar', quien: '094197233', precio: '2000', monto: '40', libro: 'Rayuela', clave };
+  await panel(db, campos);
+  assert.match((await panel(db, campos)).html, /ya estaba hecho/);
+  const id = await miembroPorLlave(db, 'tel', '094197233');
+  const saldo = async () => (await estadoMiembro(db, id, NOW)).estado.saldo;
+  assert.equal(await saldo(), 60);
+  const anulado = await panel(db, { accion: 'anular', quien: '094197233', mov: `uso-wsp:${clave}` });
+  assert.match(anulado.html, /Anulado\./);
+  assert.match(anulado.html, /Restablecer/);
+  assert.equal(await saldo(), 100);
+  await panel(db, { accion: 'restablecer', quien: '094197233', mov: `uso-wsp:${clave}` });
+  assert.equal(await saldo(), 60);
+});
+
+test('panel: una venta borrada de la planilla se anula o se deja desde la revisión', async () => {
+  const db = clubD1();
+  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'planilla', now: NOW });
+  await acreditarCompra(db, { miembroId: id, id: 'wsp:k:1', baseUyu: 2000, canal: 'whatsapp', fecha: NOW.toISOString(), now: NOW });
+  db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('sinfila:wsp:k:1','Ya no está en la planilla',0,'Rayuela','2026-12-10',2000,NULL,'x','2026-12-11T00:00:00Z')").run();
+  assert.match((await panel(db)).html, /Dejarla/);
+  assert.match((await panel(db, { accion: 'rev-descartar', id: 'sinfila:wsp:k:1' })).html, /Venta anulada/);
+  assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 100);
+});
+
 test('panel: filas de la planilla para revisar se acreditan o descartan una vez', async () => {
   const db = clubD1();
   db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('rev:abc:2','Ventas DICIEMBRE 2026',5,'Rayuela','2026-12-10',2000,'094 197 233','Parece repetida','2026-12-11T00:00:00Z')").run();
