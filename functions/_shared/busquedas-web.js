@@ -21,3 +21,25 @@ export function replyLink(row) {
     const digits = row.contact_type === 'whatsapp' ? whatsappDigits(row.contact_value) : null;
     return digits ? { label: 'Responder por WhatsApp', url: `https://wa.me/${digits}?text=${encodeURIComponent(message)}` } : null;
 }
+
+function whatsappUrl(row, message) {
+    const digits = row.contact_type === 'whatsapp' ? whatsappDigits(row.contact_value) : null;
+    if (digits) return { label: 'Avisarle por WhatsApp', url: `https://wa.me/${digits}?text=${encodeURIComponent(message)}` };
+    if (row.contact_type === 'email') {
+        return { label: 'Avisarle por correo', url: `mailto:${row.contact_value}?subject=${encodeURIComponent(`Tu búsqueda ${row.public_code}`)}&body=${encodeURIComponent(message)}` };
+    }
+    return null;
+}
+
+/** Mensaje de «ya lo tenemos» para un pedido cuyo libro entró en stock. */
+export function stockLink(row, book, url) {
+    const hello = row.contact_name ? `Hola ${row.contact_name}` : 'Hola';
+    return whatsappUrl(row, `${hello}, te escribimos de Amado Libros: ya tenemos "${book.title}", el libro que buscabas (código ${row.public_code}). Lo podés ver y comprar acá: ${url}`);
+}
+
+/** Mensaje con la página de opciones encontradas afuera. */
+export function optionsLink(row, pageUrl) {
+    const hello = row.contact_name ? `Hola ${row.contact_name}` : 'Hola';
+    const link = whatsappUrl(row, `${hello}, te escribimos de Amado Libros por tu búsqueda de "${row.query}" (código ${row.public_code}). Te conseguimos estas opciones, con fotos de cada ejemplar: ${pageUrl} Elegí la que te guste y te confirmamos el precio. Sin compromiso.`);
+    return link ? { ...link, label: link.label.replace('Avisarle', 'Mandarle las opciones') } : null;
+}
