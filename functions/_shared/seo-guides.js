@@ -19,6 +19,21 @@ export function isSpanishEdition(item) {
   return digits(item?.isbn).startsWith('97884');
 }
 
+/** ISBN de los grupos 978-0 y 978-1: libros en inglés (Estados Unidos, Reino Unido y otros). */
+export function isEnglishEdition(item) {
+  const isbn = digits(item?.isbn);
+  return isbn.length === 13 && (isbn.startsWith('9780') || isbn.startsWith('9781'));
+}
+
+// Francés (978-2), alemán (978-3), italiano (978-88) y portugués (978-85 Brasil, 978-972 Portugal).
+const OTHER_LANGUAGE_PREFIXES = ['9782', '9783', '97888', '97885', '978972'];
+
+/** Ediciones en francés, alemán, italiano o portugués, según el grupo del ISBN. */
+export function isOtherLanguageEdition(item) {
+  const isbn = digits(item?.isbn);
+  return isbn.length === 13 && OTHER_LANGUAGE_PREFIXES.some(prefix => isbn.startsWith(prefix));
+}
+
 const PAYMENT_SECTION = Object.freeze({
   title: 'Formas de pago y entrega',
   list: Object.freeze([
@@ -455,6 +470,161 @@ const GUIDES = [
       closing: 'Estoy buscando un libro o una edición de Stephen King. ¿Me ayudan a conseguirlo? Gracias.',
     },
     cta: 'Pedir una edición de Stephen King',
+  },
+  {
+    id: 'ingles-estados-unidos',
+    path: '/libros-en-ingles-importados-estados-unidos-uruguay',
+    updated: '2026-12-16',
+    label: 'Libros en inglés y de Estados Unidos',
+    h1: 'Libros en inglés e importados de Estados Unidos en Uruguay',
+    title: 'Libros en inglés e importados de Estados Unidos en Uruguay',
+    description: 'Comprá libros en inglés en Uruguay: ediciones de Estados Unidos y el Reino Unido en stock y por encargo, con entrega en el día en Montevideo. WhatsApp 099 841 325.',
+    answer: 'En Amado Libros comprás libros en inglés en Uruguay: tenemos ediciones de Estados Unidos y del Reino Unido en stock en Montevideo, y buscamos por encargo las que no están, incluidas ediciones de tapa dura, agotadas y de colección. Escribinos por WhatsApp al 099 841 325 con el título, el autor o el ISBN y te respondemos con disponibilidad, precio y plazo.',
+    stockLine: count => `Hoy hay ${count} títulos en inglés en stock en nuestro catálogo.`,
+    sections: [
+      {
+        title: 'Dos formas de conseguir un libro en inglés',
+        paragraphs: [
+          'En stock, hoy. En el catálogo hay novelas, ensayos, libros de psicología, de negocios y técnicos en su edición original en inglés, que ya están en Montevideo. Cada ficha muestra el precio en pesos uruguayos, el ISBN y la disponibilidad. Si figura "En stock", coordinamos la entrega en el día en Montevideo o lo enviamos a cualquier punto del país.',
+          'Por encargo. Si el libro no está en el catálogo, lo buscamos con editoriales, distribuidores y libreros de Estados Unidos, el Reino Unido y España. Antes de que reserves, te confirmamos la edición exacta, el formato, el precio final en pesos uruguayos y el plazo de llegada.',
+        ],
+      },
+      {
+        title: 'Qué libros en inglés buscamos',
+        list: [
+          'Novedades y clásicos de autores en inglés, en su idioma original.',
+          'Bibliografía académica, técnica y profesional que no está traducida.',
+          'Ediciones de tapa dura, ediciones especiales y ediciones de colección.',
+          'Títulos agotados en inglés, nuevos o usados, con fotos del ejemplar antes de reservar.',
+          'Libros para aprender inglés, lecturas graduadas y diccionarios.',
+        ],
+      },
+      { title: 'Cómo pedir un libro en inglés', steps: ORDER_STEPS },
+      PAYMENT_SECTION,
+    ],
+    booksTitle: 'Libros en inglés en stock ahora',
+    selectBooks: isEnglishEdition,
+    faqs: [
+      ['¿Dónde comprar libros en inglés en Uruguay?', 'En Amado Libros, librería online de Montevideo. Tenemos libros en inglés en stock con entrega en el día en Montevideo y conseguimos por encargo los que no están.'],
+      ['¿Pueden traer un libro de Estados Unidos que acá no se consigue?', 'Sí. Lo buscamos por encargo en Estados Unidos, el Reino Unido y España, y te confirmamos edición, precio y plazo antes de reservar.'],
+      ['¿Consiguen ediciones de tapa dura o primeras ediciones en inglés?', 'Las buscamos por encargo. Te pasamos fotos del ejemplar, el estado y el precio antes de que decidas.'],
+      ['¿Necesito el ISBN?', 'Ayuda, pero alcanza con el título y el autor. Con eso identificamos la edición en inglés que buscás.'],
+      ['¿Hacen envíos al interior?', 'Sí, a todo el país, con envío gratis desde $1.500.'],
+      ['¿Cómo los contacto?', 'Por WhatsApp al 099 841 325 o desde el formulario "Pedir un libro" del sitio.'],
+    ],
+    whatsapp: {
+      motive: 'Libro en inglés',
+      closing: 'Estoy buscando un libro en inglés. ¿Me confirman disponibilidad, precio y plazo? Gracias.',
+    },
+    cta: 'Consultar por un libro en inglés',
+  },
+  {
+    id: 'otros-idiomas',
+    path: '/libros-en-aleman-frances-catalan-italiano-uruguay',
+    updated: '2026-12-16',
+    label: 'Libros en alemán, francés, catalán e italiano',
+    h1: 'Libros en alemán, francés, catalán, italiano y portugués en Uruguay',
+    title: 'Libros en alemán, francés, catalán e italiano en Uruguay',
+    description: 'Conseguí en Uruguay libros en alemán, francés, catalán, italiano y portugués: ediciones originales en stock y por encargo, con envío a todo el país. WhatsApp 099 841 325.',
+    answer: 'En Amado Libros conseguís en Uruguay libros en alemán, francés, catalán, italiano y portugués: algunos están en stock en Montevideo y los demás los buscamos por encargo con editoriales y libreros de Europa y Brasil. Escribinos por WhatsApp al 099 841 325 con el título, el autor o el ISBN y te confirmamos edición, precio y plazo antes de reservar.',
+    stockLine: count => `Hoy hay ${count} títulos en francés, alemán, italiano o portugués en stock en nuestro catálogo.`,
+    sections: [
+      {
+        title: 'Para quién es este servicio',
+        paragraphs: [
+          'Para quien estudia un idioma y quiere leer en el original, para docentes y estudiantes que necesitan bibliografía que no está traducida, para familias que leen en su idioma y para quien quiere regalar un libro en la lengua de otra persona.',
+          'Buscamos literatura, ensayo, libros infantiles, lecturas graduadas, diccionarios y bibliografía académica. Si el libro existe también en español, te contamos las dos opciones para que elijas.',
+        ],
+      },
+      {
+        title: 'De dónde traemos cada idioma',
+        list: [
+          'Catalán: editoriales de Cataluña, Valencia y Baleares, por la misma vía que los libros de España.',
+          'Francés: editoriales y distribuidores de Francia, Bélgica y Suiza.',
+          'Alemán: editoriales de Alemania, Austria y Suiza.',
+          'Italiano: editoriales y distribuidores de Italia.',
+          'Portugués: editoriales de Brasil y Portugal.',
+        ],
+      },
+      { title: 'Cómo pedir un libro en otro idioma', steps: ORDER_STEPS },
+      PAYMENT_SECTION,
+    ],
+    booksTitle: 'Libros en otros idiomas en stock ahora',
+    selectBooks: isOtherLanguageEdition,
+    faqs: [
+      ['¿Dónde comprar libros en alemán en Uruguay?', 'En Amado Libros, librería online de Montevideo. Los buscamos por encargo con editoriales de Alemania, Austria y Suiza, y te confirmamos precio y plazo antes de reservar.'],
+      ['¿Consiguen libros en catalán?', 'Sí. Los traemos por encargo desde España, junto con los libros en castellano, y te confirmamos edición, precio y plazo antes de reservar.'],
+      ['¿Tienen libros en francés o italiano en stock?', 'Algunos sí. Esta página muestra los que están disponibles ahora; los demás los buscamos por encargo.'],
+      ['¿Necesito el ISBN?', 'Ayuda, pero alcanza con el título y el autor. Si es una traducción, contanos el título original y el idioma que querés.'],
+      ['¿Hacen envíos al interior?', 'Sí, a todo el país, con envío gratis desde $1.500.'],
+      ['¿Cómo los contacto?', 'Por WhatsApp al 099 841 325 o desde el formulario "Pedir un libro" del sitio.'],
+    ],
+    whatsapp: {
+      motive: 'Libro en otro idioma',
+      closing: 'Estoy buscando un libro en otro idioma. ¿Me confirman si lo pueden conseguir, el precio y el plazo? Gracias.',
+    },
+    cta: 'Consultar por un libro en otro idioma',
+  },
+  {
+    id: 'primeras-ediciones-raros',
+    path: '/primeras-ediciones-libros-raros-uruguay',
+    updated: '2026-12-16',
+    label: 'Primeras ediciones y libros raros',
+    h1: 'Primeras ediciones y libros raros en Uruguay',
+    title: 'Primeras ediciones y libros raros en Uruguay',
+    description: 'Buscamos primeras ediciones, libros raros, firmados y de colección en Uruguay y el exterior, con fotos del ejemplar antes de reservar. WhatsApp 099 841 325.',
+    answer: 'En Amado Libros buscamos primeras ediciones, libros raros, firmados y de colección para lectores y coleccionistas de Uruguay. Rastreamos el ejemplar en Uruguay, Argentina, España y Estados Unidos y te pasamos fotos, estado, precio final y plazo antes de que reserves. Escribinos por WhatsApp al 099 841 325 con el título, el autor y la edición que buscás.',
+    stockLine: () => '',
+    sections: [
+      {
+        title: 'Qué buscamos',
+        list: [
+          'Primeras ediciones en español y en inglés de autores clásicos y contemporáneos.',
+          'Ediciones agotadas, descatalogadas o fuera de circulación hace años.',
+          'Libros firmados, dedicados o de tirada limitada.',
+          'Ediciones especiales, ilustradas o de colección.',
+          'Ejemplares para completar una colección o una saga.',
+        ],
+      },
+      {
+        title: 'Cómo trabajamos con un libro de colección',
+        paragraphs: [
+          'Cada búsqueda la atiende una persona de la librería, que es familiar y está atendida por sus dueños. Buscamos con libreros de viejo, coleccionistas y librerías especializadas de Uruguay, Argentina, España y Estados Unidos.',
+          'Antes de que reserves, te mandamos fotos del ejemplar: tapa, lomo, página de créditos y cualquier detalle que importe, como la sobrecubierta, una firma o una marca de primera edición. Con eso, el estado y el precio final en pesos uruguayos, decidís con todo a la vista.',
+        ],
+      },
+      {
+        title: 'Cómo saber si es una primera edición',
+        paragraphs: [
+          'La página de créditos es la primera pista: muchas editoriales escriben "Primera edición" o "First Edition" y el año. En libros en inglés suele haber una serie de números, y si incluye el 1 es primera impresión. Cada editorial tiene su forma de marcarlo, y por eso lo revisamos con vos antes de que pagues precio de colección.',
+          'En nuestra página de Stephen King explicamos el caso de sus primeras ediciones en Doubleday, Viking y Scribner, un buen ejemplo de cómo cambian las marcas de una editorial a otra.',
+        ],
+      },
+      {
+        title: 'Cómo pedir una búsqueda',
+        steps: [
+          'Mandanos el título, el autor y la edición que buscás. Si tenés una foto o un dato del año o la editorial, mejor.',
+          'Buscamos el ejemplar y revisamos editorial, año, impresión y estado.',
+          'Te pasamos fotos, precio final en pesos y plazo. Vos decidís.',
+          'Cuando llega, coordinamos la entrega en Montevideo o el envío a todo Uruguay.',
+        ],
+      },
+    ],
+    booksTitle: 'Libros en stock ahora',
+    selectBooks: () => false,
+    faqs: [
+      ['¿Dónde conseguir primeras ediciones en Uruguay?', 'En Amado Libros, librería de Montevideo. Las buscamos por encargo en Uruguay y el exterior y te mandamos fotos del ejemplar antes de reservar.'],
+      ['¿Consiguen libros raros o agotados hace muchos años?', 'Sí, los rastreamos con libreros de viejo y coleccionistas de Uruguay, Argentina, España y Estados Unidos.'],
+      ['¿Cómo sé que el ejemplar es el que busco?', 'Te mandamos fotos de la tapa, el lomo y la página de créditos, y revisamos con vos la edición y el estado antes de que reserves.'],
+      ['¿Buscan libros firmados o dedicados?', 'Sí. Contanos el autor y el libro, y te avisamos lo que encontramos con fotos de la firma.'],
+      ['¿La consulta tiene costo?', 'La consulta es gratuita. Te pasamos ejemplar, precio y plazo, y vos decidís.'],
+      ['¿Cómo los contacto?', 'Por WhatsApp al 099 841 325 o desde el formulario "Pedir un libro" del sitio.'],
+    ],
+    whatsapp: {
+      motive: 'Primera edición o libro raro',
+      closing: 'Estoy buscando una primera edición o un libro de colección. Les paso los datos para que lo busquen. Gracias.',
+    },
+    cta: 'Pedir una búsqueda de colección',
   },
 ];
 
