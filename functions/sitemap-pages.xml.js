@@ -19,6 +19,7 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/libros-por-encargo`,
   `${BASE}/liquidacion`,
   `${BASE}/regalos`,
+  `${BASE}/oraculos/`,
   ...SEO_GUIDES.map(guide => `${BASE}${guide.path}`),
   ...TRAEMOS_PAGES,
   ...SEO_AUTHORS.map(author => `${BASE}${author.path}`),
