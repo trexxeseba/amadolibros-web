@@ -34,6 +34,17 @@ on:
         description: 'Con real: las riesgosas activas que el barrido encuentra fuera de la lista se ELIMINAN (respaldo antes). Si son más de 300, sólo se pausan.'
         type: boolean
         default: false
+      sonda:
+        description: 'Con ebook: diagnóstico de unos segundos (cómo responde Mercado Libre a cada forma de leer). No cuenta ni toca nada.'
+        type: boolean
+        default: false
+      desde:
+        description: 'Con ebook: empezar en la publicación activa N (para partir el conteo en tandas; 0 = desde el principio).'
+        required: false
+        default: '0'
+      hasta:
+        description: 'Con ebook: terminar antes de la publicación activa N (vacío = hasta el final).'
+        required: false
       barrido:
         description: 'Antes de pausar, revisar todas las activas de la cuenta y listar las riesgosas que no están en la lista (p. ej. gemelas de catálogo). Tarda ~15 min.'
         type: boolean
@@ -50,7 +61,7 @@ jobs:
   pausar:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 90
     env:
       # Listas del filtro de propiedad intelectual: se bajan del repositorio privado al arrancar (scripts/lib/ip-risk-auto.mjs).
       IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
@@ -75,6 +86,9 @@ jobs:
           if [ "${{ inputs.ebook }}" = "true" ]; then
             EARGS=()
             if [ "${{ inputs.sin_descripciones }}" = "true" ]; then EARGS+=(--sin-descripciones); fi
+            if [ "${{ inputs.sonda }}" = "true" ]; then EARGS+=(--sonda); fi
+            EARGS+=(--desde "${{ inputs.desde || '0' }}")
+            if [ -n "${{ inputs.hasta }}" ]; then EARGS+=(--hasta "${{ inputs.hasta }}"); fi
             if [ "$REAL" = "true" ]; then
               if [ "$CONFIRMAR" != "PAUSAR" ]; then echo "Para pausar de verdad hay que escribir PAUSAR"; exit 1; fi
               EARGS+=(--real)

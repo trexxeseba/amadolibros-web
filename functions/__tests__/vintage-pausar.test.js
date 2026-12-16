@@ -128,7 +128,7 @@ test('el barrido reintenta una lectura rechazada y cuenta aparte lo que no pudo 
   if(p.startsWith('/items?ids=')){if(++lecturas<3)throw e403;return Object.keys(items).map(id=>({code:200,body:items[id]}));}
   throw Error('x');}};
  const r=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async ms=>{esperas.push(ms);}});
- assert.equal(lecturas,3);assert.equal(r.no_leidas,0);
+ assert.equal(lecturas,3);assert.equal(r.no_leidas,0);assert.equal(r.abortado,null);
  assert.deepEqual(r.coincidencias.map(h=>h.id),['MLU1']);
  const siempre={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:['MLU1','MLU2'],scroll_id:'s'};throw e403;}};
  const f=await buscar(siempre,{conDescripciones:false,log:()=>{},espera:async()=>{}});
@@ -138,4 +138,22 @@ test('el barrido reintenta una lectura rechazada y cuenta aparte lo que no pudo 
 test('la lista de eliminación del 11/11 tiene las 5 que quedan de propiedad intelectual y ninguna de las 719 ya borradas',async()=>{
  const ids=await readList('scripts/vintage-cloud/eliminar-2026-11-11.txt'),viejas=new Set(await readList('scripts/vintage-cloud/eliminar-2026-11-09.txt'));
  assert.equal(ids.length,5);assert.ok(ids.every(id=>/^MLU\d+$/.test(id)));assert.ok(!ids.some(id=>viejas.has(id)));
+});
+
+test('16/12/2026: si Mercado Libre rechaza grupo tras grupo el barrido corta pronto y avisa que está incompleto (no 3 horas de espera)',async()=>{
+ const e403=Object.assign(new Error('http_403'),{code:'http_403',detalle:{message:'blocked',error:'forbidden'}});
+ const ids=Array.from({length:400},(_,i)=>'MLU'+i);let lecturas=0;const logs=[];
+ const ml={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:ids,scroll_id:'s'};lecturas++;throw e403;}};
+ const r=await buscar(ml,{conDescripciones:false,log:x=>logs.push(x),espera:async()=>{}});
+ assert.equal(r.abortado,'lecturas_rechazadas');assert.equal(lecturas,6*3,'6 grupos seguidos, 3 intentos cada uno');
+ assert.ok(logs.some(l=>l.includes('forbidden')),'el motivo que da Mercado Libre queda en el registro');
+});
+
+test('16/12/2026: el barrido respeta el presupuesto de tiempo y se puede partir en tandas con desde/hasta',async()=>{
+ const items=Object.fromEntries(Array.from({length:60},(_,i)=>['MLU'+i,{id:'MLU'+i,title:i===45?'Curso Ebook':'Novela '+i,status:'active',attributes:[]}]));
+ const vistos=[];const ml={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};const ids=new URL('http://x'+p).searchParams.get('ids').split(',');vistos.push(...ids);return ids.map(id=>({code:200,body:items[id]}));}};
+ const t1=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async()=>{},desde:40,hasta:60});
+ assert.equal(t1.revisadas,20);assert.equal(vistos[0],'MLU40');assert.deepEqual(t1.coincidencias.map(h=>h.id),['MLU45']);
+ let reloj=0;const t2=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async()=>{},presupuestoMs:10,ahora:()=>(reloj+=6)});
+ assert.equal(t2.abortado,'presupuesto_de_tiempo');assert.ok(t2.revisadas<60);
 });
