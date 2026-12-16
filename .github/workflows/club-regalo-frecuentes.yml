@@ -1,7 +1,7 @@
 name: Club Amado — regalo a clientes frecuentes
 
-# Suma una sola vez el regalo en amaditos a los clientes frecuentes de
-# data/club-regalo-frecuentes-2026-12.json. Solo se corre a mano.
+# Suma una sola vez el regalo en amaditos a los clientes frecuentes de la lista
+# guardada en el secreto CLUB_REGALO_JSON. Solo se corre a mano.
 # Es idempotente: repetirla no regala dos veces. Por defecto mira sin escribir
 # (dry_run = 1); para acreditar de verdad, correrla con dry_run = 0.
 #
@@ -37,6 +37,7 @@ jobs:
           node-version: '22.12.0'
       - name: Sumar el regalo
         env:
+          CLUB_REGALO_JSON: ${{ secrets.CLUB_REGALO_JSON }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLUB_D1_DATABASE_ID: ${{ (github.event.inputs.base || 'production') == 'preview' && '6fa387af-f29e-46dc-97e5-30298568b4a6' || '6dc8dc3a-2d4f-4045-b428-14323c7b0bcd' }}

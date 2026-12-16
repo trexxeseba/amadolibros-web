@@ -19,6 +19,10 @@ on:
         description: 'Base: production o preview'
         required: false
         default: production
+      habilitar_planilla:
+        description: 'Encender la API de Google Sheets en el proyecto, una vez (1 = sí)'
+        required: false
+        default: '0'
 
 permissions:
   contents: read
@@ -38,6 +42,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.12.0'
+
+      # Sólo a pedido: la corrida de todas las noches entra con permiso de lectura.
+      - name: Permiso para encender la API de Google Sheets
+        id: google_admin
+        if: github.event.inputs.habilitar_planilla == '1'
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: amado-libros-analytics
+          workload_identity_provider: projects/667747565315/locations/global/workloadIdentityPools/github-actions/providers/amadolibros-web
+          service_account: ga4-reporter@amado-libros-analytics.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: false
+
+      - name: Encender la API de Google Sheets
+        if: github.event.inputs.habilitar_planilla == '1'
+        env:
+          TOKEN: ${{ steps.google_admin.outputs.access_token }}
+        run: |
+          API=https://serviceusage.googleapis.com/v1/projects/667747565315/services/sheets.googleapis.com
+          curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{}' "$API:enable"
+          for i in $(seq 1 12); do
+            ESTADO=$(curl -sS -H "Authorization: Bearer $TOKEN" "$API" | jq -r .state)
+            echo "Google Sheets: $ESTADO"
+            [ "$ESTADO" = ENABLED ] && break
+            sleep 10
+          done
+          [ "$ESTADO" = ENABLED ]
+          sleep 60
 
       - name: Leer la planilla con la cuenta de servicio de Google
         id: google_auth
