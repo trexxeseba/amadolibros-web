@@ -19,3 +19,11 @@ test('la franja va antes del encabezado fijo en todas las plantillas', () => {
     assert.match(src, /amadoFamilyHtml\(\{ current: 'libros' \}\)/, file);
   }
 });
+
+test('entre las dos marcas van los dos gatitos de la mano, como dibujo decorativo', () => {
+  const html = amadoFamilyHtml({ current: 'libros' });
+  const nav = html.slice(html.indexOf('<nav'));
+  assert.equal((nav.match(/<svg class="amado-family-cats"/g) || []).length, 1);
+  assert.match(nav, /<svg class="amado-family-cats"[^>]*aria-hidden="true"/);
+  assert.ok(nav.indexOf('Amado Libros<') < nav.indexOf('<svg') && nav.indexOf('<svg') < nav.indexOf('Amado Vintage<'));
+});
