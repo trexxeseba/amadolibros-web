@@ -14,6 +14,7 @@ import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {sendMail} from './aviso.mjs';
 import {ipRisk} from '../../worker-sync/ip-risk.js';
+import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 
 export const SELLER='2341378249';
 export const FLAG='freno_pi';
@@ -205,7 +206,7 @@ export function makeReact(ml,query){
    // Parecidas: todas las activas de la cuenta (scan) con misma editorial o mismo patrón.
    const all=[];let scroll=null;
    for(let page=0;page<400;page++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);let r;try{r=await ml.get(`/users/${SELLER}/items/search?${q}`);}catch{break;}if(!Array.isArray(r?.results)||!r.results.length)break;all.push(...r.results);scroll=r.scroll_id??null;if(!scroll)break;}
-   for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=${ITEM_FIELDS}`);}catch{continue;}const cands=(r??[]).filter(e=>e?.code===200&&e.body).map(e=>({...e.body,publisher:publisherOf(e.body)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
+   for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(bulkItemsPath(group,ITEM_FIELDS));}catch{continue;}const cands=(Array.isArray(r)?r:[]).map(bulkEntryItem).filter(Boolean).map(b=>({...b,publisher:publisherOf(b)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
   }
   const unique=[...new Map(pausadas.map(p=>[p.id,p])).values()],borradas=[...new Map(eliminadas.map(p=>[p.id,p])).values()];
   await blockItems(query,[...borradas.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia_eliminada',catalog_id:p.catalog_id})),...unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia',catalog_id:p.catalog_id}))]);

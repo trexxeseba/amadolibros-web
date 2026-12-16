@@ -16,6 +16,7 @@ import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {d1Client} from './d1.mjs';
 import {ipRisk} from '../../worker-sync/ip-risk.js';
+import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 
 const VINTAGE='2341378249';
 const FIELDS='id,title,status,sub_status,catalog_listing,catalog_product_id,date_created,seller_custom_field,tags,price,original_price';
@@ -94,8 +95,8 @@ async function main(){
   for(let i=0;i<recibos.length;i+=20){
    const grupo=recibos.slice(i,i+20).filter(r=>r.item_id);
    if(!grupo.length)continue;
-   const r=await ml.get(`/items?ids=${grupo.map(x=>x.item_id).join(',')}&attributes=id,title,status,catalog_listing,price,available_quantity,seller_custom_field,sub_status,attributes`).catch(()=>[]);
-   for(const e of r??[]){const it=e?.body;if(e?.code!==200||!it)continue;const pub=(it.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??'';
+   const r=await ml.get(bulkItemsPath(grupo.map(x=>x.item_id),'id,title,status,catalog_listing,price,available_quantity,seller_custom_field,sub_status,attributes')).catch(()=>[]);
+   for(const e of Array.isArray(r)?r:[]){const it=bulkEntryItem(e);if(!it)continue;const pub=(it.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??'';
     altas.push({id:it.id,titulo:it.title,estado:it.status,sub_estado:it.sub_status??[],catalogo:it.catalog_listing===true,editorial:pub,precio:it.price,stock:it.available_quantity,riesgo_filtro:ipRisk(it.title,pub),creada:recibos.find(x=>x.item_id===it.id)?.created_at??null});}
   }
  }catch(e){console.log(JSON.stringify({altas_hoy:'error',error:e.code??String(e)}));}
@@ -122,7 +123,7 @@ async function main(){
  const items=[];
  for(let i=0;i<ids.length;i+=20){
   const group=ids.slice(i,i+20);
-  try{const r=await ml.get(`/items?ids=${group.join(',')}&attributes=${FIELDS}`);for(const e of r??[])if(e?.code===200&&e.body)items.push(e.body);}catch(e){console.log(JSON.stringify({items:'error',error:e.code??String(e)}));}
+  try{const r=await ml.get(bulkItemsPath(group,FIELDS));for(const e of Array.isArray(r)?r:[]){const b=bulkEntryItem(e);if(b)items.push(b);}}catch(e){console.log(JSON.stringify({items:'error',error:e.code??String(e)}));}
  }
  const query=d1Client(),receipts=new Map();
  for(let i=0;i<ids.length;i+=80){
@@ -147,7 +148,7 @@ async function main(){
   const risky=[];
   for(let i=0;i<all.length;i+=20){
    const group=all.slice(i,i+20);
-   try{const r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,catalog_listing,seller_custom_field,available_quantity,sale_terms,price,sold_quantity`);for(const e of r??[]){const it=e?.body;if(e?.code!==200||!it)continue;const risk=ipRisk(it.title);if(risk)risky.push({id:it.id,title:it.title,status:it.status,grupo:risk,catalogo:it.catalog_listing===true,campaña:/^AMADO-AR-/.test(it.seller_custom_field??''),stock:it.available_quantity??null,vendidos:it.sold_quantity??null,precio:it.price??null,demanda:(it.sale_terms??[]).some(t=>t?.id==='MANUFACTURING_TIME'),dias:(it.sale_terms??[]).find(t=>t?.id==='MANUFACTURING_TIME')?.value_name??null});}}
+   try{const r=await ml.get(bulkItemsPath(group,'id,title,status,catalog_listing,seller_custom_field,available_quantity,sale_terms,price,sold_quantity'));for(const e of Array.isArray(r)?r:[]){const it=bulkEntryItem(e);if(!it)continue;const risk=ipRisk(it.title);if(risk)risky.push({id:it.id,title:it.title,status:it.status,grupo:risk,catalogo:it.catalog_listing===true,campaña:/^AMADO-AR-/.test(it.seller_custom_field??''),stock:it.available_quantity??null,vendidos:it.sold_quantity??null,precio:it.price??null,demanda:(it.sale_terms??[]).some(t=>t?.id==='MANUFACTURING_TIME'),dias:(it.sale_terms??[]).find(t=>t?.id==='MANUFACTURING_TIME')?.value_name??null});}}
    catch(e){console.log(JSON.stringify({auditoria:'error_detalle',error:e.code??String(e)}));}
   }
   auditoria={revisadas:all.length,riesgosas:risky.length,activas:risky.filter(r=>r.status==='active').length,por_grupo:count(risky,r=>r.grupo),por_estado:count(risky,r=>r.status),de_la_campaña:risky.filter(r=>r.campaña).length,lista:risky};

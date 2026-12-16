@@ -15,6 +15,7 @@ import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {ipRisk} from '../../worker-sync/ip-risk.js';
+import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 
 export const SELLER='2341378249';
 
@@ -55,9 +56,9 @@ export async function sweepActive(ml,approved,{log=console.log}={}){
  const fuera=[];
  for(let i=0;i<all.length;i+=20){
   const group=all.slice(i,i+20);
-  let r;try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,catalog_listing,catalog_product_id,seller_custom_field,attributes`);}catch(e){log(JSON.stringify({barrido:'error_detalle',error:e.code??String(e)}));continue;}
+  let r;try{r=await ml.get(bulkItemsPath(group,'id,title,status,catalog_listing,catalog_product_id,seller_custom_field,attributes'));}catch(e){log(JSON.stringify({barrido:'error_detalle',error:e.code??String(e)}));continue;}
   for(const e of r??[]){
-   const it=e?.body;if(e?.code!==200||!it||it.status!=='active')continue;
+   const it=bulkEntryItem(e);if(!it||it.status!=='active')continue;
    const publisher=(it.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??null;
    const risk=ipRisk(it.title,publisher);
    if(risk&&!approved.has(it.id)){fuera.push({id:it.id,title:it.title,grupo:risk,catalogo:it.catalog_listing===true,ficha:it.catalog_product_id??null,isbn:isbnOf(it)});log('FUERA_DE_LISTA\t'+[it.id,risk,it.catalog_listing===true?'catalogo':'tradicional',it.catalog_product_id??'',isbnOf(it),String(it.title??'').replace(/[\t\n]/g,' ')].join('\t'));}
