@@ -5,7 +5,8 @@
 //
 // Fechas de nacimiento y muerte, país y premios contrastados con Wikidata el
 // 15/12/2026. Bolaño figura allí con dos fechas de muerte (14 y 15 de julio
-// de 2003): va el 15, la que da su biografía. Corriente y estilo son una
+// de 2003): va el 15. Rulfo, con dos lugares (Apulco y Sayula): va Sayula.
+// Corriente y estilo son una
 // descripción editorial breve.
 const T = '/images/te-lo-traemos';
 
