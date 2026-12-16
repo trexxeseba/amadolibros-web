@@ -22,6 +22,7 @@ export const SITE_HEADER_NAV = Object.freeze([
     { id: 'liquidacion', label: 'Liquidación', href: '/liquidacion', highlight: true },
     { id: 'pedir', label: 'Pedir un libro', href: '/pedir-libro/?tipo=exacto', highlight: true },
     { id: 'nosotros', label: 'Nosotros', href: '/quienes-somos/' },
+    { id: 'club', label: 'Club Amado', href: '/mi-cuenta/' },
 ]);
 
 // Misma barra y mismo texto que AnnouncementBar.astro (carrito, pedido,

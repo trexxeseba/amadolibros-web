@@ -84,6 +84,7 @@ export const CONTACT = {
 // estaticas de Astro: no les aplica este problema y se dejan como estaban.
 export const FOOTER_LINKS = [
     { href: '/quienes-somos/', label: 'Quiénes somos y cómo trabajamos' },
+    { href: '/mi-cuenta/', label: 'Club Amado: tu cuenta y tus amaditos' },
     { href: '/pedir-libro/', label: '¿No encontraste el libro?' },
     { href: '/regalos', label: 'Regalos: libros en stock para regalar' },
     { href: '/liquidacion', label: 'Liquidación de libros en stock' },
