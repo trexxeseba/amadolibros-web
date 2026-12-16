@@ -114,7 +114,8 @@ export function nivelPara(compras12mUyu) {
 /**
  * Estado de la cuenta a partir de los movimientos.
  * movs: [{ tipo, monto, fecha, vence_at, base_uyu, cuenta }] — `cuenta` = false
- * para un uso de un pedido web que ya no corre (vencido o cancelado).
+ * para lo que ya no corre: un uso de un pedido web que venció o se canceló, una
+ * compra devuelta o un movimiento anulado por el equipo.
  *
  * Los usos se descuentan de los créditos vigentes en la fecha del uso, primero
  * los que vencen antes. Lo que sobra de un crédito vencido se pierde.
@@ -122,7 +123,7 @@ export function nivelPara(compras12mUyu) {
 export function estadoCuenta(movs, now = new Date()) {
   const ahora = now.getTime();
   const creditos = (movs || [])
-    .filter(m => Number(m.monto) > 0)
+    .filter(m => Number(m.monto) > 0 && m.cuenta !== false)
     .map(m => ({ ...m, monto: Number(m.monto), restante: Number(m.monto), t: Date.parse(m.fecha), v: Date.parse(m.vence_at) }))
     .sort((a, b) => a.v - b.v || a.t - b.t);
   const usos = (movs || [])
@@ -168,7 +169,7 @@ export function estadoCuenta(movs, now = new Date()) {
   const desde12m = ahora - 365 * MS_DIA;
   // 'historial' = compras de antes del club: no dan amaditos, sí cuentan para el nivel.
   const compras12m = (movs || [])
-    .filter(m => (m.tipo === 'compra' || m.tipo === 'historial') && Date.parse(m.fecha) >= desde12m)
+    .filter(m => (m.tipo === 'compra' || m.tipo === 'historial') && m.cuenta !== false && Date.parse(m.fecha) >= desde12m)
     .reduce((s, m) => s + (Number(m.base_uyu) || 0), 0);
   const nivel = nivelPara(compras12m);
 
