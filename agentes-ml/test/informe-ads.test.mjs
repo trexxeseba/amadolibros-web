@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armarInformeAds, totalizar, asunto, diasDelMes, sumarDias } from '../src/informe-ads.mjs';
+import { armarInformeAds, totalizar, asunto, diasDelMes, sumarDias, clasificarAnuncios } from '../src/informe-ads.mjs';
 
 const c = (id, name, status, cost, total) => ({ id, name, status, metrics: { cost, total_amount: total } });
 
@@ -18,8 +18,9 @@ test('mes dentro del tope: sin alerta, con proyección y campañas ordenadas por
   assert.deepEqual([r.hoy, r.mes, r.proyeccion, r.alerta, r.para_mirar], [{ gasto: 300, ventas: 500 }, { gasto: 1800, ventas: 13000 }, 9300, '', 0]);
   assert.ok(r.texto.indexOf('- Tarot:') < r.texto.indexOf('- Ganadoras:'));
   assert.ok(!r.texto.includes('Vieja'));
-  assert.match(r.texto, /Gastado en el mes: \$1\.800 de un tope de \$60\.000 \(3 %\)/);
-  assert.match(r.texto, /Nada: ninguna campaña gastó sin vender/);
+  assert.ok(!r.html.includes('Vieja'));
+  assert.match(r.texto, /Mes: gastó \$1\.800 de \$60\.000 \(3 %\)/);
+  assert.match(r.texto, /Nada: ninguna campaña activa gastó sin vender/);
   assert.equal(asunto(r), 'Mercado Ads 2026-12-06: hoy $300, mes $1.800 de $60.000');
   assert.equal(asunto(r, true).startsWith('PRUEBA - '), true);
 });
@@ -36,4 +37,36 @@ test('tope superado y cerca del tope', () => {
   const base = { fecha: '2026-12-28', hoy: [], semana: [], tope: 60000 };
   assert.equal(armarInformeAds({ ...base, mes: [c(1, 'x', 'active', 61000, 1)] }).alerta, 'TOPE SUPERADO');
   assert.equal(armarInformeAds({ ...base, mes: [c(1, 'x', 'active', 50000, 1)] }).alerta, 'cerca del tope');
+});
+
+const ad = (id, titulo, campania, cost, clicks, units, total) => ({ id, item: 'MLU' + id, titulo, campania, m: { cost, clicks, cpc: clicks ? cost / clicks : 0, units_quantity: units, total_amount: total } });
+test('anuncios: pausar los que gastan sin vender o con clic caro, revisar los que pierden', () => {
+  const nombres = new Map([['1', 'Navidad']]);
+  const { pausar, revisar } = clasificarAnuncios([
+    ad(1, 'Sin ventas caro', 1, 400, 20, 0, 0), ad(2, 'Clic a 30', 1, 90, 3, 0, 0), ad(3, 'Poco gasto', 1, 40, 2, 0, 0),
+    ad(4, 'Pierde', 1, 300, 30, 1, 200), ad(5, 'Gana', 1, 300, 30, 4, 2400),
+  ], nombres);
+  assert.deepEqual(pausar.map(a => a.titulo), ['Sin ventas caro', 'Clic a 30']);
+  assert.match(pausar[1].motivo, /clic caro \(\$30 cada uno\)/);
+  assert.equal(pausar[0].campania, 'Navidad');
+  assert.deepEqual(revisar.map(a => a.titulo), ['Pierde']);
+});
+test('el informe muestra sólo campañas activas, con cantidad de ventas, y los anuncios para pausar', () => {
+  const semana = [{ ...c(1, 'Navidad', 'active', 700, 5600), metrics: { cost: 700, total_amount: 5600, units_quantity: 7 } }, c(2, 'Apagada', 'paused', 200, 0)];
+  const r = armarInformeAds({ fecha: '2026-12-10', hoy: [], semana, mes: semana, tope: 60000, anuncios: [ad(9, 'Libro caro', 1, 250, 8, 0, 0)] });
+  assert.match(r.texto, /Navidad: 7 ventas, gastó \$700/);
+  assert.ok(!r.texto.includes('Apagada') && !r.html.includes('Apagada'));
+  assert.match(r.texto, /ANUNCIOS PARA PAUSAR \(1\)/);
+  assert.match(r.html, /Libro caro/);
+  assert.equal(r.anuncios_pausar, 1);
+  assert.match(asunto(r), /1 anuncios para pausar$/);
+});
+test('si no se pudieron leer los anuncios, el informe sale igual y lo dice', () => {
+  const r = armarInformeAds({ fecha: '2026-12-10', hoy: [], semana: [], mes: [], tope: 60000, anuncios: null });
+  assert.match(r.texto, /no se pudieron leer los anuncios/);
+  assert.equal(r.anuncios_pausar, 0);
+});
+test('el html escapa los títulos', () => {
+  const r = armarInformeAds({ fecha: '2026-12-10', hoy: [], semana: [], mes: [], tope: 60000, anuncios: [ad(9, '<b>x</b>', 1, 250, 8, 0, 0)] });
+  assert.ok(!r.html.includes('<b>x</b>') && r.html.includes('&lt;b&gt;x'));
 });
