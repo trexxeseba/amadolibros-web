@@ -111,7 +111,7 @@ test('pausa preventiva: busca en activas, cuenta una sola vez y lee la descripci
  const readDescriptions=[];
  const ml={get:async p=>{
   if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};
-  if(p.startsWith('/items?ids='))return p.split('ids=')[1].split('&')[0].split(',').map(id=>({code:200,body:items[id]}));
+  if(p.startsWith('/items/bulk?ids='))return p.split('ids=')[1].split('&')[0].split(',').map(id=>({code:200,body:items[id]}));
   const m=p.match(/\/items\/(MLU\d+)\/description/);if(m){readDescriptions.push(m[1]);return desc[m[1]];}
   throw Error('x');}};
  const r=await buscar(ml,{log:()=>{},espera:async()=>{}});
@@ -125,7 +125,7 @@ test('el barrido reintenta una lectura rechazada y cuenta aparte lo que no pudo 
  let lecturas=0;const esperas=[];
  const ml={get:async p=>{
   if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};
-  if(p.startsWith('/items?ids=')){if(++lecturas<3)throw e403;return Object.keys(items).map(id=>({code:200,body:items[id]}));}
+  if(p.startsWith('/items/bulk?ids=')){if(++lecturas<3)throw e403;return Object.keys(items).map(id=>({code:200,body:items[id]}));}
   throw Error('x');}};
  const r=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async ms=>{esperas.push(ms);}});
  assert.equal(lecturas,3);assert.equal(r.no_leidas,0);assert.equal(r.abortado,null);
@@ -156,4 +156,12 @@ test('16/12/2026: el barrido respeta el presupuesto de tiempo y se puede partir 
  assert.equal(t1.revisadas,20);assert.equal(vistos[0],'MLU40');assert.deepEqual(t1.coincidencias.map(h=>h.id),['MLU45']);
  let reloj=0;const t2=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async()=>{},presupuestoMs:10,ahora:()=>(reloj+=6)});
  assert.equal(t2.abortado,'presupuesto_de_tiempo');assert.ok(t2.revisadas<60);
+});
+
+test('16/12/2026: ningún script de la nube usa /items?ids= (Mercado Libre lo dio de baja: 403 ResourceDeprecated); se lee con /items/bulk',async()=>{
+ const fs=await import('node:fs/promises');const dir=new URL('../../scripts/vintage-cloud/',import.meta.url);
+ for(const f of await fs.readdir(dir)){if(!/\.mjs$/.test(f)||f==='auditoria-libros.mjs')continue;
+  const s=await fs.readFile(new URL(f,dir),'utf8');
+  const uso=s.split('\n').filter(l=>/items\?ids=/.test(l)&&!/dado_de_baja|\/\/ /.test(l)&&!/ml\.get\(`\/items\?ids=\$\{ids\.join/.test(l));
+  assert.deepEqual(uso,[],f+' usa el multiget dado de baja');}
 });

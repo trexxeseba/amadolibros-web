@@ -14,6 +14,7 @@ import '../lib/ip-risk-auto.mjs';
 import {normalizeText,ipRisk} from '../../worker-sync/ip-risk.js';
 import {getIpRiskLists} from '../../worker-sync/ip-risk-lists.js';
 import {processOne,SELLER} from './pausar.mjs';
+import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 
 export const MAX_PAUSAR=6000;
 // Las reglas (editoriales y palabras de ebook) viven en el repositorio privado: ver worker-sync/ip-risk-lists.js.
@@ -58,13 +59,13 @@ export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=
   // 15/12/2026: Mercado Libre rechazó con 403 cuatro de cada cinco lecturas seguidas y el conteo dio cero sin serlo. Se reintenta con espera
   // y lo que no se pudo leer se informa aparte (no_leidas): un cero con lecturas fallidas no es un cero.
   let r=null,falla=null;
-  for(let intento=0;intento<3;intento++){try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,attributes`);falla=null;break;}catch(e){falla=e;await espera(2000*2**intento);}}
+  for(let intento=0;intento<3;intento++){try{r=await ml.get(bulkItemsPath(group,'id,title,status,attributes'));falla=null;break;}catch(e){falla=e;await espera(2000*2**intento);}}
   if(falla){noLeidas+=group.length;seguidos++;log(JSON.stringify({barrido:'error_detalle',error:falla.code??String(falla),detalle:falla.detalle??null,desde:desde+i}));continue;}
   seguidos=0;revisadasOk+=group.length;
   if((i/20)%100===99)log(JSON.stringify({barrido:'avance',revisadas:desde+i+20,de:todas.length,no_leidas:noLeidas}));
   await espera(120);
   for(const e of r??[]){
-   const it=e?.body;if(e?.code!==200||!it||it.status!=='active')continue;
+   const it=bulkEntryItem(e);if(!it||it.status!=='active')continue;
    const ficha={title:it.title,publisher:publisherOf(it)};
    const motivo=motivoPorFicha(ficha)??(amplio?motivoAmplio(ficha):null);
    if(motivo)hits.set(it.id,{id:it.id,title:it.title,motivo});else rest.push({id:it.id,title:it.title});
@@ -88,7 +89,7 @@ export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=
 // Diagnóstico corto (unos segundos): prueba formas de leer 20 publicaciones y muestra qué responde Mercado Libre a cada una.
 export async function sonda(ml,log=console.log){
  const r=await ml.get(`/users/${SELLER}/items/search?search_type=scan&limit=20&status=active`);const ids=r?.results??[];
- const intentos={'20_con_atributos':`/items?ids=${ids.join(',')}&attributes=id,title,status,attributes`,'20_sin_atributos':`/items?ids=${ids.join(',')}`,'5_con_atributos':`/items?ids=${ids.slice(0,5).join(',')}&attributes=id,title,status,attributes`,'1_suelta':`/items/${ids[0]}`};
+ const intentos={'bulk_20_con_atributos':bulkItemsPath(ids,'id,title,status,attributes'),'items_ids_20_(dado_de_baja)':`/items?ids=${ids.join(',')}`,'1_suelta':`/items/${ids[0]}`};
  for(const [nombre,ruta] of Object.entries(intentos)){
   try{await ml.get(ruta);log(JSON.stringify({sonda:nombre,ok:true}));}catch(e){log(JSON.stringify({sonda:nombre,ok:false,error:e.code??String(e),detalle:e.detalle??null}));}
   await new Promise(r=>setTimeout(r,1500));
