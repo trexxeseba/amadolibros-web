@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {registrarEnRiesgo,resumenEnRiesgo,listarEnRiesgo,esEnRiesgo,reiniciarCorrida,MAX_MAILS_CORRIDA} from '../../scripts/vintage-cloud/en-riesgo.mjs';
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';
 
 function d1(t){const db=openDatabase(':memory:');t.after(()=>db.close());return async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};}
@@ -78,4 +79,13 @@ test('los dos motores y el vigía enganchan la lista; ninguno la usa para libera
  assert.match(read('scripts/vintage-cloud/run.mjs'),/onRetenido:x=>registrarEnRiesgo\(dq,x\)/);
  assert.match(read('worker-sync/publication-engine.js'),/onRetenido/);
  assert.match(read('worker-sync/publication-meli.js'),/onRetenido/);
+});
+
+test('16/12/2026: un libro de una editorial bloqueada se retiene sin lista ni mail por título',async t=>{
+ reiniciarCorrida();cargarListasFicticias();const query=d1(t),{mails,send}=mailer();
+ const r=await registrarEnRiesgo(query,libro(1,{publisher:'Abc Edizioni',title:'Curso Uno - SB + Online Practice'}),{send});
+ assert.deepEqual(r,{registrado:false,omitido:'editorial_bloqueada'});assert.equal(mails.length,0);
+ assert.equal((await listarEnRiesgo(query)).length,0);
+ const otro=await registrarEnRiesgo(query,libro(2,{publisher:'Editorial Neutra'}),{send});
+ assert.equal(otro.nuevo,true);assert.equal(mails.length,1);
 });

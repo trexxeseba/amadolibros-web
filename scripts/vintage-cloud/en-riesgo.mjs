@@ -9,6 +9,8 @@
 //   del repositorio privado.
 // Nunca manda claves ni tokens. Un fallo del aviso o de D1 nunca frena ni libera una publicación.
 import {sendMail} from './aviso.mjs';
+import {getIpRiskLists} from '../../worker-sync/ip-risk-lists.js';
+import {normalizeText} from '../../worker-sync/ip-risk.js';
 
 export const TABLA='ml_vintage_en_riesgo';
 export const MAX_MAILS_CORRIDA=30;
@@ -43,12 +45,17 @@ async function schema(query){
  await query(`CREATE TABLE IF NOT EXISTS ${TABLA} (clave TEXT PRIMARY KEY,isbn TEXT,titulo TEXT,editorial TEXT,motivo TEXT NOT NULL,origen TEXT,item_id TEXT,catalog_id TEXT,veces INTEGER NOT NULL DEFAULT 1,creado_at INTEGER NOT NULL,ultima_at INTEGER NOT NULL,avisado_at INTEGER)`);
 }
 const claveDe=({isbn,itemId,title})=>String(isbn||itemId||String(title??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,80)||'sin_clave');
+export function editorialBloqueada(publisher){
+ try{return !!publisher&&getIpRiskLists().editorialesCortas.test(normalizeText(publisher));}catch{return false;}
+}
 const state={enviados:0};
 export const reiniciarCorrida=()=>{state.enviados=0;};
 
 // Anota el libro y, si es nuevo, manda su mail. Devuelve {registrado,nuevo,mail}. Nunca lanza.
 export async function registrarEnRiesgo(query,{isbn=null,title=null,publisher=null,motivo,origen='',itemId=null,catalogId=null,estado=null},{send=sendMail,now=Date.now(),env=process.env,maxMails=MAX_MAILS_CORRIDA}={}){
  if(!esEnRiesgo(motivo))return {registrado:false};
+ // 16/12/2026 (pedido de Seba): si la editorial está bloqueada el libro se retiene igual, pero no genera lista ni mail por título.
+ if(editorialBloqueada(publisher))return {registrado:false,omitido:'editorial_bloqueada'};
  try{
   await schema(query);
   const clave=claveDe({isbn,itemId,title});
