@@ -23,6 +23,8 @@ test('mazo de autores: cada carta tiene dato, fechas válidas y tres portadas qu
     assert.match(card.born, /^\d{4}-\d{2}-\d{2}$/, card.slug);
     if (card.died) assert.match(card.died, /^\d{4}-\d{2}-\d{2}$/, card.slug);
     assert.equal(card.covers.length, 3, card.slug);
+    assert.ok(card.country && card.movement && card.style, card.slug);
+    assert.ok(Array.isArray(card.awards) && card.awards.length <= 3, card.slug);
     for (const cover of card.covers) {
       assert.ok(existsSync(new URL(`astro-front/public${cover.image}`, root)), cover.image);
     }
