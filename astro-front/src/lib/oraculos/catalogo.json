@@ -1,0 +1,5401 @@
+[
+  {
+    "i": 0,
+    "isbn": "9788415292593",
+    "t": "Oráculo de la sabiduría",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Los símbolos de estas cartas invitan a mirar una decisión desde otro ángulo.",
+    "extra": "Los símbolos se combinan con preguntas sobre el amor, el trabajo y la vida interior. Podés sacar una carta para una situación puntual o relacionar varias imágenes en una misma lectura.",
+    "cards": 52,
+    "pics": [
+      [
+        "9788415292593.webp",
+        "Portada"
+      ],
+      [
+        "9788415292593-1.webp",
+        "Selección de cartas ilustradas"
+      ],
+      [
+        "9788415292593-2.webp",
+        "Caja, guía y cartas"
+      ],
+      [
+        "9788415292593-3.webp",
+        "Detalle de las ilustraciones"
+      ],
+      [
+        "9788415292593-4.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "",
+    "pages": "208"
+  },
+  {
+    "i": 1,
+    "isbn": "9788415292937",
+    "t": "Trabaja tu luz",
+    "a": "Rebecca Campbell",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Rebecca Campbell propone preguntas para descubrir qué te entusiasma y cómo darle lugar.",
+    "extra": "Los tonos pastel y los escenarios luminosos de Danielle Noel acompañan las preguntas de Rebecca Campbell. Es una buena opción si te gusta escribir a partir de una imagen.",
+    "cards": 44,
+    "pics": [
+      [
+        "9788415292937.webp",
+        "Portada"
+      ],
+      [
+        "9788415292937-1.webp",
+        "Caja y cartas del mazo"
+      ],
+      [
+        "9788415292937-2.webp",
+        "Guía y cartas en abanico"
+      ],
+      [
+        "9788415292937-3.webp",
+        "Detalle de dos cartas"
+      ],
+      [
+        "9788415292937-4.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2019",
+    "pages": "128"
+  },
+  {
+    "i": 2,
+    "isbn": "9788417851989",
+    "t": "Astrología herbal",
+    "a": "Adriana Ayales y Josephine Klerks",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Cada planta dialoga con un símbolo astrológico en las ilustraciones de Josephine Klerks.",
+    "extra": "Las láminas reúnen botánica, figuras humanas y símbolos celestes. En la galería podés comparar las ilustraciones del romero y la caléndula, entre otras plantas.",
+    "cards": 55,
+    "pics": [
+      [
+        "9788417851989.webp",
+        "Portada"
+      ],
+      [
+        "9788417851989-1.webp",
+        "Caja y cartas de plantas medicinales"
+      ],
+      [
+        "9788417851989-2.webp",
+        "Ilustraciones botánicas"
+      ],
+      [
+        "9788417851989-3.webp",
+        "Detalle de las cartas"
+      ],
+      [
+        "9788417851989-4.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "176"
+  },
+  {
+    "i": 3,
+    "isbn": "9788417851569",
+    "t": "Oráculo de los registros akáshicos",
+    "a": "María Agustina Blanch Matute",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Esta guía presenta los registros akáshicos como forma de explorar la historia personal.",
+    "extra": "La guía de María Agustina Blanch presenta la mirada espiritual de los registros akáshicos. Las cartas ofrecen una manera de orientar las preguntas de la consulta.",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851569.webp",
+        "Portada"
+      ],
+      [
+        "9788417851569-1.webp",
+        "Caja y carta ilustrada"
+      ],
+      [
+        "9788417851569-2.webp",
+        "Mazo y reverso de las cartas"
+      ],
+      [
+        "9788417851569-3.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "2022",
+    "pages": "160"
+  },
+  {
+    "i": 4,
+    "isbn": "9788419510020",
+    "t": "Bola de cristal",
+    "a": "Athene Noctua",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Este oráculo de bolsillo ofrece respuestas breves para preguntas concretas.",
+    "extra": "Por su tamaño, es práctico para llevar en el bolso. Sus respuestas directas se adaptan a consultas rápidas de una sola carta.",
+    "cards": 13,
+    "pics": [
+      [
+        "9788419510020.webp",
+        "Portada"
+      ],
+      [
+        "9788419510020-1.webp",
+        "Cartas y estuche del oráculo"
+      ],
+      [
+        "9788419510020-2.webp",
+        "Reverso de las cartas"
+      ],
+      [
+        "9788419510020-3.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 5,
+    "isbn": "9788419510402",
+    "t": "La bruja verde",
+    "a": "Arin Murphy-Hiscock",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Las hierbas y los ciclos de la naturaleza inspiran las prácticas de la bruja verde.",
+    "extra": "Arin Murphy-Hiscock traslada a las cartas los temas de su libro La bruja verde. Las ilustraciones combinan animales, flores, hojas y objetos de uso cotidiano.",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510402.webp",
+        "Portada"
+      ],
+      [
+        "9788419510402-1.webp",
+        "Caja y carta ilustrada"
+      ],
+      [
+        "9788419510402-2.webp",
+        "Detalle de las cartas"
+      ],
+      [
+        "9788419510402-3.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "2025",
+    "pages": "128"
+  },
+  {
+    "i": 6,
+    "isbn": "9788419510037",
+    "t": "Las aguas sanadoras",
+    "a": "Rebecca Campbell",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Ríos, mares y manantiales inspiran una lectura sobre el cambio y las emociones.",
+    "extra": "Las ilustraciones en tonos de agua recorren paisajes naturales y escenas simbólicas. Podés usarlas como disparador para escribir sobre un cambio que estés atravesando.",
+    "cards": 44,
+    "pics": [
+      [
+        "9788419510037.webp",
+        "Portada"
+      ],
+      [
+        "9788419510037-1.webp",
+        "Presentación del mazo"
+      ],
+      [
+        "9788419510037-2.webp",
+        "Detalle de las cartas"
+      ],
+      [
+        "9788419510037-3.webp",
+        "Caja y guía"
+      ],
+      [
+        "9788419510037-4.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": "176"
+  },
+  {
+    "i": 7,
+    "isbn": "9788417851194",
+    "t": "Ángeles y ancestros",
+    "a": "Kyle Gray",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Kyle Gray reúne ángeles y figuras ancestrales en una misma baraja.",
+    "extra": "Las ilustraciones de Lily Moses combinan retratos, animales y objetos simbólicos. La guía ayuda a interpretar el papel de cada figura en una tirada.",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851194.webp",
+        "Portada"
+      ],
+      [
+        "9788417851194-1.webp",
+        "Caja y cartas del mazo"
+      ],
+      [
+        "9788417851194-2.webp",
+        "Figuras del oráculo"
+      ],
+      [
+        "9788417851194-3.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2020",
+    "pages": "160"
+  },
+  {
+    "i": 8,
+    "isbn": "9788415292456",
+    "t": "Mensajes mágicos de las hadas",
+    "a": "Doreen Virtue",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Las hadas de Doreen Virtue traen un mensaje para cada día.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292456.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2015",
+    "pages": "128"
+  },
+  {
+    "i": 9,
+    "isbn": "9788419510181",
+    "t": "Los maestros divinos",
+    "a": "Kyle Gray",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Cada carta presenta a un maestro espiritual y una enseñanza para llevar a la práctica.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510181.webp",
+        "Portada"
+      ],
+      [
+        "9788419510181-1.webp",
+        "Ilustraciones y caja"
+      ],
+      [
+        "9788419510181-2.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "160"
+  },
+  {
+    "i": 10,
+    "isbn": "9788416407972",
+    "t": "Oráculo mágico",
+    "a": "Semra Haksever",
+    "p": "5 Tintas",
+    "cat": "Brujería y magia",
+    "desc": "Semra Haksever combina símbolos mágicos y consejos para leer las cartas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788416407972.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "512"
+  },
+  {
+    "i": 11,
+    "isbn": "9788417851170",
+    "t": "Semilla estelar",
+    "a": "Rebecca Campbell",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Estos paisajes cósmicos les hablan a quienes alguna vez se sintieron de otro planeta.",
+    "extra": "Los cielos estrellados y portales de Danielle Noel acompañan temas de identidad y pertenencia. Comparte autora e ilustradora con Trabaja tu luz.",
+    "cards": 53,
+    "pics": [
+      [
+        "9788417851170.webp",
+        "Portada"
+      ],
+      [
+        "9788417851170-1.webp",
+        "Cartas y estuche"
+      ],
+      [
+        "9788417851170-2.webp",
+        "Detalle de las ilustraciones"
+      ],
+      [
+        "9788417851170-3.webp",
+        "Guía sobre el mazo desplegado"
+      ]
+    ],
+    "year": "2020",
+    "pages": "144"
+  },
+  {
+    "i": 12,
+    "isbn": "9791387752439",
+    "t": "La biblioteca mágica de los Buks · El oráculo loco",
+    "a": "Nina George y Jens J. Kramer",
+    "p": "Alma Europa",
+    "cat": "Otros libros",
+    "desc": "Un oráculo elige a cuatro chicos para salvar los libros de una biblioteca mágica.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791387752439.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "352"
+  },
+  {
+    "i": 13,
+    "isbn": "9788417851279",
+    "t": "Oráculo de las 7 energías",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Siete energías organizan un recorrido por las emociones, los vínculos y la creatividad.",
+    "extra": "",
+    "cards": 49,
+    "pics": [
+      [
+        "9788417851279.webp",
+        "Portada"
+      ],
+      [
+        "9788417851279-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2021",
+    "pages": "152"
+  },
+  {
+    "i": 14,
+    "isbn": "9798888506301",
+    "t": "Oráculo del Sagrado Egipto",
+    "a": "Julieta Suárez Valente",
+    "p": "Inner Traditions",
+    "cat": "Diosas y mitos",
+    "desc": "Los dioses del antiguo Egipto y los símbolos del Nilo protagonizan esta baraja.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9798888506301.webp",
+        "Portada"
+      ],
+      [
+        "9798888506301-1.webp",
+        "Las cartas del gato y de Isis"
+      ],
+      [
+        "9798888506301-2.webp",
+        "Dos ilustraciones de la baraja egipcia"
+      ],
+      [
+        "9798888506301-3.webp",
+        "Detalle del libro guía"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 15,
+    "isbn": "9782813203694",
+    "t": "El pequeño oráculo de los ángeles de la guarda",
+    "a": "Toni Carmine Salerno",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Una caja en forma de corazón guarda mensajes de los ángeles de la guarda.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203694.webp",
+        "Portada"
+      ],
+      [
+        "9782813203694-1.webp",
+        "Caja abierta con cartas en forma de corazón"
+      ]
+    ],
+    "year": "2015",
+    "pages": ""
+  },
+  {
+    "i": 16,
+    "isbn": "9788417851590",
+    "t": "Oráculo de la rosa",
+    "a": "Rebecca Campbell",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Los pétalos y las espinas de la rosa cuentan distintas historias de transformación.",
+    "extra": "La rosa aparece en distintas etapas de su ciclo. La propuesta de Rebecca Campbell combina ilustraciones florales, contemplación y preguntas personales.",
+    "cards": 44,
+    "pics": [
+      [
+        "9788417851590.webp",
+        "Portada"
+      ],
+      [
+        "9788417851590-1.webp",
+        "Detalle de las cartas"
+      ],
+      [
+        "9788417851590-2.webp",
+        "Las ilustraciones del mazo"
+      ],
+      [
+        "9788417851590-3.webp",
+        "Presentación del oráculo"
+      ]
+    ],
+    "year": "2022",
+    "pages": "168"
+  },
+  {
+    "i": 17,
+    "isbn": "9788419510884",
+    "t": "Espíritu del cacao",
+    "a": "Mercedes Cadarso Sánchez y María Socastro González",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "El cacao y su historia ceremonial inspiran una pausa para escuchar lo que sentimos.",
+    "extra": "",
+    "cards": 44,
+    "pics": [
+      [
+        "9788419510884.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "144"
+  },
+  {
+    "i": 18,
+    "isbn": "9788417851972",
+    "t": "Arcángel Miguel · Espada de luz",
+    "a": "Radleigh Valentine",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "La espada del arcángel Miguel simboliza el coraje de poner límites.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851972.webp",
+        "Portada"
+      ],
+      [
+        "9788417851972-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "120"
+  },
+  {
+    "i": 19,
+    "isbn": "9791388220371",
+    "t": "Oráculo de las diosas",
+    "a": "Horóscopo Negro e Isa Muguruza",
+    "p": "Lunwerg",
+    "cat": "Diosas y mitos",
+    "desc": "Horóscopo Negro e Isa Muguruza traen las voces de las diosas a la vida cotidiana.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791388220371.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 20,
+    "isbn": "9788419510426",
+    "t": "El oráculo rúnico de los animales",
+    "a": "Athene Noctua",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Cada encuentro entre una runa y un animal ofrece una nueva pista para la lectura.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510426.webp",
+        "Portada"
+      ],
+      [
+        "9788419510426-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "80"
+  },
+  {
+    "i": 21,
+    "isbn": "9788411081733",
+    "t": "Oráculo del amor consciente",
+    "a": "Covadonga Pérez-Lozana",
+    "p": "Gaia Ediciones",
+    "cat": "Amor y vínculos",
+    "desc": "Estas cartas invitan a reconocer qué esperamos del amor y cómo nos vinculamos.",
+    "extra": "",
+    "cards": 51,
+    "pics": [
+      [
+        "9788411081733.webp",
+        "Portada"
+      ],
+      [
+        "9788411081733-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "264"
+  },
+  {
+    "i": 22,
+    "isbn": "9782813231598",
+    "t": "El pequeño oráculo de la intuición",
+    "a": "Vanessa Mielczareck",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Cada mensaje propone una pausa para escuchar la intuición.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813231598.webp",
+        "Portada"
+      ],
+      [
+        "9782813231598-1.webp",
+        "Mensajes de las cartas de intuición"
+      ],
+      [
+        "9782813231598-2.webp",
+        "Interior del estuche"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 23,
+    "isbn": "9788419510457",
+    "t": "Las piedras ancestrales",
+    "a": "Rebecca Campbell",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Las piedras y los lugares sagrados guardan historias que Rebecca Campbell lleva a las cartas.",
+    "extra": "La baraja recorre monumentos, formaciones rocosas y paisajes que distintas culturas consideran sagrados.",
+    "cards": 44,
+    "pics": [
+      [
+        "9788419510457.webp",
+        "Portada"
+      ],
+      [
+        "9788419510457-1.webp",
+        "Mazo y caja del oráculo"
+      ],
+      [
+        "9788419510457-2.webp",
+        "Carta Alineación"
+      ],
+      [
+        "9788419510457-3.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "176"
+  },
+  {
+    "i": 24,
+    "isbn": "9786316541208",
+    "t": "Oráculo de las diosas mitológicas",
+    "a": "Graciela Caprarulo",
+    "p": "Fera Ediciones",
+    "cat": "Diosas y mitos",
+    "desc": "Las protagonistas de los mitos prestan su voz a preguntas de hoy.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9786316541208.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 25,
+    "isbn": "9788412987058",
+    "t": "Hábito y mortaja",
+    "a": "Carlos di Urarte",
+    "p": "Ediciones El Transbordador",
+    "cat": "Otros libros",
+    "desc": "Un inquisidor descubre secretos que ponen a prueba su fe en la segunda entrega de La corona del oráculo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412987058.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": "469"
+  },
+  {
+    "i": 26,
+    "isbn": "9786316541062",
+    "t": "Oráculo El gato sabe",
+    "a": "Caribay Marquina",
+    "p": "Fera Ediciones",
+    "cat": "Naturaleza",
+    "desc": "Un gato con mucho carácter responde a las inquietudes de sus humanos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9786316541062.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 27,
+    "isbn": "9788419510310",
+    "t": "El árbol de la vida",
+    "a": "David Wells",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "David Wells acerca el Árbol de la Vida de la cábala a la lectura de cartas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510310.webp",
+        "Portada"
+      ],
+      [
+        "9788419510310-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "144"
+  },
+  {
+    "i": 28,
+    "isbn": "9788417851323",
+    "t": "Oráculo de los ángeles guía",
+    "a": "Kyle Gray",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Los ángeles de Kyle Gray ofrecen palabras de aliento para los momentos de duda.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851323.webp",
+        "Portada"
+      ],
+      [
+        "9788417851323-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2021",
+    "pages": "120"
+  },
+  {
+    "i": 29,
+    "isbn": "9788417851149",
+    "t": "El sueño del chamán",
+    "a": "Alberto Villoldo y Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "Las imágenes de los sueños se entrelazan con la tradición chamánica en esta baraja.",
+    "extra": "Las escenas oníricas y los contrastes de color son parte central de la lectura. Podés mirar primero la imagen y después contrastar tu interpretación con la guía.",
+    "cards": 64,
+    "pics": [
+      [
+        "9788417851149.webp",
+        "Portada"
+      ],
+      [
+        "9788417851149-1.webp",
+        "Caja y ejemplos de cartas"
+      ],
+      [
+        "9788417851149-2.webp",
+        "Ilustraciones del mazo"
+      ],
+      [
+        "9788417851149-3.webp",
+        "Cartas desplegadas"
+      ]
+    ],
+    "year": "2021",
+    "pages": "160"
+  },
+  {
+    "i": 30,
+    "isbn": "9788411723749",
+    "t": "Oráculo de las brujas luminosas",
+    "a": "Nina Llinares",
+    "p": "Obelisco",
+    "cat": "Brujería y magia",
+    "desc": "Cada bruja encarna una cualidad que la lectura invita a reconocer en uno mismo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411723749.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "160"
+  },
+  {
+    "i": 31,
+    "isbn": "9788415292821",
+    "t": "Lo que dicen las velas al arder",
+    "a": "Mitxell G. Mohn",
+    "p": "Arkano Books",
+    "cat": "Brujería y magia",
+    "desc": "La forma de la llama y los restos de cera se vuelven pistas para interpretar una vela.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292821.webp",
+        "Portada"
+      ],
+      [
+        "9788415292821-1.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "",
+    "pages": "96"
+  },
+  {
+    "i": 32,
+    "isbn": "9788417851729",
+    "t": "El oráculo de los médiums",
+    "a": "John Holland y Lauren Rainbow",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "John Holland y Lauren Rainbow proponen ejercicios para explorar la mediumnidad.",
+    "extra": "",
+    "cards": 50,
+    "pics": [
+      [
+        "9788417851729.webp",
+        "Portada"
+      ],
+      [
+        "9788417851729-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 33,
+    "isbn": "9782813235084",
+    "t": "El pequeño oráculo de la misión de tu alma",
+    "a": "Vanessa Mielczareck y Brigitte Barberane",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Este pequeño oráculo invita a pensar a qué dedicar tu tiempo y tu talento.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813235084.webp",
+        "Portada"
+      ],
+      [
+        "9782813235084-1.webp",
+        "La caja sobre el árbol de la vida"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 34,
+    "isbn": "9782813220967",
+    "t": "El oráculo del espíritu animal",
+    "a": "Colette Baron-Reid",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "La conducta de cada animal inspira una manera de afrontar los desafíos cotidianos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813220967.webp",
+        "Portada"
+      ],
+      [
+        "9782813220967-1.webp",
+        "Los animales de la baraja y su simbolismo"
+      ]
+    ],
+    "year": "2020",
+    "pages": "68"
+  },
+  {
+    "i": 35,
+    "isbn": "9788419510563",
+    "t": "Predestinados",
+    "a": "Athene Noctua",
+    "p": "Arkano Books",
+    "cat": "Amor y vínculos",
+    "desc": "Un cuervo y una lechuza abren la puerta a preguntas sobre el amor y el destino.",
+    "extra": "Las ilustraciones del cuervo y la lechuza exploran distintos momentos de un vínculo. Es una opción para quienes quieren centrar sus preguntas en la pareja.",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510563.webp",
+        "Portada"
+      ],
+      [
+        "9788419510563-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 36,
+    "isbn": "9788410352049",
+    "t": "La voz del oráculo",
+    "a": "Liv Strömquist",
+    "p": "Reservoir Books",
+    "cat": "Otros libros",
+    "desc": "Liv Strömquist usa el humor para investigar por qué buscamos tantos consejos para vivir.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410352049.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "248"
+  },
+  {
+    "i": 37,
+    "isbn": "9791388269141",
+    "t": "El oráculo mágico del bosque",
+    "a": "Soledad Romero Mariño",
+    "p": "Zahori Ideas",
+    "cat": "Otros libros",
+    "desc": "Ochenta historias breves cuentan lo que podemos aprender de una rana, un zorro o una semilla.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791388269141.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "168"
+  },
+  {
+    "i": 38,
+    "isbn": "9788419510464",
+    "t": "Oráculo de los 22 arcángeles",
+    "a": "Kyle Gray",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Kyle Gray presenta a 22 arcángeles y el simbolismo de cada uno.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510464.webp",
+        "Portada"
+      ],
+      [
+        "9788419510464-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "104"
+  },
+  {
+    "i": 39,
+    "isbn": "9782813203618",
+    "t": "Oráculo de Isis",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Diosas y mitos",
+    "desc": "La historia de Isis inspira lecturas sobre cómo volver a unirse después de una pérdida.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203618.webp",
+        "Portada"
+      ],
+      [
+        "9782813203618-1.webp",
+        "La caja y cuatro ilustraciones de Isis"
+      ]
+    ],
+    "year": "2015",
+    "pages": "224"
+  },
+  {
+    "i": 40,
+    "isbn": "9782813224644",
+    "t": "El oráculo de la luz blanca",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Alana Fairchild toma la luz blanca como punto de partida para la meditación.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813224644.webp",
+        "Portada"
+      ],
+      [
+        "9782813224644-1.webp",
+        "Parte posterior del estuche con ejemplos de cartas"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 41,
+    "isbn": "9782813236838",
+    "t": "El pequeño oráculo del árbol de la vida",
+    "a": "Karine Branco",
+    "p": "Guy Trédaniel",
+    "cat": "Meditación",
+    "desc": "Esta versión de bolsillo recorre los caminos del Árbol de la Vida.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813236838.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 42,
+    "isbn": "9782813203731",
+    "t": "El pequeño oráculo de los ángeles",
+    "a": "Toni Carmine Salerno",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Cada mañana podés elegir un breve mensaje de los ángeles.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203731.webp",
+        "Portada"
+      ],
+      [
+        "9782813203731-1.webp",
+        "Las cartas de los ángeles y su estuche"
+      ],
+      [
+        "9782813203731-2.webp",
+        "La caja abierta con las instrucciones de uso"
+      ]
+    ],
+    "year": "2016",
+    "pages": ""
+  },
+  {
+    "i": 43,
+    "isbn": "9788497774109",
+    "t": "Oráculo de la diosa",
+    "a": "Amy Sophia Marashinsky",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "Los relatos de distintas diosas cobran vida en 52 cartas ilustradas.",
+    "extra": "",
+    "cards": 52,
+    "pics": [
+      [
+        "9788497774109.webp",
+        "Portada"
+      ],
+      [
+        "9788497774109-1.webp",
+        "Las cartas de Nut, Hestia e Inanna"
+      ]
+    ],
+    "year": "2008",
+    "pages": "240"
+  },
+  {
+    "i": 44,
+    "isbn": "9782813231949",
+    "t": "El oráculo de la voz de las almas",
+    "a": "Isabelle Cerf",
+    "p": "Guy Trédaniel",
+    "cat": "Meditación",
+    "desc": "Isabelle Cerf propone escuchar lo que sugieren las imágenes antes de consultar la guía.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813231949.webp",
+        "Portada"
+      ],
+      [
+        "9782813231949-1.webp",
+        "La carta del amor y la caja"
+      ],
+      [
+        "9782813231949-2.webp",
+        "Ilustración del reverso de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "192"
+  },
+  {
+    "i": 45,
+    "isbn": "9788419510488",
+    "t": "La energía de las vidas pasadas",
+    "a": "Sandra Anne Taylor y Cheri Polk",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "La idea de las vidas pasadas sirve para explorar patrones que se repiten.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510488.webp",
+        "Portada"
+      ],
+      [
+        "9788419510488-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "136"
+  },
+  {
+    "i": 46,
+    "isbn": "9788411721820",
+    "t": "Oráculo de Morgana",
+    "a": "Nina Llinares",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "Morgana, la hechicera de las leyendas artúricas, guía cada consulta.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411721820.webp",
+        "Portada"
+      ],
+      [
+        "9788411721820-1.webp",
+        "La carta de Brigit y el reverso de la baraja"
+      ]
+    ],
+    "year": "2024",
+    "pages": "184"
+  },
+  {
+    "i": 47,
+    "isbn": "9788411724180",
+    "t": "Oráculo de María Magdalena",
+    "a": "Marisa Ventura",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "María Magdalena inspira una reflexión sobre el amor y el perdón.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411724180.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "96"
+  },
+  {
+    "i": 48,
+    "isbn": "9788419510624",
+    "t": "El mapa encantado",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Cada paisaje de este mapa imaginario representa una etapa del camino personal.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510624.webp",
+        "Portada"
+      ],
+      [
+        "9788419510624-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 49,
+    "isbn": "9788411723756",
+    "t": "Oráculo de las hadas de la suerte",
+    "a": "Nina Llinares",
+    "p": "Obelisco",
+    "cat": "Hadas y fantasía",
+    "desc": "Las hadas de Nina Llinares invitan a reconocer oportunidades inesperadas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411723756.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "168"
+  },
+  {
+    "i": 50,
+    "isbn": "9788411080170",
+    "t": "Mensajes de sanación",
+    "a": "Caroline Myss",
+    "p": "Gaia Ediciones",
+    "cat": "Meditación",
+    "desc": "Caroline Myss propone una reflexión diaria sobre el cuidado personal.",
+    "extra": "",
+    "cards": 50,
+    "pics": [
+      [
+        "9788411080170.webp",
+        "Portada"
+      ],
+      [
+        "9788411080170-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 51,
+    "isbn": "9782813235299",
+    "t": "Oráculo de bolsillo de la numerología",
+    "a": "Alexandra Gabriel",
+    "p": "Guy Trédaniel",
+    "cat": "Tarot y símbolos",
+    "desc": "Esta baraja de bolsillo explora el significado simbólico de los números.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813235299.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "68"
+  },
+  {
+    "i": 52,
+    "isbn": "9791399178500",
+    "t": "Los héroes del oráculo · El origen",
+    "a": "Carmen Galvañ Bernabé",
+    "p": "Fílide Ediciones",
+    "cat": "Otros libros",
+    "desc": "En Hesperia, solo quienes oyen las voces de la naturaleza pueden acercarse a los tres héroes inmortales.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791399178500.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "206"
+  },
+  {
+    "i": 53,
+    "isbn": "9782813228819",
+    "t": "El oráculo del bosque sagrado",
+    "a": "Denise Linn",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Denise Linn imagina el bosque como un mundo de portales y guardianes.",
+    "extra": "",
+    "cards": 52,
+    "pics": [
+      [
+        "9782813228819.webp",
+        "Portada"
+      ],
+      [
+        "9782813228819-1.webp",
+        "Dorso de la caja con tres ilustraciones"
+      ]
+    ],
+    "year": "2023",
+    "pages": "160"
+  },
+  {
+    "i": 54,
+    "isbn": "9789464990638",
+    "t": "Oráculo de las diosas, las brujas y las reinas celtas",
+    "a": "Danu Forest",
+    "p": "Ilus Books",
+    "cat": "Diosas y mitos",
+    "desc": "Diosas, brujas y reinas revelan distintas caras del poder femenino en los mitos celtas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9789464990638.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "200"
+  },
+  {
+    "i": 55,
+    "isbn": "9798888505304",
+    "t": "El oráculo nórdico",
+    "a": "Séléné",
+    "p": "Inner Traditions Bear And Company",
+    "cat": "Diosas y mitos",
+    "desc": "Las runas y los dioses del norte comparten el protagonismo en esta baraja.",
+    "extra": "",
+    "cards": 50,
+    "pics": [
+      [
+        "9798888505304.webp",
+        "Portada"
+      ],
+      [
+        "9798888505304-1.webp",
+        "Dos ejemplos de tiradas en la guía"
+      ],
+      [
+        "9798888505304-2.webp",
+        "Páginas ilustradas de la introducción"
+      ]
+    ],
+    "year": "2026",
+    "pages": "240"
+  },
+  {
+    "i": 56,
+    "isbn": "9788419510907",
+    "t": "Oráculo mágico · Cartas",
+    "a": "Semra Haksever",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Cada ilustración de Semra Haksever sugiere una intención para el día.",
+    "extra": "",
+    "cards": 36,
+    "pics": [
+      [
+        "9788419510907.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "128"
+  },
+  {
+    "i": 57,
+    "isbn": "9782813214461",
+    "t": "El oráculo de la transformación",
+    "a": "Doreen Virtue",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "La metamorfosis de la mariposa inspira estas cartas sobre los cambios de vida.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813214461.webp",
+        "Portada"
+      ],
+      [
+        "9782813214461-1.webp",
+        "Las dos caras de las cartas de transformación"
+      ]
+    ],
+    "year": "2017",
+    "pages": ""
+  },
+  {
+    "i": 58,
+    "isbn": "9782813219503",
+    "t": "El oráculo de Kuan Yin",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Diosas y mitos",
+    "desc": "Kuan Yin, figura de la compasión, inspira una mirada más amable hacia uno mismo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813219503.webp",
+        "Portada"
+      ],
+      [
+        "9782813219503-1.webp",
+        "Caja, guía, bolsa y mazo de Kuan Yin"
+      ]
+    ],
+    "year": "2019",
+    "pages": "144"
+  },
+  {
+    "i": 59,
+    "isbn": "9788491113461",
+    "t": "Activaciones de geometría sagrada",
+    "a": "Lon",
+    "p": "Obelisco",
+    "cat": "Meditación",
+    "desc": "Los diseños geométricos de Lon invitan a meditar siguiendo sus formas y colores.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491113461.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2018",
+    "pages": "168"
+  },
+  {
+    "i": 60,
+    "isbn": "9788491050377",
+    "t": "El discreto y Oráculo manual y arte de prudencia",
+    "a": "Baltasar Gracián",
+    "p": "Penguin Clásicos",
+    "cat": "Otros libros",
+    "desc": "Baltasar Gracián reúne consejos sobre cuándo hablar, cuándo callar y cómo elegir compañía.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491050377.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2016",
+    "pages": "384"
+  },
+  {
+    "i": 61,
+    "isbn": "9788419510570",
+    "t": "Sana tu niño interior",
+    "a": "Nina Mongendre",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Estas cartas proponen volver a mirar la infancia con ojos de adulto.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510570.webp",
+        "Portada"
+      ],
+      [
+        "9788419510570-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "128"
+  },
+  {
+    "i": 62,
+    "isbn": "9788419510297",
+    "t": "El oráculo de los espíritus sanadores",
+    "a": "Gordon Smith",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Gordon Smith explora el consuelo que algunas personas encuentran en sus guías espirituales.",
+    "extra": "",
+    "cards": 48,
+    "pics": [
+      [
+        "9788419510297.webp",
+        "Portada"
+      ],
+      [
+        "9788419510297-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "120"
+  },
+  {
+    "i": 63,
+    "isbn": "9788419510372",
+    "t": "Activaciones angelicales",
+    "a": "Kyle Gray",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Kyle Gray propone meditaciones inspiradas en el mundo de los ángeles.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510372.webp",
+        "Portada"
+      ],
+      [
+        "9788419510372-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "136"
+  },
+  {
+    "i": 64,
+    "isbn": "9782813236821",
+    "t": "El pequeño oráculo de las almas enamoradas",
+    "a": "Géraldine Garance",
+    "p": "Guy Trédaniel",
+    "cat": "Amor y vínculos",
+    "desc": "Un pequeño oráculo para explorar lo que une a dos personas enamoradas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813236821.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 65,
+    "isbn": "9788417851606",
+    "t": "Diosas, dioses y guardianes",
+    "a": "Sophie Bashford",
+    "p": "Arkano Books",
+    "cat": "Diosas y mitos",
+    "desc": "Diosas, dioses y guardianes de distintas culturas comparten una baraja de colores intensos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851606.webp",
+        "Portada"
+      ],
+      [
+        "9788417851606-1.webp",
+        "Tres figuras y el reverso del mazo"
+      ],
+      [
+        "9788417851606-2.webp",
+        "Detalle de las ilustraciones"
+      ]
+    ],
+    "year": "2023",
+    "pages": "176"
+  },
+  {
+    "i": 66,
+    "isbn": "9782813235282",
+    "t": "El oráculo de bolsillo de mi intuición",
+    "a": "Sandytatoo",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Una pregunta y una carta alcanzan para poner a prueba la primera impresión.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813235282.webp",
+        "Portada"
+      ],
+      [
+        "9782813235282-1.webp",
+        "Ilustraciones en blanco y negro del oráculo"
+      ]
+    ],
+    "year": "2025",
+    "pages": "72"
+  },
+  {
+    "i": 67,
+    "isbn": "9782813237286",
+    "t": "El oráculo de mensajes de tu alma",
+    "a": "Célia Melesville",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Los mensajes de esta baraja invitan a poner en palabras un deseo íntimo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813237286.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 68,
+    "isbn": "9788417851507",
+    "t": "Portal de luz",
+    "a": "Kyle Gray",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Portales de luz y paisajes cósmicos sirven de punto de partida para meditar.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851507.webp",
+        "Portada"
+      ],
+      [
+        "9788417851507-1.webp",
+        "Cartas del oráculo"
+      ],
+      [
+        "9788417851507-2.webp",
+        "Detalle de las ilustraciones"
+      ],
+      [
+        "9788417851507-3.webp",
+        "Presentación del mazo"
+      ]
+    ],
+    "year": "2022",
+    "pages": "176"
+  },
+  {
+    "i": 69,
+    "isbn": "9782813235077",
+    "t": "El pequeño oráculo de las horas espejo",
+    "a": "",
+    "p": "Guy Trédaniel",
+    "cat": "Tarot y símbolos",
+    "desc": "¿Qué te sugiere mirar el reloj justo a las once y once?",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813235077.webp",
+        "Portada"
+      ],
+      [
+        "9782813235077-1.webp",
+        "Ejemplos de mensajes para las horas espejo"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 70,
+    "isbn": "9788419510334",
+    "t": "Oráculo de lo sagrado femenino",
+    "a": "María Agustina Blanch Matute",
+    "p": "Arkano Books",
+    "cat": "Diosas y mitos",
+    "desc": "María Agustina Blanch explora lo femenino a través de sus símbolos sagrados.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510334.webp",
+        "Portada"
+      ],
+      [
+        "9788419510334-1.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "2025",
+    "pages": "208"
+  },
+  {
+    "i": 71,
+    "isbn": "9788417851033",
+    "t": "El poder de la diosa",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Diosas y mitos",
+    "desc": "Colette Baron-Reid presenta a cada diosa como expresión de una fortaleza diferente.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851033.webp",
+        "Portada"
+      ],
+      [
+        "9788417851033-1.webp",
+        "Cartas del oráculo"
+      ],
+      [
+        "9788417851033-2.webp",
+        "Detalle de las ilustraciones"
+      ],
+      [
+        "9788417851033-3.webp",
+        "Presentación del mazo"
+      ]
+    ],
+    "year": "2020",
+    "pages": "118"
+  },
+  {
+    "i": 72,
+    "isbn": "9782813226846",
+    "t": "El pequeño oráculo de la magia de la Luna",
+    "a": "Aurore Widmer",
+    "p": "Guy Trédaniel",
+    "cat": "Luna y astrología",
+    "desc": "Una guía de bolsillo para acompañar el paso de la luna nueva a la llena.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813226846.webp",
+        "Portada"
+      ],
+      [
+        "9782813226846-1.webp",
+        "Detalle del mazo y de la caja"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 73,
+    "isbn": "9782813220912",
+    "t": "El oráculo del chamán místico",
+    "a": "Alberto Villoldo y Colette Baron-Reid",
+    "p": "Guy Trédaniel",
+    "cat": "Meditación",
+    "desc": "Los símbolos de la tradición chamánica invitan a leer la naturaleza con otros ojos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813220912.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2019",
+    "pages": "64"
+  },
+  {
+    "i": 74,
+    "isbn": "9789464992359",
+    "t": "Amados muertos",
+    "a": "Carrie Paris",
+    "p": "Librero",
+    "cat": "Meditación",
+    "desc": "Carrie Paris ofrece una forma íntima de recordar a los seres queridos que murieron.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9789464992359.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "144"
+  },
+  {
+    "i": 75,
+    "isbn": "9788411723589",
+    "t": "El oráculo de la buenaventura",
+    "a": "Stéphanie Abellan",
+    "p": "Obelisco",
+    "cat": "Brujería y magia",
+    "desc": "Esta baraja recupera la tradición de leer la buenaventura en las cartas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411723589.webp",
+        "Portada"
+      ],
+      [
+        "9788411723589-1.webp",
+        "Ilustraciones de las cartas de la buenaventura"
+      ]
+    ],
+    "year": "2026",
+    "pages": "88"
+  },
+  {
+    "i": 76,
+    "isbn": "9788417851576",
+    "t": "Astro oráculo",
+    "a": "Heather Roan Robbins",
+    "p": "Arkano Books",
+    "cat": "Luna y astrología",
+    "desc": "Signos, planetas y casas se combinan para aprender el lenguaje de la astrología.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851576.webp",
+        "Portada"
+      ],
+      [
+        "9788417851576-1.webp",
+        "Cartas del oráculo"
+      ],
+      [
+        "9788417851576-2.webp",
+        "Detalle de las ilustraciones"
+      ]
+    ],
+    "year": "2022",
+    "pages": "144"
+  },
+  {
+    "i": 77,
+    "isbn": "9788417851927",
+    "t": "Oráculo de la bruja verde",
+    "a": "Cheralyn Darcey",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Cheralyn Darcey explora el significado mágico que la tradición atribuye a las plantas.",
+    "extra": "Si querés comparar dos miradas sobre la magia de las plantas, mirá también La bruja verde, de Arin Murphy-Hiscock.",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851927.webp",
+        "Portada"
+      ],
+      [
+        "9788417851927-1.webp",
+        "Caja, guía y cartas botánicas"
+      ],
+      [
+        "9788417851927-2.webp",
+        "Cartas en abanico"
+      ],
+      [
+        "9788417851927-3.webp",
+        "Ilustraciones de las plantas"
+      ],
+      [
+        "9788417851927-4.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": "112"
+  },
+  {
+    "i": 78,
+    "isbn": "9788419685995",
+    "t": "El oráculo de Pregunta a tus guías",
+    "a": "Sonia Choquette",
+    "p": "Sirio",
+    "cat": "Ángeles",
+    "desc": "Sonia Choquette propone distintas formas de pedir orientación a los guías espirituales.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419685995.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "144"
+  },
+  {
+    "i": 79,
+    "isbn": "9788410101463",
+    "t": "Leo",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "El león de Leo inspira preguntas sobre el coraje de mostrarse tal como uno es.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101463.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 80,
+    "isbn": "9788419510709",
+    "t": "La hermandad de las videntes",
+    "a": "Athena Laz",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Las videntes de Athena Laz invitan a confiar en la propia percepción.",
+    "extra": "",
+    "cards": 44,
+    "pics": [
+      [
+        "9788419510709.webp",
+        "Portada"
+      ],
+      [
+        "9788419510709-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2026",
+    "pages": "128"
+  },
+  {
+    "i": 81,
+    "isbn": "9782813202109",
+    "t": "La ayuda diaria de los ángeles",
+    "a": "Doreen Virtue",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Doreen Virtue ofrece un mensaje angelical para acompañar cada jornada.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813202109.webp",
+        "Portada"
+      ],
+      [
+        "9782813202109-1.webp",
+        "Una selección de mensajes angelicales"
+      ]
+    ],
+    "year": "2011",
+    "pages": ""
+  },
+  {
+    "i": 82,
+    "isbn": "9788410101456",
+    "t": "Cáncer",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Cáncer inspira una lectura sobre los afectos y la vida en familia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101456.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 83,
+    "isbn": "9782813234810",
+    "t": "El pequeño oráculo de los creadores de luz",
+    "a": "Jenna Blossoms",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Estos mensajes acompañan a quienes suelen estar pendientes de los demás.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813234810.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 84,
+    "isbn": "9788415292999",
+    "t": "Lo divino femenino",
+    "a": "Megan Watterson",
+    "p": "Arkano Books",
+    "cat": "Diosas y mitos",
+    "desc": "Meggan Watterson reúne historias de mujeres sagradas de distintas tradiciones.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292999.webp",
+        "Portada"
+      ],
+      [
+        "9788415292999-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2019",
+    "pages": "256"
+  },
+  {
+    "i": 85,
+    "isbn": "9782813203397",
+    "t": "Oráculo de Gaia",
+    "a": "Toni Carmine Salerno",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Las 45 cartas de Gaia conectan las emociones con imágenes de la Tierra.",
+    "extra": "El cofre reúne la guía y las ilustraciones de Toni Carmine Salerno. Sus imágenes combinan árboles, rostros y paisajes de colores intensos.",
+    "cards": 45,
+    "pics": [
+      [
+        "9782813203397.webp",
+        "Portada"
+      ],
+      [
+        "9782813203397-1.webp",
+        "Ocho cartas en la parte posterior de la caja"
+      ]
+    ],
+    "year": "2012",
+    "pages": ""
+  },
+  {
+    "i": 86,
+    "isbn": "9788419510549",
+    "t": "Rosa mística",
+    "a": "Marta Rojas",
+    "p": "Arkano Books",
+    "cat": "Diosas y mitos",
+    "desc": "Marta Rojas explora el simbolismo espiritual de la rosa en 33 cartas.",
+    "extra": "",
+    "cards": 33,
+    "pics": [
+      [
+        "9788419510549.webp",
+        "Portada"
+      ],
+      [
+        "9788419510549-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "160"
+  },
+  {
+    "i": 87,
+    "isbn": "9782813228048",
+    "t": "El oráculo del sueño",
+    "a": "Matt Hughes",
+    "p": "Guy Trédaniel",
+    "cat": "Meditación",
+    "desc": "Las escenas de esta baraja invitan a recordar e interpretar los sueños.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813228048.webp",
+        "Portada"
+      ],
+      [
+        "9782813228048-1.webp",
+        "El estuche y una de las cartas del sueño"
+      ],
+      [
+        "9782813228048-2.webp",
+        "Frente y reverso de dos cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 88,
+    "isbn": "9791387775087",
+    "t": "El oráculo de las brujas y las malas hierbas",
+    "a": "Cecilia Lattari",
+    "p": "Oberon",
+    "cat": "Naturaleza",
+    "desc": "Las plantas que solemos arrancar del jardín se vuelven protagonistas de esta baraja.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791387775087.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 89,
+    "isbn": "9782813214454",
+    "t": "El arcángel Gabriel",
+    "a": "Doreen Virtue",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "El arcángel Gabriel inspira mensajes sobre la creatividad y la comunicación.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813214454.webp",
+        "Portada"
+      ],
+      [
+        "9782813214454-1.webp",
+        "Caja, libro y cartas del arcángel Gabriel"
+      ]
+    ],
+    "year": "2017",
+    "pages": ""
+  },
+  {
+    "i": 90,
+    "isbn": "9782813231130",
+    "t": "El pequeño oráculo del tarot",
+    "a": "Marianne Costa",
+    "p": "Guy Trédaniel",
+    "cat": "Tarot y símbolos",
+    "desc": "Este pequeño oráculo acerca los símbolos del tarot a quienes recién empiezan.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813231130.webp",
+        "Portada"
+      ],
+      [
+        "9782813231130-1.webp",
+        "El pequeño oráculo con sus ilustraciones"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 91,
+    "isbn": "9788415292586",
+    "t": "Oráculo de los chakras",
+    "a": "Tori Hartman",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "Tori Hartman combina relatos y colores para recorrer los siete chakras.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292586.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": "192"
+  },
+  {
+    "i": 92,
+    "isbn": "9788410101449",
+    "t": "Géminis",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "La curiosidad de Géminis invita a imaginar otras maneras de conversar.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101449.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 93,
+    "isbn": "9788410101470",
+    "t": "Virgo",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Virgo pone la atención en los pequeños hábitos que ordenan el día.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101470.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 94,
+    "isbn": "9788415171461",
+    "t": "El oráculo de las hadas",
+    "a": "Jessica Tate",
+    "p": "Olmak Trade",
+    "cat": "Hadas y fantasía",
+    "desc": "Jessica Tate propone girar el libro nueve veces para descubrir el mensaje de las hadas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415171461.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2011",
+    "pages": "160"
+  },
+  {
+    "i": 95,
+    "isbn": "9798888501504",
+    "t": "Oráculo de vibraciones angelicales",
+    "a": "Josephine Wall",
+    "p": "Inner Traditions",
+    "cat": "Ángeles",
+    "desc": "Las ilustraciones de Josephine Wall esconden pequeños detalles en cada escena angelical.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9798888501504.webp",
+        "Portada"
+      ],
+      [
+        "9798888501504-1.webp",
+        "Caja, mazo y cartas de Josephine Wall"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 96,
+    "isbn": "9788410101500",
+    "t": "Sagitario",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Sagitario invita a preguntarse qué aventura vale la pena emprender.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101500.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 97,
+    "isbn": "9782813227263",
+    "t": "El oráculo del Samhain",
+    "a": "Lorriane Anderson y Juliet Diaz",
+    "p": "Guy Trédaniel",
+    "cat": "Brujería y magia",
+    "desc": "Samhain marca el momento de recordar a los ancestros y despedir un ciclo.",
+    "extra": "Forma parte de Estaciones de la bruja, junto con los oráculos de Yule, Mabon y Beltane. Cada título se centra en una celebración distinta.",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813227263.webp",
+        "Portada"
+      ],
+      [
+        "9782813227263-1.webp",
+        "El altar y otras cartas de Samhain"
+      ],
+      [
+        "9782813227263-2.webp",
+        "Caja y reverso de las cartas"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 98,
+    "isbn": "9788419510174",
+    "t": "Ángeles y auras",
+    "a": "Radleigh Valentine y Dougall Fraser",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Las ilustraciones vinculan las figuras angelicales con los colores del aura.",
+    "extra": "",
+    "cards": 44,
+    "pics": [
+      [
+        "9788419510174.webp",
+        "Portada"
+      ],
+      [
+        "9788419510174-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "144"
+  },
+  {
+    "i": 99,
+    "isbn": "9791399196085",
+    "t": "La diosa respira",
+    "a": "Sajeeva Hurtado",
+    "p": "Editorial Siglantana",
+    "cat": "Diosas y mitos",
+    "desc": "Treinta diosas de distintas culturas inspiran prácticas de respiración consciente.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791399196085.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 100,
+    "isbn": "9788410101531",
+    "t": "Piscis",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Piscis propone explorar la imaginación y el mundo de los sueños.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101531.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 101,
+    "isbn": "9788411722766",
+    "t": "El oráculo de los registros akáshicos",
+    "a": "Ernesto Ortiz",
+    "p": "Obelisco",
+    "cat": "Intuición",
+    "desc": "Ernesto Ortiz presenta su manera de consultar los registros akáshicos con cartas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411722766.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "448"
+  },
+  {
+    "i": 102,
+    "isbn": "9788419510440",
+    "t": "El viajero del tiempo",
+    "a": "Denise Linn",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Denise Linn propone viajar por el tiempo a través de escenarios de otras épocas.",
+    "extra": "",
+    "cards": 44,
+    "pics": [
+      [
+        "9788419510440.webp",
+        "Portada"
+      ],
+      [
+        "9788419510440-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "144"
+  },
+  {
+    "i": 103,
+    "isbn": "9788419685650",
+    "t": "La mujer medicina",
+    "a": "Catherine Maillard y Caroline Maniôre",
+    "p": "Sirio",
+    "cat": "Diosas y mitos",
+    "desc": "La figura de la mujer medicina reúne saberes ancestrales y experiencias del presente.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419685650.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "256"
+  },
+  {
+    "i": 104,
+    "isbn": "9788419510365",
+    "t": "Mensajes de la Luna",
+    "a": "Yasmin Boland",
+    "p": "Arkano Books",
+    "cat": "Luna y astrología",
+    "desc": "Yasmin Boland relaciona las fases de la Luna con los signos del zodíaco.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510365.webp",
+        "Portada"
+      ],
+      [
+        "9788419510365-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "136"
+  },
+  {
+    "i": 105,
+    "isbn": "9788416579723",
+    "t": "El oráculo Lenormand",
+    "a": "Martina J. Gabler",
+    "p": "Sirio",
+    "cat": "Tarot y símbolos",
+    "desc": "La guía muestra cómo cambia el sentido de las cartas Lenormand al combinarlas.",
+    "extra": "Las ilustraciones se leen en conjunto. La posición de cada símbolo y las cartas que tiene al lado ayudan a construir la respuesta.",
+    "cards": 0,
+    "pics": [
+      [
+        "9788416579723.webp",
+        "Portada"
+      ],
+      [
+        "9788416579723-1.webp",
+        "El libro junto a cinco cartas Lenormand"
+      ],
+      [
+        "9788416579723-2.webp",
+        "Ilustraciones de las cartas 6 a 11"
+      ],
+      [
+        "9788416579723-3.webp",
+        "Detalle de una tirada"
+      ]
+    ],
+    "year": "2017",
+    "pages": "210"
+  },
+  {
+    "i": 106,
+    "isbn": "9798888502853",
+    "t": "Oráculo del Fénix",
+    "a": "Christine Arana Fader",
+    "p": "Inner Traditions",
+    "cat": "Naturaleza",
+    "desc": "El fénix que resurge de las cenizas inspira preguntas sobre los nuevos comienzos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9798888502853.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "128"
+  },
+  {
+    "i": 107,
+    "isbn": "9788410101517",
+    "t": "Capricornio",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Capricornio invita a pensar qué metas merecen un esfuerzo sostenido.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101517.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 108,
+    "isbn": "9782813230294",
+    "t": "El oráculo del Día de los Muertos",
+    "a": "Kelly Sullivan Walden",
+    "p": "Guy Trédaniel",
+    "cat": "Meditación",
+    "desc": "Flores y calaveras celebran la memoria de los difuntos en la tradición mexicana.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813230294.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "216"
+  },
+  {
+    "i": 109,
+    "isbn": "9788410101487",
+    "t": "Libra",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Libra pone el foco en el equilibrio entre los deseos propios y los compartidos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101487.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 110,
+    "isbn": "9788484459736",
+    "t": "Cree en tu propia magia",
+    "a": "Amanda Lovelace",
+    "p": "Gaia Ediciones",
+    "cat": "Intuición",
+    "desc": "Amanda Lovelace reescribe los cuentos de hadas desde la mirada de sus protagonistas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788484459736.webp",
+        "Portada"
+      ],
+      [
+        "9788484459736-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2022",
+    "pages": "286"
+  },
+  {
+    "i": 111,
+    "isbn": "9788410101524",
+    "t": "Acuario",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Acuario invita a darle una oportunidad a una idea poco convencional.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101524.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 112,
+    "isbn": "9788411721370",
+    "t": "Oráculo del Libro egipcio de los muertos",
+    "a": "Marie Bruce",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "El viaje al más allá del antiguo Egipto cobra forma en esta baraja.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411721370.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "128"
+  },
+  {
+    "i": 113,
+    "isbn": "9782813236401",
+    "t": "El oráculo del silencio de las almas",
+    "a": "Isabelle Cerf",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Las cartas invitan a hacer silencio y observar qué emociones aparecen.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813236401.webp",
+        "Portada"
+      ],
+      [
+        "9782813236401-1.webp",
+        "El estuche y las cartas de las mariposas"
+      ]
+    ],
+    "year": "2026",
+    "pages": "248"
+  },
+  {
+    "i": 114,
+    "isbn": "9788419510044",
+    "t": "Los tejedores de sueños",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Colette Baron-Reid entrelaza el mundo de los sueños con la imaginación creativa.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510044.webp",
+        "Portada"
+      ],
+      [
+        "9788419510044-1.webp",
+        "Cuatro ilustraciones del oráculo"
+      ],
+      [
+        "9788419510044-2.webp",
+        "Detalle de las ilustraciones"
+      ]
+    ],
+    "year": "2023",
+    "pages": "120"
+  },
+  {
+    "i": 115,
+    "isbn": "9788410101425",
+    "t": "Aries",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "¿Qué te animarías a empezar hoy con el impulso de Aries?",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101425.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 116,
+    "isbn": "9782813233189",
+    "t": "El oráculo de la gratitud",
+    "a": "Angela Hartfield",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Cada carta invita a agradecer algo concreto que suele pasar inadvertido.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813233189.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "132"
+  },
+  {
+    "i": 117,
+    "isbn": "9788410101432",
+    "t": "Tauro",
+    "a": "",
+    "p": "Librería Universitaria",
+    "cat": "Luna y astrología",
+    "desc": "Tauro propone detenerse a disfrutar de lo que perciben los sentidos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788410101432.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 118,
+    "isbn": "9782813203243",
+    "t": "Oráculo de luces y sombras",
+    "a": "Lucy Cavendish",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Las criaturas de Lucy Cavendish muestran el encanto de lo extraño y lo imperfecto.",
+    "extra": "Los personajes de Jasmine Becket-Griffith tienen ojos grandes, alas y una estética gótica muy reconocible. La galería permite ver el estilo del mazo abierto.",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203243.webp",
+        "Portada"
+      ],
+      [
+        "9782813203243-1.webp",
+        "Ilustraciones de la baraja en español"
+      ],
+      [
+        "9782813203243-2.webp",
+        "Dos cartas y la caja del oráculo"
+      ]
+    ],
+    "year": "2011",
+    "pages": ""
+  },
+  {
+    "i": 119,
+    "isbn": "9782813229786",
+    "t": "Oráculo del Mabon",
+    "a": "Lorriane Anderson y Juliet Diaz",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "La cosecha de Mabon invita a reconocer los frutos del trabajo de todo un ciclo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813229786.webp",
+        "Portada"
+      ],
+      [
+        "9782813229786-1.webp",
+        "Las cartas de Mabon en abanico"
+      ],
+      [
+        "9782813229786-2.webp",
+        "Caja y reverso del mazo"
+      ]
+    ],
+    "year": "2023",
+    "pages": "160"
+  },
+  {
+    "i": 120,
+    "isbn": "9782813237279",
+    "t": "El oráculo de los guías estelares",
+    "a": "José Bacigalupo",
+    "p": "Guy Trédaniel",
+    "cat": "Meditación",
+    "desc": "Los guías estelares protagonizan un recorrido por paisajes del cosmos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813237279.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": ""
+  },
+  {
+    "i": 121,
+    "isbn": "9788419510631",
+    "t": "Astrología de los negocios",
+    "a": "Kathryn Hocking",
+    "p": "Arkano Books",
+    "cat": "Luna y astrología",
+    "desc": "Kathryn Hocking aplica el lenguaje astrológico a las preguntas de quienes emprenden.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510631.webp",
+        "Portada"
+      ],
+      [
+        "9788419510631-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2026",
+    "pages": "254"
+  },
+  {
+    "i": 122,
+    "isbn": "9788484458937",
+    "t": "Oráculo de la luna roja",
+    "a": "Miranda Gray",
+    "p": "Gaia Ediciones",
+    "cat": "Luna y astrología",
+    "desc": "Miranda Gray vincula las fases lunares con los ciclos femeninos en 41 cartas.",
+    "extra": "",
+    "cards": 41,
+    "pics": [
+      [
+        "9788484458937.webp",
+        "Portada"
+      ],
+      [
+        "9788484458937-1.webp",
+        "Cartas del oráculo"
+      ],
+      [
+        "9788484458937-2.webp",
+        "Detalle de las ilustraciones"
+      ]
+    ],
+    "year": "2021",
+    "pages": "96"
+  },
+  {
+    "i": 123,
+    "isbn": "9788419510280",
+    "t": "La sabiduría de los ancianos",
+    "a": "Shawn Leonard",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "Shawn Leonard comparte enseñanzas de sus mayores a través de símbolos de la naturaleza.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510280.webp",
+        "Portada"
+      ],
+      [
+        "9788419510280-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "120"
+  },
+  {
+    "i": 124,
+    "isbn": "9788499285061",
+    "t": "Baraja oráculo del ocultismo",
+    "a": "Brayan Hopkins y Equipo Tikal",
+    "p": "Tikal Editorial",
+    "cat": "Brujería y magia",
+    "desc": "Esta baraja reúne símbolos de distintas tradiciones del ocultismo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788499285061.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "80"
+  },
+  {
+    "i": 125,
+    "isbn": "9782813233004",
+    "t": "Oráculo de Kali",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Diosas y mitos",
+    "desc": "La diosa Kali encarna la fuerza de romper con lo que ya cumplió su ciclo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813233004.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "228"
+  },
+  {
+    "i": 126,
+    "isbn": "9782813226143",
+    "t": "El pequeño oráculo de las hadas",
+    "a": "Claire Duval",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Claire Duval reúne pequeños consejos del mundo de las hadas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813226143.webp",
+        "Portada"
+      ],
+      [
+        "9782813226143-1.webp",
+        "La caja y el diseño del reverso"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 127,
+    "isbn": "9788415292760",
+    "t": "Amor y luz",
+    "a": "Doreen Virtue",
+    "p": "Arkano Books",
+    "cat": "Ángeles",
+    "desc": "Doreen Virtue combina imágenes de luz con mensajes de inspiración espiritual.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292760.webp",
+        "Portada"
+      ],
+      [
+        "9788415292760-1.webp",
+        "Guía y reverso de las cartas"
+      ],
+      [
+        "9788415292760-2.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2019",
+    "pages": "128"
+  },
+  {
+    "i": 128,
+    "isbn": "9788419510518",
+    "t": "Guías de los reinos ocultos",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Hadas y fantasía",
+    "desc": "Criaturas de reinos imaginarios asumen el papel de guías en cada lectura.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510518.webp",
+        "Portada"
+      ],
+      [
+        "9788419510518-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2025",
+    "pages": "128"
+  },
+  {
+    "i": 129,
+    "isbn": "9788484459293",
+    "t": "El camino del yoga",
+    "a": "Sahara Rose",
+    "p": "Gaia Ediciones",
+    "cat": "Meditación",
+    "desc": "Sahara Rose lleva la filosofía del yoga a las decisiones de todos los días.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788484459293.webp",
+        "Portada"
+      ],
+      [
+        "9788484459293-1.webp",
+        "Cartas del oráculo"
+      ],
+      [
+        "9788484459293-2.webp",
+        "Detalle de las ilustraciones"
+      ]
+    ],
+    "year": "2021",
+    "pages": "128"
+  },
+  {
+    "i": 130,
+    "isbn": "9782813203601",
+    "t": "Oráculo de las hadas",
+    "a": "Lucy Cavendish",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Las hadas de Lucy Cavendish abren una ventana al mundo de las leyendas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203601.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2014",
+    "pages": "224"
+  },
+  {
+    "i": 131,
+    "isbn": "9782813230560",
+    "t": "El oráculo de la bruja solitaria",
+    "a": "Lucy Cavendish",
+    "p": "Guy Trédaniel",
+    "cat": "Brujería y magia",
+    "desc": "Lucy Cavendish acompaña a quienes prefieren practicar la brujería en soledad.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813230560.webp",
+        "Portada"
+      ],
+      [
+        "9782813230560-1.webp",
+        "Escenas del mundo de la bruja solitaria"
+      ]
+    ],
+    "year": "2024",
+    "pages": "184"
+  },
+  {
+    "i": 132,
+    "isbn": "9788417851187",
+    "t": "Súper atractor",
+    "a": "Gabrielle Bernstein",
+    "p": "Arkano Books",
+    "cat": "Intuición",
+    "desc": "Gabrielle Bernstein propone elegir una afirmación para orientar la atención del día.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851187.webp",
+        "Portada"
+      ],
+      [
+        "9788417851187-1.webp",
+        "El mazo y sus afirmaciones"
+      ],
+      [
+        "9788417851187-2.webp",
+        "Cartas desplegadas"
+      ]
+    ],
+    "year": "2020",
+    "pages": "64"
+  },
+  {
+    "i": 133,
+    "isbn": "9788415292562",
+    "t": "Unicornios mágicos",
+    "a": "Doreen Virtue",
+    "p": "Arkano Books",
+    "cat": "Hadas y fantasía",
+    "desc": "Unicornios y paisajes fantásticos acompañan mensajes sobre la amistad y la confianza.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292562.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": "96"
+  },
+  {
+    "i": 134,
+    "isbn": "9782813227270",
+    "t": "El oráculo del Yule",
+    "a": "Lorriane Anderson y Juliet Diaz",
+    "p": "Guy Trédaniel",
+    "cat": "Brujería y magia",
+    "desc": "La noche más larga del año inspira estas cartas sobre el regreso de la luz.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813227270.webp",
+        "Portada"
+      ],
+      [
+        "9782813227270-1.webp",
+        "La caja, el libro y las cartas de Yule"
+      ],
+      [
+        "9782813227270-2.webp",
+        "Detalle de las ilustraciones invernales"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 135,
+    "isbn": "9782813224804",
+    "t": "El oráculo de las hadas",
+    "a": "Karen Kay",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Karen Kay imagina a las hadas como guardianas del mundo natural.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813224804.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2021",
+    "pages": ""
+  },
+  {
+    "i": 136,
+    "isbn": "9788411723640",
+    "t": "Oráculo de las deidades celestiales",
+    "a": "Letao Wang",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "Letao Wang vincula a los dioses del Olimpo con los símbolos del zodíaco.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411723640.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "152"
+  },
+  {
+    "i": 137,
+    "isbn": "9798888501207",
+    "t": "Oráculo del fuego de los arcángeles",
+    "a": "Alexandra Wenman",
+    "p": "Inner Traditions",
+    "cat": "Ángeles",
+    "desc": "El fuego simboliza la fuerza de los arcángeles en esta baraja ilustrada.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9798888501207.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 138,
+    "isbn": "9788418093166",
+    "t": "Oráculo manual y arte de prudencia",
+    "a": "Baltasar Gracián",
+    "p": "Em",
+    "cat": "Otros libros",
+    "desc": "Gracián condensa en trescientos aforismos el arte de actuar con prudencia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788418093166.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2020",
+    "pages": "160"
+  },
+  {
+    "i": 139,
+    "isbn": "9788411081436",
+    "t": "El oráculo de la emprendedora",
+    "a": "Agripina Carretero y María Ares y Olga Colla",
+    "p": "Gaia Ediciones",
+    "cat": "Intuición",
+    "desc": "Las cartas plantean preguntas para pensar el próximo paso de un proyecto propio.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411081436.webp",
+        "Portada"
+      ],
+      [
+        "9788411081436-1.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 140,
+    "isbn": "9788419043795",
+    "t": "Oráculo del amor",
+    "a": "Fernando Castillo",
+    "p": "5 Tintas",
+    "cat": "Amor y vínculos",
+    "desc": "Esta baraja abre la conversación sobre los deseos y las dudas de pareja.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419043795.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "432"
+  },
+  {
+    "i": 141,
+    "isbn": "9782813227324",
+    "t": "El oráculo de los creadores sagrados",
+    "a": "Chris-Anne",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Las cartas de esta caja invitan a transformar una idea creativa en un proyecto.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813227324.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 142,
+    "isbn": "9782813233271",
+    "t": "El oráculo de la medicina del corazón",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Los animales y sus gestos inspiran una lectura sobre la vida emocional.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813233271.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "412"
+  },
+  {
+    "i": 143,
+    "isbn": "9782813235275",
+    "t": "Oráculo de bolsillo de las relaciones de almas",
+    "a": "Geraldine Garance",
+    "p": "Guy Trédaniel",
+    "cat": "Amor y vínculos",
+    "desc": "Las cartas exploran vínculos que parecen venir de otra vida.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813235275.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "96"
+  },
+  {
+    "i": 144,
+    "isbn": "9788415292982",
+    "t": "Sabiduría de los reinos ocultos",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Hadas y fantasía",
+    "desc": "Los personajes de los reinos ocultos encarnan tanto aliados como desafíos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292982.webp",
+        "Portada"
+      ],
+      [
+        "9788415292982-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2019",
+    "pages": "160"
+  },
+  {
+    "i": 145,
+    "isbn": "9788419510419",
+    "t": "Los cinco elementos chinos",
+    "a": "Vicki Iskandar",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "Madera, fuego, tierra, metal y agua se alternan en el ciclo de los cinco elementos chinos.",
+    "extra": "",
+    "cards": 60,
+    "pics": [
+      [
+        "9788419510419.webp",
+        "Portada"
+      ],
+      [
+        "9788419510419-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 146,
+    "isbn": "9788419680884",
+    "t": "Oráculo",
+    "a": "Thomas Olde Heuvelt",
+    "p": "Nocturna",
+    "cat": "Otros libros",
+    "desc": "Dos chicos descubren un barco en un campo y uno de ellos desaparece al subir a bordo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419680884.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "512"
+  },
+  {
+    "i": 147,
+    "isbn": "9788491119739",
+    "t": "Ávalon · Oráculo de conexión",
+    "a": "Nina Llinares",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "Nina Llinares propone un viaje simbólico a la isla legendaria de Ávalon.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491119739.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "144"
+  },
+  {
+    "i": 148,
+    "isbn": "9788491119807",
+    "t": "Oráculo de las vidas anteriores",
+    "a": "La Douce Pythie",
+    "p": "Obelisco",
+    "cat": "Meditación",
+    "desc": "La Douce Pythie recurre a imágenes de otras épocas para pensar en la vida presente.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491119807.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "136"
+  },
+  {
+    "i": 149,
+    "isbn": "9782813226822",
+    "t": "El oráculo de la sacerdotisa de la luz",
+    "a": "Sandra Anne Taylor",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "La sacerdotisa de la luz invita a observar qué despierta cada imagen antes de interpretarla.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813226822.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "157"
+  },
+  {
+    "i": 150,
+    "isbn": "9782813227287",
+    "t": "Oráculo de Beltane",
+    "a": "Lorriane Anderson y Juliet Diaz",
+    "p": "Guy Trédaniel",
+    "cat": "Brujería y magia",
+    "desc": "Beltane celebra el florecimiento de la naturaleza y la energía creadora de la primavera.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813227287.webp",
+        "Portada"
+      ],
+      [
+        "9782813227287-1.webp",
+        "La caja de Beltane sobre las cartas"
+      ],
+      [
+        "9782813227287-2.webp",
+        "Ilustraciones de la baraja"
+      ],
+      [
+        "9782813227287-3.webp",
+        "Diseño del reverso y de la caja"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 151,
+    "isbn": "9782813218759",
+    "t": "Oráculo de los artesanos de la luz",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Alana Fairchild dedica estas cartas a quienes buscan expresarse a través de su creatividad.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813218759.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2018",
+    "pages": ""
+  },
+  {
+    "i": 152,
+    "isbn": "9782813224385",
+    "t": "El oráculo de los guerreros de la Tierra",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Los guerreros de la Tierra encarnan el coraje de defender lo que amamos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813224385.webp",
+        "Portada"
+      ],
+      [
+        "9782813224385-1.webp",
+        "Seis cartas de los guerreros de la Tierra"
+      ]
+    ],
+    "year": "",
+    "pages": ""
+  },
+  {
+    "i": 153,
+    "isbn": "9782813221759",
+    "t": "Oráculo Hadas Lenormand",
+    "a": "Marcus Katz y Tali Goodwin",
+    "p": "Guy Trédaniel",
+    "cat": "Tarot y símbolos",
+    "desc": "Las hadas se suman al lenguaje tradicional de las cartas Lenormand.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813221759.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": ""
+  },
+  {
+    "i": 154,
+    "isbn": "9782813225948",
+    "t": "El oráculo del destino sagrado",
+    "a": "Denise Linn",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Los paisajes de Denise Linn invitan a imaginar qué camino tomar.",
+    "extra": "La naturaleza es la protagonista de las imágenes de Denise Linn. Una opción para quienes prefieren leer paisajes en lugar de retratos.",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813225948.webp",
+        "Portada"
+      ],
+      [
+        "9782813225948-1.webp",
+        "Dorso del estuche con cuatro cartas"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 155,
+    "isbn": "9782813227256",
+    "t": "El oráculo de la reina lunar",
+    "a": "Stacey Demarco",
+    "p": "Guy Trédaniel",
+    "cat": "Luna y astrología",
+    "desc": "La reina lunar preside una baraja sobre los ciclos y la intuición.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813227256.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 156,
+    "isbn": "9788828521693",
+    "t": "Oráculo de los guardianes de la sabiduría",
+    "a": "Rosy Aronson",
+    "p": "Macro",
+    "cat": "Intuición",
+    "desc": "Cada retrato invita a reconocer una faceta de la propia historia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788828521693.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "320"
+  },
+  {
+    "i": 157,
+    "isbn": "9788484457831",
+    "t": "Oráculo Osho de la transformación",
+    "a": "Osho",
+    "p": "Gaia Ediciones",
+    "cat": "Intuición",
+    "desc": "Osho recurre a cuentos y parábolas para iluminar dilemas cotidianos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788484457831.webp",
+        "Portada"
+      ],
+      [
+        "9788484457831-1.webp",
+        "Guía y cartas ilustradas"
+      ],
+      [
+        "9788484457831-2.webp",
+        "Presentación del estuche"
+      ]
+    ],
+    "year": "2019",
+    "pages": "144"
+  },
+  {
+    "i": 158,
+    "isbn": "9788479100384",
+    "t": "El oráculo de Salomón",
+    "a": "Radezki",
+    "p": "Humanitas",
+    "cat": "Tarot y símbolos",
+    "desc": "El libro de los destinos recupera una antigua forma de consultar la suerte.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788479100384.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": ""
+  },
+  {
+    "i": 159,
+    "isbn": "9788437613499",
+    "t": "Oráculo manual y arte de prudencia",
+    "a": "Baltasar Gracián",
+    "p": "Catedra",
+    "cat": "Otros libros",
+    "desc": "Esta edición de Cátedra permite leer los aforismos de Gracián con notas de Emilio Blanco.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788437613499.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2005",
+    "pages": "264"
+  },
+  {
+    "i": 160,
+    "isbn": "9788419164469",
+    "t": "Pagana",
+    "a": "Aitor Saraiba",
+    "p": "Luciérnaga",
+    "cat": "Brujería y magia",
+    "desc": "La liebre y la luna abren un recorrido ilustrado por las tradiciones paganas.",
+    "extra": "",
+    "cards": 40,
+    "pics": [
+      [
+        "9788419164469.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "104"
+  },
+  {
+    "i": 161,
+    "isbn": "9788411720151",
+    "t": "El arte de la guerra",
+    "a": "Sun Tzu",
+    "p": "Obelisco",
+    "cat": "Tarot y símbolos",
+    "desc": "Las enseñanzas de Sun Tzu toman la forma de cartas sobre estrategia y decisiones.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411720151.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "128"
+  },
+  {
+    "i": 162,
+    "isbn": "9782813225917",
+    "t": "Pequeño oráculo de los colores",
+    "a": "Claire Duval",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Cada color propone una emoción que explorar.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813225917.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 163,
+    "isbn": "9782813230317",
+    "t": "El oráculo astrológico",
+    "a": "Jennifer Freed",
+    "p": "Guy Trédaniel",
+    "cat": "Luna y astrología",
+    "desc": "El cielo y sus constelaciones sirven de guía para una lectura astrológica.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813230317.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "168"
+  },
+  {
+    "i": 164,
+    "isbn": "9788417851941",
+    "t": "El autocuidado sagrado",
+    "a": "Jill Pyle",
+    "p": "Arkano Books",
+    "cat": "Meditación",
+    "desc": "Cada carta propone una acción concreta para reservarte un momento de cuidado.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851941.webp",
+        "Portada"
+      ],
+      [
+        "9788417851941-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": "96"
+  },
+  {
+    "i": 165,
+    "isbn": "9788419510204",
+    "t": "Visiones estelares",
+    "a": "Stephanie Gailing",
+    "p": "Arkano Books",
+    "cat": "Luna y astrología",
+    "desc": "Un libro y 53 cartas invitan a recorrer un universo de imágenes estelares.",
+    "extra": "",
+    "cards": 53,
+    "pics": [
+      [
+        "9788419510204.webp",
+        "Portada"
+      ],
+      [
+        "9788419510204-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "128"
+  },
+  {
+    "i": 166,
+    "isbn": "9788415292685",
+    "t": "El oráculo de la Luna",
+    "a": "Caroline Smith y John Astrop",
+    "p": "Arkano Books",
+    "cat": "Luna y astrología",
+    "desc": "Las fases de la Luna marcan el ritmo de las lecturas de esta baraja.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415292685.webp",
+        "Portada"
+      ],
+      [
+        "9788415292685-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "",
+    "pages": "128"
+  },
+  {
+    "i": 167,
+    "isbn": "9791387708641",
+    "t": "Tarot de la naturaleza",
+    "a": "Yoshi Mari",
+    "p": "Librería Universitaria",
+    "cat": "Naturaleza",
+    "desc": "Las escenas del mundo natural ofrecen otra forma de leer los arcanos del tarot.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791387708641.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "128"
+  },
+  {
+    "i": 168,
+    "isbn": "9788476272305",
+    "t": "Manual para el tarot Thoth de Aleister Crowley",
+    "a": "Johann Heyss",
+    "p": "Equipo Difusor Del Libro",
+    "cat": "Tarot y símbolos",
+    "desc": "Una guía práctica explica las imágenes y los símbolos del tarot Thoth de Aleister Crowley.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788476272305.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "382"
+  },
+  {
+    "i": 169,
+    "isbn": "9789464990577",
+    "t": "Sueños lúcidos",
+    "a": "Norma J. Burton",
+    "p": "Ilus Books",
+    "cat": "Meditación",
+    "desc": "Estas cartas exploran la experiencia de darse cuenta de que uno está soñando.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9789464990577.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "200"
+  },
+  {
+    "i": 170,
+    "isbn": "9788411723084",
+    "t": "Oráculo lunar",
+    "a": "Valeria Bianchi Mian",
+    "p": "Obelisco",
+    "cat": "Luna y astrología",
+    "desc": "Las ilustraciones lunares invitan a observar qué cambia a lo largo del mes.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411723084.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "128"
+  },
+  {
+    "i": 171,
+    "isbn": "9782813226136",
+    "t": "El oráculo de la Tierra Sagrada",
+    "a": "Toni Carmine Salerno y Leela J. Williams",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Las imágenes de esta baraja invitan a explorar nuestro vínculo con la Tierra.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813226136.webp",
+        "Portada"
+      ],
+      [
+        "9782813226136-1.webp",
+        "Ilustraciones de la Tierra Sagrada"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 172,
+    "isbn": "9782813229809",
+    "t": "El oráculo de luz y sueños",
+    "a": "Scot Howden",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Luz y sueños se cruzan en las escenas fantásticas de esta baraja.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813229809.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 173,
+    "isbn": "9788466243292",
+    "t": "Bruja moderna",
+    "a": "Sarina Lavagne y Charlotte Daubet",
+    "p": "Libsa",
+    "cat": "Brujería y magia",
+    "desc": "Este estuche acerca la práctica de la brujería a la vida contemporánea.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788466243292.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "204"
+  },
+  {
+    "i": 174,
+    "isbn": "9788417851910",
+    "t": "Oráculo de los elementos",
+    "a": "Stacey Demarco",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Stacey Demarco convierte las fuerzas de la naturaleza en imágenes para interpretar.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851910.webp",
+        "Portada"
+      ],
+      [
+        "9788417851910-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": "112"
+  },
+  {
+    "i": 175,
+    "isbn": "9788419510242",
+    "t": "Los sonidos sanadores de los cristales",
+    "a": "Jeralyn Glass",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Los cuencos de cristal inspiran una propuesta que combina sonido y meditación.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419510242.webp",
+        "Portada"
+      ],
+      [
+        "9788419510242-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2024",
+    "pages": "128"
+  },
+  {
+    "i": 176,
+    "isbn": "9788484456254",
+    "t": "Oráculo del Tao",
+    "a": "Ma Deva Padma",
+    "p": "Gaia Ediciones",
+    "cat": "Tarot y símbolos",
+    "desc": "Ma Deva Padma traduce la sabiduría del I Ching al lenguaje de las imágenes.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788484456254.webp",
+        "Portada"
+      ],
+      [
+        "9788484456254-1.webp",
+        "Cartas del oráculo"
+      ],
+      [
+        "9788484456254-2.webp",
+        "Detalle de las ilustraciones"
+      ]
+    ],
+    "year": "2016",
+    "pages": "320"
+  },
+  {
+    "i": 177,
+    "isbn": "9788411721615",
+    "t": "Los mensajeros de Egipto",
+    "a": "Yliade",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "Las figuras del antiguo Egipto traen mensajes inspirados en sus mitos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411721615.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "184"
+  },
+  {
+    "i": 178,
+    "isbn": "9782813233943",
+    "t": "El oráculo del Halloween perpetuo",
+    "a": "Tess Whitehurst",
+    "p": "Guy Trédaniel",
+    "cat": "Brujería y magia",
+    "desc": "En este oráculo, la noche de Halloween dura todo el año.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813233943.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 179,
+    "isbn": "9788411721622",
+    "t": "Oráculo de los kami y yōkai",
+    "a": "Caroline Duban",
+    "p": "Obelisco",
+    "cat": "Diosas y mitos",
+    "desc": "Los espíritus y criaturas del folclore japonés cobran vida en estas cartas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411721622.webp",
+        "Portada"
+      ],
+      [
+        "9788411721622-1.webp",
+        "El libro y el mazo de espíritus japoneses"
+      ]
+    ],
+    "year": "2024",
+    "pages": "180"
+  },
+  {
+    "i": 180,
+    "isbn": "9782813229335",
+    "t": "El oráculo de la bruja",
+    "a": "Flavia Kate Peters y Barbara Meiklejohn-Free",
+    "p": "Guy Trédaniel",
+    "cat": "Brujería y magia",
+    "desc": "Esta baraja invita a explorar la herencia de las brujas y sus símbolos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813229335.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "192"
+  },
+  {
+    "i": 181,
+    "isbn": "9782813222428",
+    "t": "El oráculo animal del arcángel",
+    "a": "Diana Cooper",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Diana Cooper asocia a cada animal con un mensaje de los arcángeles.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813222428.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2020",
+    "pages": ""
+  },
+  {
+    "i": 182,
+    "isbn": "9782813226129",
+    "t": "El oráculo del País de las Maravillas",
+    "a": "Lucy Cavendish",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Los personajes del País de las Maravillas plantean preguntas sobre identidad y curiosidad.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813226129.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 183,
+    "isbn": "9788417851736",
+    "t": "La sabiduría de Ávalon",
+    "a": "Colette Baron-Reid",
+    "p": "Arkano Books",
+    "cat": "Diosas y mitos",
+    "desc": "Sacerdotisas y animales sagrados recorren la legendaria isla de Ávalon.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417851736.webp",
+        "Portada"
+      ],
+      [
+        "9788417851736-1.webp",
+        "Contratapa con muestras de las cartas"
+      ]
+    ],
+    "year": "2023",
+    "pages": "144"
+  },
+  {
+    "i": 184,
+    "isbn": "9788416344260",
+    "t": "El oráculo numerológico",
+    "a": "Pitty",
+    "p": "Kepler",
+    "cat": "Tarot y símbolos",
+    "desc": "La numerología convierte las cifras de la vida cotidiana en símbolos para interpretar.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788416344260.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2018",
+    "pages": "192"
+  },
+  {
+    "i": 185,
+    "isbn": "9788419467560",
+    "t": "El oráculo de las diosas",
+    "a": "Silvia Selowsky",
+    "p": "Del Nuevo Extremo Batiscafo",
+    "cat": "Diosas y mitos",
+    "desc": "Silvia Selowsky explora las distintas facetas de lo femenino a través de las diosas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419467560.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "304"
+  },
+  {
+    "i": 186,
+    "isbn": "9788491117704",
+    "t": "Oráculo de los cristales de compañía",
+    "a": "Nina Llinares",
+    "p": "Obelisco",
+    "cat": "Naturaleza",
+    "desc": "Cada cristal ofrece una imagen y un significado para acompañar la reflexión diaria.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491117704.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2021",
+    "pages": "96"
+  },
+  {
+    "i": 187,
+    "isbn": "9788491118046",
+    "t": "Oráculo de la geometría sagrada de las relaciones",
+    "a": "Lon",
+    "p": "Obelisco",
+    "cat": "Amor y vínculos",
+    "desc": "Las formas geométricas de Lon invitan a observar cómo nos relacionamos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491118046.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "216"
+  },
+  {
+    "i": 188,
+    "isbn": "9788491119876",
+    "t": "Oráculo de las madres maravillosas",
+    "a": "Julia Simon",
+    "p": "Obelisco",
+    "cat": "Amor y vínculos",
+    "desc": "Estas cartas les dan voz a las alegrías y las dudas de la maternidad.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491119876.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "128"
+  },
+  {
+    "i": 189,
+    "isbn": "9788411720410",
+    "t": "El oráculo del tercer ojo",
+    "a": "Helöise Amilcar",
+    "p": "Obelisco",
+    "cat": "Intuición",
+    "desc": "El tercer ojo simboliza la capacidad de percibir lo que suele pasar inadvertido.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411720410.webp",
+        "Portada"
+      ],
+      [
+        "9788411720410-1.webp",
+        "La caja y ambas caras de la baraja"
+      ]
+    ],
+    "year": "2023",
+    "pages": "128"
+  },
+  {
+    "i": 190,
+    "isbn": "9788417030308",
+    "t": "El oráculo Belline",
+    "a": "Martina J. Gabler",
+    "p": "Sirio",
+    "cat": "Tarot y símbolos",
+    "desc": "El método Belline combina imágenes simbólicas e influencias planetarias.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417030308.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2017",
+    "pages": "244"
+  },
+  {
+    "i": 191,
+    "isbn": "9782813203380",
+    "t": "Oráculo de los ángeles, dioses y diosas",
+    "a": "Toni Carmine Salerno",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Toni Carmine Salerno reúne ángeles y divinidades en una misma consulta.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203380.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2013",
+    "pages": ""
+  },
+  {
+    "i": 192,
+    "isbn": "9782813223654",
+    "t": "El oráculo de las brumas de Ávalon",
+    "a": "Rose Inserra y Nadia Turner",
+    "p": "Guy Trédaniel",
+    "cat": "Diosas y mitos",
+    "desc": "Entre las brumas de Ávalon aparecen personajes de la tradición artúrica.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813223654.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2021",
+    "pages": ""
+  },
+  {
+    "i": 193,
+    "isbn": "9782813232212",
+    "t": "El oráculo de la Madre María",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Alana Fairchild toma la figura de María como símbolo del amor maternal.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813232212.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "192"
+  },
+  {
+    "i": 194,
+    "isbn": "9782813228802",
+    "t": "El oráculo de la energía y el espíritu",
+    "a": "Sandra Anne Taylor",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Sandra Anne Taylor explora la dimensión espiritual de las experiencias cotidianas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813228802.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "136"
+  },
+  {
+    "i": 195,
+    "isbn": "9788432239854",
+    "t": "La noche del oráculo",
+    "a": "Paul Auster",
+    "p": "Seix Barral",
+    "cat": "Otros libros",
+    "desc": "Un escritor compra un cuaderno azul y descubre que la ficción empieza a invadir su vida.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788432239854.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "264"
+  },
+  {
+    "i": 196,
+    "isbn": "9789463598606",
+    "t": "Oráculo de la bruja novata",
+    "a": "",
+    "p": "Librero",
+    "cat": "Brujería y magia",
+    "desc": "Esta caja presenta los primeros pasos de la brujería a quienes recién empiezan.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9789463598606.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "64"
+  },
+  {
+    "i": 197,
+    "isbn": "9788411720571",
+    "t": "Oráculo de los ángeles amazónicos",
+    "a": "Howard G. Charing",
+    "p": "Obelisco",
+    "cat": "Ángeles",
+    "desc": "Las imágenes de la selva amazónica inspiran una baraja de figuras aladas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411720571.webp",
+        "Portada"
+      ],
+      [
+        "9788411720571-1.webp",
+        "Cuatro cartas en la parte posterior del estuche"
+      ]
+    ],
+    "year": "2023",
+    "pages": "176"
+  },
+  {
+    "i": 198,
+    "isbn": "9788411720809",
+    "t": "El oráculo secreto de la bruja verde",
+    "a": "Cecilia Lattari y Betti Greco",
+    "p": "Obelisco",
+    "cat": "Naturaleza",
+    "desc": "El jardín de la bruja verde guarda historias y secretos de las plantas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411720809.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "128"
+  },
+  {
+    "i": 199,
+    "isbn": "9788411722513",
+    "t": "Herbana · Oráculo de la bruja",
+    "a": "Cecilia Lattari",
+    "p": "Obelisco",
+    "cat": "Naturaleza",
+    "desc": "Cada hierba se convierte en protagonista de una lectura de magia vegetal.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411722513.webp",
+        "Portada"
+      ],
+      [
+        "9788411722513-1.webp",
+        "La caja y las ilustraciones de Herbana"
+      ]
+    ],
+    "year": "2025",
+    "pages": "64"
+  },
+  {
+    "i": 200,
+    "isbn": "9782813203656",
+    "t": "El ángel de los sueños",
+    "a": "Doreen Virtue y Melissa Virtue",
+    "p": "Guy Trédaniel",
+    "cat": "Ángeles",
+    "desc": "Doreen Virtue y Melissa Virtue exploran el simbolismo de los sueños desde una mirada angelical.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203656.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2015",
+    "pages": "144"
+  },
+  {
+    "i": 201,
+    "isbn": "9788417851286",
+    "t": "Oráculo de los hechizos",
+    "a": "Flavia Kate Peters y Barbara Meiklejohn-Free",
+    "p": "Arkano Books",
+    "cat": "Brujería y magia",
+    "desc": "Las 48 cartas proponen pequeños hechizos vinculados a distintas intenciones.",
+    "extra": "",
+    "cards": 48,
+    "pics": [
+      [
+        "9788417851286.webp",
+        "Portada"
+      ],
+      [
+        "9788417851286-1.webp",
+        "Caja y carta Amistad"
+      ]
+    ],
+    "year": "2021",
+    "pages": "144"
+  },
+  {
+    "i": 202,
+    "isbn": "9788419510266",
+    "t": "Animales místicos",
+    "a": "Anastasia Catris",
+    "p": "Arkano Books",
+    "cat": "Naturaleza",
+    "desc": "Cincuenta animales místicos prestan sus cualidades a esta baraja ilustrada.",
+    "extra": "",
+    "cards": 50,
+    "pics": [
+      [
+        "9788419510266.webp",
+        "Portada"
+      ],
+      [
+        "9788419510266-1.webp",
+        "Contratapa"
+      ]
+    ],
+    "year": "2024",
+    "pages": "128"
+  },
+  {
+    "i": 203,
+    "isbn": "9788416344635",
+    "t": "El oráculo numerológico del amor",
+    "a": "Pitty",
+    "p": "Kepler",
+    "cat": "Amor y vínculos",
+    "desc": "Pitty propone leer las relaciones de pareja a través de los números.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788416344635.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "192"
+  },
+  {
+    "i": 204,
+    "isbn": "9788418801921",
+    "t": "Oráculo vikingo",
+    "a": "Fabiana Daversa",
+    "p": "Kier España",
+    "cat": "Tarot y símbolos",
+    "desc": "Fabiana Daversa explica cómo interpretar las runas de la tradición nórdica.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788418801921.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "156"
+  },
+  {
+    "i": 205,
+    "isbn": "9788415968566",
+    "t": "El oráculo de la suerte",
+    "a": "Mago Eliphas",
+    "p": "Obelisco",
+    "cat": "Intuición",
+    "desc": "Este libro recupera el gesto de abrir una página al azar para consultar la suerte.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788415968566.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2014",
+    "pages": "64"
+  },
+  {
+    "i": 206,
+    "isbn": "9788411723305",
+    "t": "Oráculo del yoga mudra",
+    "a": "Emma Wertheim",
+    "p": "Obelisco",
+    "cat": "Meditación",
+    "desc": "Los mudras convierten la posición de las manos en una práctica de yoga.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411723305.webp",
+        "Portada"
+      ],
+      [
+        "9788411723305-1.webp",
+        "Gestos de las manos en las cartas de yoga"
+      ]
+    ],
+    "year": "2026",
+    "pages": "128"
+  },
+  {
+    "i": 207,
+    "isbn": "9788478088591",
+    "t": "El oráculo de las hadas",
+    "a": "Paulina Cassidy",
+    "p": "Sirio",
+    "cat": "Hadas y fantasía",
+    "desc": "Las acuarelas de Paulina Cassidy dan a cada hada una personalidad propia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788478088591.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2013",
+    "pages": "180"
+  },
+  {
+    "i": 208,
+    "isbn": "9782813219978",
+    "t": "El oráculo de la paz",
+    "a": "Toni Carmine Salerno y Leela J. Williams",
+    "p": "Guy Trédaniel",
+    "cat": "Intuición",
+    "desc": "Estas imágenes invitan a hacer una pausa y recuperar la calma.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813219978.webp",
+        "Portada"
+      ],
+      [
+        "9782813219978-1.webp",
+        "Ejemplos de cartas en el dorso de la caja"
+      ]
+    ],
+    "year": "2019",
+    "pages": ""
+  },
+  {
+    "i": 209,
+    "isbn": "9782813203373",
+    "t": "Oráculo de los cristales",
+    "a": "Toni Carmine Salerno",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Toni Carmine Salerno presenta los cristales y los significados que les atribuye la tradición.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203373.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2013",
+    "pages": ""
+  },
+  {
+    "i": 210,
+    "isbn": "9781644117316",
+    "t": "Oráculo alquímico del agua",
+    "a": "Alexandra Wenman",
+    "p": "Inner Traditions",
+    "cat": "Naturaleza",
+    "desc": "El agua y sus transformaciones inspiran un viaje por las emociones.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9781644117316.webp",
+        "Portada"
+      ],
+      [
+        "9781644117316-1.webp",
+        "La parte posterior del estuche con cuatro ilustraciones"
+      ]
+    ],
+    "year": "2023",
+    "pages": "144"
+  },
+  {
+    "i": 211,
+    "isbn": "9788432209765",
+    "t": "La noche del oráculo · Bolsillo",
+    "a": "Paul Auster",
+    "p": "Booket",
+    "cat": "Otros libros",
+    "desc": "En esta edición de bolsillo, Paul Auster juega con la frontera entre lo escrito y lo vivido.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788432209765.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2012",
+    "pages": "272"
+  },
+  {
+    "i": 212,
+    "isbn": "9788499928050",
+    "t": "El oráculo de la noche",
+    "a": "Sidarta Ribeiro",
+    "p": "Debate",
+    "cat": "Otros libros",
+    "desc": "Sidarta Ribeiro recorre la historia de los sueños y lo que la ciencia sabe sobre ellos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788499928050.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2020",
+    "pages": "560"
+  },
+  {
+    "i": 213,
+    "isbn": "9788418015434",
+    "t": "El oráculo",
+    "a": "Skye Alexander",
+    "p": "Luciérnaga",
+    "cat": "Intuición",
+    "desc": "Skye Alexander reúne ejercicios breves de tarot, interpretación de sueños e intuición.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788418015434.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2021",
+    "pages": "210"
+  },
+  {
+    "i": 214,
+    "isbn": "9788411721714",
+    "t": "El libro de los cinco anillos",
+    "a": "Miyamoto Musashi y Julian Flanders",
+    "p": "Obelisco",
+    "cat": "Tarot y símbolos",
+    "desc": "El clásico de Miyamoto Musashi se acompaña de cartas para reflexionar sobre estrategia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411721714.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "128"
+  },
+  {
+    "i": 215,
+    "isbn": "9788411721813",
+    "t": "El oráculo de Merlín moderno",
+    "a": "Lon",
+    "p": "Obelisco",
+    "cat": "Hadas y fantasía",
+    "desc": "Merlín reaparece como guía para las preguntas de la vida moderna.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788411721813.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "200"
+  },
+  {
+    "i": 216,
+    "isbn": "9782813223265",
+    "t": "El oráculo de los mundos escondidos",
+    "a": "Lucy Cavendish",
+    "p": "Guy Trédaniel",
+    "cat": "Hadas y fantasía",
+    "desc": "Lucy Cavendish imagina mundos ocultos detrás de las escenas cotidianas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813223265.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2020",
+    "pages": ""
+  },
+  {
+    "i": 217,
+    "isbn": "9782813223357",
+    "t": "El oráculo de Pegaso",
+    "a": "Alana Fairchild",
+    "p": "Guy Trédaniel",
+    "cat": "Diosas y mitos",
+    "desc": "Pegaso, el caballo alado, representa la libertad de imaginar otros horizontes.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813223357.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": ""
+  },
+  {
+    "i": 218,
+    "isbn": "9788498458817",
+    "t": "La horda del diablo 5 · El oráculo de Estépal",
+    "a": "",
+    "p": "Algar",
+    "cat": "Otros libros",
+    "desc": "Sala y Lorkun buscan cómo abrir la Puerta Dorada para llegar al oráculo de Estépal.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788498458817.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2016",
+    "pages": "642"
+  },
+  {
+    "i": 219,
+    "isbn": "9788412796636",
+    "t": "El oráculo de los premios Nobel",
+    "a": "Vicente Aupí",
+    "p": "Dobleuve Comunicacion",
+    "cat": "Otros libros",
+    "desc": "Vicente Aupí reconstruye la vida y la obra del bioquímico Santiago Grisolía.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412796636.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "96"
+  },
+  {
+    "i": 220,
+    "isbn": "9789876131605",
+    "t": "Oráculo de los animales de poder",
+    "a": "Dante H. Dechecco",
+    "p": "Ediciones Gárgola",
+    "cat": "Naturaleza",
+    "desc": "Dante Dechecco propone ejercicios de meditación con 42 animales de poder.",
+    "extra": "El libro acompaña las cartas con consejos y ejercicios de meditación para trabajar con el simbolismo de cada animal.",
+    "cards": 42,
+    "pics": [
+      [
+        "9789876131605.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 221,
+    "isbn": "9788412756524",
+    "t": "Viajeras atlánticas",
+    "a": "Alejandra Correa",
+    "p": "Libros De Las Malas Compañias",
+    "cat": "Otros libros",
+    "desc": "Veinte viajeras que cruzaron el Atlántico inspiran este libro y su oráculo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412756524.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": "92"
+  },
+  {
+    "i": 222,
+    "isbn": "9788416935086",
+    "t": "Oráculos de Heródoto",
+    "a": "Carmen Sánchez Mañas",
+    "p": "Prensa Universitaria Zaragoza",
+    "cat": "Otros libros",
+    "desc": "Carmen Sánchez Mañas analiza cómo los oráculos organizan el relato de Heródoto.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788416935086.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2017",
+    "pages": "476"
+  },
+  {
+    "i": 223,
+    "isbn": "9788483466421",
+    "t": "El oráculo",
+    "a": "Valerio Massimo Manfredi",
+    "p": "Penguin Bolsillo",
+    "cat": "Otros libros",
+    "desc": "Un hallazgo arqueológico enlaza una antigua profecía con la historia reciente de Grecia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788483466421.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": "400"
+  },
+  {
+    "i": 224,
+    "isbn": "9788412203585",
+    "t": "Oráculo",
+    "a": "Francis Morell",
+    "p": "Ediciones Vernacci",
+    "cat": "Intuición",
+    "desc": "Una tirada de dados decide qué ilustración de Francis Morell responde a tu pregunta.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412203585.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 225,
+    "isbn": "9788412774146",
+    "t": "Greta Pizpireta y el oráculo chascarreante",
+    "a": "Virginia Álvarez",
+    "p": "Caprica Ediciones",
+    "cat": "Otros libros",
+    "desc": "Greta Pizpireta protagoniza una aventura infantil con un oráculo muy ruidoso.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412774146.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 226,
+    "isbn": "9782813203786",
+    "t": "Oráculo de los espíritus de la naturaleza",
+    "a": "Loan Miège",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Los espíritus del bosque, las flores y los árboles se asoman a estas cartas.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9782813203786.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2016",
+    "pages": "196"
+  },
+  {
+    "i": 227,
+    "isbn": "9788491813934",
+    "t": "Oráculos griegos",
+    "a": "David Hernández de la Fuente",
+    "p": "Alianza",
+    "cat": "Otros libros",
+    "desc": "David Hernández de la Fuente recorre los santuarios donde los griegos consultaban a los dioses.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788491813934.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2019",
+    "pages": "304"
+  },
+  {
+    "i": 228,
+    "isbn": "9788472457492",
+    "t": "Nechung, el oráculo del Dalái Lama",
+    "a": "Thubten Ngodup",
+    "p": "Kairós",
+    "cat": "Otros libros",
+    "desc": "Thubten Ngodup cuenta cómo llegó a ser el oráculo del Dalái Lama.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788472457492.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2010",
+    "pages": "248"
+  },
+  {
+    "i": 229,
+    "isbn": "9788411213202",
+    "t": "Oráculo de la Pitia",
+    "a": "Elena Almirall Arnal",
+    "p": "Kairós",
+    "cat": "Diosas y mitos",
+    "desc": "La sacerdotisa de Delfos inspira un conjunto de 33 cartas basadas en los mitos griegos.",
+    "extra": "",
+    "cards": 33,
+    "pics": [
+      [
+        "9788411213202.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "80"
+  },
+  {
+    "i": 230,
+    "isbn": "9789876132749",
+    "t": "Oráculo de los alquimistas",
+    "a": "Dante Dechecco",
+    "p": "Ediciones Gárgola",
+    "cat": "Brujería y magia",
+    "desc": "Dante Dechecco usa la alquimia como metáfora del cambio emocional en 41 cartas.",
+    "extra": "El libro que acompaña a la baraja propone interpretar los símbolos de la alquimia en relación con las emociones.",
+    "cards": 41,
+    "pics": [
+      [
+        "9789876132749.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 231,
+    "isbn": "9786075577661",
+    "t": "El oráculo de los ángeles",
+    "a": "Yohana Garcia",
+    "p": "Oceano Ambar Editorial",
+    "cat": "Ángeles",
+    "desc": "Este oráculo presenta mensajes angelicales para acompañar la reflexión personal.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9786075577661.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": ""
+  },
+  {
+    "i": 232,
+    "isbn": "9788479104283",
+    "t": "Runas · El lenguaje de luz",
+    "a": "Jolman Trujillo",
+    "p": "Humanitas",
+    "cat": "Tarot y símbolos",
+    "desc": "Jolman Trujillo explora las runas como un lenguaje de símbolos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788479104283.webp",
+        "Portada"
+      ]
+    ],
+    "year": "",
+    "pages": "179"
+  },
+  {
+    "i": 233,
+    "isbn": "9788419343130",
+    "t": "Fábula de los oráculos",
+    "a": "Manuel Marín Oconitrillo",
+    "p": "Editorial Sapere Aude",
+    "cat": "Otros libros",
+    "desc": "Manuel Marín Oconitrillo entrelaza búsquedas y adivinaciones en una fábula fantástica.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788419343130.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "158"
+  },
+  {
+    "i": 234,
+    "isbn": "9788497770156",
+    "t": "El oráculo del I Ching",
+    "a": "",
+    "p": "Obelisco",
+    "cat": "Tarot y símbolos",
+    "desc": "Esta obra explica cómo consultar los hexagramas del antiguo Libro de los cambios.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788497770156.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2004",
+    "pages": "176"
+  },
+  {
+    "i": 235,
+    "isbn": "9788425357305",
+    "t": "El año del oráculo",
+    "a": "Charles Soule",
+    "p": "Grijalbo",
+    "cat": "Otros libros",
+    "desc": "Un músico despierta con 108 predicciones en la cabeza y decide publicarlas en internet.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788425357305.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2019",
+    "pages": "512"
+  },
+  {
+    "i": 236,
+    "isbn": "9788468589442",
+    "t": "Manual para mejorar o aprender a echar cartas oráculo",
+    "a": "Alicia Maldonado",
+    "p": "Bubok Publishing",
+    "cat": "Tarot y símbolos",
+    "desc": "Este manual propone ejercicios para empezar a leer cartas o afinar la interpretación.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788468589442.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "128"
+  },
+  {
+    "i": 237,
+    "isbn": "9788418373879",
+    "t": "Yi King",
+    "a": "Manuel Arduino Pavon",
+    "p": "Delfos",
+    "cat": "Tarot y símbolos",
+    "desc": "Manuel Arduino Pavón presenta su lectura del clásico chino sobre las transformaciones.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788418373879.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2024",
+    "pages": "226"
+  },
+  {
+    "i": 238,
+    "isbn": "9788412038682",
+    "t": "El oráculo de Sira II · El destino de Sira",
+    "a": "María Coronado",
+    "p": "Pábilo",
+    "cat": "Otros libros",
+    "desc": "En la segunda entrega, Sira sueña con un colgante y un lugar donde late la magia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412038682.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2019",
+    "pages": "258"
+  },
+  {
+    "i": 239,
+    "isbn": "9788412005578",
+    "t": "El oráculo de Sira III · El enigma del oráculo",
+    "a": "María Coronado",
+    "p": "Pábilo",
+    "cat": "Otros libros",
+    "desc": "Sira viaja entre épocas y mundos paralelos en el desenlace de la trilogía.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788412005578.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2022",
+    "pages": "320"
+  },
+  {
+    "i": 240,
+    "isbn": "9798888502860",
+    "t": "Oráculo de los arcángeles femeninos",
+    "a": "Calista",
+    "p": "Inner Traditions",
+    "cat": "Ángeles",
+    "desc": "Calista presenta a los arcángeles femeninos en una baraja de 44 cartas.",
+    "extra": "",
+    "cards": 44,
+    "pics": [
+      [
+        "9798888502860.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": "176"
+  },
+  {
+    "i": 241,
+    "isbn": "9791388195129",
+    "t": "Aulus y el oráculo de Claudio",
+    "a": "Vicente Ayuso Osuna",
+    "p": "Editorial Adarve",
+    "cat": "Otros libros",
+    "desc": "Un ataque pirata cambia la suerte de Aulus, un galeote de la antigua Roma.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9791388195129.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2026",
+    "pages": "458"
+  },
+  {
+    "i": 242,
+    "isbn": "9788495094452",
+    "t": "El oráculo",
+    "a": "Alkistis Agio",
+    "p": "Amara",
+    "cat": "Intuición",
+    "desc": "Alkistis Agio propone formular una pregunta y abrir el libro por cualquier página.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788495094452.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2012",
+    "pages": "112"
+  },
+  {
+    "i": 243,
+    "isbn": "9788417950132",
+    "t": "El oráculo irónico",
+    "a": "Ramon Eder",
+    "p": "Renacimiento",
+    "cat": "Otros libros",
+    "desc": "Ramón Eder condensa en aforismos su mirada irónica sobre la vida cotidiana.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788417950132.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2019",
+    "pages": "128"
+  },
+  {
+    "i": 244,
+    "isbn": "9788475567303",
+    "t": "I Ching para gente ocupada",
+    "a": "Jimena Fernández Pinto",
+    "p": "Oceano Ambar Editorial",
+    "cat": "Tarot y símbolos",
+    "desc": "Esta versión del I Ching acerca la consulta de los hexagramas a quienes tienen poco tiempo.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788475567303.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2010",
+    "pages": "170"
+  },
+  {
+    "i": 245,
+    "isbn": "9788418403392",
+    "t": "Oráculo del desierto",
+    "a": "Ken Layne",
+    "p": "Melusina",
+    "cat": "Otros libros",
+    "desc": "Ken Layne recorre el desierto de Mojave entre leyendas, animales y relatos de ovnis.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788418403392.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2021",
+    "pages": ""
+  },
+  {
+    "i": 246,
+    "isbn": "9788409771691",
+    "t": "El oráculo impertinente",
+    "a": "Darío Adanti y Enric González",
+    "p": "Alternativas Económicas",
+    "cat": "Otros libros",
+    "desc": "Enric González y Darío Adanti miran la economía con humor e irreverencia.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788409771691.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2025",
+    "pages": ""
+  },
+  {
+    "i": 247,
+    "isbn": "9782813226839",
+    "t": "El oráculo de los oficios de la Tierra",
+    "a": "Lorriane Anderson y Juliet Diaz",
+    "p": "Guy Trédaniel",
+    "cat": "Naturaleza",
+    "desc": "Cuarenta y cuatro cartas celebran la diversidad de los cuerpos y su vínculo con la Tierra.",
+    "extra": "",
+    "cards": 44,
+    "pics": [
+      [
+        "9782813226839.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2023",
+    "pages": ""
+  },
+  {
+    "i": 248,
+    "isbn": "9788494760853",
+    "t": "El oráculo de Sira I · La profecía",
+    "a": "María Coronado",
+    "p": "Pábilo",
+    "cat": "Otros libros",
+    "desc": "Una antigua profecía pone en marcha la aventura de Sira entre dos mundos.",
+    "extra": "",
+    "cards": 0,
+    "pics": [
+      [
+        "9788494760853.webp",
+        "Portada"
+      ]
+    ],
+    "year": "2017",
+    "pages": "282"
+  }
+]

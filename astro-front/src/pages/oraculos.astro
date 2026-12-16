@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import catalogo from '../lib/oraculos/catalogo.json';
+import { WHATSAPP_NUMBER } from '../../../shared/whatsapp-messages.js';
+import '../lib/oraculos/coleccion.css';
+---
+<BaseLayout
+  title="Oráculos y cartas por encargo en Uruguay | Amado Libros"
+  description="Explorá oráculos por tema, autor o ISBN. Mirá las cartas, guardá tus favoritos y consultá el precio por WhatsApp. Llegada estimada en 17 días."
+  canonical="https://www.amadolibros.com/oraculos/"
+  image="https://www.amadolibros.com/oraculos/imagenes/9788417851989-1.webp"
+  imageAlt="Astrología herbal, caja y cartas ilustradas"
+  showSocialProof={false}
+>
+<header class="wrap nav"><a class="brand" href="/"><img alt="" src="/images/logo-amado-120.webp">Amado Libros</a>
+<nav aria-label="Amado Libros"><a href="/catalogo">Libros</a><a href="/temas">Temas</a><a aria-current="page" href="#catalogo">Oráculos</a><a href="/regalos">Regalos</a><a href="/pedir-libro/?tipo=exacto">Pedir un libro</a></nav>
+<button id="favs" class="fav"></button></header>
+<main><section class="hero">
+<img alt="" class="sky" style="object-fit:cover;" src="/oraculos/cielo.svg" />
+<div class="wrap inside"><div><div class="eyebrow"><svg width="69" height="18" viewBox="0 0 69 18" fill="currentColor" aria-hidden="true"><path d="M13 2a8 8 0 1 0 0 14 9 9 0 0 1 0-14M22 2a7 7 0 0 0 0 14zM47 2a7 7 0 0 1 0 14zM56 2a8 8 0 1 1 0 14 9 9 0 0 0 0-14"/><circle cx="34.5" cy="9" r="7.5"/></svg>Selección de Amado</div><h1>Oráculos</h1>
+<p class="intro">Mirá las cartas por dentro, guardá tus favoritos y consultá el precio por WhatsApp.</p>
+<div class="delivery"><span data-icon="truck"></span>Por encargo · Llegada estimada en 17 días</div></div>
+<div class="fan" id="fan"><img alt="" class="skyline" style="object-fit:contain;" src="/oraculos/orbita.svg" /></div></div></section>
+<section class="wrap catalog" id="catalogo">
+<div class="tools"><h2 id="heading">Explorá la colección</h2>
+<label class="search"><span data-icon="search"></span><input type="search" id="q" placeholder="Buscar" aria-label="Buscar por título, autor o ISBN"></label>
+<label class="sel"><select aria-label="Filtrar por tema" id="topic"><option value="">Temas</option></select><span data-icon="down"></span></label></div>
+<div class="tabs" id="tabs" aria-label="Temas destacados"></div>
+<div class="meta"><span role="status" id="total"></span><label><input type="checkbox" id="photos">Con más fotos</label></div>
+<div class="bulk" id="bulk" hidden></div><div class="grid" id="grid"></div>
+<noscript>
+  <p>Para ver todas las fotos y usar los filtros, activá JavaScript.</p>
+  <ul>{catalogo.map(d => <li><a href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hola, ¿me confirman precio y disponibilidad de ' + d.t + ' (ISBN ' + d.isbn + ')?')}`}>{d.t} · {d.a || d.p}</a></li>)}</ul>
+</noscript><div class="empty" id="empty" hidden><h3></h3><p></p><button class="pill" id="clear">Ver toda la colección</button></div>
+<button class="pill more" id="more">Ver más títulos</button>
+</section></main>
+<footer><div class="wrap flex"><a href="/">Amado Libros · Uruguay</a><a href="#catalogo">Volver a la colección</a></div></footer>
+<dialog id="modal" aria-labelledby="title"><button class="close" aria-label="Cerrar ficha" data-icon="close"></button><div id="detail" class="detail"></div></dialog>
+<dialog id="full" aria-label="Foto ampliada"><button class="close" aria-label="Cerrar foto" data-icon="close"></button><img alt="" id="enlarged"></dialog>
+<script>
+  import '../lib/oraculos/coleccion.js';
+</script>
+</BaseLayout>
