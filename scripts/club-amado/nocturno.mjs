@@ -16,8 +16,8 @@
 // CLUB_DRY_RUN=1 para mirar sin escribir.
 import { appendFileSync } from 'node:fs';
 import { CLUB_INICIO, fechaMontevideo, normalizarEmail } from '../../functions/_shared/club-logic.js';
-import { acreditarCompra, acreditarCumples, acreditarPedidosWeb, asegurarMiembro } from '../../functions/_shared/club-db.js';
-import { analizarPlanilla, celularesDeHoja, historialDePlanilla } from './planilla.mjs';
+import { acreditarCompra, acreditarCumples, acreditarPedidosWeb, anularMovimiento, asegurarMiembro, miembroPorLlave } from '../../functions/_shared/club-db.js';
+import { analizarPlanilla, celularesDeHoja, historialDePlanilla, tituloNormal } from './planilla.mjs';
 
 const D1_PRODUCCION = '6dc8dc3a-2d4f-4045-b428-14323c7b0bcd';
 
@@ -77,6 +77,20 @@ async function leerPlanilla({ sheetId, token, fetchFn = fetch }) {
   return hojas;
 }
 
+const DETALLE_WSP = 'Compra por WhatsApp: ';
+
+/** Ventas por WhatsApp ya acreditadas y vigentes cuya fila ya no está en la planilla. */
+async function ventasSinFila(db, claves) {
+  const { results } = await db.prepare(
+    "SELECT m.id, m.miembro_id, m.base_uyu, m.fecha, m.detalle FROM club_movimientos m WHERE m.tipo = 'compra' AND m.canal = 'whatsapp' " +
+    "AND m.id LIKE 'wsp:%' AND NOT EXISTS (SELECT 1 FROM club_movimientos a WHERE a.id = 'anula:' || m.id)",
+  ).all();
+  const todas = (results || []).map(m => ({
+    ...m, dia: String(m.fecha).slice(0, 10), titulo: tituloNormal(String(m.detalle || '').replace(DETALLE_WSP, '')),
+  }));
+  return { total: todas.length, sinFila: todas.filter(m => !claves.has(m.id.slice(4))) };
+}
+
 /** Si la planilla no se puede leer, la web, los cumpleaños y las bienvenidas corren igual. */
 export async function leerPlanillaOSeguir(leer) {
   try {
@@ -93,12 +107,31 @@ async function llavesExistentes(db, tipo) {
 
 export async function correr({ db, hojas, now = new Date(), dryRun = false, log = console.log }) {
   const desde = fechaMontevideo(new Date(CLUB_INICIO));
-  const resumen = { ventas_acreditadas: 0, amaditos_whatsapp: 0, para_revisar: 0, senas_esperando: 0, web: null, cumples: null, bienvenidas: 0, historial_nuevo: 0 };
+  const resumen = { ventas_acreditadas: 0, amaditos_whatsapp: 0, corregidas: 0, sin_fila: 0, para_revisar: 0, senas_esperando: 0, web: null, cumples: null, bienvenidas: 0, historial_nuevo: 0 };
 
   // 1. Planilla de WhatsApp
-  const { creditos, revision, pendientes } = analizarPlanilla(hojas, { desde });
+  const { creditos, revision, claves, pendientes } = analizarPlanilla(hojas, { desde });
   resumen.senas_esperando = pendientes.length;
+  // Si Gaby corrigió una fila (monto, título, fecha o celular), la venta vieja quedó
+  // sin fila: se anula y se acredita la corregida. Si faltan muchas juntas, la
+  // planilla cambió de forma o se leyó mal: no se toca nada.
+  const { total, sinFila } = hojas.length ? await ventasSinFila(db, claves) : { total: 0, sinFila: [] };
+  const huerfanas = sinFila.length <= Math.max(5, total * 0.2) ? [...sinFila] : [];
+  if (sinFila.length && !huerfanas.length) log(`Hay ${sinFila.length} ventas sin su fila en la planilla: son demasiadas, no se corrigió ninguna.`);
+  const yaAcreditadas = new Set(huerfanas.length
+    ? ((await db.prepare("SELECT id FROM club_movimientos WHERE id LIKE 'wsp:%'").all()).results || []).map(m => m.id) : []);
   for (const c of creditos) {
+    if (huerfanas.length && !yaAcreditadas.has(`wsp:${c.clave}`)) {
+      const duenio = await miembroPorLlave(db, 'tel', c.tel);
+      const titulo = tituloNormal(c.titulo);
+      const i = huerfanas.findIndex(h => (h.titulo === titulo && h.dia === c.fecha)
+        || (duenio && h.miembro_id === duenio && (h.titulo === titulo || h.dia === c.fecha)));
+      if (i >= 0) {
+        const [vieja] = huerfanas.splice(i, 1);
+        resumen.corregidas++;
+        if (!dryRun) await anularMovimiento(db, { id: vieja.id, creadoPor: 'planilla', motivo: 'La venta se corrigió en la planilla', now });
+      }
+    }
     if (dryRun) { resumen.ventas_acreditadas++; continue; }
     const { id: miembroId } = await asegurarMiembro(db, { tipo: 'tel', valor: c.tel, origen: 'whatsapp', now });
     const sumados = await acreditarCompra(db, {
@@ -106,6 +139,15 @@ export async function correr({ db, hojas, now = new Date(), dryRun = false, log 
       detalle: `Compra por WhatsApp: ${c.titulo}`, creadoPor: 'planilla', now,
     });
     if (sumados > 0) { resumen.ventas_acreditadas++; resumen.amaditos_whatsapp += sumados; }
+  }
+  // Filas borradas: puede ser una devolución. Lo decide Gaby en el panel.
+  for (const h of huerfanas) {
+    resumen.sin_fila++;
+    if (dryRun) continue;
+    await db.prepare(
+      'INSERT OR IGNORE INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(`sinfila:${h.id}`, 'Ya no está en la planilla', 0, String(h.detalle || '').replace(DETALLE_WSP, ''), h.dia, h.base_uyu, null,
+      'La venta ya sumó amaditos y su fila se borró. Si el cliente la devolvió, anulala.', now.toISOString()).run();
   }
   for (const r of revision) {
     if (dryRun) { resumen.para_revisar++; continue; }
@@ -188,6 +230,7 @@ async function main() {
     '',
     ...(errorPlanilla ? ['- ATENCIÓN: no se pudo leer la planilla de WhatsApp. Lo demás sí corrió; esas ventas suman solas cuando vuelva a leerse.'] : []),
     `- Ventas de WhatsApp acreditadas: ${resumen.ventas_acreditadas} (${resumen.amaditos_whatsapp} amaditos)`,
+    `- Ventas corregidas en la planilla: ${resumen.corregidas} · con la fila borrada: ${resumen.sin_fila}`,
     `- Filas nuevas para revisar en /panel/club: ${resumen.para_revisar}`,
     `- Señas esperando su saldo: ${resumen.senas_esperando}`,
     `- Pedidos web: ${JSON.stringify(resumen.web)}`,

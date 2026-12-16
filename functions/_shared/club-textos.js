@@ -10,11 +10,15 @@ export function mensajeWhatsappEnlace({ nombre, url, saldo }) {
   return [
     saludo,
     '',
-    `Te cuento que ya sos parte de Club Amado: cada compra te suma amaditos para usar en la próxima (1 amadito = $1). Hoy tenés ${saldo} amaditos.`,
+    `Ya sos parte de Club Amado y tenés ${saldo} amaditos, que valen $${saldo} de descuento en tus próximos libros.`,
     '',
-    'Con este enlace entrás a tu cuenta y ves tu saldo y cuándo vence:',
+    'Los usás como te quede más cómodo:',
+    '',
+    '1. Por acá: cuando elijas tu próximo libro, decinos «quiero usar mis amaditos» y te los descontamos.',
+    '',
+    '2. Desde tu cuenta: en este enlace personal ves cuántos tenés y cuándo vencen, y los usás vos mismo al comprar en la web. Vale por 7 días:',
     url,
     '',
-    'El enlace es personal y vale por 7 días. A las órdenes.',
+    'Cada compra, por acá o en la web, te suma más. A las órdenes.',
   ].join('\n');
 }

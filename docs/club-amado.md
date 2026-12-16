@@ -62,6 +62,22 @@ cumpleaños y las bienvenidas corren igual y la corrida queda en rojo.
 Las listas de personas (campañas de regalo) van en el secreto `CLUB_REGALO_JSON`,
 nunca en el repositorio.
 
+## Imprevistos
+
+| Qué pasa | Qué hace el club |
+| --- | --- |
+| Pedido web entregado | Lo usado sigue descontado |
+| Pedido web devuelto | Se retira lo que sumó y vuelve lo que se usó, con su vencimiento |
+| Venta por WhatsApp devuelta | `/panel/club` → Anular en el movimiento |
+| Descuento cargado por error | `/panel/club` → Anular (y Restablecer si hacía falta) |
+| Doble clic en Descontar | Cuenta una sola vez (clave del formulario) |
+| Gaby corrige una fila de la planilla | La venta vieja se anula y suma la corregida |
+| Gaby borra una fila | Va a revisión: Anular o Dejarla |
+| Faltan muchas filas juntas | No se corrige nada (planilla mal leída) |
+
+Anular no borra: deja una marca `anula:<movimiento>`. Las condiciones para el
+cliente están en `/terminos/#club-amado`.
+
 ## Seguridad
 
 - Un celular o un correo pertenece a una sola ficha. Ver el saldo exige haber
