@@ -37,6 +37,7 @@
  */
 
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
+import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
 import { slugify } from './_shared/slug.js';
 import { promoAwareCacheControl, promoWasHtml } from './_shared/web-promo.js';
 import { transferDisplayPrice } from './_shared/descuentos.js';
@@ -200,6 +201,36 @@ function httpsImg(url) {
 // separado: este archivo es propio de este lote (no pertenece al catálogo
 // de MELI) y no debe volverse una dependencia de _shared/catalog.js sin
 // necesidad real.
+// Página sin resultados: secciones del tema y libros parecidos que sí
+// tenemos (reglas en _shared/search-rescue.js).
+function rescueHtml({ rawQ, categories, items, previewBase }) {
+    const topics = topicSuggestions(rawQ, categories);
+    const near = nearMatches(items, rawQ, { limit: 6 });
+    const parts = [];
+    if (topics.length) {
+        parts.push(`<div class="rescue"><h2>Mirá estas secciones</h2><nav class="rescue-topics" aria-label="Secciones relacionadas">${
+            topics.map(t => `<a href="${escapeHtml(t.href)}">${escapeHtml(t.name)}</a>`).join('')}</nav></div>`);
+    }
+    if (near.length) {
+        parts.push(`<div class="rescue"><h2>Parecidos que tenemos</h2><ul class="rescue-near">${near.map(b => {
+            const display = deriveBookDisplayTitle(b);
+            const title = displayBookTitle(b, display.removedParts.length ? display.title : b.title);
+            const href = `${previewBase}/libro/${b.id}/${slugify(b.title)}`;
+            const author = b.author ? ` <span>· ${escapeHtml(displayBookAuthor(b))}</span>` : '';
+            return `<li><a href="${escapeHtml(href)}">${escapeHtml(title)}</a>${author}</li>`;
+        }).join('')}</ul></div>`);
+    }
+    return parts.join('\n');
+}
+
+function rescueIsbnLine(rawQ) {
+    const info = isbnInfo(rawQ);
+    if (!info) return '';
+    return info.country
+        ? `Es el ISBN de una edición de ${escapeHtml(info.country)}. `
+        : 'Con el ISBN ubicamos la edición exacta. ';
+}
+
 async function fetchActiveCategories(ctx) {
     // Nunca debe romper /catalogo: si el artefacto no existe todavía (por
     // ejemplo en tests, o antes del primer deploy que lo incluya), el
@@ -1010,11 +1041,19 @@ async function renderCatalogo(ctx) {
                     : 'Comprar libros disponibles y por encargo | Amado Libros';
     const emptyMessage = rawQ
         ? `<p>Sin resultados para &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}. Intentá con otras palabras${categoria ? ' o cambiá de categoría' : ''}.</p>
-    <section class="manual-request" aria-label="Pedir una búsqueda manual">
-      <strong>Que no aparezca acá no significa que no podamos encontrarlo.</strong>
-      <span>Contanos lo que sabés. Una persona de Amado Libros hace la búsqueda y verifica la edición antes de ofrecerte una opción.</span>
+    ${rescueHtml({ rawQ, categories, items: totalResults === 0 && !categoria ? eligibleItems : [], previewBase })}
+    <section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
+      <strong>Lo buscamos para vos.</strong>
+      <span>${rescueIsbnLine(rawQ)}Dejanos tu WhatsApp y te mandamos opciones de librerías de España y Argentina, con fotos de cada ejemplar. Sin compromiso. Si entra en stock, también te avisamos.</span>
+      <form class="rescue-form" data-query="${escapeHtml(rawQ)}" novalidate>
+        <label class="rescue-field"><span>Tu nombre</span><input name="contact_name" type="text" maxlength="80" autocomplete="given-name" placeholder="Opcional"></label>
+        <label class="rescue-field"><span>WhatsApp o correo</span><input name="reply_contact" type="text" maxlength="254" required autocomplete="tel" inputmode="email" placeholder="099 123 456"></label>
+        <input class="rescue-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="manual-request-primary" type="submit">Quiero opciones</button>
+        <p class="rescue-status" role="status" aria-live="polite"></p>
+      </form>
       <div class="manual-request-actions">
-        <a class="manual-request-primary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Pedir que lo busquemos</a>
+        <a class="manual-request-secondary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Hacer un pedido con más detalles</a>
         <a class="wa-link" href="${escapeHtml(whatsappHref(buildWhatsAppMessage({
             greeting: 'Hola, busqué un libro en Amado Libros y quisiera que me ayudaran',
             motive: 'Búsqueda sin resultados',
@@ -1187,6 +1226,26 @@ async function renderCatalogo(ctx) {
     .manual-request-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}
     .manual-request-actions a{display:inline-flex;min-height:46px;align-items:center;justify-content:center;padding:.7rem 1rem;border-radius:.65rem;font-weight:800;text-decoration:none}
     .manual-request-primary{background:#e49982;color:#fff}
+    .manual-request-secondary{border:1px solid #ead8cc;background:#fff;color:#1e293b}
+    .rescue-form{display:grid;grid-template-columns:1fr 1fr auto;gap:.6rem;align-items:end;margin-top:1rem}
+    .rescue-field{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;font-weight:700;color:#1e293b}
+    .rescue-field span{margin:0;color:#1e293b;font-size:.85rem}
+    .rescue-field input{min-height:46px;padding:.6rem .75rem;border:1px solid #d9c6b8;border-radius:.6rem;font:inherit;font-weight:400;background:#fff}
+    .rescue-form button{min-height:46px;padding:.7rem 1.1rem;border:0;border-radius:.65rem;font:inherit;font-weight:800;cursor:pointer}
+    .rescue-form button[disabled]{opacity:.7;cursor:wait}
+    .rescue-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+    .rescue-status{grid-column:1/-1;margin:0;font-size:.9rem;color:#117a37;font-weight:700}
+    .rescue-status.is-error{color:#b4442a}
+    .rescue-form.is-done .rescue-field,.rescue-form.is-done button{display:none}
+    .rescue{max-width:720px;margin-top:1.1rem;color:#1e293b}
+    .rescue h2{margin:0 0 .5rem;font-size:1rem}
+    .rescue-topics{display:flex;flex-wrap:wrap;gap:.5rem}
+    .rescue-topics a{display:inline-flex;min-height:40px;align-items:center;padding:.4rem .9rem;border:1px solid #ead8cc;border-radius:999px;background:#fff;color:#1e293b;font-weight:700;text-decoration:none}
+    .rescue-near{margin:0;padding-left:1.1rem}
+    .rescue-near li{margin:.3rem 0}
+    .rescue-near a{color:#1e293b;font-weight:700}
+    .rescue-near span{color:#64748b}
+    @media (max-width:640px){.rescue-form{grid-template-columns:1fr}}
     .manual-request-actions .wa-link{border:1px solid #b9dfc7;background:#effaf3;color:#117a37}
     ${FOOTER_STYLES}
     ${CAT_SELECT_STYLES}
@@ -1212,6 +1271,7 @@ ${siteHeaderHtml({ current: 'libros', showSearch: false })}
 </main>
 ${footerHtml(undefined, ctx.request.url)}
 <script src="/search-autocomplete.js" defer></script>
+${totalResults === 0 && rawQ ? '<script src="/sin-resultados.js" defer></script>' : ''}
 ${SITE_HEADER_SCRIPT}
 </body>
 </html>`;

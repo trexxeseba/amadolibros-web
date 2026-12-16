@@ -713,7 +713,7 @@ function editionCardHtml(author, edition, index) {
         </li>`;
 }
 
-const STEPS = Object.freeze([
+export const STEPS = Object.freeze([
   ['Elegís', 'Tocá "Consultar" en el ejemplar que te gusta, o contanos qué título buscás.'],
   ['Confirmamos', 'Revisamos que siga disponible y te pasamos estado, precio final en pesos y plazo.'],
   ['Lo traemos', 'Si te sirve, lo reservás y nos ocupamos de la compra y del traslado.'],
@@ -743,7 +743,7 @@ function schemas(author, canonical) {
   ];
 }
 
-function pageShell({ title, description, canonical, jsonLd = [], body, waMessage }) {
+export function pageShell({ title, description, canonical, jsonLd = [], body, waMessage }) {
   const pageTitle = `${title} | ${BRAND.name}`;
   return `<!DOCTYPE html>
 <html lang="es-UY">
@@ -858,6 +858,7 @@ export function renderTraemosHubPage() {
         <p class="tlt-lead">Buscamos para vos ejemplares de los autores más pedidos: primeras ediciones, tapas duras y colecciones que acá ya no circulan. Elegí un autor, mirá los ejemplares y consultá por el que te guste.</p>
         <div class="tlt-hero-actions">
           <a class="tlt-btn tlt-btn-wa" href="${escapeHtml(whatsappHref(waMessage))}" target="_blank" rel="noopener noreferrer">Pedir un libro por WhatsApp</a>
+          <a class="tlt-btn tlt-btn-ghost" href="/te-lo-conseguimos">Libros que ya te conseguimos</a>
         </div>
       </header>
       <section class="tlt-card" aria-labelledby="tlt-hub-title">

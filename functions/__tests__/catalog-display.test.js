@@ -327,10 +327,21 @@ test('una búsqueda sin coincidencias reales termina en cero resultados', async 
 
   assert.match(html, /No encontramos resultados/);
   assert.doesNotMatch(html, /class="rc-card/);
-  assert.match(html, /Que no aparezca acá no significa que no podamos encontrarlo/);
+  assert.match(html, /Lo buscamos para vos\./);
+  assert.match(html, /class="rescue-form" data-query="zzzinexistente999"/);
+  assert.match(html, /name="reply_contact"/);
+  assert.match(html, /<script src="\/sin-resultados\.js" defer><\/script>/);
   assert.match(html, /href="\/pedir-libro\/\?tipo=sin-resultados&amp;q=zzzinexistente999"/);
-  assert.match(html, />Pedir que lo busquemos</);
   assert.match(html, />Ir directo a WhatsApp</);
+});
+
+test('con resultados no se carga el formulario de sin resultados', async () => {
+  const response = await catalogRequest(
+    context('https://preview.example/catalogo?q=Alpha')
+  );
+  const html = await response.text();
+  assert.doesNotMatch(html, /sin-resultados\.js/);
+  assert.doesNotMatch(html, /class="rescue-form"/);
 });
 
 test('el catálogo indexable comunica el umbral real de envío gratis', async () => {
