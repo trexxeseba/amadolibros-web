@@ -45,15 +45,23 @@ export async function listActive(ml,log=console.log){
 
 // Devuelve {revisadas,coincidencias:[{id,title,motivo}]}. Primero título y editorial; la descripción
 // (una lectura por publicación) sólo para las que no coincidieron, salvo conDescripciones=false.
-export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=4,log=console.log,espera=ms=>new Promise(r=>setTimeout(r,ms))}={}){
- const all=await listActive(ml,log),hits=new Map(),rest=[];let noLeidas=0;
+// 16/12/2026: el conteo del 15/12 se quedó 3 horas reintentando lecturas que Mercado Libre rechazaba una y otra vez (133 grupos con 403,
+// más de un minuto de espera cada uno) y GitHub lo cortó sin resultado. Ahora: corta apenas hay muchos rechazos SEGUIDOS (maxFallosSeguidos),
+// respeta un presupuesto de tiempo (presupuestoMs), se puede partir en tandas (desde/hasta, en cantidad de publicaciones) y siempre
+// informa lo que alcanzó a revisar, con el motivo del rechazo que da Mercado Libre.
+export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=4,log=console.log,espera=ms=>new Promise(r=>setTimeout(r,ms)),maxFallosSeguidos=6,presupuestoMs=45*60*1000,desde=0,hasta=Infinity,ahora=()=>Date.now()}={}){
+ const todas=await listActive(ml,log),all=todas.slice(desde,hasta),hits=new Map(),rest=[];let noLeidas=0,seguidos=0,abortado=null,revisadasOk=0;const t0=ahora();
  for(let i=0;i<all.length;i+=20){
+  if(ahora()-t0>presupuestoMs){abortado='presupuesto_de_tiempo';break;}
+  if(seguidos>=maxFallosSeguidos){abortado='lecturas_rechazadas';break;}
   const group=all.slice(i,i+20);
   // 15/12/2026: Mercado Libre rechazó con 403 cuatro de cada cinco lecturas seguidas y el conteo dio cero sin serlo. Se reintenta con espera
   // y lo que no se pudo leer se informa aparte (no_leidas): un cero con lecturas fallidas no es un cero.
   let r=null,falla=null;
-  for(let intento=0;intento<5;intento++){try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,attributes`);falla=null;break;}catch(e){falla=e;await espera(2000*2**intento);}}
-  if(falla){noLeidas+=group.length;log(JSON.stringify({barrido:'error_detalle',error:falla.code??String(falla)}));continue;}
+  for(let intento=0;intento<3;intento++){try{r=await ml.get(`/items?ids=${group.join(',')}&attributes=id,title,status,attributes`);falla=null;break;}catch(e){falla=e;await espera(2000*2**intento);}}
+  if(falla){noLeidas+=group.length;seguidos++;log(JSON.stringify({barrido:'error_detalle',error:falla.code??String(falla),detalle:falla.detalle??null,desde:desde+i}));continue;}
+  seguidos=0;revisadasOk+=group.length;
+  if((i/20)%100===99)log(JSON.stringify({barrido:'avance',revisadas:desde+i+20,de:todas.length,no_leidas:noLeidas}));
   await espera(120);
   for(const e of r??[]){
    const it=e?.body;if(e?.code!==200||!it||it.status!=='active')continue;
@@ -74,15 +82,27 @@ export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=
  }
  const coincidencias=[...hits.values()];
  for(const h of coincidencias)log('EBOOK\t'+[h.id,h.motivo,String(h.title??'').replace(/[\t\n]/g,' ')].join('\t'));
- return {revisadas:all.length,no_leidas:noLeidas,sin_descripcion:sinDescripcion,coincidencias};
+ return {revisadas:revisadasOk,total_activas:todas.length,desde,hasta:Math.min(hasta,todas.length),no_leidas:noLeidas,abortado,sin_descripcion:sinDescripcion,coincidencias};
+}
+
+// Diagnóstico corto (unos segundos): prueba formas de leer 20 publicaciones y muestra qué responde Mercado Libre a cada una.
+export async function sonda(ml,log=console.log){
+ const r=await ml.get(`/users/${SELLER}/items/search?search_type=scan&limit=20&status=active`);const ids=r?.results??[];
+ const intentos={'20_con_atributos':`/items?ids=${ids.join(',')}&attributes=id,title,status,attributes`,'20_sin_atributos':`/items?ids=${ids.join(',')}`,'5_con_atributos':`/items?ids=${ids.slice(0,5).join(',')}&attributes=id,title,status,attributes`,'1_suelta':`/items/${ids[0]}`};
+ for(const [nombre,ruta] of Object.entries(intentos)){
+  try{await ml.get(ruta);log(JSON.stringify({sonda:nombre,ok:true}));}catch(e){log(JSON.stringify({sonda:nombre,ok:false,error:e.code??String(e),detalle:e.detalle??null}));}
+  await new Promise(r=>setTimeout(r,1500));
+ }
 }
 
 async function main(){
  const args=process.argv.slice(2),get=n=>args.includes(n)?args[args.indexOf(n)+1]:undefined,real=args.includes('--real');
  const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:4});
- const found=await buscar(ml,{amplio:!real,conDescripciones:!args.includes('--sin-descripciones')});
+ if(args.includes('--sonda')){await sonda(ml);return;}
+ const found=await buscar(ml,{amplio:!real,conDescripciones:!args.includes('--sin-descripciones'),desde:Number(get('--desde')??0),hasta:get('--hasta')?Number(get('--hasta')):Infinity});
  const porMotivo={};for(const h of found.coincidencias)porMotivo[h.motivo]=(porMotivo[h.motivo]??0)+1;
- console.log('=== BUSQUEDA ===');console.log(JSON.stringify({revisadas:found.revisadas,no_leidas:found.no_leidas,sin_descripcion:found.sin_descripcion,a_pausar:found.coincidencias.length,por_motivo:porMotivo}));
+ console.log('=== BUSQUEDA ===');console.log(JSON.stringify({revisadas:found.revisadas,total_activas:found.total_activas,desde:found.desde,hasta:found.hasta,abortado:found.abortado,no_leidas:found.no_leidas,sin_descripcion:found.sin_descripcion,a_pausar:found.coincidencias.length,por_motivo:porMotivo}));
+ if(found.abortado){console.log(JSON.stringify({barrido:'incompleto',motivo:found.abortado,aviso:'el conteo NO es completo: no usar este número para decidir'}));process.exitCode=1;if(real)return;}
  if(found.coincidencias.length>MAX_PAUSAR){console.log(JSON.stringify({pausa:'no_se_hace',motivo:'demasiadas_coincidencias',tope:MAX_PAUSAR}));process.exitCode=1;return;}
  if(!real)return;
  const archivo=get('--respaldo')??'artifacts/vintage/respaldo-ebook.jsonl';
