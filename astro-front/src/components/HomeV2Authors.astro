@@ -24,7 +24,7 @@ const cards = AUTHOR_DECK.map((author, index) => {
     <div>
       <p class="v2-deck-eyebrow">Autores</p>
       <h2 id="v2-deck-title">Un mazo de autores para descubrir.</h2>
-      <p class="v2-deck-lead">Cada carta trae un dato del autor, sus portadas y sus efemérides. Elegí una y mirá las ediciones que traemos para vos.</p>
+      <p class="v2-deck-lead">Cada carta trae el país del autor, su corriente, su estilo, sus premios, sus portadas y sus efemérides. Elegí una y mirá las ediciones que traemos para vos.</p>
     </div>
     <div class="v2-deck-actions">
       <p class="v2-deck-efem" data-deck-efem hidden>
@@ -47,6 +47,7 @@ const cards = AUTHOR_DECK.map((author, index) => {
         <a class="v2-card" href={author.href}>
           <span class="v2-card-spine" aria-hidden="true">{author.short}</span>
           <span class="v2-card-covers">
+            <span class="v2-card-country">{author.country}</span>
             {author.covers.map((cover, i) => (
               <img
                 class={`v2-card-cover v2-card-cover-${i + 1}`}
@@ -60,10 +61,24 @@ const cards = AUTHOR_DECK.map((author, index) => {
             ))}
           </span>
           <span class="v2-card-body">
-            <small class="v2-card-place">{author.place}, {author.years}</small>
             <strong class="v2-card-name">{author.name}</strong>
+            <small class="v2-card-place">{author.place}, {author.years}</small>
+            <span class="v2-card-movement">{author.movement}</span>
             <span class="v2-card-bio">{author.bio}</span>
+            <span class="v2-card-facts">
+              <span class="v2-card-fact">
+                <span class="v2-card-label">Estilo</span>
+                <span>{author.style}</span>
+              </span>
+              {author.awards.length > 0 && (
+                <span class="v2-card-fact">
+                  <span class="v2-card-label">{author.awards.length > 1 ? 'Premios' : 'Premio'}</span>
+                  <span class="v2-card-awards">{author.awards.map(award => <span>{award}</span>)}</span>
+                </span>
+              )}
+            </span>
             <span class="v2-card-dates">
+              <span class="v2-card-label">Efemérides</span>
               <span>{author.bornText}</span>
               {author.diedText && <span>{author.diedText}</span>}
             </span>
@@ -261,7 +276,23 @@ const cards = AUTHOR_DECK.map((author, index) => {
     padding: 1rem 1.05rem 1.1rem;
   }
 
+  .v2-card-country {
+    position: absolute;
+    z-index: 5;
+    top: 10px;
+    left: 10px;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    background: #1b1714;
+    color: #fffaf3;
+    font-size: 0.64rem;
+    font-weight: 850;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
   .v2-card-place {
+    margin-top: -0.2rem;
     color: #8a5a48;
     font-size: 0.66rem;
     font-weight: 800;
@@ -269,9 +300,46 @@ const cards = AUTHOR_DECK.map((author, index) => {
     text-transform: uppercase;
   }
 
+  .v2-card-movement {
+    align-self: flex-start;
+    margin-top: 0.15rem;
+    padding: 0.28rem 0.6rem;
+    border-left: 3px solid #b4442a;
+    background: #f6ead9;
+    color: #1b1714;
+    font-size: 0.8rem;
+    font-weight: 750;
+    line-height: 1.25;
+  }
+
+  .v2-card-facts {
+    display: grid;
+    gap: 0.55rem;
+    padding-top: 0.6rem;
+    border-top: 1px solid #ead8cd;
+  }
+
+  .v2-card-fact {
+    display: grid;
+    gap: 0.12rem;
+    color: #4b4038;
+    font-size: 0.82rem;
+    line-height: 1.38;
+  }
+
+  .v2-card-label {
+    color: #b4442a;
+    font-size: 0.6rem;
+    font-weight: 850;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .v2-card-awards { display: grid; gap: 0.1rem; font-weight: 650; color: #1b1714; }
+
   .v2-card-name {
     font-family: var(--font-display);
-    font-size: 1.45rem;
+    font-size: 1.55rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.05;
@@ -282,11 +350,10 @@ const cards = AUTHOR_DECK.map((author, index) => {
   .v2-card-dates {
     display: grid;
     gap: 0.1rem;
-    margin-top: 0.15rem;
-    padding-top: 0.55rem;
+    padding-top: 0.6rem;
     border-top: 1px solid #ead8cd;
     color: #6b5b50;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
   }
 
   .v2-card-efem {
@@ -354,6 +421,7 @@ const cards = AUTHOR_DECK.map((author, index) => {
     box-shadow: -8px 8px 20px rgba(0, 0, 0, 0.45);
   }
 
+  .v2-deck[data-state='closed'] .v2-card-country,
   .v2-deck[data-state='closed'] .v2-card-body,
   .v2-deck[data-state='closed'] .v2-card-cover-2,
   .v2-deck[data-state='closed'] .v2-card-cover-3 { display: none; }
@@ -386,7 +454,7 @@ const cards = AUTHOR_DECK.map((author, index) => {
     .v2-deck-actions { justify-content: flex-end; }
     .v2-deck[data-state='open'] .v2-deck-arrows:not([hidden]) { display: inline-flex; }
 
-    .v2-deck-item { flex-basis: 262px; }
+    .v2-deck-item { flex-basis: 282px; }
     .v2-deck[data-state='open'] .v2-deck-cards { gap: 1.1rem; padding-bottom: 1.4rem; }
 
     .v2-deck[data-state='closed'] .v2-deck-item { height: 300px; }

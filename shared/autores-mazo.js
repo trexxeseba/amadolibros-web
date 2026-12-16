@@ -2,9 +2,38 @@
 // tres portadas y sus efemérides (nacimiento y muerte). Cada carta lleva a
 // la página del autor en "Te lo traemos" (functions/_shared/te-lo-traemos.js);
 // un test comprueba que los slugs y las portadas existan.
+//
+// Fechas de nacimiento y muerte, país y premios contrastados con Wikidata el
+// 15/12/2026. Bolaño figura allí con dos fechas de muerte (14 y 15 de julio
+// de 2003): va el 15, la que da su biografía. Corriente y estilo son una
+// descripción editorial breve.
 const T = '/images/te-lo-traemos';
+
+// país, corriente, estilo, premios (hasta tres, los de mayor peso)
+const PROFILE = Object.freeze({
+  'juan-carlos-onetti': ['Uruguay', 'Generación del 45', 'Prosa densa y sombría, con narradores ambiguos.', ['Premio Cervantes 1980']],
+  'felisberto-hernandez': ['Uruguay', 'Literatura fantástica rioplatense', 'Humor extraño, memoria y objetos que cobran vida.', []],
+  'mario-benedetti': ['Uruguay', 'Generación del 45', 'Lenguaje claro y coloquial; oficina, ciudad y amor cotidiano.', ['Premio Reina Sofía de Poesía Iberoamericana 1999', 'Premio Internacional Menéndez Pelayo 2005']],
+  'horacio-quiroga': ['Uruguay', 'Modernismo y cuento naturalista', 'Cuento breve y tenso; selva, amor y muerte.', []],
+  'eduardo-galeano': ['Uruguay', 'Crónica y ensayo latinoamericano', 'Viñetas breves entre la historia, la crónica y la poesía.', ['American Book Award 1989', 'Premio Stig Dagerman 2010']],
+  'mario-levrero': ['Uruguay', 'Los «raros» de la literatura uruguaya', 'Tono onírico e introspectivo, con humor.', ['Beca Guggenheim']],
+  'jorge-luis-borges': ['Argentina', 'Literatura fantástica; ultraísmo en sus inicios', 'Prosa precisa y erudita; laberintos, espejos y tiempo.', ['Premio Formentor 1961', 'Premio Cervantes 1979']],
+  'julio-cortazar': ['Argentina', 'Boom latinoamericano', 'Juego y humor; lo fantástico dentro de lo cotidiano.', ['Premio Médicis extranjero 1974']],
+  'adolfo-bioy-casares': ['Argentina', 'Literatura fantástica argentina', 'Tramas fantásticas exactas, con ironía ligera.', ['Premio Cervantes 1990', 'Premio Internacional Alfonso Reyes 1990']],
+  'ernesto-sabato': ['Argentina', 'Novela existencial', 'Narración introspectiva y oscura, de fondo existencial.', ['Premio Cervantes 1984', 'Premio Internacional Menéndez Pelayo 1997']],
+  'gabriel-garcia-marquez': ['Colombia', 'Realismo mágico · Boom latinoamericano', 'Frase larga y envolvente; lo maravilloso contado con naturalidad.', ['Premio Nobel de Literatura 1982', 'Premio Rómulo Gallegos 1972']],
+  'roberto-bolano': ['Chile', 'Infrarrealismo', 'Voces múltiples, poetas errantes y trama policial.', ['Premio Herralde 1998', 'Premio Rómulo Gallegos 1999']],
+  'mario-vargas-llosa': ['Perú', 'Boom latinoamericano', 'Estructuras complejas, con varias voces y tiempos cruzados.', ['Premio Nobel de Literatura 2010', 'Premio Cervantes 1994', 'Premio Rómulo Gallegos 1967']],
+  'pablo-neruda': ['Chile', 'Vanguardia y poesía social', 'Verso torrencial y sensorial, del amor a lo político.', ['Premio Nobel de Literatura 1971', 'Premio Nacional de Literatura de Chile 1945']],
+  'juan-rulfo': ['México', 'Precursor del realismo mágico', 'Prosa parca y oral; voces de un mundo rural.', ['Premio Xavier Villaurrutia 1955', 'Premio Príncipe de Asturias de las Letras 1983']],
+  'stephen-king': ['Estados Unidos', 'Terror contemporáneo', 'Terror en lo cotidiano, ritmo ágil y personajes cercanos.', ['Premio Bram Stoker a su carrera 2002', 'Medalla Nacional de las Artes 2014']],
+});
 const card = (slug, name, short, place, born, died, bio, folder, covers, href) => Object.freeze({
   slug, name, short, place, born, died, bio,
+  country: PROFILE[slug][0],
+  movement: PROFILE[slug][1],
+  style: PROFILE[slug][2],
+  awards: Object.freeze([...PROFILE[slug][3]]),
   href: href || `/te-lo-traemos/${slug}`,
   covers: Object.freeze(covers.map(([id, title]) => Object.freeze({ title, image: `${folder}/${id}.webp` }))),
 });
