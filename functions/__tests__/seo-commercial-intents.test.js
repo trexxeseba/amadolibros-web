@@ -26,7 +26,7 @@ test('landing de agotados e importados es indexable, canónica y accionable', as
   assert.match(html, /Continuar en WhatsApp/);
   assert.match(html, /"@type":"Service"/);
   assert.match(html, /Si encontramos una opción, te pasamos edición, estado, precio y plazo estimado/);
-  assert.match(html, /<meta property="og:image" content="https:\/\/www\.amadolibros\.com\/images\/logo-amado\.webp">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/www\.amadolibros\.com\/images\/compartir-amado-libros\.jpg">/);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
 });
 

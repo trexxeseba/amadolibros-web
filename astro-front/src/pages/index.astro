@@ -9,6 +9,8 @@ import HomeV2Topics from '../components/HomeV2Topics.astro';
 import HomeV2Shelf from '../components/HomeV2Shelf.astro';
 import HomeV2Ideas from '../components/HomeV2Ideas.astro';
 import GoogleReviews from '../components/GoogleReviews.astro';
+import HomeNavidad from '../components/HomeNavidad.astro';
+import WAFloat from '../components/WAFloat.astro';
 import Footer from '../components/Footer.astro';
 import SearchOverlay from '../components/SearchOverlay.astro';
 import CatalogSearchOverlay from '../components/CatalogSearchOverlay.astro';
@@ -57,6 +59,7 @@ const jsonLd = {
 >
   <HomeV2Header />
   <main class="home-v2-main">
+    <HomeNavidad />
     <HomeV2Hero />
     <HomeV2Shelf />
     <div class="home-purchase-trust"><Fragment set:html={purchaseTrustHtml({ summary: true })} /></div>
@@ -67,6 +70,19 @@ const jsonLd = {
     <HomeV2Ideas />
   </main>
   <Footer />
+  <WAFloat />
+  <script is:inline>
+    // En celular el botón de WhatsApp quedaba arriba del botón «Buscar» del
+    // buscador de la portada. Se esconde mientras ese buscador está a la vista
+    // y aparece apenas la persona baja.
+    (function () {
+      var search = document.querySelector('.v2-search');
+      if (!search || !('IntersectionObserver' in window)) return;
+      new IntersectionObserver(function (entries) {
+        document.body.classList.toggle('home-search-visible', entries[0].isIntersecting);
+      }).observe(search);
+    })();
+  </script>
   <SearchOverlay />
   <CatalogSearchOverlay />
 </BaseLayout>
@@ -79,6 +95,12 @@ const jsonLd = {
 
   .home-v2-main { overflow: clip; }
   .home-purchase-trust { padding: 0 1rem; }
+
+  body.home-search-visible .wa-float-dock {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .wa-float-dock { transition: opacity 0.2s; }
 
   /* El encabezado es fijo: sin este margen, al entrar por «Temas»,
      «Recomendados» o «Ideas» el título de la sección quedaba debajo de él. */
