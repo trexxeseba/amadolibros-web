@@ -14,11 +14,12 @@ import {normalizeText} from '../../worker-sync/ip-risk.js';
 
 export const TABLA='ml_vintage_en_riesgo';
 export const MAX_MAILS_CORRIDA=30;
-const FORMATO=new Set(['digital','ebook','formato_archivo','descarga','acceso','interactivo','audio','digital_multilingue','formato_no_fisico','item_ilegible','ficha_formato_no_fisico','ficha_formato_ausente','ficha_formato_contradictorio','ficha_ilegible','ficha_no_libro']);
+const FORMATO=new Set(['misterio','digital','ebook','formato_archivo','descarga','acceso','interactivo','audio','digital_multilingue','formato_no_fisico','item_ilegible','ficha_formato_no_fisico','ficha_formato_ausente','ficha_formato_contradictorio','ficha_ilegible','ficha_no_libro']);
 const grupo=motivo=>String(motivo??'').replace(/^(ip_risk_|ficha_pi_)/,'');
 export const esEnRiesgo=motivo=>FORMATO.has(String(motivo??''))||FORMATO.has(grupo(motivo));
 
 const PORQUE={
+ misterio:'el título lleva la palabra misterio (Mercado Libre dio de baja libros así por artículos prohibidos; Seba pidió el aviso el 16/12/2026)',
  digital:'el título o la ficha habla de formato digital',ebook:'el título o la ficha habla de libro electrónico',formato_archivo:'el título o la ficha habla de un archivo, disco o PDF',
  descarga:'el título o la ficha habla de descarga o contenido en línea',acceso:'el título o la ficha habla de código, licencia o plataforma de acceso',interactivo:'el título o la ficha habla de material interactivo o aplicación',
  audio:'el título o la ficha habla de audiolibro',digital_multilingue:'el título o la ficha habla de formato digital',formato_no_fisico:'la publicación declara un formato que no es papel',
