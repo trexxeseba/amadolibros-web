@@ -89,3 +89,10 @@ test('16/12/2026: un libro de una editorial bloqueada se retiene sin lista ni ma
  const otro=await registrarEnRiesgo(query,libro(2,{publisher:'Editorial Neutra'}),{send});
  assert.equal(otro.nuevo,true);assert.equal(mails.length,1);
 });
+
+test('16/12/2026: un libro retenido por misterio avisa por mail como los de formato',async t=>{
+ reiniciarCorrida();const query=d1(t),{mails,send}=mailer();
+ assert.equal(esEnRiesgo('ip_risk_misterio'),true);
+ const r=await registrarEnRiesgo(query,libro(7,{title:'El Misterio del Tarot',motivo:'ip_risk_misterio'}),{send});
+ assert.equal(r.nuevo,true);assert.equal(mails.length,1);assert.match(mails[0].texto,/misterio/i);
+});
