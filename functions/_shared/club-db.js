@@ -11,6 +11,7 @@ import {
 } from './club-logic.js';
 
 const MAX_SALTOS_FUSION = 5;
+const PREFIJO_ANULA = 'anula:';
 
 function nuevoId() {
   return crypto.randomUUID();
@@ -77,7 +78,7 @@ function bienvenidaStmt(db, miembroId, at) {
 export async function movimientosDe(db, miembroId, now = new Date()) {
   const { results } = await db.prepare(
     'SELECT m.id, m.tipo, m.monto, m.base_uyu, m.canal, m.order_id, m.detalle, m.fecha, m.vence_at, ' +
-    'o.status AS order_status, o.expires_at AS order_expires_at, o.public_code AS order_code ' +
+    'o.status AS order_status, o.payment_status AS order_payment_status, o.expires_at AS order_expires_at, o.public_code AS order_code ' +
     'FROM club_movimientos m LEFT JOIN orders o ON o.id = m.order_id ' +
     'WHERE m.miembro_id = ? ORDER BY m.fecha DESC',
   ).bind(miembroId).all();
@@ -89,12 +90,43 @@ export async function movimientosDe(db, miembroId, now = new Date()) {
     ).bind(miembroId).all();
     historial = (h.results || []).map(x => ({ ...x, cuenta: true, historial: true }));
   } catch { /* sin tabla de historial todavía: el nivel cuenta lo del club */ }
-  return [...historial, ...(results || []).map(m => ({
-    ...m,
-    cuenta: m.tipo !== 'uso' || !m.order_id
-      ? true
-      : m.order_status === 'paid' || (m.order_status === 'open' && String(m.order_expires_at) > ahora),
-  }))];
+  const filas = results || [];
+  const anulados = new Set(filas.filter(m => m.id.startsWith(PREFIJO_ANULA)).map(m => m.id.slice(PREFIJO_ANULA.length)));
+  return [...historial, ...filas.filter(m => !m.id.startsWith(PREFIJO_ANULA)).map(m => {
+    const anulado = anulados.has(m.id);
+    const devuelto = Boolean(m.order_id) && m.order_payment_status === 'refunded';
+    return { ...m, anulado, devuelto, cuenta: !anulado && !devuelto && pedidoCorre(m, ahora) };
+  })];
+}
+
+/**
+ * Un uso en la web cuenta mientras el pedido esté pagado, entregado o abierto
+ * sin vencer. Lo demás (compras, regalos, usos por WhatsApp) cuenta siempre.
+ */
+function pedidoCorre(m, ahora) {
+  if (m.tipo !== 'uso' || !m.order_id) return true;
+  return ['paid', 'fulfilled'].includes(m.order_status) || (m.order_status === 'open' && String(m.order_expires_at) > ahora);
+}
+
+/**
+ * Anula un movimiento sin borrarlo (venta por WhatsApp devuelta, descuento
+ * cargado por error). Queda una marca `anula:<id>`; repetirlo no hace nada y
+ * la corrida nocturna no lo vuelve a sumar. `restablecer` quita la marca.
+ */
+export async function anularMovimiento(db, { id, miembroId = null, creadoPor = 'panel', motivo = null, now = new Date() }) {
+  const m = await db.prepare('SELECT id, miembro_id, monto, canal, order_id FROM club_movimientos WHERE id = ?').bind(id).first();
+  if (!m || m.id.startsWith(PREFIJO_ANULA) || m.order_id || (miembroId && m.miembro_id !== miembroId)) return false;
+  const at = now.toISOString();
+  const res = await db.prepare(
+    'INSERT OR IGNORE INTO club_movimientos (id, miembro_id, tipo, monto, canal, detalle, fecha, creado_por, creado_at) ' +
+    "VALUES (?, ?, 'ajuste', ?, ?, ?, ?, ?, ?)",
+  ).bind(`${PREFIJO_ANULA}${m.id}`, m.miembro_id, -m.monto, m.canal, String(motivo || 'Anulado').slice(0, 200), at, creadoPor, at).run();
+  return Number(res?.meta?.changes) > 0;
+}
+
+export async function restablecerMovimiento(db, { id, miembroId }) {
+  const res = await db.prepare('DELETE FROM club_movimientos WHERE id = ? AND miembro_id = ?').bind(`${PREFIJO_ANULA}${id}`, miembroId).run();
+  return Number(res?.meta?.changes) > 0;
 }
 
 export async function estadoMiembro(db, miembroId, now = new Date()) {
@@ -107,7 +139,10 @@ export async function estadoMiembro(db, miembroId, now = new Date()) {
 }
 
 async function comprasPrevias(db, miembroId) {
-  const fila = await db.prepare("SELECT COUNT(*) AS n FROM club_movimientos WHERE miembro_id = ? AND tipo = 'compra'").bind(miembroId).first();
+  const fila = await db.prepare(
+    "SELECT COUNT(*) AS n FROM club_movimientos m LEFT JOIN orders o ON o.id = m.order_id WHERE m.miembro_id = ? AND m.tipo = 'compra' " +
+    "AND COALESCE(o.payment_status, '') <> 'refunded' AND NOT EXISTS (SELECT 1 FROM club_movimientos a WHERE a.id = 'anula:' || m.id)",
+  ).bind(miembroId).first();
   return Number(fila?.n) || 0;
 }
 
@@ -216,9 +251,14 @@ export async function fusionarMiembros(db, { deId, aId }) {
 
 /**
  * Descuento por WhatsApp desde el panel. El tope es el 25 % del precio del
- * libro y nunca más que el saldo. Devuelve { ok, monto, mensaje }.
+ * libro y nunca más que el saldo. `clave` identifica el formulario: un doble
+ * clic o recargar la página no descuenta dos veces. Devuelve { ok, monto, mensaje }.
  */
-export async function usarEnWhatsapp(db, { miembroId, montoPedido, precioUyu, libro, creadoPor, now = new Date() }) {
+export async function usarEnWhatsapp(db, { miembroId, montoPedido, precioUyu, libro, creadoPor, clave = null, now = new Date() }) {
+  const id = `uso-wsp:${clave || nuevoId()}`;
+  if (clave && await db.prepare('SELECT id FROM club_movimientos WHERE id = ?').bind(id).first()) {
+    return { ok: false, repetido: true, mensaje: 'Ese descuento ya estaba hecho: se contó una sola vez.' };
+  }
   const { estado } = await estadoMiembro(db, miembroId, now) || {};
   if (!estado) return { ok: false, mensaje: 'No encontramos a esa persona en el club.' };
   const maximo = usoMaximo(estado.saldo, precioUyu);
@@ -227,11 +267,12 @@ export async function usarEnWhatsapp(db, { miembroId, montoPedido, precioUyu, li
   if (pedido <= 0) return { ok: false, mensaje: 'Indicá cuántos amaditos usar.' };
   const monto = Math.min(pedido, maximo);
   const at = now.toISOString();
-  await db.prepare(
-    'INSERT INTO club_movimientos (id, miembro_id, tipo, monto, base_uyu, canal, detalle, fecha, creado_por, creado_at) ' +
+  const res = await db.prepare(
+    'INSERT OR IGNORE INTO club_movimientos (id, miembro_id, tipo, monto, base_uyu, canal, detalle, fecha, creado_por, creado_at) ' +
     "VALUES (?, ?, 'uso', ?, ?, 'whatsapp', ?, ?, ?, ?)",
-  ).bind(`uso-wsp:${nuevoId()}`, miembroId, -monto, Math.floor(precioUyu), String(libro || 'Compra por WhatsApp').slice(0, 200), at, creadoPor || 'panel', at).run();
-  return { ok: true, monto, recortado: monto < pedido, maximo };
+  ).bind(id, miembroId, -monto, Math.floor(precioUyu), String(libro || 'Compra por WhatsApp').slice(0, 200), at, creadoPor || 'panel', at).run();
+  if (!(Number(res?.meta?.changes) > 0)) return { ok: false, repetido: true, mensaje: 'Ese descuento ya estaba hecho: se contó una sola vez.' };
+  return { ok: true, id, monto, recortado: monto < pedido, maximo };
 }
 
 /** Sentencia del uso de amaditos en un pedido web (va en el mismo lote que el pedido). */

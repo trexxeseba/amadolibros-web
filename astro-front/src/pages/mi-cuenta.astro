@@ -33,6 +33,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         <p class="club-aviso" id="club-aviso-mail" role="status" aria-live="polite"></p>
       </form>
       <p class="club-muted club-wa">¿Comprás por WhatsApp? Pedinos tu enlace personal y entrás con tu celular.</p>
+      <p class="club-muted"><a href="/terminos/#club-amado">Condiciones de Club Amado</a></p>
     </section>
 
     <!-- Con sesión -->
@@ -81,6 +82,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         <li>En cada compra podés usar hasta el <span id="club-tope">25</span>&nbsp;% del total de libros. Se suman al descuento por transferencia.</li>
         <li>Tu primera compra suma 3&nbsp;% y desde la segunda, 5&nbsp;%. Los amaditos duran 12 meses.</li>
       </ul>
+      <p class="club-muted"><a href="/terminos/#club-amado">Condiciones de Club Amado</a></p>
 
       <h2>Movimientos</h2>
       <ul class="club-movs" id="club-movs"></ul>
@@ -190,10 +192,10 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       var izq = document.createElement('span');
       izq.textContent = m.detalle || DETALLE[m.tipo] || 'Movimiento';
       var sub = document.createElement('small');
-      sub.textContent = fecha(m.fecha) + (m.tipo === 'uso' && !m.cuenta ? ' · el pedido no se completó y volvieron a tu saldo' : '');
+      sub.textContent = fecha(m.fecha) + (m.cuenta ? '' : (m.tipo === 'uso' ? ' · volvieron a tu saldo' : ' · compra devuelta'));
       izq.appendChild(sub);
       var der = document.createElement('span');
-      der.className = m.monto > 0 ? 'mas' : (m.cuenta ? 'menos' : 'menos apagado');
+      der.className = m.monto > 0 ? (m.cuenta ? 'mas' : 'menos apagado') : (m.cuenta ? 'menos' : 'menos apagado');
       der.textContent = (m.monto > 0 ? '+' : '−') + numero.format(Math.abs(m.monto));
       li.appendChild(izq); li.appendChild(der);
       lista.appendChild(li);

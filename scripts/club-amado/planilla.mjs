@@ -104,6 +104,7 @@ export function analizarPlanilla(hojas, { desde }) {
   const revision = [];
   const senas = [];
   const vistos = new Map();
+  const claves = new Set(); // todo lo que hoy está en la planilla, se acredite o no
 
   const ordenadas = hojas
     .map(h => ({ ...h, mes: mesDeHoja(h.titulo) }))
@@ -132,6 +133,7 @@ export function analizarPlanilla(hojas, { desde }) {
       const n = (vistos.get(base) || 0) + 1;
       vistos.set(base, n);
       const clave = `${base}:${n}`;
+      claves.add(clave);
       const ficha = { clave, hoja: hoja.titulo, fila: nro, titulo, fecha, monto, tel: tel || crudoTel };
 
       if (n > 1) return revision.push({ ...ficha, motivo: 'Parece repetida: hay otra fila igual (mismo día, celular, libro y monto).' });
@@ -150,7 +152,7 @@ export function analizarPlanilla(hojas, { desde }) {
       return creditos.push({ ...ficha, base: monto });
     });
   }
-  return { creditos, revision, pendientes: senas.filter(s => !s.usada && !s.previa) };
+  return { creditos, revision, claves, pendientes: senas.filter(s => !s.usada && !s.previa) };
 }
 
 /**
