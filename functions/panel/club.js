@@ -4,13 +4,14 @@
 //   - Sumar al club a un cliente de WhatsApp y generar su enlace personal
 //     (el mensaje queda listo para copiar o abrir en WhatsApp).
 //   - Descontar amaditos de una venta por WhatsApp (tope: 25 % del precio).
+//   - Anular o restablecer un descuento, una venta por WhatsApp o un regalo.
 //   - Revisar las filas de la planilla que la corrida nocturna no acreditó sola.
 //
 // Sólo con sesión del panel. Nada de esto toca pedidos de la web ni precios.
 import { deriveSessionSecret, hasValidSession, resolvePanelConfig } from '../_shared/panel-auth.js';
 import { normalizarEmail, normalizarTelefono } from '../_shared/club-logic.js';
 import {
-  acreditarCompra, asegurarMiembro, estadoMiembro, miembroPorLlave, usarEnWhatsapp,
+  acreditarCompra, anularMovimiento, asegurarMiembro, estadoMiembro, miembroPorLlave, restablecerMovimiento, usarEnWhatsapp,
 } from '../_shared/club-db.js';
 import { crearEnlace } from '../_shared/club-enlaces.js';
 import { mensajeWhatsappEnlace } from '../_shared/club-textos.js';
@@ -49,15 +50,24 @@ function fichaHtml(datos, llave, extra = '') {
   const contactos = llaves.map(l => esc(l.valor) + (l.verificada_at ? ' <small class="ok">(confirmado)</small>' : '')).join(' · ');
   const vence = estado.por_vencer.length
     ? `<p class="err">Le vencen ${estado.por_vencer[0].monto} amaditos el ${esc(fecha(estado.por_vencer[0].vence_at))}.</p>` : '';
-  const movs = movimientos.slice(0, 10).map(m => `<tr><td>${esc(fecha(m.fecha))}</td><td>${esc(m.detalle || m.tipo)}${m.tipo === 'uso' && !m.cuenta ? ' <small>(no se completó)</small>' : ''}</td><td>${m.monto > 0 ? '+' : ''}${m.monto}</td></tr>`).join('');
-  const tel = llaves.find(l => l.tipo === 'tel');
   const hidden = `<input type="hidden" name="quien" value="${esc(llave.valor)}">`;
+  const nota = m => (m.anulado ? ' <small>(anulado)</small>' : m.devuelto ? ' <small>(compra devuelta)</small>' : m.cuenta ? '' : ' <small>(no se completó)</small>');
+  // Lo de la web se corrige solo con el pedido; acá se deshace lo de WhatsApp y los regalos.
+  const boton = m => {
+    if (m.order_id || !['compra', 'uso', 'ajuste'].includes(m.tipo)) return '';
+    const [accion, texto, pregunta] = m.anulado
+      ? ['restablecer', 'Restablecer', '¿Volver a contar este movimiento?']
+      : ['anular', 'Anular', m.tipo === 'uso' ? '¿Anular este descuento? Los amaditos vuelven al cliente.' : '¿Anular? Se le restan esos amaditos al cliente.'];
+    return `<form method="post" class="inline" onsubmit="return confirm('${pregunta}')">${hidden}<input type="hidden" name="accion" value="${accion}"><input type="hidden" name="mov" value="${esc(m.id)}"><button class="sec">${texto}</button></form>`;
+  };
+  const movs = movimientos.slice(0, 15).map(m => `<tr><td>${esc(fecha(m.fecha))}</td><td>${esc(m.detalle || m.tipo)}${nota(m)}</td><td>${m.cuenta ? '' : '<s>'}${m.monto > 0 ? '+' : ''}${m.monto}${m.cuenta ? '' : '</s>'}</td><td>${boton(m)}</td></tr>`).join('');
+  const tel = llaves.find(l => l.tipo === 'tel');
   return `<div class="card">
 <p><b>${esc(miembro.nombre || 'Sin nombre')}</b> · ${contactos}</p>
 <p class="saldo">${estado.saldo} amaditos</p>
 <p>Nivel: <b>${esc(estado.nivel_nombre)}</b> · compras de 12 meses: ${pesos(estado.compras_12m_uyu)}</p>
 ${vence}${extra}
-<form method="post">${hidden}<input type="hidden" name="accion" value="usar">
+<form method="post" onsubmit="var b=this.querySelector('button');setTimeout(function(){b.disabled=true},0)">${hidden}<input type="hidden" name="accion" value="usar"><input type="hidden" name="clave" value="${crypto.randomUUID()}">
 <p><b>Descontar en una venta por WhatsApp</b><br><small>Hasta el 25 % del precio del libro y nunca más que el saldo. Escribí el precio y la pantalla te dice cuánto podés descontar.</small></p>
 <label>Libro<input name="libro" maxlength="200" placeholder="Título del libro" autocomplete="off"></label>
 <label>Precio del libro<input name="precio" inputmode="numeric" placeholder="2000" autocomplete="off" required oninput="var p=parseInt(this.value.replace(/\\D/g,''))||0;var m=Math.min(${estado.saldo},Math.floor(p*0.25));document.getElementById('maxuso').textContent=p?('Podés descontar hasta '+m+' amaditos: el cliente paga $'+(p-m)+'.'):'';this.form.monto.value=m||''"></label>
@@ -76,9 +86,9 @@ async function revisionHtml(db) {
     filas = r?.results || [];
   } catch { return ''; }
   if (!filas.length) return '<div class="card"><p><b>Planilla: para revisar</b></p><p class="muted">Nada pendiente. Todas las ventas se acreditaron solas.</p></div>';
-  const items = filas.map(f => `<tr><td>${esc(f.hoja)} fila ${f.fila}<br><small>${esc(f.fecha || '')}</small></td><td>${esc(f.titulo || '')}<br><small>${esc(f.telefono || 'sin celular')} · ${f.monto_uyu != null ? pesos(f.monto_uyu) : 'sin monto'}</small><br><small class="err">${esc(f.motivo)}</small></td><td>
-<form method="post" class="inline"><input type="hidden" name="accion" value="rev-acreditar"><input type="hidden" name="id" value="${esc(f.id)}"><button>Acreditar</button></form>
-<form method="post" class="inline"><input type="hidden" name="accion" value="rev-descartar"><input type="hidden" name="id" value="${esc(f.id)}"><button class="sec">Descartar</button></form></td></tr>`).join('');
+  const items = filas.map(f => `<tr><td>${esc(f.hoja)}${f.fila ? ` fila ${f.fila}` : ''}<br><small>${esc(f.fecha || '')}</small></td><td>${esc(f.titulo || '')}<br><small>${f.fila ? `${esc(f.telefono || 'sin celular')} ·` : ''} ${f.monto_uyu != null ? pesos(f.monto_uyu) : 'sin monto'}</small><br><small class="err">${esc(f.motivo)}</small></td><td>
+<form method="post" class="inline"><input type="hidden" name="accion" value="rev-acreditar"><input type="hidden" name="id" value="${esc(f.id)}"><button>${f.fila ? 'Acreditar' : 'Dejarla'}</button></form>
+<form method="post" class="inline"><input type="hidden" name="accion" value="rev-descartar"><input type="hidden" name="id" value="${esc(f.id)}"><button class="sec">${f.fila ? 'Descartar' : 'Anular'}</button></form></td></tr>`).join('');
   return `<div class="card"><p><b>Planilla: para revisar</b> (${filas.length})</p><p><small>Ventas de la planilla que no se acreditaron solas. Si es una venta real y distinta, «Acreditar». Si es una fila repetida o no corresponde, «Descartar».</small></p><table><tbody>${items}</tbody></table></div>`;
 }
 
@@ -107,7 +117,10 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
       const f = await db.prepare('SELECT * FROM club_revision WHERE id = ? AND resuelto_at IS NULL').bind(id).first();
       if (!f) return page(`<p class="err card">Esa fila ya estaba resuelta.</p>${buscarHtml()}${await revisionHtml(db)}`);
       let aviso = 'Fila descartada.';
-      if (accion === 'rev-acreditar') {
+      if (id.startsWith('sinfila:')) {
+        if (accion === 'rev-descartar') await anularMovimiento(db, { id: id.slice('sinfila:'.length), motivo: 'Venta devuelta', now });
+        aviso = accion === 'rev-descartar' ? 'Venta anulada: se restaron sus amaditos.' : 'La venta queda como estaba.';
+      } else if (accion === 'rev-acreditar') {
         const tel = normalizarTelefono(f.telefono);
         if (!tel || !(f.monto_uyu > 0)) return page(`<p class="err card">Para acreditarla hace falta un celular válido y un monto. Corregila en la planilla: la corrida de la noche la vuelve a leer.</p>${buscarHtml()}${await revisionHtml(db)}`);
         const { id: miembroId } = await asegurarMiembro(db, { tipo: 'tel', valor: tel, origen: 'planilla', now });
@@ -143,11 +156,21 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
       if (!(precio > 0)) {
         extra = '<p class="err">Falta el precio del libro.</p>';
       } else {
-        const r = await usarEnWhatsapp(db, { miembroId, montoPedido: monto, precioUyu: precio, libro: form.get('libro'), creadoPor: 'panel', now });
+        const r = await usarEnWhatsapp(db, { miembroId, montoPedido: monto, precioUyu: precio, libro: form.get('libro'), creadoPor: 'panel', clave: /^[0-9a-f-]{36}$/.test(String(form.get('clave') || '')) ? String(form.get('clave')) : null, now });
         extra = r.ok
           ? `<p class="ok"><b>Listo: se descontaron ${r.monto} amaditos.</b> El cliente paga ${pesos(precio - r.monto)}${r.recortado ? ` (el máximo para ese precio era ${r.maximo})` : ''}.</p>`
           : `<p class="err">${esc(r.mensaje)}</p>`;
       }
+    }
+
+    if (accion === 'anular' || accion === 'restablecer') {
+      const mov = String(form.get('mov') || '');
+      const hecho = accion === 'anular'
+        ? await anularMovimiento(db, { id: mov, miembroId, motivo: 'Anulado en el panel', now })
+        : await restablecerMovimiento(db, { id: mov, miembroId });
+      extra = hecho
+        ? `<p class="ok"><b>${accion === 'anular' ? 'Anulado' : 'Restablecido'}.</b> El saldo ya está actualizado.</p>`
+        : '<p class="err">Ese movimiento ya estaba así.</p>';
     }
 
     const datos = await estadoMiembro(db, miembroId, now);
