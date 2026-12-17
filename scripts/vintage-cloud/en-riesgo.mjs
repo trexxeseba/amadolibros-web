@@ -9,8 +9,7 @@
 //   del repositorio privado.
 // Nunca manda claves ni tokens. Un fallo del aviso o de D1 nunca frena ni libera una publicación.
 import {sendMail} from './aviso.mjs';
-import {getIpRiskLists} from '../../worker-sync/ip-risk-lists.js';
-import {normalizeText} from '../../worker-sync/ip-risk.js';
+import {ipRisk} from '../../worker-sync/ip-risk.js';
 
 export const TABLA='ml_vintage_en_riesgo';
 export const MAX_MAILS_CORRIDA=30;
@@ -46,8 +45,10 @@ async function schema(query){
  await query(`CREATE TABLE IF NOT EXISTS ${TABLA} (clave TEXT PRIMARY KEY,isbn TEXT,titulo TEXT,editorial TEXT,motivo TEXT NOT NULL,origen TEXT,item_id TEXT,catalog_id TEXT,veces INTEGER NOT NULL DEFAULT 1,creado_at INTEGER NOT NULL,ultima_at INTEGER NOT NULL,avisado_at INTEGER)`);
 }
 const claveDe=({isbn,itemId,title})=>String(isbn||itemId||String(title??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().slice(0,80)||'sin_clave');
+// Editorial bloqueada por sí sola (Oxford, Macmillan, Pearson, National Geographic Learning, etc.): se evalúa el filtro sólo con la editorial.
+// Si lo que la frena es una señal de FORMATO (digital, ebook, acceso...) no cuenta: ese libro sí avisa.
 export function editorialBloqueada(publisher){
- try{return !!publisher&&getIpRiskLists().editorialesCortas.test(normalizeText(publisher));}catch{return false;}
+ try{if(!publisher)return false;const r=ipRisk('',String(publisher));return !!r&&!esEnRiesgo(r);}catch{return false;}
 }
 const state={enviados:0};
 export const reiniciarCorrida=()=>{state.enviados=0;};
