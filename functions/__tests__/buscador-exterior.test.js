@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import {
-  buscar, HERRAMIENTAS, nuevoToken, parseScout, pedidoTexto, planificar, sqlCopiar, sqlGuardar, sqlPendientes,
+  buscar, esListado, HERRAMIENTAS, nuevoToken, parseScout, pedidoTexto, planificar, sqlCopiar, sqlGuardar, sqlPendientes,
   sqlRecientes, sqlTexto,
 } from '../../scripts/ops/buscador-exterior.mjs';
 import { onRequest as opciones, deliveryText } from '../opciones/[[path]].js';
@@ -235,4 +235,12 @@ test('el correo para contestar sale en el momento; los informes, a las 20:00', a
   await sendReportEmail({ subject: 's', markdown: 'm', config, inmediato: true, fetchFn });
   assert.match(cuerpos[0].scheduled_at, /T23:00:00\.000Z$/);
   assert.equal('scheduled_at' in cuerpos[1], false);
+});
+
+test('un listado de búsqueda no cuenta como ejemplar', () => {
+  assert.equal(esListado('https://listado.mercadolibre.com.ar/harlan-ellison'), true);
+  assert.equal(esListado('https://www.iberlibro.com/servlet/SearchResults?kn=borges'), true);
+  assert.equal(esListado('https://www.todocoleccion.net/buscador?bu=x&q=y'), true);
+  assert.equal(esListado('https://www.iberlibro.com/Reino-Carrere/31901987736/bd'), false);
+  assert.equal(esListado('https://articulo.mercadolibre.com.ar/MLA-123-no-tengo-boca-_JM'), false);
 });
