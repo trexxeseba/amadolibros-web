@@ -81,6 +81,17 @@ function texto(value, max = 200) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
+/** Un enlace a una búsqueda o listado no es un ejemplar: no se puede comprar ni ver la foto. */
+export function esListado(url) {
+  try {
+    const u = new URL(url);
+    return /^listado\./.test(u.hostname) || /\/(search|buscar|busqueda|resultados)\b/i.test(u.pathname)
+      || ['q', 'query', 'keywords', 'kn', 'tn'].some(k => u.searchParams.has(k));
+  } catch {
+    return true;
+  }
+}
+
 function urlHttps(value) {
   try {
     const url = new URL(String(value || '').trim());
@@ -115,7 +126,7 @@ export function parseScout(bloques) {
       source: texto(o.source, 80), source_url: urlHttps(o.source_url), source_price: texto(o.source_price, 20),
       currency: texto(o.currency, 8), image_url: urlHttps(o.image_url),
     }))
-    .filter(o => o.source_url)
+    .filter(o => o.source_url && !esListado(o.source_url))
     .slice(0, MAX_OPCIONES);
   return { identified, options };
 }
