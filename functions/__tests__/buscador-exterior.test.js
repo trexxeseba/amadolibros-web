@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import {
-  buscar, HERRAMIENTAS, nuevoToken, parseScout, pedidoTexto, sqlGuardar, sqlPendientes, sqlTexto,
+  buscar, HERRAMIENTAS, nuevoToken, parseScout, pedidoTexto, planificar, sqlCopiar, sqlGuardar, sqlPendientes,
+  sqlRecientes, sqlTexto,
 } from '../../scripts/ops/buscador-exterior.mjs';
 import { onRequest as opciones, deliveryText } from '../opciones/[[path]].js';
 
@@ -75,7 +76,7 @@ test('pendientes: con contacto, sin buscar, de libros y recientes', () => {
   db.exec(sqlGuardar({ requestId: 'buscado', token: 't', status: 'found', resultado: {}, modelo: 'm' }));
   assert.deepEqual(db.prepare(sqlPendientes(ahora, 5)).all().map(r => r.id), ['ok']);
   const fila = db.prepare(sqlPendientes(ahora, 5)).get();
-  assert.deepEqual(Object.keys(fila).sort(), ['author_isbn', 'format', 'id', 'language', 'query']);
+  assert.deepEqual(Object.keys(fila).sort(), ['author_isbn', 'contact_value', 'format', 'id', 'language', 'query']);
 });
 
 test('reanuda un turno en pausa y usa la última respuesta', async () => {
@@ -132,4 +133,70 @@ test('un token desconocido, inválido o sin opciones da 404', async () => {
 test('plazo de entrega según el origen', () => {
   assert.equal(deliveryText('España'), 'Llega en 12 a 18 días');
   assert.equal(deliveryText('Argentina'), 'Te confirmamos el plazo de entrega');
+});
+
+test('a Claude no va el contacto aunque la fila lo traiga', () => {
+  const texto = pedidoTexto({ query: 'Rayuela', contact_value: '099123456' });
+  assert.doesNotMatch(texto, /099123456/);
+});
+
+const AHORA = new Date('2026-12-16T12:00:00.000Z');
+const hace = horas => new Date(AHORA.getTime() - horas * 3600000).toISOString();
+const pedido = (id, query, contact = '099111111') => ({ id, query, contact_value: contact });
+const pagada = (horas, query = 'x', contact = '098000000', extra = {}) =>
+  ({ created_at: hace(horas), status: 'not_found', model: 'claude-opus-5-5', query, contact_value: contact, ...extra });
+
+test('tope diario: no busca más de lo permitido en 24 horas', () => {
+  const recientes = Array.from({ length: 29 }, (_, i) => pagada(1, `libro ${i}`));
+  const plan = planificar({ pendientes: [pedido('a', 'uno'), pedido('b', 'dos', '097'), pedido('c', 'tres', '096')], recientes, ahora: AHORA, tope: 5, diario: 30 });
+  assert.deepEqual(plan.buscar.map(r => r.id), ['a']);
+  assert.equal(plan.esperan, 2);
+  const lleno = planificar({ pendientes: [pedido('a', 'uno')], recientes: [...recientes, pagada(2)], ahora: AHORA, tope: 5, diario: 30 });
+  assert.equal(lleno.buscar.length, 0);
+  assert.equal(lleno.topeDiario, true);
+  const ayer = planificar({ pendientes: [pedido('a', 'uno')], recientes: recientes.map(r => ({ ...r, created_at: hace(30) })), ahora: AHORA, tope: 5, diario: 30 });
+  assert.equal(ayer.buscar.length, 1);
+});
+
+test('tope por corrida', () => {
+  const pendientes = Array.from({ length: 8 }, (_, i) => pedido(`p${i}`, `libro ${i}`, `09${i}000000`));
+  assert.equal(planificar({ pendientes, recientes: [], ahora: AHORA, tope: 5, diario: 30 }).buscar.length, 5);
+});
+
+test('un mismo cliente dispara como mucho 3 búsquedas por semana', () => {
+  const recientes = [pagada(10, 'a', '+598 99 111 111'), pagada(50, 'b', '099111111')];
+  const pendientes = [pedido('x', 'c'), pedido('y', 'd'), pedido('z', 'e', '094222222')];
+  const plan = planificar({ pendientes, recientes, ahora: AHORA, tope: 5, diario: 30 });
+  assert.deepEqual(plan.buscar.map(r => r.id), ['x', 'z']);
+  assert.equal(plan.esperan, 1);
+});
+
+test('el mismo libro no se busca dos veces: se copia gratis', () => {
+  const previo = pagada(100, 'Rayuela', '090', { status: 'found', options_json: '[{"title":"Rayuela"}]', identified_json: '{}' });
+  const pendientes = [pedido('a', 'rayuela'), pedido('b', 'Ficciones'), pedido('c', 'ficciones', '093')];
+  const plan = planificar({ pendientes, recientes: [previo], ahora: AHORA, tope: 5, diario: 30 });
+  assert.deepEqual(plan.copiar.map(c => c.row.id), ['a']);
+  assert.deepEqual(plan.buscar.map(r => r.id), ['b']);
+  assert.equal(plan.esperan, 1); // «ficciones» espera y en la próxima corrida se copia
+
+  const db = database();
+  db.prepare("INSERT INTO book_requests (id, public_code, request_type, query, status, created_at) VALUES ('a', 'PL-a', 'sin-resultados', 'rayuela', 'received', ?)").run(hace(1));
+  db.exec(sqlCopiar({ requestId: 'a', token: nuevoToken(), previo, ahora: AHORA }));
+  const copia = db.prepare('SELECT status, options_json, model FROM book_request_scouts').get();
+  assert.equal(copia.status, 'found');
+  assert.equal(copia.model, 'copia:claude-opus-5-5');
+  // Las copias no gastan: no cuentan para el tope diario.
+  const copias = Array.from({ length: 40 }, () => ({ ...pagada(1), model: 'copia:claude-opus-5-5' }));
+  assert.equal(planificar({ pendientes: [pedido('n', 'nuevo')], recientes: copias, ahora: AHORA, tope: 5, diario: 30 }).buscar.length, 1);
+});
+
+test('recientes: trae query, contacto y modelo de lo buscado en 30 días', () => {
+  const db = database();
+  db.prepare("INSERT INTO book_requests (id, public_code, request_type, query, status, created_at) VALUES ('a', 'PL-a', 'sin-resultados', 'Rayuela', 'received', ?)").run(hace(1));
+  db.prepare("INSERT INTO book_request_contacts (request_id, contact_type, contact_value, created_at) VALUES ('a', 'whatsapp', '099123456', 'x')").run();
+  db.exec(sqlGuardar({ requestId: 'a', token: 't1', status: 'found', resultado: {}, modelo: 'm', ahora: AHORA }));
+  const [fila] = db.prepare(sqlRecientes(AHORA)).all();
+  assert.equal(fila.query, 'Rayuela');
+  assert.equal(fila.contact_value, '099123456');
+  assert.equal(db.prepare(sqlRecientes(new Date('2027-02-01T00:00:00Z'))).all().length, 0);
 });
