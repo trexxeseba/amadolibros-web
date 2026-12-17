@@ -3,11 +3,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import WAFloat from '../components/WAFloat.astro';
+import { whatsappHref } from '../../../shared/whatsapp-messages.js';
 
 // CLUB-AMADO-1: "Mi cuenta" del Club Amado. Toda la información llega de
 // /api/club/yo después de cargar: la página en sí no tiene datos de nadie y
 // no se indexa. Se entra con Google o con un enlace al correo; los clientes
 // de WhatsApp, con el enlace personal que les manda Gaby.
+const pedirEnlaceUrl = whatsappHref('Hola, quiero entrar a mi cuenta de Club Amado. ¿Me mandan mi enlace personal?');
 const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
 ---
 <BaseLayout title="Mi cuenta | Club Amado" description="Tus amaditos, tu nivel y tus compras en Amado Libros." indexable={false} analytics={false} showSocialProof={false}>
@@ -32,7 +34,11 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         <button type="submit" class="club-btn">Mandame el enlace</button>
         <p class="club-aviso" id="club-aviso-mail" role="status" aria-live="polite"></p>
       </form>
-      <p class="club-muted club-wa">¿Comprás por WhatsApp? Pedinos tu enlace personal y entrás con tu celular.</p>
+      <div class="club-wa">
+        <p><strong>¿Comprás por WhatsApp?</strong></p>
+        <p class="club-muted">Entrá la primera vez con tu enlace personal: ahí están tus compras y tus amaditos.</p>
+        <a class="club-btn club-btn-sec" href={pedirEnlaceUrl} target="_blank" rel="noopener">Pedir mi enlace por WhatsApp</a>
+      </div>
       <p class="club-muted"><a href="/terminos/#club-amado">Condiciones de Club Amado</a></p>
     </section>
 
@@ -60,6 +66,27 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         <p class="club-muted" id="club-nivel-texto"></p>
         <div class="club-barra" aria-hidden="true"><span id="club-barra"></span></div>
       </div>
+
+      <div class="club-cumple" id="club-correo" hidden>
+        <form id="club-form-correo" class="club-form" novalidate>
+          <label for="club-correo-email">Sumá tu correo y volvé a entrar cuando quieras</label>
+          <p class="club-muted">Tus compras por WhatsApp y en la web quedan juntas en esta cuenta.</p>
+          <div class="club-fila">
+            <input id="club-correo-email" type="email" autocomplete="email" inputmode="email" placeholder="nombre@correo.com" required>
+            <button type="submit" class="club-btn club-btn-sec">Mandame el código</button>
+          </div>
+        </form>
+        <form id="club-form-codigo" class="club-form" hidden novalidate>
+          <label for="club-codigo">Código que te llegó por correo</label>
+          <div class="club-fila">
+            <input id="club-codigo" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="ABCD-2345" maxlength="12" required>
+            <button type="submit" class="club-btn club-btn-sec">Confirmar</button>
+          </div>
+          <button type="button" class="club-link club-otro" id="club-correo-otro">Usar otro correo o pedir otro código</button>
+        </form>
+        <p class="club-aviso" id="club-aviso-correo" role="status" aria-live="polite"></p>
+      </div>
+      <p class="club-aviso" id="club-correo-ok" role="status" aria-live="polite"></p>
 
       <form id="club-form-cumple" class="club-form club-cumple" hidden novalidate>
         <label for="club-cumple">¿Cuándo es tu cumpleaños? Ese día te regalamos 100 amaditos.</label>
@@ -93,6 +120,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
 </BaseLayout>
 
 <style>
+  .club [hidden] { display: none !important; }
   .club { padding: 2rem 1rem 4rem; flex: 1; }
   .club-card { width: min(100%, 620px); margin: 0 auto; padding: clamp(1.25rem, 4vw, 2.5rem); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
   .club-card h1 { font-family: var(--font-display); font-size: clamp(1.6rem, 4vw, 2.1rem); line-height: 1.2; margin-bottom: .35rem; }
@@ -100,7 +128,10 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
   .club-kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; font-weight: 700; color: var(--action); margin-bottom: .35rem; }
   .club-lead { color: var(--ink-2); margin-bottom: 1.5rem; }
   .club-muted { color: var(--ink-2); font-size: .95rem; }
-  .club-wa { margin-top: 1.25rem; }
+  .club-wa { margin: 1.5rem 0; padding: 1rem; border: 1px solid var(--border); border-radius: var(--r); background: var(--paper); }
+  .club-wa .club-btn { margin-top: .75rem; width: 100%; white-space: normal; text-align: center; }
+  .club-otro { justify-self: start; min-height: 44px; text-align: left; }
+  @media (max-width: 480px) { #club-correo .club-fila { flex-direction: column; } }
   .club-form { display: grid; gap: .5rem; }
   .club-form label { font-weight: 600; font-size: .95rem; }
   .club-form input { font: inherit; padding: .8rem .9rem; border: 1px solid var(--border); border-radius: var(--r); background: #fff; min-height: 48px; width: 100%; }
@@ -181,6 +212,8 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       $('club-barra').style.width = avance + '%';
     }
 
+    $('club-correo').hidden = (c.contactos || []).some(function (x) { return x.tipo === 'email'; });
+
     $('club-form-cumple').hidden = !!c.cumple;
     $('club-cumple-ok').hidden = !c.cumple;
     if (c.cumple) $('club-cumple-ok').textContent = 'Tu cumpleaños: ' + c.cumple + '. Ese día te esperan 100 amaditos de regalo.';
@@ -240,6 +273,46 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
     }).catch(function () { btn.disabled = false; aviso('club-aviso-mail', 'No pudimos conectar. Probá de nuevo.', true); });
   });
 
+  // ── Sumar el correo a una cuenta abierta con el enlace de WhatsApp.
+  var correoPedido = '';
+  function pasoCodigo(si) {
+    $('club-form-correo').hidden = si;
+    $('club-form-codigo').hidden = !si;
+    $(si ? 'club-codigo' : 'club-correo-email').focus();
+  }
+  function enviarCorreo(form, datos, espera, listo) {
+    var btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    aviso('club-aviso-correo', espera);
+    postJson('/api/club/correo', datos).then(function (d) {
+      btn.disabled = false;
+      if (!d._ok) { aviso('club-aviso-correo', d.error || 'No pudimos hacerlo. Probá de nuevo.', true); return; }
+      listo(d);
+    }).catch(function () { btn.disabled = false; aviso('club-aviso-correo', 'No pudimos conectar. Probá de nuevo.', true); });
+  }
+  $('club-form-correo').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('club-correo-email').value.trim();
+    if (!email || email.indexOf('@') < 1) { aviso('club-aviso-correo', 'Escribí tu correo para mandarte el código.', true); return; }
+    enviarCorreo(this, { email: email }, 'Mandando…', function (d) {
+      correoPedido = email;
+      $('club-codigo').value = '';
+      pasoCodigo(true);
+      aviso('club-aviso-correo', d.mensaje);
+    });
+  });
+  $('club-form-codigo').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var codigo = $('club-codigo').value.trim();
+    if (!codigo) { aviso('club-aviso-correo', 'Escribí el código que te llegó.', true); return; }
+    enviarCorreo(this, { email: correoPedido, codigo: codigo }, 'Verificando…', function (d) {
+      aviso('club-aviso-correo', '');
+      pintar(d.cuenta);
+      aviso('club-correo-ok', 'Listo: tu correo quedó en tu cuenta. La próxima vez podés entrar con él.');
+    });
+  });
+  $('club-correo-otro').addEventListener('click', function () { aviso('club-aviso-correo', ''); pasoCodigo(false); });
+
   $('club-form-cumple').addEventListener('submit', function (e) {
     e.preventDefault();
     var valor = $('club-cumple').value.trim();
@@ -254,7 +327,13 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
     Promise.all([
       postJson('/api/club/salir'),
       fetch('/api/cuenta/salir', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': leerCsrf() } }).catch(function () {}),
-    ]).then(function () { mostrar('club-entrar'); prepararGoogle(); });
+    ]).then(function () {
+      correoPedido = '';
+      $('club-form-correo').reset(); $('club-form-codigo').reset();
+      $('club-form-correo').hidden = false; $('club-form-codigo').hidden = true;
+      aviso('club-aviso-correo', ''); aviso('club-correo-ok', '');
+      mostrar('club-entrar'); prepararGoogle();
+    });
   });
 
   function leerCsrf() {
