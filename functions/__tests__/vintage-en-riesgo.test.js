@@ -96,3 +96,10 @@ test('16/12/2026: un libro retenido por misterio avisa por mail como los de form
  const r=await registrarEnRiesgo(query,libro(7,{title:'El Misterio del Tarot',motivo:'ip_risk_misterio'}),{send});
  assert.equal(r.nuevo,true);assert.equal(mails.length,1);assert.match(mails[0].texto,/misterio/i);
 });
+
+test('17/12/2026: una editorial frenada por cualquier grupo que no sea de formato (curso, educativa) no manda mail; una común sí',async t=>{
+ reiniciarCorrida();cargarListasFicticias();const query=d1(t),{mails,send}=mailer();
+ const {editorialBloqueada}=await import('../../scripts/vintage-cloud/en-riesgo.mjs');
+ assert.equal(editorialBloqueada('Abc Edizioni'),true);assert.equal(editorialBloqueada('Editorial Neutra'),false);assert.equal(editorialBloqueada(''),false);assert.equal(editorialBloqueada(null),false);
+ await registrarEnRiesgo(query,libro(3,{publisher:'Abc Edizioni'}),{send});assert.equal(mails.length,0);
+});
