@@ -28,19 +28,27 @@ export const AMADO_FAMILY_CATS = `<svg class="amado-family-cats" viewBox="0 0 12
   + `<g><path d="M94 38Q100 41 100 46" fill="none" stroke="${GREEN}" stroke-width="4.6" stroke-linecap="round"/><path d="M100 47v4" stroke="#a4532f" stroke-width="1.2"/><circle cx="100" cy="55" r="4.4" fill="#fff6ec" stroke="#a4532f" stroke-width="1.5"/><path d="M100 52.800V55l1.6 1" fill="none" stroke="${INK}" stroke-width=".9" stroke-linecap="round"/></g>`
   + `<g fill="none" stroke-linecap="round"><path d="M44 39Q52 41 61 48" stroke="${INK}" stroke-width="5"/><path d="M80 39Q72 41 63 48" stroke="${GREEN}" stroke-width="5"/></g><circle cx="60.4" cy="48.3" r="3.7" fill="${INK}"/><circle cx="64.2" cy="48.3" r="3.7" fill="${GREEN}" stroke="#ffe1cd" stroke-width=".8"/></svg>`;
 
-const CSS = `.amado-family{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:0 1rem;padding:.3rem .9rem 0;background:#ffe1cd;border-bottom:1px solid #f0bfa3;font:700 1.05rem/1.15 'Inter',system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1714}
+// Cada tienda es un botón lleno, del color de su gato, y la mitad del dibujo
+// que le toca (::before) también lleva a ella: tocar el gatito funciona igual.
+const CSS = `.amado-family{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:0 .9rem;padding:.4rem .9rem 0;background:#ffe1cd;border-bottom:1px solid #f0bfa3;font:700 1.05rem/1.15 'Inter',system-ui,-apple-system,"Segoe UI",sans-serif;color:#1b1714}
 .amado-family-cats{display:block;grid-column:2;grid-row:1;width:120px;height:62px}
 .amado-family-label{position:absolute;left:1.2rem;color:#8f3520;font:700 1.6rem/1 'Playfair Display',Georgia,serif}
-.amado-family a{display:inline-flex;flex-direction:column;justify-content:center;gap:.2rem;min-height:48px;padding:0 .7rem;border-radius:10px;color:#1b1714;text-decoration:none;transition:background .15s ease,color .15s ease}
+.amado-family a{--c:#b4442a;--d:#7d2c19;position:relative;display:inline-flex;flex-direction:column;justify-content:center;gap:.2rem;box-sizing:border-box;min-height:48px;margin-bottom:.4rem;padding:.35rem 1.1rem;border-radius:12px;background:var(--c);box-shadow:0 3px 0 var(--d);color:#fff;text-decoration:none;transition:transform .15s ease,box-shadow .15s ease,filter .15s ease}
+.amado-family a:last-of-type{--c:#1f4434;--d:#0f261c}
 .amado-family a:first-of-type{grid-column:1;grid-row:1;justify-self:end;align-items:flex-end;text-align:right}
 .amado-family a:last-of-type{grid-column:3;grid-row:1;justify-self:start}
-.amado-family a:hover{background:#fff6ec;color:#b4442a}
-.amado-family a[aria-current="page"]{color:#b4442a}
-.amado-family a small{font-weight:500;color:#6b4a3a;font-size:.8rem}
+.amado-family a::before{content:'';position:absolute;top:-.4rem;bottom:-.4rem;width:calc(60px + .9rem)}
+.amado-family a:first-of-type::before{left:100%}
+.amado-family a:last-of-type::before{right:100%}
+.amado-family a:hover{filter:brightness(1.12);transform:translateY(-1px);box-shadow:0 4px 0 var(--d)}
+.amado-family a:active{transform:translateY(2px);box-shadow:0 1px 0 var(--d)}
+.amado-family a small{font-weight:600;color:#fff;font-size:.8rem}
 .amado-family a:not([aria-current]) small::after{content:' \\2192'}
-.amado-family a:focus-visible{outline:2px solid #b4442a;outline-offset:-2px}
-@media (max-width:900px){.amado-family{grid-template-rows:auto auto;gap:0 .3rem;padding:.4rem .4rem 0}.amado-family-label{position:static;grid-column:1/-1;grid-row:1;justify-self:center;margin-bottom:.2rem;font-size:1.15rem}.amado-family a:first-of-type,.amado-family a:last-of-type,.amado-family-cats{grid-row:2}}
-@media (max-width:560px){.amado-family{font-size:.9rem}.amado-family a{min-height:44px;padding:0 .3rem}.amado-family a small{font-size:.7rem}.amado-family-cats{width:97px;height:50px}}`;
+.amado-family a:focus-visible{outline:3px solid #1b1714;outline-offset:2px}
+@media (max-width:1000px){.amado-family{grid-template-rows:auto auto;gap:0 .4rem;padding:.4rem .5rem 0}.amado-family-label{position:static;grid-column:1/-1;grid-row:1;justify-self:center;margin-bottom:.3rem;font-size:1.15rem}.amado-family a:first-of-type,.amado-family a:last-of-type,.amado-family-cats{grid-row:2}.amado-family a::before{width:calc(60px + .4rem)}}
+@media (max-width:560px){.amado-family{font-size:.9rem}.amado-family a:first-of-type,.amado-family a:last-of-type{justify-self:stretch;align-self:stretch;align-items:center;padding:.35rem .4rem;text-align:center;white-space:nowrap}.amado-family a small{font-size:.72rem;white-space:normal}.amado-family-cats{width:97px;height:50px}.amado-family a::before{width:calc(48px + .4rem)}}
+@media (max-width:360px){.amado-family{font-size:.8rem}.amado-family-cats{width:74px;height:38px}.amado-family a::before{width:calc(37px + .4rem)}}
+@media (prefers-reduced-motion:reduce){.amado-family a{transition:none}.amado-family a:hover,.amado-family a:active{transform:none}}`;
 
 export function amadoFamilyHtml({ current = 'libros' } = {}) {
   const links = AMADO_FAMILY.map(brand => {

@@ -98,23 +98,6 @@ export function longDate(iso) {
   return `${d} de ${MONTHS[m - 1]} de ${y}`;
 }
 
-/**
- * Próxima efeméride de una carta a partir de `today` (YYYY-MM-DD, hora de
- * Uruguay): la más cercana entre nacimiento y muerte. Devuelve los días que
- * faltan, los años que se cumplen y el texto para mostrar.
- */
-export function nextEfemeride(author, today) {
-  const [ty, tm, td] = today.split('-').map(Number);
-  const base = Date.UTC(ty, tm - 1, td);
-  const options = [['born', 'de su nacimiento'], ['died', 'de su muerte']]
-    .filter(([key]) => author[key])
-    .map(([key, label]) => {
-      const [y, m, d] = author[key].split('-').map(Number);
-      let year = ty;
-      if (Date.UTC(year, m - 1, d) < base) year += 1;
-      const days = Math.round((Date.UTC(year, m - 1, d) - base) / 86400000);
-      const when = days === 0 ? 'Hoy' : days === 1 ? 'Mañana' : `El ${d} de ${MONTHS[m - 1]}`;
-      return { kind: key, days, years: year - y, text: `${when} se cumplen ${year - y} años ${label}` };
-    });
-  return options.sort((a, b) => a.days - b.days)[0] || null;
-}
+// La cuenta de efemérides vive en el archivo que carga el navegador: así hay
+// una sola versión para la web y para los tests.
+export { nextEfemeride } from '../astro-front/public/autores-mazo.js';

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { AUTHOR_DECK, longDate, nextEfemeride } from '../../shared/autores-mazo.js';
-import { TRAEMOS_AUTHORS } from '../_shared/te-lo-traemos.js';
+import { autoresMazoHtml } from '../../shared/autores-mazo-html.js';
+import { TRAEMOS_AUTHORS, renderTraemosHubPage } from '../_shared/te-lo-traemos.js';
 import { SITE_HEADER_NAV } from '../_shared/site-header.js';
 
 const root = new URL('../../', import.meta.url);
@@ -49,7 +50,18 @@ test('mazo de autores: está en la portada y el menú lleva a los autores', () =
   const header = readFileSync(new URL('astro-front/src/components/HomeV2Header.astro', root), 'utf8');
   assert.equal((header.match(/href="\/te-lo-traemos">Autores/g) || []).length, 2);
   assert.ok(SITE_HEADER_NAV.some(item => item.href === '/te-lo-traemos' && item.label === 'Autores'));
-  const component = readFileSync(new URL('astro-front/src/components/HomeV2Authors.astro', root), 'utf8');
+  const component = autoresMazoHtml({ eyebrow: 'Autores', title: 'Mazo', lead: 'Cartas' });
   assert.match(component, /id="v2-autores"/);
-  assert.doesNotMatch(component, /únicamente|sólo|\$\s?\d/i);
+  assert.equal((component.match(/class="v2-deck-item"/g) || []).length, AUTHOR_DECK.length);
+  assert.doesNotMatch(component.replace(/<style>[\s\S]*?<\/style>/, ''), /únicamente|sólo|\$\s?\d/i);
+});
+
+test('mazo de autores: abre la página Autores, antes del índice, con el título principal', () => {
+  const hub = renderTraemosHubPage();
+  assert.ok(hub.indexOf('id="v2-autores"') > hub.indexOf('<main'));
+  assert.ok(hub.indexOf('id="v2-autores"') < hub.indexOf('id="tlt-hub-title"'));
+  assert.equal((hub.match(/<h1[ >]/g) || []).length, 1);
+  assert.match(hub, /<h1 id="v2-deck-title"/);
+  assert.match(hub, /<script type="module" src="\/autores-mazo\.js"><\/script>/);
+  assert.ok(existsSync(new URL('astro-front/public/autores-mazo.js', root)));
 });

@@ -16,6 +16,7 @@ import {
   WA_FLOAT_STYLES,
 } from './brand.js';
 import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_HEADER_SCRIPT, SITE_FONTS_HEAD } from './site-header.js';
+import { autoresMazoHtml } from '../../shared/autores-mazo-html.js';
 import { buildWhatsAppMessage, whatsappHref } from '../../shared/whatsapp-messages.js';
 
 export const TRAEMOS_PATH = '/te-lo-traemos';
@@ -850,17 +851,14 @@ export function renderTraemosHubPage() {
         </a></li>`;
   }).join('\n        ');
   const body = `<nav class="tlt-crumbs" aria-label="Migas de pan"><a href="/">Inicio</a> › Te lo traemos</nav>
-  <div class="tlt-layout tlt-layout-hub">
-    <main class="tlt-main">
-      <header class="tlt-hero">
-        <p class="tlt-eyebrow">Te lo traemos</p>
-        <h1>Ediciones que en Uruguay cuesta encontrar, traídas para vos</h1>
-        <p class="tlt-lead">Buscamos para vos ejemplares de los autores más pedidos: primeras ediciones, tapas duras y colecciones que acá ya no circulan. Elegí un autor, mirá los ejemplares y consultá por el que te guste.</p>
-        <div class="tlt-hero-actions">
-          <a class="tlt-btn tlt-btn-wa" href="${escapeHtml(whatsappHref(waMessage))}" target="_blank" rel="noopener noreferrer">Pedir un libro por WhatsApp</a>
-          <a class="tlt-btn tlt-btn-ghost" href="/te-lo-conseguimos">Libros que ya te conseguimos</a>
-        </div>
-      </header>
+  <main>
+    ${autoresMazoHtml({
+      page: true,
+      eyebrow: 'Autores · Te lo traemos',
+      title: 'Ediciones que en Uruguay cuesta encontrar, traídas para vos',
+      lead: 'Cada carta es un autor: tocá el mazo para desplegarlo, elegí una y mirá los ejemplares que traemos, desde primeras ediciones hasta tapas duras y colecciones.',
+    })}
+    <div class="tlt-layout tlt-layout-hub tlt-main">
       <section class="tlt-card" aria-labelledby="tlt-hub-title">
         <h2 id="tlt-hub-title">Autores que traemos</h2>
         <ul class="tlt-hub">
@@ -879,8 +877,16 @@ export function renderTraemosHubPage() {
           ${STEPS.map(([name, text]) => `<li><strong>${escapeHtml(name)}</strong><span>${escapeHtml(text)}</span></li>`).join('')}
         </ol>
       </section>
-    </main>
-  </div>`;
+      <section class="tlt-cta" aria-labelledby="tlt-hub-cta">
+        <h2 id="tlt-hub-cta">¿Buscás otro autor u otra edición?</h2>
+        <p>Contanos qué título querés y lo buscamos para vos.</p>
+        <div class="tlt-hub-actions">
+          <a class="tlt-btn tlt-btn-wa" href="${escapeHtml(whatsappHref(waMessage))}" target="_blank" rel="noopener noreferrer">Pedir un libro por WhatsApp</a>
+          <a class="tlt-btn tlt-btn-line" href="/te-lo-conseguimos">Libros que ya te conseguimos</a>
+        </div>
+      </section>
+    </div>
+  </main>`;
   return pageShell({
     title: 'Te lo traemos: ediciones difíciles de conseguir en Uruguay',
     description: 'Ediciones de Onetti, Borges, Cortázar, Benedetti y otros autores que Amado Libros trae por encargo. Mirá los ejemplares y consultá por WhatsApp al 099 841 325.',
@@ -921,6 +927,9 @@ export const TRAEMOS_STYLES = `
     .tlt-btn{display:inline-flex;min-height:48px;align-items:center;justify-content:center;padding:.7rem 1.2rem;border-radius:.7rem;font-weight:800;text-decoration:none;font-size:.95rem}
     .tlt-btn-wa{background:#25d366;color:#0b2e17}
     .tlt-btn-ghost{border:1px solid #6b6157;color:#fff}
+    .tlt-btn-line{border:1px solid #8f493b;color:#8f493b}
+    .tlt-hub-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.4rem}
+    .tlt-layout-hub{padding-top:1.5rem}
     .tlt-facts{list-style:none;display:grid;gap:.5rem;margin-top:1.4rem;padding-top:1.1rem;border-top:1px solid #3a302a;font-size:.86rem;color:#e2dbd0}
     .tlt-facts strong{color:#fff}
     .tlt-card{background:#fff;border:1px solid #e2dbd0;border-radius:1rem;padding:clamp(1.1rem,3vw,1.75rem)}
