@@ -327,7 +327,11 @@ test('una búsqueda sin coincidencias reales termina en cero resultados', async 
 
   assert.match(html, /No encontramos resultados/);
   assert.doesNotMatch(html, /class="rc-card/);
-  assert.match(html, /Lo buscamos para vos\./);
+  assert.match(html, /No tenemos &ldquo;zzzinexistente999&rdquo; en este momento\./);
+  assert.match(html, /Si te interesa, lo buscamos con calma y te contamos qué hay en el exterior\./);
+  assert.match(html, /Todas las semanas nos llegan libros de todas partes del mundo\./);
+  const bloque = html.slice(html.indexOf('id="lo-buscamos"'), html.indexOf('</section>', html.indexOf('id="lo-buscamos"')));
+  assert.doesNotMatch(bloque, /España|Argentina/);
   assert.match(html, /class="rescue-form" data-query="zzzinexistente999"/);
   assert.match(html, /name="reply_contact"/);
   assert.match(html, /<script src="\/sin-resultados\.js" defer><\/script>/);
