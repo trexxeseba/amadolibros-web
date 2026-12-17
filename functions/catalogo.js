@@ -226,9 +226,7 @@ function rescueHtml({ rawQ, categories, items, previewBase }) {
 function rescueIsbnLine(rawQ) {
     const info = isbnInfo(rawQ);
     if (!info) return '';
-    return info.country
-        ? `Es el ISBN de una edición de ${escapeHtml(info.country)}. `
-        : 'Con el ISBN ubicamos la edición exacta. ';
+    return 'Con el ISBN ubicamos la edición exacta. ';
 }
 
 async function fetchActiveCategories(ctx) {
@@ -1040,18 +1038,17 @@ async function renderCatalogo(ctx) {
                     ? `Catálogo de libros — Página ${page} | Amado Libros`
                     : 'Comprar libros disponibles y por encargo | Amado Libros';
     const emptyMessage = rawQ
-        ? `<p>Sin resultados para &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}. Intentá con otras palabras${categoria ? ' o cambiá de categoría' : ''}.</p>
-    ${rescueHtml({ rawQ, categories, items: totalResults === 0 && !categoria ? eligibleItems : [], previewBase })}
-    <section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
-      <strong>Lo buscamos para vos.</strong>
-      <span>${rescueIsbnLine(rawQ)}Dejanos tu WhatsApp y te mandamos opciones de librerías del exterior, con fotos de cada ejemplar. Sin compromiso. Si entra en stock, también te avisamos.</span>
+        ? `<section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
+      <h2 class="manual-request-title">No tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''} en este momento.</h2>
+      <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Si te interesa, lo buscamos con calma y te contamos qué hay en el exterior. Todas las semanas nos llegan libros de todas partes del mundo.</p>
       <form class="rescue-form" data-query="${escapeHtml(rawQ)}" novalidate>
         <label class="rescue-field"><span>Tu nombre</span><input name="contact_name" type="text" maxlength="80" autocomplete="given-name" placeholder="Opcional"></label>
         <label class="rescue-field"><span>WhatsApp o correo</span><input name="reply_contact" type="text" maxlength="254" required autocomplete="tel" inputmode="email" placeholder="099 123 456"></label>
         <input class="rescue-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <button class="manual-request-primary" type="submit">Quiero opciones</button>
+        <button class="manual-request-primary" type="submit">Buscámelo</button>
         <p class="rescue-status" role="status" aria-live="polite"></p>
       </form>
+      <p class="manual-request-note">Sin compromiso. Te escribimos con fotos de cada ejemplar y, si entra en stock, también te avisamos.</p>
       <div class="manual-request-actions">
         <a class="manual-request-secondary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Hacer un pedido con más detalles</a>
         <a class="wa-link" href="${escapeHtml(whatsappHref(buildWhatsAppMessage({
@@ -1063,7 +1060,8 @@ async function renderCatalogo(ctx) {
             closing: 'Quisiera saber si pueden conseguirlo y cuánto demoraría. Gracias.',
         })))}" target="_blank" rel="noopener noreferrer">Ir directo a WhatsApp</a>
       </div>
-    </section>`
+    </section>
+    ${rescueHtml({ rawQ, categories, items: totalResults === 0 && !categoria ? eligibleItems : [], previewBase })}`
         : `<p>Todavía no hay resultados en esta categoría. <a href="/catalogo">Volvé a Todos los libros</a>.</p>`;
 
     // Chips de filtros activos — visibilidad clara de qué está aplicado.
@@ -1219,18 +1217,19 @@ async function renderCatalogo(ctx) {
     .rc-cta.rc-wa{color:#117a37;border-color:#b9dfc7;background:#effaf3}
     .rc-card:hover .rc-cta.rc-wa{background:#dcf5e5}
     .empty{padding:2rem 0;color:#64748b;font-size:.95rem}
-    .manual-request{max-width:720px;margin-top:1.35rem;padding:1.25rem;border:1px solid #ead8cc;border-radius:1rem;background:#fff7f3;color:#1e293b}
-    .manual-request strong,.manual-request span{display:block}
-    .manual-request strong{font-size:1.05rem;line-height:1.35}
-    .manual-request span{margin-top:.45rem;color:#64748b;font-size:.88rem}
+    .manual-request{max-width:720px;margin-top:1.1rem;padding:1.4rem 1.4rem 1.2rem;border:1px solid #e2cbbd;border-left:5px solid #9c3d24;border-radius:1rem;background:#fffaf6;color:#1f1b18}
+    .manual-request-title{margin:0;font-size:1.25rem;line-height:1.3;color:#1f1b18;font-weight:800}
+    .manual-request-lead{margin:.55rem 0 0;font-size:1rem;line-height:1.5;color:#2b2622}
+    .manual-request-note{margin:.75rem 0 0;font-size:.9rem;line-height:1.45;color:#4a413a}
     .manual-request-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}
     .manual-request-actions a{display:inline-flex;min-height:46px;align-items:center;justify-content:center;padding:.7rem 1rem;border-radius:.65rem;font-weight:800;text-decoration:none}
-    .manual-request-primary{background:#e49982;color:#fff}
-    .manual-request-secondary{border:1px solid #ead8cc;background:#fff;color:#1e293b}
+    .manual-request-primary{background:#9c3d24;color:#fff}
+    .manual-request-primary:hover,.manual-request-primary:focus-visible{background:#7f3019}
+    .manual-request-secondary{border:1px solid #cdb3a3;background:#fff;color:#1f1b18}
     .rescue-form{display:grid;grid-template-columns:1fr 1fr auto;gap:.6rem;align-items:end;margin-top:1rem}
-    .rescue-field{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;font-weight:700;color:#1e293b}
-    .rescue-field span{margin:0;color:#1e293b;font-size:.85rem}
-    .rescue-field input{min-height:46px;padding:.6rem .75rem;border:1px solid #d9c6b8;border-radius:.6rem;font:inherit;font-weight:400;background:#fff}
+    .rescue-field{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;font-weight:700;color:#1f1b18}
+    .rescue-field span{margin:0;color:#1f1b18;font-size:.85rem}
+    .rescue-field input{min-height:46px;padding:.6rem .75rem;border:1px solid #a8907f;border-radius:.6rem;font:inherit;font-weight:400;background:#fff}
     .rescue-form button{min-height:46px;padding:.7rem 1.1rem;border:0;border-radius:.65rem;font:inherit;font-weight:800;cursor:pointer}
     .rescue-form button[disabled]{opacity:.7;cursor:wait}
     .rescue-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}

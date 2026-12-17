@@ -62,7 +62,7 @@
     }).catch(function (error) {
       sending = false;
       button.disabled = false;
-      button.textContent = 'Quiero opciones';
+      button.textContent = 'Buscámelo';
       show((error && error.message) || 'No pudimos enviarlo. Probá de nuevo o escribinos por WhatsApp.', true);
     });
   });
