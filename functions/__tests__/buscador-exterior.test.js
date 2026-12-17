@@ -200,3 +200,16 @@ test('recientes: trae query, contacto y modelo de lo buscado en 30 días', () =>
   assert.equal(fila.contact_value, '099123456');
   assert.equal(db.prepare(sqlRecientes(new Date('2027-02-01T00:00:00Z'))).all().length, 0);
 });
+
+test('informe de resultados: sin contacto del cliente y con la página de opciones', async () => {
+  const { informe, sqlResultados } = await import('../../scripts/ops/buscador-resultados.mjs');
+  const db = database();
+  db.prepare("INSERT INTO book_requests (id, public_code, request_type, query, status, created_at) VALUES ('a', 'PL-a', 'sin-resultados', 'Rayuela', 'received', ?)").run(hace(1));
+  db.prepare("INSERT INTO book_request_contacts (request_id, contact_type, contact_value, contact_name, created_at) VALUES ('a', 'whatsapp', '099123456', 'Ana', 'x')").run();
+  db.exec(sqlGuardar({ requestId: 'a', token: 'tok123', status: 'found', resultado: parseScout(RESPUESTA), modelo: 'm', ahora: AHORA }));
+  const md = informe(db.prepare(sqlResultados(AHORA)).all(), AHORA);
+  assert.match(md, /opciones\/tok123/);
+  assert.match(md, /IberLibro/);
+  assert.match(md, /12,50 EUR/);
+  assert.doesNotMatch(md, /099123456|Ana/);
+});
