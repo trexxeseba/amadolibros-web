@@ -16,15 +16,28 @@
  *   ANTHROPIC_API_KEY=... CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... \
  *     node scripts/ops/buscador-exterior.mjs
  *
- * Variables: BUSCADOR_MODELO (por defecto claude-opus-5-5), BUSCADOR_TOPE
- * (pedidos por corrida, por defecto 5).
+ * Trabas de gasto (ver planificar()):
+ *   - BUSCADOR_TOPE: pedidos por corrida (por defecto 5).
+ *   - BUSCADOR_DIARIO: búsquedas con Claude en 24 horas (por defecto 30). Al
+ *     llegar, no busca más hasta que pase el día.
+ *   - Un mismo WhatsApp o correo dispara como mucho 3 búsquedas por semana.
+ *   - Un libro ya buscado en los últimos 30 días no se vuelve a buscar: se
+ *     copia el resultado (gratis).
+ *   - Además, /api/book-request acepta 5 pedidos cada 10 minutos por IP.
+ *
+ * Variables: BUSCADOR_MODELO (por defecto claude-opus-5-5), BUSCADOR_TOPE,
+ * BUSCADOR_DIARIO.
  */
 import { randomBytes } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { query } from '../reports/weekly/fetch-d1.mjs';
+import { normalizeSearchMiss } from '../../functions/_shared/search-misses.js';
 
 const MODELO = process.env.BUSCADOR_MODELO || 'claude-opus-5-5';
 const TOPE = Math.max(1, Math.min(20, Number(process.env.BUSCADOR_TOPE) || 5));
+const DIARIO = Math.max(1, Math.min(200, Number(process.env.BUSCADOR_DIARIO) || 30));
+const POR_CONTACTO = 3; // búsquedas por WhatsApp o correo en 7 días
+const COPIA = 'copia'; // prefijo del modelo en resultados copiados: no gastaron
 const REANUDACIONES = 4;
 const MAX_OPCIONES = 5;
 
@@ -127,14 +140,87 @@ export function sqlGuardar({ requestId, token, status, resultado, modelo, ahora 
 
 export function sqlPendientes(ahora = new Date(), tope = TOPE) {
   const desde = new Date(ahora.getTime() - 7 * 86400000).toISOString();
-  return `SELECT r.id, r.query, r.author_isbn, r.format, r.language
+  // Trae de más: planificar() descarta por tope diario, contacto y repetidos.
+  return `SELECT r.id, r.query, r.author_isbn, r.format, r.language, c.contact_value
     FROM book_requests r
     JOIN book_request_contacts c ON c.request_id = r.id
     LEFT JOIN book_request_scouts s ON s.request_id = r.id
     WHERE s.request_id IS NULL AND r.status IN ('received','in_progress')
       AND r.request_type NOT LIKE 'exterior-%' AND r.request_type <> 'digital'
       AND r.created_at >= ${sqlTexto(desde)}
-    ORDER BY r.created_at ASC LIMIT ${Number(tope)}`;
+    ORDER BY r.created_at ASC LIMIT ${Number(tope) * 10}`;
+}
+
+/** Búsquedas de los últimos 30 días: para el tope diario, por contacto y para copiar. */
+export function sqlRecientes(ahora = new Date()) {
+  const desde = new Date(ahora.getTime() - 30 * 86400000).toISOString();
+  return `SELECT s.created_at, s.status, s.identified_json, s.options_json, s.model,
+      r.query, r.author_isbn, c.contact_value
+    FROM book_request_scouts s
+    JOIN book_requests r ON r.id = s.request_id
+    LEFT JOIN book_request_contacts c ON c.request_id = s.request_id
+    WHERE s.created_at >= ${sqlTexto(desde)}
+    ORDER BY s.created_at DESC`;
+}
+
+function claveLibro(row) {
+  return normalizeSearchMiss(`${row.query || ''} ${row.author_isbn || ''}`) || null;
+}
+
+function claveContacto(value) {
+  const text = String(value || '').trim().toLowerCase();
+  return text.includes('@') ? text : text.replace(/\D/g, '').slice(-8);
+}
+
+/**
+ * Decide qué pedidos se buscan con Claude, cuáles copian una búsqueda previa
+ * del mismo libro y cuáles esperan. Lo que espera queda pendiente: se busca
+ * en otra corrida si el tope lo permite.
+ */
+export function planificar({ pendientes, recientes, ahora = new Date(), tope = TOPE, diario = DIARIO, porContacto = POR_CONTACTO }) {
+  const hace24h = new Date(ahora.getTime() - 86400000).toISOString();
+  const hace7d = new Date(ahora.getTime() - 7 * 86400000).toISOString();
+  const pagadas = recientes.filter(r => !String(r.model || '').startsWith(COPIA));
+  const usadasHoy = pagadas.filter(r => r.created_at >= hace24h).length;
+  let cupo = Math.max(0, Math.min(tope, diario - usadasHoy));
+
+  const porCliente = new Map();
+  for (const r of pagadas) {
+    if (r.created_at < hace7d || !r.contact_value) continue;
+    const k = claveContacto(r.contact_value);
+    porCliente.set(k, (porCliente.get(k) || 0) + 1);
+  }
+  const previos = new Map();
+  for (const r of recientes) {
+    const k = claveLibro(r);
+    if (k && (r.status === 'found' || r.status === 'not_found') && !previos.has(k)) previos.set(k, r);
+  }
+
+  const plan = { buscar: [], copiar: [], esperan: 0, topeDiario: diario - usadasHoy <= 0 };
+  const enCurso = new Set();
+  for (const row of pendientes) {
+    const libro = claveLibro(row);
+    if (libro && previos.has(libro)) { plan.copiar.push({ row, previo: previos.get(libro) }); continue; }
+    const cliente = claveContacto(row.contact_value);
+    if (
+      cupo <= 0 || (libro && enCurso.has(libro)) || (porCliente.get(cliente) || 0) >= porContacto
+    ) { plan.esperan += 1; continue; }
+    plan.buscar.push(row);
+    cupo -= 1;
+    if (libro) enCurso.add(libro);
+    porCliente.set(cliente, (porCliente.get(cliente) || 0) + 1);
+  }
+  return plan;
+}
+
+/** Guarda para otro pedido el resultado de una búsqueda previa del mismo libro. */
+export function sqlCopiar({ requestId, token, previo, ahora = new Date() }) {
+  const modelo = String(previo.model || '').startsWith(COPIA) ? previo.model : `${COPIA}:${previo.model || ''}`;
+  return `INSERT OR IGNORE INTO book_request_scouts
+    (request_id, token, status, identified_json, options_json, model, created_at)
+    VALUES (${sqlTexto(requestId)}, ${sqlTexto(token)}, ${sqlTexto(previo.status)},
+      ${sqlTexto(previo.identified_json || '{}')}, ${sqlTexto(previo.options_json || '[]')},
+      ${sqlTexto(modelo)}, ${sqlTexto(ahora.toISOString())})`;
 }
 
 export async function buscar(client, row) {
@@ -168,10 +254,18 @@ async function main() {
   if (!process.env.ANTHROPIC_API_KEY) { console.log('Sin clave de la API de Claude: no se busca nada.'); return; }
   const pendientes = await query(sqlPendientes());
   if (!pendientes.length) { console.log('Sin pedidos para buscar.'); return; }
+  const plan = planificar({ pendientes, recientes: await query(sqlRecientes()) });
+  for (const { row, previo } of plan.copiar) {
+    await query(sqlCopiar({ requestId: row.id, token: nuevoToken(), previo }));
+  }
+  if (plan.copiar.length) console.log(`Copiados de búsquedas previas: ${plan.copiar.length}.`);
+  if (plan.topeDiario) console.log(`Tope diario alcanzado (${DIARIO} búsquedas en 24 horas): sigue en la próxima.`);
+  if (plan.esperan) console.log(`Quedan esperando por los topes: ${plan.esperan}.`);
+  if (!plan.buscar.length) return;
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
   const client = new Anthropic();
   let encontrados = 0;
-  for (const row of pendientes) {
+  for (const row of plan.buscar) {
     let status = 'error';
     let resultado = null;
     let modelo = MODELO;
@@ -184,7 +278,7 @@ async function main() {
     await query(sqlGuardar({ requestId: row.id, token: nuevoToken(), status, resultado, modelo }));
     if (status === 'found') encontrados += 1;
   }
-  console.log(`Buscados ${pendientes.length} pedidos; con opciones: ${encontrados}.`);
+  console.log(`Buscados ${plan.buscar.length} pedidos; con opciones: ${encontrados}.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
