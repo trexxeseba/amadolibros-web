@@ -132,7 +132,7 @@ export function conEncabezado(markdown, { subject = '', env = process.env } = {}
   return `${cab}\n\n${markdown}\n\n---\n\nCómo desactivarlo o modificarlo:\n\n${lista}\n`;
 }
 
-export async function sendReportEmail({ subject, markdown, config, fetchFn = globalThis.fetch }) {
+export async function sendReportEmail({ subject, markdown, config, inmediato = false, fetchFn = globalThis.fetch }) {
   const response = await fetchFn(RESEND_ENDPOINT, {
     method: 'POST',
     headers: {
@@ -140,7 +140,8 @@ export async function sendReportEmail({ subject, markdown, config, fetchFn = glo
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      scheduled_at: nextInternalEmailAt(),
+      // Los informes se juntan a las 20:00; los que el equipo tiene que contestar ya, salen ya.
+      ...(inmediato ? {} : { scheduled_at: nextInternalEmailAt() }),
       from: config.from,
       to: config.to,
       subject,
@@ -191,7 +192,8 @@ export async function main() {
   }
 
   const subject = asText(process.env.REPORT_EMAIL_SUBJECT) || 'Amado Libros — informe diario';
-  const result = await sendReportEmail({ subject, markdown: conEncabezado(markdown, { subject }), config });
+  const inmediato = asText(process.env.REPORT_EMAIL_AHORA) === '1';
+  const result = await sendReportEmail({ subject, markdown: conEncabezado(markdown, { subject }), config, inmediato });
   if (!result.ok) {
     console.error(`Resend rechazó el envío: ${result.code} ${result.detalle || ''}`);
     process.exitCode = 1;
