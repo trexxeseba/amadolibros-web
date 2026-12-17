@@ -38,7 +38,8 @@ revisa con los datos del club después de los primeros meses.
 | Compras web | Se acreditan al abrir Mi cuenta (al instante) y en la corrida nocturna |
 | Compras por WhatsApp | Corrida nocturna `.github/workflows/club-amado-nocturno.yml` lee la planilla de Gaby |
 | Mi cuenta | `/mi-cuenta` — entra con Google o con un enlace al correo |
-| Clientes de WhatsApp | Gaby genera su enlace personal en `/panel/club` |
+| Clientes de WhatsApp | Gaby genera su enlace personal en `/panel/club`. Lo pueden pedir con el botón de `/mi-cuenta` |
+| Sumar el correo | Dentro de `/mi-cuenta`, con un código que llega al correo. Une las compras de la web y de WhatsApp en una sola ficha |
 | Usar en la web | Casilla «Usar mis amaditos» en el carrito |
 | Usar por WhatsApp | `/panel/club` → Descontar |
 | Filas dudosas de la planilla | `/panel/club` → Para revisar |
@@ -84,7 +85,10 @@ cliente están en `/terminos/#club-amado`.
   demostrado que es tuyo: enlace que llegó a tu correo o a tu WhatsApp, o
   ingreso con Google. Escribir un celular ajeno en el carrito no da acceso.
 - Enlaces de un solo uso, guardados como SHA-256. Mail: 30 minutos. WhatsApp: 7 días.
-- Límites de mails de ingreso: 3 por correo por hora, 10 por IP por hora y 80 por
+- Código para sumar el correo: 8 caracteres, un solo uso, 30 minutos, y sirve
+  en la cuenta que lo pidió. Es un código y no un enlace para que funcione
+  aunque el correo se abra en otra app y para que abrir un mail ajeno no una cuentas.
+- Límites de mails (ingreso y código juntos): 3 por correo por hora, 10 por IP por hora y 80 por
   día en total (el plan gratuito del proveedor de correo manda 100 por día).
 
 ## Arranque

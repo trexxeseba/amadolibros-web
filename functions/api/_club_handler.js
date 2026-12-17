@@ -4,6 +4,7 @@
  *   GET  /api/club/yo       saldo, nivel, vencimientos y movimientos
  *   POST /api/club/enlace   { email } → manda el enlace para entrar
  *   POST /api/club/entrar   { t } → abre la sesión con un enlace (mail o WhatsApp)
+ *   POST /api/club/correo   { email } → manda un código; { email, codigo } → suma el correo a la cuenta
  *   POST /api/club/perfil   { nombre, cumple } (cumple como DD/MM)
  *   POST /api/club/salir
  *
@@ -15,7 +16,7 @@ import {
 } from '../_shared/club-logic.js';
 import { acreditarPedidosWeb, asegurarMiembro, estadoMiembro, fusionarMiembros } from '../_shared/club-db.js';
 import { abrirSesionClub, cerrarSesionClub, resolverMiembro } from '../_shared/club-sesion.js';
-import { consumirEnlace, crearEnlace, hashIp, limiteMail } from '../_shared/club-enlaces.js';
+import { consumirCodigoCorreo, consumirEnlace, crearCodigoCorreo, crearEnlace, hashIp, limiteMail } from '../_shared/club-enlaces.js';
 import { WHATSAPP_DISPLAY } from '../_shared/club-textos.js';
 
 const MAX_BODY = 4096;
@@ -135,6 +136,15 @@ export function textoMailEnlace(url) {
   return { subject: asunto, text: texto, html };
 }
 
+async function mandarMail(fetchFn, { apiKey, from, to, mail }) {
+  const res = await fetchFn(RESEND_ENDPOINT, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], ...mail }),
+  });
+  if (!res.ok) throw new Error(`RESEND_HTTP_${res.status}`);
+}
+
 export function crearEnlaceHandler({ getNow = () => new Date(), fetchFn = (...a) => fetch(...a) } = {}) {
   return async function onRequest({ request, env }) {
     if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405, { Allow: 'POST' });
@@ -158,12 +168,7 @@ export function crearEnlaceHandler({ getNow = () => new Date(), fetchFn = (...a)
     const token = await crearEnlace(db, { tipo: 'mail', valor: email, ipHash, now });
     const url = `${new URL(request.url).origin}/mi-cuenta?t=${token}`;
     try {
-      const res = await fetchFn(RESEND_ENDPOINT, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to: [email], ...textoMailEnlace(url) }),
-      });
-      if (!res.ok) throw new Error(`RESEND_HTTP_${res.status}`);
+      await mandarMail(fetchFn, { apiKey, from, to: email, mail: textoMailEnlace(url) });
     } catch (e) {
       console.error('[club] mail enlace', e?.message);
       return json({ error: 'No pudimos mandar el correo. Probá de nuevo en unos minutos o escribinos por WhatsApp.' }, 502);
@@ -194,6 +199,85 @@ export function crearEntrarHandler({ getNow = () => new Date() } = {}) {
     if (antes && antes.miembroId !== id) miembroId = await fusionarMiembros(db, { deId: id, aId: antes.miembroId });
     const cookie = await abrirSesionClub(db, { miembroId, via: enlace.tipo, now });
     return json({ ok: true }, 200, { 'Set-Cookie': cookie });
+  };
+}
+
+// ─── POST /api/club/correo ───────────────────────────────────────────────────
+export function textoMailCodigo(codigo) {
+  const visible = `${codigo.slice(0, 4)}-${codigo.slice(4)}`;
+  const subject = 'Tu código para sumar este correo a Club Amado';
+  const text = [
+    'Hola,',
+    '',
+    'Con este código sumás tu correo a tu cuenta de Club Amado:',
+    visible,
+    '',
+    'Escribilo en la pantalla de Mi cuenta donde lo pediste. Dura 30 minutos.',
+    'Es personal: no lo compartas con nadie. Si no lo pediste vos, podés ignorar este correo.',
+    '',
+    'Amado Libros',
+    `WhatsApp ${WHATSAPP_DISPLAY}`,
+  ].join('\n');
+  const html = `<!doctype html><html lang="es"><body style="font-family:Georgia,serif;color:#18120e;max-width:520px;margin:0 auto;padding:24px;line-height:1.5">
+<p>Hola,</p>
+<p>Con este código sumás tu correo a tu cuenta de <strong>Club Amado</strong>:</p>
+<p style="margin:28px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:3px">${visible}</p>
+<p>Escribilo en la pantalla de Mi cuenta donde lo pediste. Dura 30 minutos.</p>
+<p style="font-size:14px;color:#5b4f46">Es personal: no lo compartas con nadie. Si no lo pediste vos, podés ignorar este correo.</p>
+<p style="font-size:14px;color:#5b4f46">Amado Libros · WhatsApp ${WHATSAPP_DISPLAY}</p>
+</body></html>`;
+  return { subject, text, html };
+}
+
+/**
+ * Suma un correo a la cuenta abierta, para volver a entrar sin pedir otro enlace
+ * de WhatsApp. Si ese correo ya tenía ficha propia, las dos quedan en una.
+ */
+export function crearCorreoHandler({ getNow = () => new Date(), fetchFn = (...a) => fetch(...a) } = {}) {
+  return async function onRequest({ request, env }) {
+    if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405, { Allow: 'POST' });
+    const { body, error } = await leerJson(request);
+    if (error) return error;
+    const db = env?.ORDERS_DB;
+    if (!db) return sinBase();
+    const now = getNow();
+    const quien = await resolverMiembro(request, db, now);
+    if (!quien) return json({ error: 'Tu sesión terminó. Entrá de nuevo para sumar tu correo.' }, 401);
+    const { miembroId } = quien;
+    const email = normalizarEmail(body?.email);
+    if (!email) return json({ error: 'Revisá el correo: parece que le falta algo.' }, 400);
+    const yaTiene = await db.prepare("SELECT 1 AS si FROM club_llaves WHERE miembro_id = ? AND tipo = 'email' LIMIT 1").bind(miembroId).first();
+    if (yaTiene) return json({ error: 'Tu cuenta ya tiene un correo. Si querés cambiarlo, escribinos por WhatsApp.' }, 409);
+
+    if (body?.codigo !== undefined) {
+      if (!await consumirCodigoCorreo(db, { miembroId, email, codigo: body.codigo, now })) {
+        return json({ error: 'Ese código no coincide o ya venció. Revisalo o pedí uno nuevo.' }, 400);
+      }
+      const { id } = await asegurarMiembro(db, { tipo: 'email', valor: email, origen: 'registro', verificada: true, now });
+      await fusionarMiembros(db, { deId: id, aId: miembroId });
+      try {
+        await acreditarPedidosWeb(db, { now, email, limite: 20 });
+      } catch (e) {
+        console.error('[club] acreditar al sumar correo', e?.name);
+      }
+      return json({ ok: true, cuenta: await cuentaPublica(db, miembroId, now) });
+    }
+
+    const apiKey = String(env?.RESEND_API_KEY || '').trim();
+    const from = String(env?.SALES_NOTIFICATION_FROM || '').trim();
+    if (!apiKey || !from) return sinBase();
+    const ipHash = await hashIp(request.headers.get('CF-Connecting-IP'), fechaMontevideo(now));
+    const limite = await limiteMail(db, { email, ipHash, now });
+    if (limite === 'dia') return json({ error: 'Hoy mandamos muchos correos. Probá mañana o escribinos por WhatsApp.' }, 429);
+    if (limite) return json({ error: 'Ya te mandamos un correo hace un rato. Revisá también promociones o spam.' }, 429);
+    const codigo = await crearCodigoCorreo(db, { miembroId, email, ipHash, now });
+    try {
+      await mandarMail(fetchFn, { apiKey, from, to: email, mail: textoMailCodigo(codigo) });
+    } catch (e) {
+      console.error('[club] mail codigo', e?.message);
+      return json({ error: 'No pudimos mandar el correo. Probá de nuevo en unos minutos o escribinos por WhatsApp.' }, 502);
+    }
+    return json({ ok: true, mensaje: 'Te mandamos un código a tu correo. Escribilo acá para terminar.' });
   };
 }
 
