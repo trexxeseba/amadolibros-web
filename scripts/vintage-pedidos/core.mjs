@@ -156,9 +156,13 @@ export function repairs(fields,o,shipment,items) {
  return out;
 }
 export const needsRepair = (f,o) => !filled(f[F.title])||f[F.title].includes('[título truncado en email]')||sameTitle(f[F.title],legacyTitle(o))||[F.date,F.state,F.price].some(k=>!filled(f[k]));
+// Venta caída en Mercado Libre: se marca sola solo si todavía nadie compró el libro.
+// Si ya está comprado (o en otro estado del equipo) no se toca: ese libro hay que resolverlo.
+export const CANCELLED = 'CANCELADO';
+export const shouldCancel = (f,o) => o.status==='cancelled' && f[F.state]==='pago_total' && !filled(f['Pedido en']) && !filled(f['Fecha compra']);
 const changed = (before,after) => Object.fromEntries(Object.entries(after).filter(([k,v])=>(before[k]??'')!==v));
 export async function syncSales({ml,at,real=false,start=START,now=()=>new Date().toISOString(),wait=ms=>new Promise(r=>setTimeout(r,ms))}) {
- const stats={read:0,created:0,updated:0,notesWritten:0,unchanged:0,aliases:0,skippedStock:0,skippedNotBook:0,repaired:0,withIsbn:0,withSku:0,errors:0};
+ const stats={read:0,created:0,updated:0,notesWritten:0,unchanged:0,aliases:0,skippedStock:0,skippedNotBook:0,repaired:0,cancelled:0,withIsbn:0,withSku:0,errors:0};
  const me=await ml.get('/users/me');
  if(String(me.id)!==SELLER||me.site_id!=='MLU')throw fail('token_no_es_vintage');
  const readItem=itemReader(ml);
@@ -218,6 +222,7 @@ export async function syncSales({ml,at,real=false,start=START,now=()=>new Date()
      fix=repairs(row.fields,o,shipment,items);
      if(Object.keys(fix).length){stats.repaired++;count(o,items);}
     }
+    if(shouldCancel({...row.fields,...fix},o)){fix[F.state]=CANCELLED;stats.cancelled++;}
     const patch=changed(row.fields,{...incoming,...fix});
     if(real&&Object.keys(patch).length){await at.patch(row.id,patch);stats.updated++;}
    }
