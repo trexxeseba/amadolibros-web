@@ -46,11 +46,14 @@ export function appCliente(L) {
   }
 
   async function api(ruta, { method = 'GET', body } = {}) {
+    const corte = new AbortController();
+    const reloj = setTimeout(() => corte.abort(), 20000);
     const res = await fetch(API(ruta), {
-      method, credentials: 'same-origin',
+      method, credentials: 'same-origin', signal: corte.signal,
       headers: body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {},
       body: body ? (body instanceof FormData ? body : JSON.stringify(body)) : undefined,
     });
+    clearTimeout(reloj);
     if (res.status === 401) { location.href = '/panel'; throw new Error('sin_sesion'); }
     const data = await res.json().catch(() => ({}));
     return { status: res.status, data };
@@ -104,12 +107,18 @@ export function appCliente(L) {
     renderSiSePuede();
   }
 
+  function mostrarError(detalle) {
+    $app.innerHTML = `<div class="vacio"><h1>No pudimos abrir la página.</h1><p class="muted">${esc(detalle)}</p><p><button type="button" class="btn" data-a="recargar">Probar de nuevo</button> <a class="btn sec" href="/panel">Volver al panel</a></p></div>`;
+  }
+
   async function cargar() {
-    const r = await api('estado');
+    let r;
+    try { r = await api('estado'); } catch (e) { mostrarError(e && e.name === 'AbortError' ? 'El servidor tardó demasiado en responder.' : 'Revisá la conexión a internet.'); return; }
+    if (r.status >= 500 || (r.status !== 200 && r.status !== 404)) { mostrarError(`El servidor respondió con un error (${r.status}${r.data && r.data.error ? `: ${r.data.error}` : ''}).`); return; }
     if (r.status !== 200) { $app.innerHTML = `<div class="vacio"><h1>No encontramos esta adjudicación.</h1><p><a href="/panel/utu">Volver a UTU 313</a></p></div>`; return; }
     S.base = r.data.doc; S.version = r.data.version; S.actualizado = r.data.actualizado;
     recomponer();
-    render();
+    try { render(); } catch (e) { mostrarError(`Error al mostrar los datos: ${e && e.message}`); }
   }
 
   async function sondear() {
@@ -654,6 +663,7 @@ export function appCliente(L) {
     const a = el.dataset.a;
     const quien = nombreU(S.quien);
     if (a === 'cerrar') { cerrarModal(); return; }
+    if (a === 'recargar') { location.reload(); return; }
     if (a === 'quien') { pedirQuien(); return; }
     if (a === 'soy') { S.quien = el.dataset.u; localStorage.setItem('utu_quien', S.quien); cerrarModal(); render(); toast(`Hola, ${nombreU(S.quien)}`); return; }
     if (a === 'isbn') {
@@ -950,16 +960,23 @@ textarea{width:100%;resize:vertical}label{font-size:14px;color:var(--mu);display
 #imprimir table{width:100%;border-collapse:collapse;margin-bottom:14px}#imprimir th,#imprimir td{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}#imprimir h1{font-size:20px}#imprimir h2{font-size:15px;margin-top:14px}}
 `;
 
+export const UTU_APP_VERSION = '2';
+
+/** El JavaScript de la página, servido como archivo aparte: Cloudflare no lo toca. */
+export function scriptUtu() {
+  return new Response(`"use strict";(${appCliente.toString()})((${crearLogica.toString()})());`, { headers: {
+    'Content-Type': 'application/javascript;charset=UTF-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
+  } });
+}
+
 export function paginaUtu() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const nonce = btoa(String.fromCharCode(...bytes)).replace(/[^a-zA-Z0-9]/g, '');
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title>UTU 313 · Control de compra</title><style>${ESTILOS}</style></head>
-<body><main id="app"><p class="vacio muted">Cargando…</p></main><div id="modal"></div><div id="toast" role="status" aria-live="polite"></div><div id="imprimir"></div>
-<script nonce="${nonce}">"use strict";(${appCliente.toString()})((${crearLogica.toString()})());</script></body></html>`;
+<body><main id="app"><div class="vacio"><p class="muted">Cargando…</p><noscript><p>Hace falta activar JavaScript para usar esta página.</p></noscript></div></main><div id="modal"></div><div id="toast" role="status" aria-live="polite"></div><div id="imprimir"></div>
+<script src="/panel/utu/app.js?v=${UTU_APP_VERSION}" defer data-cfasync="false"></script></body></html>`;
   return new Response(html, { headers: {
     'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow',
     'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff',
-    'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+    'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   } });
 }

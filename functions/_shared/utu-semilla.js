@@ -34,34 +34,34 @@ const NOTA_INICIAL = {
   casadellibro: 'Compra confirmada. Despacho pendiente de verificar.',
   pilots: 'Aviso de envío a las 11:15 del 17/12, después de pedir la cancelación.',
 };
-const CONFLICTO_PILOTS = 'Pedimos cancelar el pedido completo (11:07) y avisaron que lo enviaron (11:15). Confirmar cuántos despacharon, si aceptan la cancelación y el reembolso.';
+const CONFLICTO_PILOTS = 'Pedimos cancelar el pedido completo (11:07) y avisaron que lo enviaron (11:15). Sin respuesta después. Confirmar cuántos despacharon, si aceptan la cancelación y el reembolso. Cobro en OCA: USD 69,99.';
 
 const RESPONSABLE = { 10: 'gaby', 11: 'gaby' };
 const NOTA_TITULO = {
   10: 'Necesitamos 2. Arnoia 2 + Casa del Libro 1 = 3. Si Casa del Libro entrega 1: mantener 1 en Arnoia y liberar 1. Si cancela: mantener 2. Mientras no confirme despacho: mantener 2.',
   11: 'Necesitamos 2. Arnoia 2 + Pilots Center 2 = 4. Reciben 0 de Pilots: mantener 2 en Arnoia. Reciben 1: mantener 1 y liberar 1. Reciben 2: liberar 2. Mientras no haya certeza, mantener las 2 reservas.',
-  7: 'Se completa con 1 ejemplar de stock propio. No comprar más.',
-  8: 'Se completa con 1 ejemplar de stock propio. No comprar más.',
+  7: 'Se completa con 1 ejemplar de stock propio. VERIFICAR EN CELESA: la planilla de reservas del 14/12 muestra 2 ejemplares, no 1. Con el propio serían 3. Si siguen 2, bajar a 1 antes de confirmar la expedición.',
+  8: 'Se completa con 1 ejemplar de stock propio. VERIFICAR EN CELESA: la planilla de reservas del 14/12 muestra 2 ejemplares, no 1. Con el propio serían 3. Si siguen 2, bajar a 1 antes de confirmar la expedición.',
 };
 const ALTERNATIVA = {
   11: 'Paraninfo, 26,60 €, envío gratis en península. Reconfirmar disponibilidad antes de comprar.',
 };
 
 const PEDIDOS = [
-  { id: 'p-celesa-a', prov: 'celesa', codigo: 'C-49098372', fecha: '2026-12-08', importeEUR: null, estado: 'Reservado sin confirmar expedición',
-    detalle: 'Introducción a la aerodinámica potencial 1 · Módulo 11 2 · Sistemas eléctricos y electrónicos 2 = 5 ejemplares.',
+  { id: 'p-celesa-a', prov: 'celesa', codigo: '49098372', fecha: '2026-12-08', importeEUR: null, estado: 'Reservado sin confirmar expedición',
+    detalle: 'Introducción a la aerodinámica potencial 1 · Módulo 11 2 · Sistemas eléctricos y electrónicos 2 = 5 ejemplares. OJO: la planilla de reservas que mandó Celesa el 14/12 muestra 2 de Introducción, no 1.',
     enlace: 'https://www.celesa.com/html/lib/consultas/pendientes/listaPendientes.php' },
-  { id: 'p-celesa-b', prov: 'celesa', codigo: 'C-49098372-B', fecha: '2026-12-08', importeEUR: null, estado: 'Reservado sin confirmar expedición',
-    detalle: 'Aerodinámica y actuaciones 2 · Conocimientos del avión 2 · Aeroestructuras 2 · Cálculo de fatiga 2 · Motores de reacción 1 · Vuelo automático 2 = 11 ejemplares.',
+  { id: 'p-celesa-b', prov: 'celesa', codigo: '49153911', fecha: '2026-12-08', importeEUR: null, estado: 'Reservado sin confirmar expedición',
+    detalle: 'Aerodinámica y actuaciones 2 · Conocimientos del avión 2 · Aeroestructuras 2 · Cálculo de fatiga 2 · Motores de reacción 1 · Vuelo automático 2 = 11 ejemplares. OJO: la planilla de reservas que mandó Celesa el 14/12 muestra 2 de Motores de reacción, no 1. Importe de las reservas de UTU al 14/12: 637,35 € con 18 ejemplares; con 16 quedan 573,21 €.',
     enlace: 'https://www.celesa.com/html/lib/consultas/pendientes/listaPendientes.php' },
   { id: 'p-arnoia', prov: 'arnoia', codigo: '35650669', fecha: '2026-12-10', importeEUR: 90.85, estado: 'Reservado con fecha de servicio futura',
     detalle: 'Comunicación y sistemas de información 2 (40,38 €) · Análisis de fallos 2 (50,47 €). Sin albarán ni transporte. Fecha de expedición por confirmar. Los 14 duplicados viejos ya no figuran: no son cancelaciones pendientes.',
     enlace: 'https://www.arnoia.com/es/perfil/reservados',
     enlaces: [['Reservados', 'https://www.arnoia.com/es/perfil/reservados'], ['Pendientes', 'https://www.arnoia.com/es/perfil/pendientes'], ['Pedidos', 'https://www.arnoia.com/es/perfil/pedidos']] },
   { id: 'p-casa', prov: 'casadellibro', codigo: '81393j2i86', fecha: '2026-12-17', importeEUR: 33.25, compra: true, estado: 'Compra confirmada · despacho por verificar',
-    detalle: 'Análisis de fallos ×1. 35,00 € − 1,75 € de descuento, envío interno gratis. Pagado con PayPal.' },
+    detalle: 'Análisis de fallos ×1. 35,00 € − 1,75 € de descuento, envío interno gratis. Pagado con PayPal. Va a Las Rozas, Madrid (Suite 91622): después hay que traerlo a Uruguay. Sin aviso de envío al 17/12.' },
   { id: 'p-pilots', prov: 'pilots', codigo: '42719', fecha: '2026-12-17', importeEUR: 62.90, compra: true, estado: 'En conflicto',
-    detalle: 'Comunicación y sistemas de información ×2 a 28 € = 56 € + 6,90 € de transporte interno. Pagado con tarjeta.',
+    detalle: 'Comunicación y sistemas de información ×2 a 28 € = 56 € + 6,90 € de transporte interno. Pagado con tarjeta OCA (USD 69,99). Va a la dirección de Las Rozas, Madrid: después hay que traerlo a Uruguay.',
     seguimiento: { transportista: 'MRW', referencia: '02701F103242', url: 'http://www.mrw.es/seguimiento_envios/MRW_historico_nacional.asp?enviament=02701F103242' },
     cronologia: [
       ['05:39', 'Encarni avisa que tiene 1 unidad y consigue la segunda para la semana siguiente.'],
@@ -78,7 +78,8 @@ const PEDIDOS = [
 ];
 
 const TAREAS = [
-  ['Confirmar qué despachó Pilots Center', 'gaby'],
+  ['Verificar en Celesa cuántos hay reservados de Introducción a la aerodinámica potencial y de Motores de reacción (la planilla del 14/12 dice 2 de cada uno)', 'gaby'],
+  ['Confirmar qué despachó Pilots Center (borrador de respuesta listo en Gmail de Seba)', 'gaby'],
   ['Confirmar si Casa del Libro despachó su ejemplar', 'gaby'],
   ['Resolver cuántos ejemplares conservar en Arnoia', 'seba'],
   ['Averiguar la fecha de servicio de Arnoia', 'gaby'],
@@ -87,6 +88,7 @@ const TAREAS = [
   ['Controlar llegada a España, transporte y recepción en Uruguay', 'lola'],
   ['Verificar físicamente los 22 ejemplares', 'lola'],
   ['Entregar y obtener la documentación firmada', 'lola'],
+  ['Mandar a UTU la factura de la orden 313 con fecha de diciembre (la pidieron el 17/12)', 'seba'],
   ['Facturar y controlar el cobro', 'seba'],
 ];
 
