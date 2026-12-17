@@ -68,7 +68,7 @@ export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=
    const it=bulkEntryItem(e);if(!it||it.status!=='active')continue;
    const ficha={title:it.title,publisher:publisherOf(it)};
    const motivo=motivoPorFicha(ficha)??(amplio?motivoAmplio(ficha):null);
-   if(motivo)hits.set(it.id,{id:it.id,title:it.title,motivo});else rest.push({id:it.id,title:it.title});
+   if(motivo)hits.set(it.id,{id:it.id,title:it.title,motivo,publisher:ficha.publisher});else rest.push({id:it.id,title:it.title});
   }
  }
  let sinDescripcion=0;
@@ -82,7 +82,7 @@ export async function buscar(ml,{amplio=false,conDescripciones=true,concurrency=
   }}));
  }
  const coincidencias=[...hits.values()];
- for(const h of coincidencias)log('EBOOK\t'+[h.id,h.motivo,String(h.title??'').replace(/[\t\n]/g,' ')].join('\t'));
+ for(const h of coincidencias)log('EBOOK\t'+[h.id,h.motivo,String(h.title??'').replace(/[\t\n]/g,' '),String(h.publisher??'').replace(/[\t\n]/g,' ')].join('\t'));
  return {revisadas:revisadasOk,total_activas:todas.length,desde,hasta:Math.min(hasta,todas.length),no_leidas:noLeidas,abortado,sin_descripcion:sinDescripcion,coincidencias};
 }
 
