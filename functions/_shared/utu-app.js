@@ -960,11 +960,13 @@ textarea{width:100%;resize:vertical}label{font-size:14px;color:var(--mu);display
 #imprimir table{width:100%;border-collapse:collapse;margin-bottom:14px}#imprimir th,#imprimir td{border:1px solid #ccc;padding:4px;text-align:left;vertical-align:top}#imprimir h1{font-size:20px}#imprimir h2{font-size:15px;margin-top:14px}}
 `;
 
-export const UTU_APP_VERSION = '2';
+export const UTU_APP_VERSION = '3';
 
 /** El JavaScript de la página, servido como archivo aparte: Cloudflare no lo toca. */
 export function scriptUtu() {
-  return new Response(`"use strict";(${appCliente.toString()})((${crearLogica.toString()})());`, { headers: {
+  // Cloudflare empaqueta con esbuild (keepNames) y mete llamadas a __name dentro de las
+  // funciones; en el navegador no existe, así que se define antes de correr la app.
+  return new Response(`"use strict";var __name=function(f){return f};(${appCliente.toString()})((${crearLogica.toString()})());`, { headers: {
     'Content-Type': 'application/javascript;charset=UTF-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex, nofollow',
   } });
 }

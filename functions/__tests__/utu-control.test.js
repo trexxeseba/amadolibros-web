@@ -106,6 +106,8 @@ test('utu: la lógica y la app del navegador son autocontenidas', async () => {
   assert.ok(!/<script>|<script nonce/.test(html));
   assert.match(csp, /script-src 'self'/);
   const js = await scriptUtu().text();
+  // El empaquetado de Cloudflare agrega __name(...) dentro de las funciones.
+  assert.ok(js.startsWith('"use strict";var __name=function(f){return f};'));
   assert.doesNotThrow(() => new Function(js.replace(/^"use strict";/, '').replace(/\(\(function crearLogica[\s\S]*$/, '')));
   assert.ok(!/unsafe-eval|script-src[^;]*unsafe-inline/.test(csp));
 });
