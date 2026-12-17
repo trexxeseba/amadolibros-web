@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {F,SELLER,buildSummary,selectNote,syncSales,noteTarget,unpackNotes,validateOrder,saleTitle,CHANNEL} from './core.mjs';
+import {F,SELLER,buildSummary,selectNote,syncSales,noteTarget,unpackNotes,validateOrder,saleTitle,CHANNEL,shouldCancel,CANCELLED} from './core.mjs';
 const oid='2000000000000001';
 const order=()=>({id:oid,seller:{id:SELLER},currency_id:'UYU',status:'paid',date_created:'2026-11-22T16:00:00Z',total_amount:2400,buyer:{first_name:'Test'},order_items:[{item:{id:'MLU0000001',title:'Libro de prueba'},quantity:2,unit_price:1200}],shipping:{id:'1234'},pack_id:'9876'});
 function fixture({rows=[],orders=[order()],searchIds=orders.map(o=>o.id),notes=[],postTimeout=false}={}){
@@ -168,4 +168,20 @@ test('sin cambios no se vuelven a escribir los datos de la venta',async()=>{
 });
 test('sin ISBN ni SKU el título lo dice y mantiene las posiciones',()=>{
  const o=order();assert.equal(saleTitle(o,new Map([['MLU0000001',{}]])),'Libro de prueba (x2) * sin ISBN * sin SKU * Test');
+});
+
+test('una venta cancelada pasa sola a CANCELADO si nadie compró el libro',()=>{
+ const o={status:'cancelled'},base={[F.state]:'pago_total'};
+ assert.equal(shouldCancel(base,o),true);
+ assert.equal(shouldCancel(base,{status:'paid'}),false);
+ assert.equal(shouldCancel({[F.state]:'comprado'},o),false);
+ assert.equal(shouldCancel({...base,'Pedido en':'SBS'},o),false);
+ assert.equal(shouldCancel({...base,'Fecha compra':'2026-12-16'},o),false);
+});
+
+test('la cancelación llega a la planilla en la corrida real',async()=>{
+ const t=fixture();delete t.ml.write;await syncSales({...t,real:true});
+ const get=t.ml.get;t.ml.get=async p=>{const r=await get(p);return /^\/orders\/\d+$/.test(p)?{...r,status:'cancelled'}:r;};
+ const s=await syncSales({...t,real:true});
+ assert.equal(s.cancelled,1);assert.equal(t.records[0].fields[F.state],CANCELLED);
 });

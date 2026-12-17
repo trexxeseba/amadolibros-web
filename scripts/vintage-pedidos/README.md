@@ -9,6 +9,8 @@ se confundían con las consultas de Amado Libros.
   y, si algo fallaba, quedaba una fila que parecía libre: así se mezclaron dos consultas.
 - En filas existentes solo se corrigen el título (si sigue siendo el que cargó el proceso) y
   fecha, estado o precio vacíos. Si la fila tiene mensaje, cotización, cliente o foto, no se rellena.
+- Si Mercado Libre cancela una venta que sigue en pago_total y sin compra anotada, pasa sola a CANCELADO.
+  Si el libro ya se compró, el Estado no se toca.
 - «Última modificación» ignora Título y Canal en las filas con ML Venta ID, para que el
   proceso no las mande arriba de todo en Pedidos nuevos.
 
