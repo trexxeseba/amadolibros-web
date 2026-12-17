@@ -1,5 +1,17 @@
 # Seguimiento de ventas Vintage
 
+Pedido de Seba del 17/12/2026: las ventas de Vintage vuelven a PEDIDOS para que Gaby
+las siga, distinguidas por color (Canal = VINTAGE). El 15/12 se habían apagado porque
+se confundían con las consultas de Amado Libros.
+
+- Título: `publicación * ISBN * SKU * cliente`. Si falta un dato dice `sin ISBN` o `sin SKU`.
+- La fila se crea completa en una sola escritura. Antes nacía solo con el número de venta
+  y, si algo fallaba, quedaba una fila que parecía libre: así se mezclaron dos consultas.
+- En filas existentes solo se corrigen el título (si sigue siendo el que cargó el proceso) y
+  fecha, estado o precio vacíos. Si la fila tiene mensaje, cotización, cliente o foto, no se rellena.
+- «Última modificación» ignora Título y Canal en las filas con ML Venta ID, para que el
+  proceso no las mande arriba de todo en Pedidos nuevos.
+
 Importa ventas pagadas de AMADO_VINTAGE desde el 09/11/2026 (hora de Uruguay)
 en PEDIDOS AMADO LIBROS. La ampliación al 09/11 fue solicitada por Seba el 22/11 para cubrir los últimos 14 días calendario.
 Solo se crean órdenes de libros (domain_id MLU-BOOKS) con MANUFACTURING_TIME positivo. Las filas ya vinculadas siguen actualizándose. Las ventas entregadas se crean como entregado; los artículos de stock y otras categorías se cuentan y excluyen. Las siguientes corridas releen todas las ventas desde
@@ -15,7 +27,7 @@ No se copian NOTAS completas. Estado venta ML y Estado envío ML son espejos
 de ML; no reemplazan el estado operativo ni certifican compra al proveedor.
 
 Una fila por orden, con todas sus líneas y cantidades. Precio (antes "Precio de venta", renombrado en Airtable) usa
-total_amount de la orden en UYU, no neto liquidado. No se infiere ISBN, teléfono,
+total_amount de la orden en UYU, no neto liquidado. El ISBN sale de la publicación o del SKU. No se infiere teléfono,
 dirección, fecha de despacho ni recepción. No se fusionan consultas por título.
 No se modifican los importes manuales de registros existentes.
 
@@ -26,7 +38,7 @@ editada por alguien se marca para revisión en lugar de sobrescribirla.
 
 ## Ejecución
 
-GitHub Actions: Vintage pedidos y notas, una vez por hora al minuto 17 UTC
+GitHub Actions: Ventas Vintage en PEDIDOS (vintage-ventas.yml), una vez por hora al minuto 17 UTC
 (el servicio puede demorar las corridas). Funciona sin PC encendida.
 PR: tests y consulta real de solo lectura. Main: push, cron y ejecución manual.
 Una variable de repositorio VINTAGE_PEDIDOS_PAUSA=true pausa las escrituras.
@@ -43,7 +55,7 @@ conector Airtable. No se crean credenciales ni se amplían permisos automáticam
 
 ## Recuperación y límites
 
-- Upsert por ML Venta ID y concurrencia única del workflow.
+- Alta con control previo por ML Venta ID y concurrencia única del workflow.
 - Antes de escribir notas: leerlas, buscar marcador e ID guardado, comprobar
   que no cambió el texto confirmado; después escribir y volver a leer.
 - No se reintenta POST a ciegas. Si la respuesta se perdió, la siguiente

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {F,SELLER,buildSummary,selectNote,syncSales,noteTarget,unpackNotes,validateOrder,classifyOrder} from './core.mjs';
+import {F,SELLER,buildSummary,selectNote,syncSales,noteTarget,unpackNotes,validateOrder,saleTitle,CHANNEL} from './core.mjs';
 const oid='2000000000000001';
 const order=()=>({id:oid,seller:{id:SELLER},currency_id:'UYU',status:'paid',date_created:'2026-11-22T16:00:00Z',total_amount:2400,buyer:{first_name:'Test'},order_items:[{item:{id:'MLU0000001',title:'Libro de prueba'},quantity:2,unit_price:1200}],shipping:{id:'1234'},pack_id:'9876'});
 function fixture({rows=[],orders=[order()],searchIds=orders.map(o=>o.id),notes=[],postTimeout=false}={}){
@@ -8,14 +8,14 @@ function fixture({rows=[],orders=[order()],searchIds=orders.map(o=>o.id),notes=[
  const at={
   list:async()=>structuredClone(records),get:async rid=>structuredClone(records.find(r=>r.id===rid)),
   patch:async(rid,fields)=>{writes.push(['at',fields]);const r=records.find(r=>r.id===rid);Object.assign(r.fields,fields);return structuredClone(r);},
-  upsert:async fields=>{let r=records.find(r=>r.fields[F.id]===fields[F.id]);if(!r){r={id:'recTest',fields:{...fields}};records.push(r);}writes.push(['create']);return structuredClone(r);}
+  create:async fields=>{const r={id:'recTest'+(records.length||''),fields:{...fields}};records.push(r);writes.push(['create',fields]);return structuredClone(r);}
  };
  const ml={
   search:async()=>searchIds,
   get:async path=>{
    if(path==='/users/me')return {id:SELLER,site_id:'MLU'};
    if(path.endsWith('/notes'))return [{results:structuredClone(listNotes)}];
-   if(path.startsWith('/items/'))return {id:path.split('/').pop(),seller_id:SELLER,domain_id:'MLU-BOOKS',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
+   if(path.startsWith('/items/'))return {id:path.split('/').pop().split('?')[0],seller_id:SELLER,domain_id:'MLU-BOOKS',seller_custom_field:'AMADO-AR-9788466657662',attributes:[{id:'GTIN',value_name:'9788466657662'}],sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
    if(path.startsWith('/shipments/'))return {status:'ready_to_ship',substatus:'printed'};
    const o=orders.find(x=>'/orders/'+x.id===path);if(!o)throw Object.assign(new Error(),{code:'ml_http_404'});return structuredClone(o);
   },
@@ -33,7 +33,8 @@ test('paid sale imports once; rerun does not duplicate notes or records',async()
  assert.equal(t.records.length,1);assert.equal(t.listNotes.length,1);
  assert.equal(t.records[0].fields[F.price],2400);
  assert.equal(t.records[0].fields[F.state],'pago_total');
- assert.match(t.records[0].fields[F.title],/× 2/);
+ assert.equal(t.records[0].fields[F.title],'Libro de prueba (x2) * 9788466657662 * AMADO-AR-9788466657662 * Test');
+ assert.equal(t.records[0].fields[F.channel],CHANNEL);
 });
 test('dry run never mutates either service',async()=>{
  const t=fixture();await syncSales(t);assert.equal(t.writes.length,0);assert.equal(t.records.length,0);
@@ -120,12 +121,12 @@ test('ambiguous email pack fails before any mutation',async()=>{
 test('stock books and non-books do not create orders or notes',async()=>{
  for(const [domain,terms,counter] of [['MLU-BOOKS',[],'skippedStock'],['MLU-BRACELETS',[{id:'MANUFACTURING_TIME',value_name:'18 días'}],'skippedNotBook']]){
   const t=fixture(),get=t.ml.get;
-  t.ml.get=async p=>p.startsWith('/items/')?{id:p.split('/').pop(),seller_id:SELLER,domain_id:domain,sale_terms:terms}:get(p);
+  t.ml.get=async p=>p.startsWith('/items/')?{id:p.split('/').pop().split('?')[0],seller_id:SELLER,domain_id:domain,sale_terms:terms}:get(p);
   const s=await syncSales({...t,real:true});assert.equal(s[counter],1);assert.equal(t.writes.length,0);
  }
 });
 test('unknown item identity fails before writes',async()=>{
- const t=fixture(),get=t.ml.get;t.ml.get=async p=>p.startsWith('/items/')?{id:p.split('/').pop(),seller_id:'other'}:get(p);
+ const t=fixture(),get=t.ml.get;t.ml.get=async p=>p.startsWith('/items/')?{id:p.split('/').pop().split('?')[0],seller_id:'other'}:get(p);
  const s=await syncSales({...t,real:true});assert.equal(s.errors,1);assert.equal(t.writes.length,0);
 });
 test('historical delivered orders are not reopened as pending',async()=>{
@@ -138,4 +139,33 @@ test('delayed note visibility retries reads without another POST',async()=>{
  t.ml.get=async p=>{if(p.endsWith('/notes')&&t.listNotes.length&&hidden-->0)return [];return get(p);};
  const s=await syncSales({...t,real:true,wait:async()=>{waits++;}});
  assert.equal(s.errors,0);assert.equal(waits,2);assert.equal(t.writes.filter(w=>w[0]==='POST').length,1);
+});
+
+test('la fila nace completa en una sola escritura',async()=>{
+ const t=fixture();delete t.ml.write;await syncSales({...t,real:true});
+ const alta=t.writes.find(w=>w[0]==='create')[1];
+ for(const k of [F.id,F.title,F.date,F.state,F.price,F.channel,F.detail,F.buyer])assert.ok(alta[k],k);
+});
+test('el título viejo se completa y el que tocó una persona se respeta',async()=>{
+ const base={[F.id]:oid,[F.state]:'comprado',[F.price]:2400,[F.date]:'2026-11-22T16:00:00Z'};
+ const viejo=fixture({rows:[{id:'recTest',fields:{...base,[F.title]:'Libro de prueba × 2.'}}]});
+ const s=await syncSales({...viejo,real:true});assert.equal(s.repaired,1);
+ assert.match(viejo.records[0].fields[F.title],/ \* 9788466657662 \* AMADO-AR-9788466657662 \* Test$/);
+ assert.equal(viejo.records[0].fields[F.state],'comprado');
+ const humano=fixture({rows:[{id:'recTest',fields:{...base,[F.title]:'Nota de Gaby'}}]});
+ await syncSales({...humano,real:true});assert.equal(humano.records[0].fields[F.title],'Nota de Gaby');
+});
+test('una fila con una consulta adentro nunca se rellena',async()=>{
+ const t=fixture({rows:[{id:'recTest',fields:{[F.id]:oid,[F.title]:'El gran libro del ron',[F.message]:'Hola, tienen el libro?'}}]});
+ await syncSales({...t,real:true});
+ assert.equal(t.records[0].fields[F.title],'El gran libro del ron');
+ for(const k of [F.date,F.state,F.price])assert.equal(t.records[0].fields[k],undefined);
+});
+test('sin cambios no se vuelven a escribir los datos de la venta',async()=>{
+ const t=fixture();delete t.ml.write;await syncSales({...t,real:true});const n=t.writes.length;
+ await syncSales({...t,real:true});
+ for(const [,f] of t.writes.slice(n))assert.ok(!(F.title in f)&&!(F.state in f)&&!(F.sale in f));
+});
+test('sin ISBN ni SKU el título lo dice y mantiene las posiciones',()=>{
+ const o=order();assert.equal(saleTitle(o,new Map([['MLU0000001',{}]])),'Libro de prueba (x2) * sin ISBN * sin SKU * Test');
 });
