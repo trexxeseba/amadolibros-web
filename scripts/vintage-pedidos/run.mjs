@@ -45,7 +45,7 @@ export function clients({env=process.env,fetcher=fetch,tokenSource}={}) {
   async list(){
    const rows=[];let offset;
    for(let page=0;page<100;page++){
-    const q=new URLSearchParams({pageSize:'100',filterByFormula:"AND({ML Venta ID}!='',FIND('AMADO_VINTAGE',{Detalle canal}))"});
+    const q=new URLSearchParams({pageSize:'100',filterByFormula:"{ML Venta ID}!=''"});
     for(const field of Object.values(F))q.append('fields[]',field);
     if(offset)q.set('offset',offset);
     const d=await ar('GET','?'+q);
@@ -64,16 +64,15 @@ export function clients({env=process.env,fetcher=fetch,tokenSource}={}) {
    if(!/^rec[a-zA-Z0-9]+$/.test(recordId))throw fail('registro_invalido');
    return ar('PATCH','/'+recordId,{fields});
   },
-  async upsert(fields){
-   // Only the ID is sent to an existing record: never reset human progress on retries.
-   const d=await ar('PATCH','',{performUpsert:{fieldsToMergeOn:[F.id]},records:[{fields:{[F.id]:fields[F.id]}}]});
-   const row=d.records?.[0];if(!row?.id)throw fail('airtable_upsert_invalido');
-   const isNew=(d.createdRecords||[]).includes(row.id);
-   if(isNew || !row.fields?.[F.detail]){
-    // If the process died between ID reservation and initialization, recover it.
-    // Discovery rescans from START, so the reserved ID is found by upsert on retry.
-    return at.patch(row.id,fields);
-   }
+  // Alta en una sola escritura, con control previo por número de venta.
+  async create(fields){
+   const key=id(fields[F.id]);
+   const q=new URLSearchParams({pageSize:'2',filterByFormula:"{ML Venta ID}='"+key+"'"});
+   const found=await ar('GET','?'+q);
+   if(!Array.isArray(found.records))throw fail('airtable_respuesta_invalida');
+   if(found.records.length)throw fail('airtable_venta_ya_cargada');
+   const d=await ar('POST','',{records:[{fields}]});
+   const row=d.records?.[0];if(!row?.id)throw fail('airtable_alta_invalida');
    return row;
   }
  };

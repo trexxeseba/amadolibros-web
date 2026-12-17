@@ -1,20 +1,20 @@
-name: Vintage pedidos y notas
+name: Ventas Vintage en PEDIDOS
 on:
   pull_request:
     paths:
       - 'scripts/vintage-pedidos/**'
-      - '.github/workflows/vintage-pedidos.yml'
+      - '.github/workflows/vintage-ventas.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/vintage-pedidos/**'
-      - '.github/workflows/vintage-pedidos.yml'
+      - '.github/workflows/vintage-ventas.yml'
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       real:
-        description: 'Sincronizar ventas y notas (false = solo comprobar)'
+        description: 'Cargar ventas (false = solo comprobar)'
         type: boolean
         default: false
 permissions:
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Tests de duplicados y preservación de notas
+      - name: Tests de duplicados y de datos del equipo
         run: node --test scripts/vintage-pedidos/core.test.mjs
       - name: Consultar y sincronizar
         env:
