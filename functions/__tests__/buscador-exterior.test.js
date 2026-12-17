@@ -244,3 +244,10 @@ test('un listado de búsqueda no cuenta como ejemplar', () => {
   assert.equal(esListado('https://www.iberlibro.com/Reino-Carrere/31901987736/bd'), false);
   assert.equal(esListado('https://articulo.mercadolibre.com.ar/MLA-123-no-tengo-boca-_JM'), false);
 });
+
+test('la página del cliente dice «del exterior», nunca el país de origen', async () => {
+  const { renderOptions } = await import('../opciones/[[path]].js');
+  const html = renderOptions({ request: { query: 'Rayuela', public_code: 'PL-a' }, scout: { identified_json: '{}', options_json: JSON.stringify(parseScout(RESPUESTA).options) } });
+  assert.match(html, /Viene del exterior/);
+  assert.doesNotMatch(html, /Viene de España|>España</);
+});

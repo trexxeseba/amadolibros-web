@@ -1044,7 +1044,7 @@ async function renderCatalogo(ctx) {
     ${rescueHtml({ rawQ, categories, items: totalResults === 0 && !categoria ? eligibleItems : [], previewBase })}
     <section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
       <strong>Lo buscamos para vos.</strong>
-      <span>${rescueIsbnLine(rawQ)}Dejanos tu WhatsApp y te mandamos opciones de librerías de España y Argentina, con fotos de cada ejemplar. Sin compromiso. Si entra en stock, también te avisamos.</span>
+      <span>${rescueIsbnLine(rawQ)}Dejanos tu WhatsApp y te mandamos opciones de librerías del exterior, con fotos de cada ejemplar. Sin compromiso. Si entra en stock, también te avisamos.</span>
       <form class="rescue-form" data-query="${escapeHtml(rawQ)}" novalidate>
         <label class="rescue-field"><span>Tu nombre</span><input name="contact_name" type="text" maxlength="80" autocomplete="given-name" placeholder="Opcional"></label>
         <label class="rescue-field"><span>WhatsApp o correo</span><input name="reply_contact" type="text" maxlength="254" required autocomplete="tel" inputmode="email" placeholder="099 123 456"></label>

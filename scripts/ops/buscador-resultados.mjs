@@ -45,7 +45,7 @@ export function respuesta(r) {
     return { texto, url: link?.url || '', pagina };
   }
   const hola = r.contact_name ? `Hola ${r.contact_name}` : 'Hola';
-  const texto = `${hola}, te escribimos de Amado Libros por tu búsqueda de "${r.query}" (código ${r.public_code}). Lo estamos buscando en librerías de España y Argentina; apenas aparezca un ejemplar te avisamos por acá.`;
+  const texto = `${hola}, te escribimos de Amado Libros por tu búsqueda de "${r.query}" (código ${r.public_code}). Lo estamos buscando en librerías del exterior; apenas aparezca un ejemplar te avisamos por acá.`;
   const link = replyLink(r);
   const url = link ? link.url.replace(/([?&](?:text|body)=).*$/, (_, k) => k + encodeURIComponent(texto)) : '';
   return { texto, url, pagina: '' };

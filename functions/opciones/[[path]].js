@@ -82,7 +82,7 @@ export function renderOptions({ request, scout }) {
             : '<div class="noimg" aria-hidden="true"></div>'}
 <div><p class="num">Opción ${index + 1}</p><h2>${escape(option.title || title)}</h2>
 ${details ? `<p>${escape(details)}</p>` : ''}${option.condition ? `<p>Estado: ${escape(option.condition)}</p>` : ''}
-${option.origin ? `<p>Viene de ${escape(option.origin)}</p>` : ''}<p class="when">${escape(deliveryText(option.origin))}</p>
+<p>Viene del exterior</p><p class="when">${escape(deliveryText(option.origin))}</p>
 <a class="cta" href="${escape(whatsappHref(message))}" target="_blank" rel="noopener noreferrer">Quiero esta</a></div></article>`;
     }).join('\n');
     const general = whatsappHref(`Hola, vi las opciones de mi búsqueda "${request.query}" (código ${request.public_code}) y quería consultar.`);
