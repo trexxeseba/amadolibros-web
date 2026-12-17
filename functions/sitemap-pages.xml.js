@@ -20,6 +20,7 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/liquidacion`,
   `${BASE}/regalos`,
   `${BASE}/oraculos/`,
+  `${BASE}/cotizaciones/dexter-el-oscuro-pasajero-jeff-lindsay/`,
   ...SEO_GUIDES.map(guide => `${BASE}${guide.path}`),
   ...TRAEMOS_PAGES,
   ...SEO_AUTHORS.map(author => `${BASE}${author.path}`),
