@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { LOGICA as L, crearLogica } from '../_shared/utu-logica.js';
 import { semillaUtu313 } from '../_shared/utu-semilla.js';
-import { appCliente, paginaUtu } from '../_shared/utu-app.js';
+import { appCliente, paginaUtu, scriptUtu } from '../_shared/utu-app.js';
 import { createUtuHandler } from '../panel/utu/[[path]].js';
 import { createSessionToken, deriveSessionSecret } from '../_shared/panel-auth.js';
 
@@ -101,8 +101,12 @@ test('utu: la lógica y la app del navegador son autocontenidas', async () => {
   const res = paginaUtu();
   const csp = res.headers.get('content-security-policy');
   const html = await res.text();
-  const nonce = /nonce-([A-Za-z0-9]+)/.exec(csp)[1];
-  assert.ok(html.includes(`<script nonce="${nonce}">`));
+  // El JavaScript va en un archivo aparte: Cloudflare reescribe los scripts dentro del HTML.
+  assert.ok(/<script src="\/panel\/utu\/app\.js\?v=\d+" defer data-cfasync="false"><\/script>/.test(html));
+  assert.ok(!/<script>|<script nonce/.test(html));
+  assert.match(csp, /script-src 'self'/);
+  const js = await scriptUtu().text();
+  assert.doesNotThrow(() => new Function(js.replace(/^"use strict";/, '').replace(/\(\(function crearLogica[\s\S]*$/, '')));
   assert.ok(!/unsafe-eval|script-src[^;]*unsafe-inline/.test(csp));
 });
 

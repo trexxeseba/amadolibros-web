@@ -7,7 +7,7 @@
 import { deriveSessionSecret, hasValidSession, resolvePanelConfig } from '../../_shared/panel-auth.js';
 import { LOGICA } from '../../_shared/utu-logica.js';
 import { UTU_313_ID, adjudicacionVacia, semillaUtu313 } from '../../_shared/utu-semilla.js';
-import { paginaUtu } from '../../_shared/utu-app.js';
+import { paginaUtu, scriptUtu } from '../../_shared/utu-app.js';
 
 const ORIGIN = 'https://www.amadolibros.com';
 const USUARIOS = new Set(LOGICA.USUARIOS.map(u => u.id));
@@ -27,6 +27,9 @@ async function leer(db, id) {
 
 async function asegurarSemilla(db, now) {
   const doc = semillaUtu313();
+  // Si nadie cambió nada desde la carga inicial, se actualiza a la carga más nueva.
+  await db.prepare("UPDATE utu_adjudicaciones SET doc=?, updated_at=? WHERE id=? AND version=1 AND updated_by='Carga inicial' AND doc<>?")
+    .bind(JSON.stringify(doc), now, UTU_313_ID, JSON.stringify(doc)).run();
   await db.prepare('INSERT OR IGNORE INTO utu_adjudicaciones (id, nombre, doc, version, updated_at, updated_by) VALUES (?, ?, ?, 1, ?, ?)')
     .bind(UTU_313_ID, doc.meta.nombre, JSON.stringify(doc), now, 'Carga inicial').run();
 }
@@ -69,6 +72,7 @@ export function createUtuHandler({ origin = ORIGIN, getNow = () => new Date(), e
     const now = getNow().toISOString();
 
     if (!partes.length && request.method === 'GET') return paginaUtu();
+    if (partes[0] === 'app.js' && request.method === 'GET') return scriptUtu();
 
     if (partes[0] === 'adjunto' && partes[1] && request.method === 'GET') {
       const a = await db.prepare('SELECT nombre, tipo, datos FROM utu_adjuntos WHERE id=?').bind(partes[1]).first();
