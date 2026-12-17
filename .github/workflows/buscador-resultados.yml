@@ -41,7 +41,10 @@ jobs:
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           REPORT_EMAIL_FROM: Amado Libros <web@notificaciones.amadolibros.com>
-          REPORT_EMAIL_TO: undiaes@gmail.com,sebastian@amadolibros.com
-          REPORT_EMAIL_SUBJECT: Amado Libros — lo que encontró el buscador en el exterior
+          REPORT_EMAIL_TO: undiaes@gmail.com
+          REPORT_EMAIL_SUBJECT: Pedidos de libros — qué pidió cada cliente y cómo contestarle
+          REPORT_EMAIL_AHORA: '1'
+          MAIL_PROYECTO: Buscador de libros en el exterior
+          MAIL_COMETIDO: Contar qué pidió cada cliente, qué le ofrecemos y cómo contestarle
           REPORT_EMAIL_FILES: artifacts/buscador/resultados.md
         run: node scripts/ops/send-report-email.mjs

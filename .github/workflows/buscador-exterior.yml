@@ -3,7 +3,8 @@ name: Buscador de libros en el exterior
 # Cada 20 minutos, de 8 a 21 de Montevideo, busca con Claude ejemplares en el
 # exterior (IberLibro, Todocolección, Mercado Libre Argentina...) para los
 # pedidos de libros de la web que todavía no se buscaron. El resultado queda en
-# /panel/busquedas para que el equipo se lo mande al cliente. A Claude solo va
+# /panel/busquedas y llega en el momento un correo con qué pidió cada cliente,
+# qué le ofrecemos y cómo contestarle. A Claude solo va
 # el libro pedido, nunca el contacto. El repo es público: el log no muestra
 # pedidos.
 on:
@@ -36,9 +37,32 @@ jobs:
       - name: Instalar el paquete de la API de Claude
         run: npm install --no-save --no-audit --no-fund @anthropic-ai/sdk@1.19.0
 
+      - name: Anotar el inicio
+        run: echo "BUSCADOR_DESDE=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" >> "$GITHUB_ENV"
+
       - name: Buscar y guardar en D1
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/ops/buscador-exterior.mjs
+
+      - name: Armar el correo con lo nuevo
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ops/buscador-resultados.mjs
+
+      # Sale en el momento, no a las 20:00: es para contestarle al cliente.
+      - name: Mandar el correo
+        if: ${{ hashFiles('artifacts/buscador/resultados.md') != '' }}
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_EMAIL_FROM: Amado Libros <web@notificaciones.amadolibros.com>
+          REPORT_EMAIL_TO: undiaes@gmail.com
+          REPORT_EMAIL_SUBJECT: Pedidos de libros — qué pidió cada cliente y cómo contestarle
+          REPORT_EMAIL_AHORA: '1'
+          REPORT_EMAIL_FILES: artifacts/buscador/resultados.md
+          MAIL_PROYECTO: Buscador de libros en el exterior
+          MAIL_COMETIDO: Contar qué pidió cada cliente, qué le ofrecemos y cómo contestarle
+        run: node scripts/ops/send-report-email.mjs

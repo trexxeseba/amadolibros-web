@@ -201,15 +201,38 @@ test('recientes: trae query, contacto y modelo de lo buscado en 30 días', () =>
   assert.equal(db.prepare(sqlRecientes(new Date('2027-02-01T00:00:00Z'))).all().length, 0);
 });
 
-test('informe de resultados: sin contacto del cliente y con la página de opciones', async () => {
+test('correo por pedido: quién vino, qué le ofrecemos y cómo contestarle', async () => {
   const { informe, sqlResultados } = await import('../../scripts/ops/buscador-resultados.mjs');
   const db = database();
-  db.prepare("INSERT INTO book_requests (id, public_code, request_type, query, status, created_at) VALUES ('a', 'PL-a', 'sin-resultados', 'Rayuela', 'received', ?)").run(hace(1));
-  db.prepare("INSERT INTO book_request_contacts (request_id, contact_type, contact_value, contact_name, created_at) VALUES ('a', 'whatsapp', '099123456', 'Ana', 'x')").run();
+  const alta = (id, query, nombre, contacto) => {
+    db.prepare("INSERT INTO book_requests (id, public_code, request_type, query, status, created_at) VALUES (?, ?, 'sin-resultados', ?, 'received', ?)").run(id, `PL-${id}`, query, hace(1));
+    db.prepare("INSERT INTO book_request_contacts (request_id, contact_type, contact_value, contact_name, created_at) VALUES (?, 'whatsapp', ?, ?, 'x')").run(id, contacto, nombre);
+  };
+  alta('a', 'Rayuela', 'Pepe', '099123456');
+  alta('b', 'Libro raro', 'Ana', '098765432');
   db.exec(sqlGuardar({ requestId: 'a', token: 'tok123', status: 'found', resultado: parseScout(RESPUESTA), modelo: 'm', ahora: AHORA }));
+  db.exec(sqlGuardar({ requestId: 'b', token: 'tok456', status: 'not_found', resultado: {}, modelo: 'm', ahora: AHORA }));
   const md = informe(db.prepare(sqlResultados(AHORA)).all(), AHORA);
-  assert.match(md, /opciones\/tok123/);
+  assert.match(md, /Vino Pepe y pidió «Rayuela»/);
   assert.match(md, /IberLibro/);
   assert.match(md, /12,50 EUR/);
-  assert.doesNotMatch(md, /099123456|Ana/);
+  assert.match(md, /Hola Pepe, te escribimos de Amado Libros por tu búsqueda de "Rayuela".*opciones\/tok123/);
+  assert.match(md, /https:\/\/wa\.me\/59899123456\?text=/);
+  assert.match(md, /Vino Ana y pidió «Libro raro»/);
+  assert.match(md, /Hola Ana, .*te avisamos/);
+  assert.doesNotMatch(md, /opciones\/tok456/);
+  assert.ok(md.indexOf('Pepe') < md.indexOf('Ana'), 'primero los que tienen opciones');
+  // Solo lo nuevo de esta corrida.
+  assert.equal(db.prepare(sqlResultados(AHORA, new Date(AHORA.getTime() + 60000).toISOString())).all().length, 0);
+});
+
+test('el correo para contestar sale en el momento; los informes, a las 20:00', async () => {
+  const { sendReportEmail } = await import('../../scripts/ops/send-report-email.mjs');
+  const cuerpos = [];
+  const fetchFn = async (_url, init) => { cuerpos.push(JSON.parse(init.body)); return { ok: true }; };
+  const config = { apiKey: 'k', from: 'a@b.c', to: ['x@y.z'] };
+  await sendReportEmail({ subject: 's', markdown: 'm', config, fetchFn });
+  await sendReportEmail({ subject: 's', markdown: 'm', config, inmediato: true, fetchFn });
+  assert.match(cuerpos[0].scheduled_at, /T23:00:00\.000Z$/);
+  assert.equal('scheduled_at' in cuerpos[1], false);
 });
