@@ -74,8 +74,8 @@ export function armar({ vigia, nube, dia = null, ahora = Date.now() }) {
   if (dia) {
     const a = dia.altas;
     if (a) {
-      const total = a.sbs + a.hermes + a.novedades + a.celesa + a.otras;
-      extra.push(`Altas del ${dia.fecha}: ${total} en total (SBS ${a.sbs}, novedades ${a.novedades}, Celesa ${a.celesa}, Hermes ${a.hermes}${a.otras ? `, otras ${a.otras}` : ''}). Tope diario: ${dia.tope ?? 'sin dato'}.`);
+      const total = a.sbs + a.hermes + a.novedades + a.celesa + (a.arnoia ?? 0) + a.otras;
+      extra.push(`Altas del ${dia.fecha}: ${total} en total (SBS ${a.sbs}, novedades ${a.novedades}, Celesa ${a.celesa}, Arnoia ${a.arnoia ?? 0}, Hermes ${a.hermes}${a.otras ? `, otras ${a.otras}` : ''}). Tope diario: ${dia.tope ?? 'sin dato'}.`);
       if (dia.tope && total < dia.tope * 0.8) fuerte.push(`ayer se publicaron ${total} de ${dia.tope} (menos del 80 % del tope)`);
     } else extra.push(`Altas del ${dia.fecha}: sin dato (${dia.errorAltas ?? 'no se pudo leer'}).`);
     const ret = dia.retenidos;
@@ -108,14 +108,15 @@ export function diaAnteriorUy(ahora = Date.now()) {
   const iso = new Date(desde - 3 * H).toISOString().slice(0, 10), [y, m, d] = iso.split('-');
   return { desde, hasta, iso, fecha: `${d}/${m}/${y}` };
 }
-// Fuente de una entrada de publicadas-vintage.json por su clave: "celesa:…", "novedades:…", "arnoia:…" o la ficha de Hermes (MLU…).
-export const fuenteDe = clave => /^MLU\d+$/.test(clave) ? 'hermes' : (String(clave).split(':')[0] || 'otras');
+// Fuente de una entrada de publicadas-vintage.json: el campo "fuente" (novedades, celesa, arnoia…); sin él, la clave
+// ("arnoia:…", o la ficha de Hermes MLU…).
+export const fuenteDe = (clave, p = {}) => p?.fuente ? String(p.fuente) : /^MLU\d+$/.test(clave) ? 'hermes' : (String(clave).split(':')[0] || 'otras');
 
 export function contarAltasHermesDatos(publicadas, { desde, hasta }) {
-  const c = { hermes: 0, novedades: 0, celesa: 0, otras: 0 };
+  const c = { hermes: 0, novedades: 0, celesa: 0, arnoia: 0, otras: 0 };
   for (const [clave, p] of Object.entries(publicadas ?? {})) {
     if (!p?.item_id || !(Number(p.ts) >= desde && Number(p.ts) < hasta)) continue;
-    const f = fuenteDe(clave);
+    const f = fuenteDe(clave, p);
     c[f in c ? f : 'otras']++;
   }
   return c;
