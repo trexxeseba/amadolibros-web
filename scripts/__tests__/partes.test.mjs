@@ -79,15 +79,15 @@ test('parte de Vintage: suma las altas de ayer de todas las fuentes, lista los r
   const P = await import('../partes/vintage-parte.mjs');
   const ahora = Date.parse('2026-12-19T10:00:00Z'), d = P.diaAnteriorUy(ahora);
   assert.equal(d.fecha, '18/12/2026');
-  const pub = { MLU1: { item_id: 'a', ts: d.desde }, 'celesa:1': { item_id: 'b', ts: d.desde + 1 }, 'novedades:2': { item_id: 'c', ts: d.hasta - 1 }, 'arnoia:3': { item_id: 'd', ts: d.hasta }, 'celesa:9': { ts: d.desde + 9 } };
-  assert.deepEqual(P.contarAltasHermesDatos(pub, d), { hermes: 1, novedades: 1, celesa: 1, otras: 0 });
+  const pub = { MLU1: { item_id: 'a', ts: d.desde }, 'arnoia:1': { item_id: 'b', ts: d.desde + 1, fuente: 'celesa' }, 'arnoia:2': { item_id: 'c', ts: d.hasta - 1, fuente: 'novedades' }, 'arnoia:3': { item_id: 'd', ts: d.hasta, fuente: 'arnoia' }, 'arnoia:4': { item_id: 'e', ts: d.desde + 2, fuente: 'arnoia' }, 'arnoia:9': { ts: d.desde + 9, fuente: 'celesa' } };
+  assert.deepEqual(P.contarAltasHermesDatos(pub, d), { hermes: 1, novedades: 1, celesa: 1, arnoia: 1, otras: 0 });
   const hist = [{ fecha: '2026-11-23', estado: 'ofrece' }, { fecha: '2026-11-24', estado: 'error' }, { fecha: '2026-12-18', estado: 'error' }];
   assert.equal(P.estadoHermes(hist).ciegoDesde, '24/11/2026');
   const gh = { archivo: async (r, f) => JSON.stringify(f === 'historial.json' ? hist : pub) };
   const query = async sql => /pub_receipts/.test(sql) ? [{ n: 997 }] : [{ titulo: 'Libro X', editorial: 'Ed', motivo: 'ip_risk_ebook' }];
   const dia = await P.leerDia({ gh, repo: 'r', query, tope: 1000, ahora });
   const p = P.armar({ vigia: null, nube: null, dia, ahora });
-  assert.match(p.texto, /Altas del 18\/12\/2026: 1000 en total \(SBS 997, novedades 1, Celesa 1, Hermes 1\)/);
+  assert.match(p.texto, /Altas del 18\/12\/2026: 1001 en total \(SBS 997, novedades 1, Celesa 1, Arnoia 1, Hermes 1\)/);
   assert.match(p.texto, /Libros retenidos por el filtro el 18\/12\/2026: 1\.\n- Libro X \| Ed \| ip_risk_ebook/);
   assert.ok(p.fuerte.some(f => /Hermes no puede leer ninguna ficha desde el 24\/11\/2026/.test(f)));
   assert.ok(!p.fuerte.some(f => /menos del 80/.test(f)), 'con el tope cumplido no marca altas bajas');
