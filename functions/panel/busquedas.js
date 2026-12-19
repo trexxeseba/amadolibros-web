@@ -9,6 +9,7 @@ import { buyList, buyListCsv, stockMatches } from '../_shared/busquedas-stock.js
 import { fetchCatalog, BASE } from '../_shared/catalog.js';
 import { slugify } from '../_shared/slug.js';
 import { deadlineLabel, responseDeadline } from '../../shared/book-request-deadline.js';
+import { sendOptionsEmail } from '../api/_book_request_email.js';
 
 const PENDING = new Set(['received', 'in_progress']);
 const ACTIONS = Object.freeze({ buscando: 'in_progress', respondida: 'answered', reabrir: 'received' });
@@ -78,7 +79,10 @@ function scoutBox(row, scout, origin) {
         return `<li>${option.source_url ? `<a href="${escape(option.source_url)}" target="_blank" rel="noopener noreferrer">${escape(option.source || 'Ver')}</a>` : escape(option.source || '')}${price}${detail ? `<br><span class="small">${escape(detail)}</span>` : ''}</li>`;
     }).join('')}</ul>
 <p class="small">El cliente ve la página sin la tienda ni el precio de origen. ${scout.sent_at ? 'Ya se la mandaste.' : ''}</p>
-<div class="actions"><a href="${escape(pageUrl)}" target="_blank" rel="noopener noreferrer">Ver la página del cliente</a>${link && !scout.sent_at ? `<a class="reply" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${link.label}</a>${button(row, 'opciones-enviadas', 'Ya le mandé las opciones')}` : ''}</div></div>`;
+<div class="actions"><a href="${escape(pageUrl)}" target="_blank" rel="noopener noreferrer">Ver la página del cliente</a>${scout.sent_at ? ''
+        : row.contact_type === 'email'
+            ? button(row, 'mandar-correo', 'Revisé las opciones: mandárselas por correo', 'reply')
+            : link ? `<a class="reply" href="${escape(link.url)}" target="_blank" rel="noopener noreferrer">${link.label}</a>${button(row, 'opciones-enviadas', 'Ya le mandé las opciones')}` : ''}</div></div>`;
 }
 
 export function card(row, now, extras = {}) {
@@ -113,7 +117,7 @@ function buyTable(list) {
     }).join('')}</tbody></table>`;
 }
 
-export function renderList(rows, { view = 'pendientes', now = new Date(), stock = new Map(), scouts = new Map(), origin = BASE, buy = [] } = {}) {
+export function renderList(rows, { view = 'pendientes', now = new Date(), stock = new Map(), scouts = new Map(), origin = BASE, buy = [], notice = '' } = {}) {
     const extras = { stock, scouts, origin };
     const pending = rows.filter(row => PENDING.has(row.status));
     const current = pending.filter(row => row.created_at >= DESDE)
@@ -133,6 +137,7 @@ export function renderList(rows, { view = 'pendientes', now = new Date(), stock 
                     older.length ? `<details><summary>Anteriores sin marcar (${older.length})</summary>${older.map(row => card({ ...row }, now, extras)).join('')}</details>` : ''}`;
     return `<h1>Búsquedas de libros</h1>
 <p class="sub">${current.length} por responder${late ? ` · <strong style="color:#B4442A">${late} fuera de plazo</strong>` : ''}</p>
+${notice === 'enviado' ? '<p class="box stock">Listo, le mandamos las opciones por correo.</p>' : notice === 'error' ? '<p class="box" style="background:#fdeceb">No se pudo mandar el correo. Probá de nuevo o escribile desde tu correo.</p>' : ''}
 <nav class="tabs">${tab('pendientes', 'Pendientes')}${tab('en-stock', `Ya lo tenemos${inStock.length ? ` (${inStock.length})` : ''}`)}${tab('comprar', 'Para comprar')}${tab('respondidas', 'Respondidas')}</nav>${list}`;
 }
 
@@ -206,6 +211,23 @@ export async function onRequest(context) {
             const at = new Date().toISOString();
             if (status) await db.prepare('UPDATE book_requests SET status=? WHERE id=?').bind(status, id).run();
             if (action === 'avisado') await db.prepare('UPDATE book_requests SET stock_notified_at=? WHERE id=?').bind(at, id).run();
+            if (action === 'mandar-correo') {
+                const row = await db.prepare(`${SELECT_REQUESTS} WHERE r.id=?`).bind(id).all().then(r => r.results?.[0]);
+                const scout = await db.prepare("SELECT token, status, options_json, sent_at FROM book_request_scouts WHERE request_id=?").bind(id).all().then(r => r.results?.[0]);
+                let sent = { ok: false };
+                if (row && scout?.status === 'found' && !scout.sent_at && row.contact_type === 'email') {
+                    sent = await sendOptionsEmail({
+                        env, to: row.contact_value, requestId: id, name: row.contact_name, query: row.query,
+                        code: row.public_code, pageUrl: `${url.origin}/opciones/${scout.token}`,
+                        count: parseJson(scout.options_json, []).length || 1,
+                    }).catch(() => ({ ok: false }));
+                }
+                if (sent.ok) {
+                    await db.prepare('UPDATE book_request_scouts SET sent_at=? WHERE request_id=?').bind(at, id).run();
+                    await db.prepare("UPDATE book_requests SET status='in_progress' WHERE id=? AND status='received'").bind(id).run();
+                }
+                return new Response(null, { status: 303, headers: { Location: `/panel/busquedas?ver=pendientes&correo=${sent.ok ? 'enviado' : 'error'}`, 'Cache-Control': 'no-store' } });
+            }
             if (action === 'opciones-enviadas') {
                 await db.prepare('UPDATE book_request_scouts SET sent_at=? WHERE request_id=?').bind(at, id).run();
                 await db.prepare("UPDATE book_requests SET status='in_progress' WHERE id=? AND status='received'").bind(id).run();
@@ -229,7 +251,7 @@ export async function onRequest(context) {
         }
         const rows = (results || []).map(row => ({ ...row, stock_notified_at: notified.get(row.id) || null }));
         const stock = stockMatches(rows, await loadStockItems(context));
-        return document(renderList(rows, { view, scouts, stock, origin: url.origin }));
+        return document(renderList(rows, { view, scouts, stock, origin: url.origin, notice: url.searchParams.get('correo') || '' }));
     } catch (error) {
         console.error('[panel-busquedas] error', error?.name || 'Error');
         return document('<h1>Búsquedas de libros</h1><p>No pudimos leer los pedidos. Probá de nuevo en unos minutos.</p>', 503);
