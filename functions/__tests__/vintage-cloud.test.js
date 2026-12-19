@@ -457,7 +457,7 @@ test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo o con archiv
  assert.equal((await hermesIsbns('')).size,0);
 });
 
-test('13/12/2026: un vigía que no puede leer NO frena las altas (avisa por mail); la corrida sigue hasta el motor',async t=>{
+test('18/12/2026: un vigía que falla una vez NO frena las altas ni manda mail; la corrida sigue hasta el motor',async t=>{
  const {watch,brakeOn}=await import('../../scripts/vintage-cloud/vigia-pi.mjs');
  const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
  const db=openDatabase(':memory:');t.after(()=>db.close());
@@ -471,7 +471,22 @@ test('13/12/2026: un vigía que no puede leer NO frena las altas (avisa por mail
  await assert.rejects(()=>go(malo),/alto_aca/);
  assert.deepEqual(engineCalls,['renew'],'la lectura fallida no corta la publicación');
  assert.equal(await brakeOn(query),null);
- assert.ok(mails.some(m=>/no pudo leer/.test(m.asunto)&&/Se sigue publicando/.test(m.asunto)),'avisa por mail');
+ assert.equal(mails.length,0,'una falla suelta no manda mail (avisa a la 3.ª seguida)');
+});
+
+test('18/12/2026: con 2 horas sin lectura del vigía, el publicador queda frenado por lectura y no llega al motor',async t=>{
+ const {failClosed,brakeOn}=await import('../../scripts/vintage-cloud/vigia-pi.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db=openDatabase(':memory:');t.after(()=>db.close());
+ const query=async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};
+ const send=async()=>'enviado',hace=Date.now()-2*3600000-60000;
+ await failClosed(query,{que:'infracciones y denuncias',detalle:'ml_http_500',send,now:hace});
+ assert.equal((await brakeOn(query)).tipo,'lectura');
+ const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
+ const engineCalls=[];
+ const r=await cloudRun({action:'publicar',directory:h.dir,campaign:campaign('nube','real',{tope_diario:8000}),env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps:{vigia:async()=>({}),renewClient:()=>async a=>a==='keepalive'?{refreshed:false,expires_at:Date.now()+5*3600000}:{},renew:async()=>{engineCalls.push('renew');return {};}}});
+ assert.equal(r.estado,'frenado_por_vigia_sin_lectura');
+ assert.deepEqual(engineCalls,[]);
 });
 
 // 12/12/2026: control posterior en el motor SBS con respuestas simuladas (nada real).

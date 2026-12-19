@@ -37,6 +37,7 @@ export function armar({ vigia, nube, ahora = Date.now() }) {
   if (fallidas) fuerte.push(`el publicador falló en ${fallidas} de las últimas ${corridas.length} corridas`);
   if (!nube?.ultimaOk) fuerte.push('no hay ninguna corrida buena del publicador entre las últimas');
   if (r?.estado === 'frenado_por_infraccion_pi') fuerte.push('el publicador está frenado');
+  if (r?.estado === 'frenado_por_vigia_sin_lectura') fuerte.push('el publicador está frenado: el vigía lleva más de 2 horas sin poder leer la cuenta (se libera solo cuando vuelva a leer)');
 
   // 2. Riesgo
   let riesgo = 'Riesgo: no se pudo leer la salida del vigía.';

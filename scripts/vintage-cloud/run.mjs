@@ -114,10 +114,9 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
  catch(error){report.vigia_pi={error:[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'vigia_fallo'};}
  if(action==='publicar'){
   // Freno de denuncia o de cierre puesto: no se publica hasta que lo libere Seba.
-  // 13/12/2026 (Seba): si el vigía no puede leer la cuenta (falla, datos incompletos o desactualizado) YA NO frena la publicación:
-  // avisa por mail, pero se sigue publicando. Si Mercado Libre suspende la cuenta, él mismo no deja publicar.
+  // 18/12/2026 (Seba): si el vigía pasa 2 horas sin poder leer la cuenta, también frena (se libera solo con la próxima lectura válida).
   const brake=await brakeOn(dq);
-  if(brake)return {...report,estado:'frenado_por_infraccion_pi',freno:brake};
+  if(brake)return {...report,estado:brake.tipo==='lectura'?'frenado_por_vigia_sin_lectura':'frenado_por_infraccion_pi',freno:brake};
  }
  if(action==='keepalive')return {...report,estado:'token_vigente'};
  if(settings.modo==='apagado')return {...report,estado:'apagado'};

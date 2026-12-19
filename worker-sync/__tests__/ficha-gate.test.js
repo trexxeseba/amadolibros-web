@@ -57,3 +57,15 @@ test('los dos motores pasan por el control de ficha antes de asociarse',()=>{
 test('09/12/2026: una ficha sin editorial no se publica',()=>{
  assert.equal(fichaRisk(ficha([A('GTIN','9788497592208')]),{isbn:'9788497592208'}),'ficha_pi_sin_editorial');
 });
+
+test('18/12/2026: "misterio" como género de la ficha no frena; en el título o la serie sí',()=>{
+ const base=[A('GTIN','9781784876777'),A('BOOK_PUBLISHER','Vintage'),A('BOOK_FORMAT','Físico')];
+ // Policial con género "Misterio y suspenso": pasa (caso Extraños en un tren, 18/12/2026).
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_GENRE','Misterio y suspenso'),A('BOOK_SUBGENRES','Misterio')],{name:'Strangers On A Train'}),{isbn:'9781784876777'}),null);
+ // La palabra en el nombre de la ficha sigue frenando (baja de Mercado Libre del 16/12/2026).
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_GENRE','Infantil')],{name:'Misterio en el museo'}),{isbn:'9781784876777'}),'ficha_pi_misterio');
+ // También en la serie o la colección.
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_SERIE','Misterios a domicilio')],{name:'Tomo 2'}),{isbn:'9781784876777'}),'ficha_pi_misterio');
+ // Con género misterio y otra palabra de riesgo en el nombre, gana la otra.
+ assert.equal(fichaRisk(ficha([...base,A('BOOK_GENRE','Misterio')],{name:'Facsímil del manuscrito'}),{isbn:'9781784876777'}),'ficha_pi_copia');
+});
