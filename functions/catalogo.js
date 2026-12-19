@@ -1041,6 +1041,12 @@ async function renderCatalogo(ctx) {
         ? `<section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
       <h2 class="manual-request-title">No tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''} en este momento.</h2>
       <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Si te interesa, lo buscamos con calma y te contamos qué hay en el exterior. Todas las semanas nos llegan libros de todas partes del mundo.</p>
+      <div class="abroad" data-query="${escapeHtml(rawQ)}" hidden>
+        <p class="abroad-wait"><span class="abroad-spinner" aria-hidden="true"></span>Lo vemos juntos: dame unos segundos que reviso qué hay de &ldquo;${safeQ}&rdquo; afuera.</p>
+        <p class="abroad-title" hidden>Encontré estas opciones. Tocá la que te interesa y te la buscamos.</p>
+        <ul class="abroad-list" aria-live="polite"></ul>
+      </div>
+      <p class="abroad-picked" role="status" aria-live="polite" hidden></p>
       <form class="rescue-form" data-query="${escapeHtml(rawQ)}" novalidate>
         <label class="rescue-field"><span>Tu nombre</span><input name="contact_name" type="text" maxlength="80" autocomplete="given-name" placeholder="Opcional"></label>
         <label class="rescue-field"><span>WhatsApp o correo</span><input name="reply_contact" type="text" maxlength="254" required autocomplete="tel" inputmode="email" placeholder="099 123 456"></label>
@@ -1245,6 +1251,23 @@ async function renderCatalogo(ctx) {
     .rescue-near a{color:#1e293b;font-weight:700}
     .rescue-near span{color:#64748b}
     @media (max-width:640px){.rescue-form{grid-template-columns:1fr}}
+    .abroad{margin-top:1rem}
+    .abroad [hidden],.abroad-picked[hidden]{display:none}
+    .abroad-wait{display:flex;align-items:center;gap:.6rem;font-weight:700;color:#4a3d30}
+    .abroad-spinner{width:18px;height:18px;border:3px solid #e6ddd3;border-top-color:#a94e3d;border-radius:50%;animation:abroad-spin .8s linear infinite;flex:none}
+    @keyframes abroad-spin{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion:reduce){.abroad-spinner{animation:none}}
+    .abroad-title{font-weight:800;color:#1e1a16;margin:.2rem 0 .7rem}
+    .abroad-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:.6rem}
+    .abroad-list li{display:flex;flex-direction:column;gap:.35rem;padding:.6rem;border:1px solid #e6ddd3;border-radius:.65rem;background:#fff}
+    .abroad-list li.is-picked{border-color:#a94e3d;box-shadow:0 0 0 2px #a94e3d inset}
+    .abroad-cover{aspect-ratio:2/3;background:#f3ede6;border-radius:.4rem;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8a7a6a;font-size:.75rem;text-align:center;padding:.3rem}
+    .abroad-cover img{width:100%;height:100%;object-fit:cover}
+    .abroad-name{font-weight:800;font-size:.88rem;line-height:1.25;color:#1e1a16}
+    .abroad-meta{font-size:.78rem;color:#6b5d50}
+    .abroad-pick{margin-top:auto;min-height:40px;border:1px solid #1e1a16;border-radius:.55rem;background:#fff;font:inherit;font-size:.84rem;font-weight:800;cursor:pointer}
+    .abroad-list li.is-picked .abroad-pick{background:#1e1a16;color:#fff}
+    .abroad-picked{margin:.9rem 0 0;font-weight:700;color:#1e1a16}
     .manual-request-actions .wa-link{border:1px solid #b9dfc7;background:#effaf3;color:#117a37}
     ${FOOTER_STYLES}
     ${CAT_SELECT_STYLES}
