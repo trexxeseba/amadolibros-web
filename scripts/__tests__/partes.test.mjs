@@ -92,3 +92,37 @@ test('parte de Vintage: suma las altas de ayer de todas las fuentes, lista los r
   assert.ok(p.fuerte.some(f => /Hermes no puede leer ninguna ficha desde el 24\/11\/2026/.test(f)));
   assert.ok(!p.fuerte.some(f => /menos del 80/.test(f)), 'con el tope cumplido no marca altas bajas');
 });
+
+// 18/12/2026 (Seba): la restricción se avisa una sola vez cuando cambia, y Hermes roto una vez por semana.
+test('parte de Vintage: no repite todos los días los avisos que ya dio', async () => {
+  const P = await import('../partes/vintage-parte.mjs');
+  const levantada = structuredClone(VIGIA_OK); levantada.senales.competencia.por_razon = { 'listed|ok': 18 };
+  const base = { vigia: { corrida: corrida('success'), salida: levantada }, nube: nubeOk, ahora: AHORA };
+  // Primera vez con memoria vacía: anota el estado sin gritar (ya se avisó por mail antes de tener memoria).
+  let p = P.armar({ ...base, memoria: {} });
+  assert.equal(p.atencion, false); assert.equal(p.memoria.restriccion, 'levantada');
+  assert.match(p.texto, /Restricción: 0 de 18/);
+  // Cambia de puesta a levantada: avisa una vez; al día siguiente, nada.
+  p = P.armar({ ...base, memoria: { restriccion: 'puesta' } });
+  assert.match(p.asunto, /levantaron la restricción/);
+  assert.equal(P.armar({ ...base, memoria: p.memoria }).atencion, false);
+  // Vuelve la restricción: avisa.
+  p = P.armar({ vigia: { corrida: corrida('success'), salida: VIGIA_OK }, nube: nubeOk, ahora: AHORA, memoria: { restriccion: 'levantada' } });
+  assert.match(p.asunto, /volvió la restricción/);
+  // Sin memoria (D1 caído) se comporta como antes.
+  assert.match(P.armar({ ...base }).asunto, /levantaron la restricción/);
+  // Hermes roto: avisa, calla 6 días, vuelve a avisar a los 7.
+  const dia = { fecha: '17/11/2026', hermes: { fecha: '18/11/2026', ofrece: 0, sin_oferta: 0, error: 149, ciegoDesde: '24/11/2026' } };
+  const DIA = 86400000;
+  let h = P.armar({ ...base, dia, memoria: { restriccion: 'levantada' } });
+  assert.ok(h.fuerte.some(f => /Hermes/.test(f)));
+  assert.ok(!P.armar({ ...base, dia, memoria: h.memoria, ahora: AHORA + 6 * DIA }).fuerte.some(f => /Hermes/.test(f)));
+  assert.ok(P.armar({ ...base, dia, memoria: h.memoria, ahora: AHORA + 7 * DIA }).fuerte.some(f => /Hermes/.test(f)));
+  assert.match(P.armar({ ...base, dia, memoria: h.memoria, ahora: AHORA + DIA }).texto, /Hermes \(18\/11\/2026\): .*149 sin poder leer/);
+  // Memoria en D1: se crea la tabla, se lee y se guarda.
+  const filas = new Map();
+  const query = async (sql, params = []) => { if (/^INSERT/.test(sql)) filas.set('parte', params[0]); if (/^SELECT/.test(sql)) return filas.has('parte') ? [{ valor: filas.get('parte') }] : []; return []; };
+  assert.deepEqual(await P.leerMemoria(query), {});
+  await P.guardarMemoria(query, h.memoria, AHORA);
+  assert.deepEqual(await P.leerMemoria(query), h.memoria);
+});

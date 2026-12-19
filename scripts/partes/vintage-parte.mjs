@@ -19,8 +19,11 @@ const pct = n => n === null || n === undefined ? 'sin dato' : `${(n * 100).toFix
 
 // Arma el parte con lo leído. Pura: sin red.
 //  vigia: {corrida, salida}  ·  nube: {corridas, ultimaOk, reporte}
-export function armar({ vigia, nube, dia = null, ahora = Date.now() }) {
-  const fuerte = [];
+//  memoria: lo que ya se avisó en partes anteriores ({restriccion, hermes_ciego_desde, hermes_avisado_at}), o null si no
+//  se pudo leer (entonces se avisa todo, como antes). Devuelve la memoria nueva para guardar.
+export const HERMES_REPETIR_DIAS = 7;
+export function armar({ vigia, nube, dia = null, memoria = null, ahora = Date.now() }) {
+  const fuerte = [], mem = memoria ? { ...memoria } : null;
   const v = vigia?.salida, pi = v?.vigia_pi, s = v?.senales;
 
   // 1. Publicador
@@ -66,7 +69,16 @@ export function armar({ vigia, nube, dia = null, ahora = Date.now() }) {
   if (comp?.total > 0) {
     const no = Object.entries(comp.por_razon ?? {}).filter(([k]) => /non_trusted_seller/.test(k)).reduce((a, [, n]) => a + n, 0);
     restriccion = `Restricción: ${no} de ${comp.total} muestras con non_trusted_seller (${Math.round(no * 100 / comp.total)} %).`;
-    if (no < comp.total) fuerte.push(`la proporción non_trusted_seller bajó de 100 % (${no} de ${comp.total}): señal de que levantaron la restricción`);
+    // 18/12/2026 (Seba): se avisa una sola vez, el día que cambia, no todos los días.
+    const estado = no < comp.total ? 'levantada' : 'puesta';
+    const aviso = estado === 'levantada'
+      ? `la proporción non_trusted_seller bajó de 100 % (${no} de ${comp.total}): señal de que levantaron la restricción`
+      : `volvió la restricción: ${no} de ${comp.total} muestras con non_trusted_seller`;
+    if (!mem) { if (estado === 'levantada') fuerte.push(aviso); }
+    else {
+      if (mem.restriccion && mem.restriccion !== estado) fuerte.push(aviso);
+      mem.restriccion = estado;
+    }
   }
 
   // 5. Altas de ayer de TODAS las fuentes, retenidos por el filtro y el chequeo de Hermes (18/12/2026: un solo mail por día).
@@ -87,7 +99,12 @@ export function armar({ vigia, nube, dia = null, ahora = Date.now() }) {
     const h = dia.hermes;
     if (h) {
       extra.push(`Hermes (${h.fecha}): ${h.ofrece} fichas con oferta, ${h.sin_oferta} sin oferta, ${h.error} sin poder leer${h.ciegoDesde ? ` (no lee ninguna desde el ${h.ciegoDesde})` : ''}.`);
-      if (h.ciegoDesde) fuerte.push(`el chequeo de Hermes no puede leer ninguna ficha desde el ${h.ciegoDesde}`);
+      // 18/12/2026 (Seba): mientras siga roto, se avisa una vez por semana, no todos los días.
+      if (h.ciegoDesde) {
+        const toca = !mem || mem.hermes_ciego_desde !== h.ciegoDesde || !(ahora - Number(mem.hermes_avisado_at) < HERMES_REPETIR_DIAS * 86400000);
+        if (toca) fuerte.push(`el chequeo de Hermes no puede leer ninguna ficha desde el ${h.ciegoDesde} (este aviso se repite una vez por semana hasta que se arregle)`);
+        if (mem && toca) { mem.hermes_ciego_desde = h.ciegoDesde; mem.hermes_avisado_at = ahora; }
+      } else if (mem) { delete mem.hermes_ciego_desde; delete mem.hermes_avisado_at; }
     }
   }
 
@@ -96,7 +113,7 @@ export function armar({ vigia, nube, dia = null, ahora = Date.now() }) {
     atencion: fuerte.length > 0,
     asunto: fuerte.length ? `ATENCIÓN: ${fuerte[0]}` : 'todo normal',
     texto: (fuerte.length ? `ATENCIÓN:\n${fuerte.map(f => `- ${f}`).join('\n')}\n\n` : '') + lineas.join('\n'),
-    lineas, fuerte,
+    lineas, fuerte, memoria: mem,
   };
 }
 
@@ -150,6 +167,17 @@ export async function leerDia({ gh, repo, query, tope = null, ahora = Date.now()
   return out;
 }
 
+// Memoria de avisos del parte en D1: una fila con lo ya avisado. Si D1 falla, el parte sale igual y avisa todo.
+const MEMORIA_SQL = 'CREATE TABLE IF NOT EXISTS ml_vintage_parte_memoria (clave TEXT PRIMARY KEY, valor TEXT NOT NULL, actualizado_at INTEGER NOT NULL)';
+export async function leerMemoria(query) {
+  await query(MEMORIA_SQL);
+  const [fila] = await query("SELECT valor FROM ml_vintage_parte_memoria WHERE clave='parte'");
+  return fila ? JSON.parse(fila.valor) : {};
+}
+export async function guardarMemoria(query, memoria, ahora = Date.now()) {
+  await query("INSERT INTO ml_vintage_parte_memoria (clave, valor, actualizado_at) VALUES ('parte', ?, ?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor, actualizado_at=excluded.actualizado_at", [JSON.stringify(memoria), ahora]);
+}
+
 export async function leer({ gh, repo }) {
   const [corridaVigia] = await gh.corridas(repo, 'vintage-vigia.yml', 1);
   const salida = corridaVigia ? ultimoJson(await gh.registro(repo, corridaVigia.id), '{"ok":') : null;
@@ -161,21 +189,24 @@ export async function leer({ gh, repo }) {
 
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
-  let parte;
+  let parte, query = null;
   try {
     const gh = cliente(), leido = await leer({ gh, repo });
-    let dia = null;
+    let dia = null, memoria = null;
+    try { query = d1Client(); memoria = await leerMemoria(query); } catch { memoria = null; }
     try {
       const campaign = JSON.parse(await fs.readFile(new URL('../vintage-local/campaign.json', import.meta.url), 'utf8'));
       const { TOPE_DIARIO_COMPARTIDO } = await import('../../hermes-monitor/lib.mjs');
-      dia = await leerDia({ gh, repo, query: d1Client(), tope: TOPE_DIARIO_COMPARTIDO ?? campaign?.nube?.tope_diario ?? null });
+      dia = await leerDia({ gh, repo, query: query ?? d1Client(), tope: TOPE_DIARIO_COMPARTIDO ?? campaign?.nube?.tope_diario ?? null });
     } catch (e) { dia = { fecha: diaAnteriorUy().fecha, errorAltas: e.message ?? 'error', errorRetenidos: e.message ?? 'error' }; }
-    parte = armar({ ...leido, dia });
+    parte = armar({ ...leido, dia, memoria });
   }
   catch (error) { parte = { atencion: true, asunto: 'ATENCIÓN: el parte no pudo leer GitHub', texto: `El parte de Vintage no pudo leer las corridas (${/^[a-z0-9_]{1,60}$/.test(error.message) ? error.message : 'error'}).`, fuerte: ['sin lectura'] }; }
   const pie = process.env.RUN_URL ? `\n\nDetalle: ${process.env.RUN_URL}` : '';
   // 18/12/2026 (Seba): el parte llega a las 07:00, no en la tanda de las 20:00.
   const mail = await sendMail({ asunto: parte.asunto, texto: parte.texto + pie, prefijo: 'Vintage parte', inmediato: true });
+  // Lo avisado se anota recién con el mail enviado: si el mail falla, mañana se vuelve a avisar.
+  if (mail === 'enviado' && parte.memoria && query) { try { await guardarMemoria(query, parte.memoria); } catch {} }
   if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `## Parte de Vintage\n\n${parte.texto.replace(/\n/g, '  \n')}\n`);
   console.log(JSON.stringify({ atencion: parte.atencion, motivos: parte.fuerte.length, mail }));
   if (mail !== 'enviado') process.exitCode = 1;
