@@ -48,6 +48,9 @@ jobs:
     env:
       # Listas del filtro de propiedad intelectual: se bajan del repositorio privado al arrancar (scripts/lib/ip-risk-auto.mjs).
       IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      # 18/12/2026 (Seba): sin un mail por libro retenido. La lista sale en el parte diario de Vintage de las 07:00.
+      EN_RIESGO_MAILS: 'off'
+      VINTAGE_CIERRE_MAIL: 'off'
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
