@@ -45,11 +45,11 @@ test('image-rights reports (PPPI6) count as IP, and a new open BPP case brakes w
  assert.equal(r.nuevas_pi,1);assert.equal(r.denuncias_abiertas,1);assert.equal(mails.length,1);
  assert.match(mails[0].texto,/Brand Protection Program/);assert.match(mails[0].texto,/2026-11-11/);assert.match(mails[0].texto,/CÓMO RESPONDER LA DENUNCIA \(antes de 72 horas\)/);
  assert.ok(await brakeOn(query));
- // 13/12/2026 (Seba): si la consulta de denuncias falla se AVISA por mail pero NO se frena la publicación.
+ // 18/12/2026 (Seba): si la consulta de denuncias falla, avisa a la 3.ª falla seguida y no frena antes de 2 horas.
  await releaseBrake(query);mails.length=0;
- await assert.rejects(()=>watch({query,getInfractions:pages(existing),getCases:async()=>{throw new Error('x');},send}),{code:'x'});
- assert.equal(await brakeOn(query),null,'una lectura fallida no frena');
- const aviso=mails.find(m=>/no pudo leer/.test(m.asunto));
+ for(let i=0;i<3;i++)await assert.rejects(()=>watch({query,getInfractions:pages(existing),getCases:async()=>{throw new Error('x');},send}),{code:'x'});
+ assert.equal(await brakeOn(query),null,'una lectura fallida no frena antes de 2 horas');
+ const aviso=mails.find(m=>/falló 3 veces/.test(m.asunto));
  assert.ok(aviso,'avisa por mail');assert.match(aviso.asunto,/Se sigue publicando/);
  assert.match(aviso.texto,/^APP: /);assert.match(aviso.texto,/PROYECTO: /);assert.match(aviso.texto,/COMETIDO: /);assert.match(aviso.texto,/Cómo desactivarlo o modificarlo/);
 });
@@ -218,17 +218,35 @@ test('an account without permission to sell or list brakes once and mails once',
  assert.ok(await brakeOn(query));assert.equal(mails.filter(m=>/restringió la cuenta/.test(m.asunto)).length,1);
 });
 
-test('13/12/2026: una lectura fallida del vigía (señales) avisa una vez y no frena; la denuncia sí frena y sólo Seba la libera',async t=>{
+test('18/12/2026: una lectura fallida del vigía (señales) avisa a la 3.ª y no frena antes de 2 horas; la denuncia sí frena y sólo Seba la libera',async t=>{
  const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
- await watchSignals({query,getNotices:async()=>{throw Object.assign(new Error('caido'),{code:'caido'});},send});
+ const caido=()=>watchSignals({query,getNotices:async()=>{throw Object.assign(new Error('caido'),{code:'caido'});},send});
+ await caido();await caido();
  assert.equal(await brakeOn(query),null);
+ assert.equal(mails.length,0,'1.ª y 2.ª falla: sin mail');
+ await caido();
  assert.equal(mails.length,1);assert.match(mails[0].asunto,/Se sigue publicando/);
  const n=mails.length;
- await watchSignals({query,getNotices:async()=>{throw Object.assign(new Error('caido'),{code:'caido'});},send});
+ await caido();
  assert.equal(mails.length,n,'el mismo fallo no repite el mail');
  await watch({query,getInfractions:pages([]),send});
  await watch({query,getInfractions:pages([inf('p1','COPIAS_REPLICAS','propiedad intelectual','MLU9')]),send});
  const b=await brakeOn(query);assert.ok(b);assert.equal(b.tipo,'denuncia');
  await watchSignals({query,getNotices:async()=>[],send});
  assert.ok(await brakeOn(query),'una lectura limpia no levanta el freno de denuncia');
+});
+
+test('18/12/2026: 2 horas sin lectura frenan las altas (freno de lectura) y la primera lectura válida lo levanta sola',async t=>{
+ const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
+ const t0=1e12,falla=now=>assert.rejects(()=>watch({query,getInfractions:async()=>{throw Object.assign(new Error('x'),{code:'ml_http_500'});},getCases:async()=>[],send,now}));
+ await falla(t0);
+ assert.equal(await brakeOn(query,{now:t0+2*3600000-1}),null,'antes de 2 horas no frena');
+ const f=await brakeOn(query,{now:t0+2*3600000});assert.equal(f.tipo,'lectura');assert.equal(f.motivo,'vigia_sin_lectura_2h');
+ await falla(t0+2*3600000+1000);
+ const alarma=mails.find(m=>/FRENADAS/.test(m.asunto));assert.ok(alarma,'manda la alarma de freno');
+ assert.match(alarma.texto,/se levanta solo/);assert.match(alarma.texto,/^APP: /);assert.match(alarma.texto,/Cómo desactivarlo o modificarlo/);
+ await falla(t0+3*3600000);
+ assert.equal(mails.filter(m=>/FRENADAS/.test(m.asunto)).length,1,'la alarma no se repite');
+ await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:t0+3*3600000+1});
+ assert.equal(await brakeOn(query,{now:t0+3*3600000+2}),null,'la lectura válida levanta el freno de lectura');
 });

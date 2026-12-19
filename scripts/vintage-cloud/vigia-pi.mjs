@@ -66,10 +66,16 @@ async function schema(query){
 export const FLAG_AVISO_LECTURA='aviso_lectura',FLAG_LECTURA_VIEJO='freno_lectura',OK_FLAG='vigia_ok';
 const problem=(code,detail={})=>Object.assign(new Error(code),{code,detail});
 export const errCode=e=>[e?.code,e?.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'vigia_fallo';
-export async function brakeOn(query){
+// 18/12/2026 (Seba): vuelve un freno de lectura, pero con margen. Si el vigía pasa 2 horas seguidas sin poder leer (desde la
+// primera falla), las altas se frenan solas; la primera lectura válida borra el aviso y el freno se levanta solo, sin pedírselo a nadie.
+// El mail sale recién a la 3.ª falla seguida (una falla suelta no avisa) y otro cuando entra el freno.
+export const FALLAS_PARA_AVISAR=3,MS_PARA_FRENAR=2*3600000;
+export async function brakeOn(query,{now=Date.now()}={}){
  await schema(query);
  const row=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG]))[0];
  if(row)return {...JSON.parse(row.value),at:row.at,tipo:'denuncia'};
+ const av=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]))[0];
+ if(av&&now-Number(av.at)>=MS_PARA_FRENAR){let v={};try{v=JSON.parse(av.value)??{};}catch{}return {motivo:'vigia_sin_lectura_2h',fuente:v.fuente??null,que:v.que??null,at:av.at,tipo:'lectura'};}
  return null;
 }
 export async function releaseBrake(query){await schema(query);await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG]);}
@@ -82,17 +88,39 @@ export async function markReadOk(query,now=Date.now(),fuente='denuncias'){
  let stored=null;try{stored=JSON.parse(row?.value??'null');}catch{}
  if(row&&(stored?.fuente??'denuncias')===fuente)await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]);
 }
-const CAB_VIGIA=['APP: AMADO VINTAGE (VIGÍA DE MERCADO LIBRE)','PROYECTO: FILTRO DE PROPIEDAD INTELECTUAL','COMETIDO: AVISAR CUANDO EL VIGÍA NO PUEDE LEER EL ESTADO DE LA CUENTA (LA PUBLICACIÓN NO SE FRENA)'];
-// El vigía no pudo leer o recibió datos incompletos: un solo mail por falla nueva. NO frena nada (13/12/2026).
+const CAB_VIGIA=['APP: AMADO VINTAGE (VIGÍA DE MERCADO LIBRE)','PROYECTO: FILTRO DE PROPIEDAD INTELECTUAL','COMETIDO: AVISAR CUANDO EL VIGÍA NO PUEDE LEER EL ESTADO DE LA CUENTA Y FRENAR LAS ALTAS SI PASAN 2 HORAS SIN LECTURA'];
+const PIE_VIGIA=['','Cómo desactivarlo o modificarlo:','- Este aviso sale de scripts/vintage-cloud/vigia-pi.mjs (función failClosed); el workflow "Vintage vigía" corre cada ~7 minutos.','- Cambiar cuántas fallas avisan o cuántas horas frenan: FALLAS_PARA_AVISAR y MS_PARA_FRENAR en ese mismo archivo.','- Apagar el vigía entero: desactivar el workflow "Vintage vigía" en Actions.'];
+// El vigía no pudo leer o recibió datos incompletos. Cuenta las fallas seguidas (se reinician con una lectura válida):
+// mail a la 3.ª falla y mail cuando pasan 2 horas desde la primera (ahí brakeOn frena las altas). Devuelve qué mail mandó, o null.
 export async function failClosed(query,{fuente='denuncias',que,detalle,send=sendMail,now=Date.now(),runUrl=null}){
- let nuevo=false;
+ let enviar=null,v=null,desde=now;
  try{
   await schema(query);
-  const before=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]))[0];
-  if(!before){await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[FLAG_AVISO_LECTURA,JSON.stringify({motivo:'vigia_sin_lectura',fuente,que,detalle:String(detalle??'').slice(0,100)}),now]);nuevo=true;}
- }catch{nuevo=true;}
- if(nuevo)try{await send({asunto:`AVISO: el vigía no pudo leer ${que}. Se sigue publicando`,texto:[...CAB_VIGIA,'',`El vigía de Amado Vintage no consiguió una lectura válida de ${que} (${String(detalle??'sin detalle').slice(0,100)}).`,'','No se frenó la publicación: por decisión del 13/12/2026, una lectura fallida no corta las altas. Los frenos por denuncia o infracción siguen funcionando igual.','Si Mercado Libre suspendiera la cuenta, él mismo no dejaría publicar. Mirá la cuenta a mano si la falla se repite.',runUrl?`\nCorrida: ${runUrl}`:'','','Cómo desactivarlo o modificarlo:','- Este aviso sale de scripts/vintage-cloud/vigia-pi.mjs (función failClosed); el workflow "Vintage vigía" corre cada ~7 minutos.','- Apagar el vigía entero: desactivar el workflow "Vintage vigía" en Actions.'].join('\n'),prefijo:'Vintage vigía'});}catch{}
- return nuevo;
+  const before=(await query(`SELECT value,at FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]))[0];
+  if(!before){
+   v={motivo:'vigia_sin_lectura',fuente,que,detalle:String(detalle??'').slice(0,100),fallas:1,avisado:false,frenado:false};
+   if(FALLAS_PARA_AVISAR<=1){v.avisado=true;enviar='aviso';}
+   await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[FLAG_AVISO_LECTURA,JSON.stringify(v),now]);
+  }else{
+   try{v=JSON.parse(before.value)??{};}catch{v={};}
+   desde=Number(before.at)||now;
+   // Un aviso anterior a este cambio ya mandó su mail: no se repite.
+   if(v.fallas===undefined){v.fallas=1;v.avisado=true;}
+   v.fallas+=1;v.que=que;v.detalle=String(detalle??'').slice(0,100);
+   if(!v.avisado&&v.fallas>=FALLAS_PARA_AVISAR){v.avisado=true;enviar='aviso';}
+   if(!v.frenado&&now-desde>=MS_PARA_FRENAR){v.frenado=true;v.avisado=true;enviar='freno';}
+   await query(`UPDATE ${FLAGS} SET value=? WHERE key=?`,[JSON.stringify(v),FLAG_AVISO_LECTURA]);
+  }
+ }catch{enviar='aviso';v=v??{fallas:null};}
+ if(!enviar)return null;
+ const minutos=Math.max(0,Math.round((now-desde)/60000));
+ const det=String(detalle??'sin detalle').slice(0,100);
+ const cuerpo=enviar==='freno'
+  ?[`El vigía de Amado Vintage lleva ${minutos} minutos sin poder leer ${que} (${det}).`,'',`Las altas de Vintage quedaron FRENADAS: pasaron más de 2 horas sin una lectura válida (regla de Seba del 18/12/2026).`,'El freno se levanta solo en cuanto el vigía vuelva a leer bien: no hay que hacer nada para liberarlo.','Mientras tanto, mirá la cuenta a mano en Mercado Libre (Reputación y Publicaciones con problemas).']
+  :[`El vigía de Amado Vintage falló ${v?.fallas??'varias'} veces seguidas leyendo ${que} (${det}).`,'',`Por ahora se sigue publicando. Si en 2 horas desde la primera falla no vuelve a leer bien, las altas se frenan solas y se liberan solas cuando lea.`,'Los frenos por denuncia o infracción siguen funcionando igual.'];
+ const asunto=enviar==='freno'?`ALARMA: el vigía lleva 2 horas sin leer ${que}. Altas de Vintage FRENADAS`:`AVISO: el vigía falló ${v?.fallas??''} veces leyendo ${que}. Se sigue publicando`.replace('  ',' ');
+ try{await send({asunto,texto:[...CAB_VIGIA,'',...cuerpo,runUrl?`\nCorrida: ${runUrl}`:'',...PIE_VIGIA].join('\n'),prefijo:'Vintage vigía'});}catch{}
+ return enviar;
 }
 // Un cierre que no se pudo comprobar deja una publicación riesgosa a la vista: se registra el MLU, se bloquea su ISBN y se frena
 // con un freno de DENUNCIA (lo libera Seba). Si ya hay otro freno de denuncia, se conserva ese. Avisa en cada intento, también al reintentar.

@@ -157,12 +157,15 @@ test('2. Hermes y SBS usan el control posterior compartido y reintentan lo no ce
 
 // ---------- 3. Vigía: sin lectura válida SE AVISA, pero no se frena (13/12/2026, pedido de Seba) ----------
 const aviso=async q=>(await q(`SELECT value FROM ml_vintage_cloud_flags WHERE key='${FLAG_AVISO_LECTURA}'`))[0];
-test('3. el vigía no puede leer: aviso único por mail, NO hay freno, y el aviso se borra solo con una lectura válida',async t=>{
+test('3. el vigía no puede leer: mail a la 3.ª falla seguida, sin freno antes de 2 horas, y el aviso se borra solo con una lectura válida',async t=>{
  const query=d1(t),mails=[],send=async m=>{mails.push(m);return 'enviado';};
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:1e12});
  await assert.rejects(()=>watch({query,getInfractions:async()=>{throw Object.assign(new Error('x'),{code:'ml_http_500'});},send,now:1e12+1000}),{code:'ml_http_500'});
  assert.equal(await brakeOn(query,{now:1e12+1000}),null,'sin freno');
  assert.ok(await aviso(query));
+ assert.equal(mails.length,0,'una falla suelta no avisa');
+ await assert.rejects(()=>watch({query,getInfractions:async()=>{throw new Error('otra');},send,now:1e12+1500}));
+ await assert.rejects(()=>watch({query,getInfractions:async()=>{throw new Error('otra');},send,now:1e12+1800}));
  assert.equal(mails.length,1);assert.match(mails[0].asunto,/Se sigue publicando/);
  await assert.rejects(()=>watch({query,getInfractions:async()=>{throw new Error('otra');},send,now:1e12+2000}));
  assert.equal(mails.length,1,'un solo mail mientras dure la falla');

@@ -12,13 +12,14 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { cliente, ultimoJson, jsonDespuesDe, horasDesde, horaUy } from './github.mjs';
 import { sendMail } from '../vintage-cloud/aviso.mjs';
+import { d1Client } from '../vintage-cloud/d1.mjs';
 
 export const VIGIA_MAX_HORAS = 2;
 const pct = n => n === null || n === undefined ? 'sin dato' : `${(n * 100).toFixed(1).replace('.', ',')} %`;
 
 // Arma el parte con lo leído. Pura: sin red.
 //  vigia: {corrida, salida}  ·  nube: {corridas, ultimaOk, reporte}
-export function armar({ vigia, nube, ahora = Date.now() }) {
+export function armar({ vigia, nube, dia = null, ahora = Date.now() }) {
   const fuerte = [];
   const v = vigia?.salida, pi = v?.vigia_pi, s = v?.senales;
 
@@ -37,6 +38,7 @@ export function armar({ vigia, nube, ahora = Date.now() }) {
   if (fallidas) fuerte.push(`el publicador falló en ${fallidas} de las últimas ${corridas.length} corridas`);
   if (!nube?.ultimaOk) fuerte.push('no hay ninguna corrida buena del publicador entre las últimas');
   if (r?.estado === 'frenado_por_infraccion_pi') fuerte.push('el publicador está frenado');
+  if (r?.estado === 'frenado_por_vigia_sin_lectura') fuerte.push('el publicador está frenado: el vigía lleva más de 2 horas sin poder leer la cuenta (se libera solo cuando vuelva a leer)');
 
   // 2. Riesgo
   let riesgo = 'Riesgo: no se pudo leer la salida del vigía.';
@@ -67,13 +69,84 @@ export function armar({ vigia, nube, ahora = Date.now() }) {
     if (no < comp.total) fuerte.push(`la proporción non_trusted_seller bajó de 100 % (${no} de ${comp.total}): señal de que levantaron la restricción`);
   }
 
-  const lineas = [publicador, riesgo, reputacion, restriccion];
+  // 5. Altas de ayer de TODAS las fuentes, retenidos por el filtro y el chequeo de Hermes (18/12/2026: un solo mail por día).
+  const extra = [];
+  if (dia) {
+    const a = dia.altas;
+    if (a) {
+      const total = a.sbs + a.hermes + a.novedades + a.celesa + a.otras;
+      extra.push(`Altas del ${dia.fecha}: ${total} en total (SBS ${a.sbs}, novedades ${a.novedades}, Celesa ${a.celesa}, Hermes ${a.hermes}${a.otras ? `, otras ${a.otras}` : ''}). Tope diario: ${dia.tope ?? 'sin dato'}.`);
+      if (dia.tope && total < dia.tope * 0.8) fuerte.push(`ayer se publicaron ${total} de ${dia.tope} (menos del 80 % del tope)`);
+    } else extra.push(`Altas del ${dia.fecha}: sin dato (${dia.errorAltas ?? 'no se pudo leer'}).`);
+    const ret = dia.retenidos;
+    if (Array.isArray(ret)) {
+      extra.push(`Libros retenidos por el filtro el ${dia.fecha}: ${ret.length}.`);
+      for (const r of ret.slice(0, 60)) extra.push(`- ${r.titulo || '(sin título)'} | ${r.editorial || 'sin editorial'} | ${r.motivo}`);
+      if (ret.length > 60) extra.push(`- y ${ret.length - 60} más (lista completa: workflow "Vintage nube", acción listar_en_riesgo).`);
+    } else extra.push(`Libros retenidos: sin dato (${dia.errorRetenidos ?? 'no se pudo leer'}).`);
+    const h = dia.hermes;
+    if (h) {
+      extra.push(`Hermes (${h.fecha}): ${h.ofrece} fichas con oferta, ${h.sin_oferta} sin oferta, ${h.error} sin poder leer${h.ciegoDesde ? ` (no lee ninguna desde el ${h.ciegoDesde})` : ''}.`);
+      if (h.ciegoDesde) fuerte.push(`el chequeo de Hermes no puede leer ninguna ficha desde el ${h.ciegoDesde}`);
+    }
+  }
+
+  const lineas = [publicador, riesgo, reputacion, restriccion, ...(extra.length ? ['', ...extra] : [])];
   return {
     atencion: fuerte.length > 0,
     asunto: fuerte.length ? `ATENCIÓN: ${fuerte[0]}` : 'todo normal',
     texto: (fuerte.length ? `ATENCIÓN:\n${fuerte.map(f => `- ${f}`).join('\n')}\n\n` : '') + lineas.join('\n'),
     lineas, fuerte,
   };
+}
+
+// Día anterior en Montevideo (UTC-3): fecha dd/mm y límites en milisegundos.
+export function diaAnteriorUy(ahora = Date.now()) {
+  const H = 3600000, D = 24 * H;
+  const inicioHoy = Math.floor((ahora - 3 * H) / D) * D + 3 * H;
+  const desde = inicioHoy - D, hasta = inicioHoy;
+  const iso = new Date(desde - 3 * H).toISOString().slice(0, 10), [y, m, d] = iso.split('-');
+  return { desde, hasta, iso, fecha: `${d}/${m}/${y}` };
+}
+// Fuente de una entrada de publicadas-vintage.json por su clave: "celesa:…", "novedades:…", "arnoia:…" o la ficha de Hermes (MLU…).
+export const fuenteDe = clave => /^MLU\d+$/.test(clave) ? 'hermes' : (String(clave).split(':')[0] || 'otras');
+
+export function contarAltasHermesDatos(publicadas, { desde, hasta }) {
+  const c = { hermes: 0, novedades: 0, celesa: 0, otras: 0 };
+  for (const [clave, p] of Object.entries(publicadas ?? {})) {
+    if (!p?.item_id || !(Number(p.ts) >= desde && Number(p.ts) < hasta)) continue;
+    const f = fuenteDe(clave);
+    c[f in c ? f : 'otras']++;
+  }
+  return c;
+}
+
+export function estadoHermes(historial) {
+  if (!Array.isArray(historial) || !historial.length) return null;
+  const fechas = [...new Set(historial.map(r => r.fecha))].sort();
+  const ult = fechas.at(-1), filas = historial.filter(r => r.fecha === ult);
+  const n = e => filas.filter(r => r.estado === e).length;
+  let ciegoDesde = null;
+  if (n('error') === filas.length) {
+    for (let i = fechas.length - 1; i >= 0; i--) { const f = historial.filter(r => r.fecha === fechas[i]); if (f.every(r => r.estado === 'error')) ciegoDesde = fechas[i]; else break; }
+  }
+  const dmy = f => f ? f.split('-').reverse().join('/') : null;
+  return { fecha: dmy(ult), ofrece: n('ofrece'), sin_oferta: n('sin_oferta'), error: n('error'), ciegoDesde: dmy(ciegoDesde) };
+}
+
+// Lo del día anterior: altas de todas las fuentes (D1 para SBS, rama hermes-datos para el resto), retenidos (D1) y Hermes.
+export async function leerDia({ gh, repo, query, tope = null, ahora = Date.now() }) {
+  const dia = diaAnteriorUy(ahora), out = { fecha: dia.fecha, tope };
+  let sbs = null, otras = null;
+  try { sbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=? AND created_at<?", ['2341378249', dia.desde, dia.hasta]))[0]?.n ?? 0); }
+  catch (e) { out.errorAltas = 'D1: ' + (e.code ?? 'error'); }
+  try { otras = contarAltasHermesDatos(JSON.parse(await gh.archivo(repo, 'publicadas-vintage.json', 'hermes-datos')), dia); }
+  catch (e) { out.errorAltas = (out.errorAltas ? out.errorAltas + ', ' : '') + 'hermes-datos: ' + (e.message ?? 'error'); }
+  if (sbs !== null && otras) out.altas = { sbs, ...otras };
+  try { out.retenidos = await query('SELECT titulo,editorial,motivo FROM ml_vintage_en_riesgo WHERE creado_at>=? AND creado_at<? ORDER BY creado_at', [dia.desde, dia.hasta]); }
+  catch (e) { out.errorRetenidos = 'D1: ' + (e.code ?? 'error'); }
+  try { out.hermes = estadoHermes(JSON.parse(await gh.archivo(repo, 'historial.json', 'hermes-datos'))); } catch {}
+  return out;
 }
 
 export async function leer({ gh, repo }) {
@@ -88,10 +161,20 @@ export async function leer({ gh, repo }) {
 async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   let parte;
-  try { parte = armar(await leer({ gh: cliente(), repo })); }
+  try {
+    const gh = cliente(), leido = await leer({ gh, repo });
+    let dia = null;
+    try {
+      const campaign = JSON.parse(await fs.readFile(new URL('../vintage-local/campaign.json', import.meta.url), 'utf8'));
+      const { TOPE_DIARIO_COMPARTIDO } = await import('../../hermes-monitor/lib.mjs');
+      dia = await leerDia({ gh, repo, query: d1Client(), tope: TOPE_DIARIO_COMPARTIDO ?? campaign?.nube?.tope_diario ?? null });
+    } catch (e) { dia = { fecha: diaAnteriorUy().fecha, errorAltas: e.message ?? 'error', errorRetenidos: e.message ?? 'error' }; }
+    parte = armar({ ...leido, dia });
+  }
   catch (error) { parte = { atencion: true, asunto: 'ATENCIÓN: el parte no pudo leer GitHub', texto: `El parte de Vintage no pudo leer las corridas (${/^[a-z0-9_]{1,60}$/.test(error.message) ? error.message : 'error'}).`, fuerte: ['sin lectura'] }; }
   const pie = process.env.RUN_URL ? `\n\nDetalle: ${process.env.RUN_URL}` : '';
-  const mail = await sendMail({ asunto: parte.asunto, texto: parte.texto + pie, prefijo: 'Vintage parte' });
+  // 18/12/2026 (Seba): el parte llega a las 07:00, no en la tanda de las 20:00.
+  const mail = await sendMail({ asunto: parte.asunto, texto: parte.texto + pie, prefijo: 'Vintage parte', inmediato: true });
   if (process.env.GITHUB_STEP_SUMMARY) await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, `## Parte de Vintage\n\n${parte.texto.replace(/\n/g, '  \n')}\n`);
   console.log(JSON.stringify({ atencion: parte.atencion, motivos: parte.fuerte.length, mail }));
   if (mail !== 'enviado') process.exitCode = 1;

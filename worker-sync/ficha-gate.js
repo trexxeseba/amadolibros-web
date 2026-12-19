@@ -10,6 +10,7 @@
 import {riesgoVintage,normalizeText} from './ip-risk.js';
 
 const TEXT_ATTRS=['BOOK_TITLE','BOOK_SUBTITLE','BOOK_VERSION','BOOK_GENRE','BOOK_SUBGENRES','NARRATION_TYPE','BOOK_SERIE','BOOK_COLLECTION','BOOK_SAGA','BOOK_EDITION','BOOK_FORMAT','BOOK_TYPE','BOOK_COVER'];
+const GENERO_ATTRS=['BOOK_GENRE','BOOK_SUBGENRES','NARRATION_TYPE'];
 const ESCOLAR=/\b(escuela|escolar|educacion|educativ\w*|ensenanza|aprendizaje|texto|textos|idioma|idiomas|lengua|lenguas|curso|cursos|didactic\w*|pedagog\w*|baccalaureate|examen|examenes)\b/;
 
 const DIGITAL_FORMATO=/digital|e ?book|kindle|e ?pub|\bpdf\b|electronic|audio/;
@@ -54,7 +55,13 @@ export function fichaRisk(product,{isbn=null,searchResult=null,publisher=null,ti
  if(ESCOLAR.test(generos))return 'ficha_escolar';
  const texto=alertas.flatMap(f=>[f.name,f.family_name,textoAtributos(f)]).filter(Boolean).join(' ');
  const sellos=[publisher,...fuentes.flatMap(editoriales)];
- const riesgo=riesgoVintage(texto,...sellos,...editoriales(parent));
+ let riesgo=riesgoVintage(texto,...sellos,...editoriales(parent));
+ // 18/12/2026 (Seba): "misterio" como género de la ficha (policial, suspenso) no frena. La baja de Mercado Libre del 16/12 fue
+ // por la palabra en el título; en el género no aparece en la publicación. Se vuelve a mirar el texto sin los atributos de género.
+ if(riesgo==='misterio'){
+  const sinGenero=alertas.flatMap(f=>[f.name,f.family_name,TEXT_ATTRS.filter(id=>!GENERO_ATTRS.includes(id)).flatMap(id=>attr(f,id)).join(' ')]).filter(Boolean).join(' ');
+  riesgo=riesgoVintage(sinGenero,...sellos,...editoriales(parent));
+ }
  if(riesgo)return 'ficha_pi_'+riesgo;
  // La excepción manual solo es para el título del proveedor, nunca para la ficha.
  if(title){

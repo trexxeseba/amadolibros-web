@@ -12,7 +12,8 @@ export const LISTAS_FICTICIAS={
   ['copia','\\bcopia\\b|\\breplica\\b|\\bfacsimil\\b'],
   ['marca','\\bzorbex\\b|\\bquimerilandia\\b'],
   ['editorial_reclamada','\\bediciones ficticias\\b|\\beditorial pirata falsa\\b'],
-  ['material_de_curso','\\bworkbook\\b|\\bcuaderno de ejercicios\\b|\\bteacher s guide\\b']
+  ['material_de_curso','\\bworkbook\\b|\\bcuaderno de ejercicios\\b|\\bteacher s guide\\b'],
+  ['misterio','\\bmisterios?\\b|\\bmisterios[oa]s?\\b']
  ],
  editorialesCortas:'^(abc|xyz)(\\s|$)',
  editorialesSoloCampo:'\\b(la ficticia|panificadora)\\b',
