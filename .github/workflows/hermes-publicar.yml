@@ -115,7 +115,9 @@ jobs:
             glic) glic "${CANTIDAD:-60}" ;;
             arnoia) arnoia "${CANTIDAD:-70}" ;;
             novedades) novedades "${CANTIDAD:-40}" ;;
-            *) node hermes-monitor/publicar.mjs "$RUNNER_TEMP/fichas.json" "$DATOS" $REAL --max="${CANTIDAD:-25}" ;;
+            # 18/12/2026 (Seba, opción B): no se publican fichas nuevas de Hermes. Su chequeo está apagado (no puede ver si Hermes
+            # sigue ofreciendo) y sin chequeo se podría vender sin stock. Novedades, Celesa, Arnoia, NEIMOD y GLIC siguen igual.
+            *) echo "Fichas de Hermes apagadas desde el 18/12/2026 (pedido de Seba): no se publica nada de Hermes." ;;
           esac
       - name: Guardar lo publicado
         if: always() && (inputs.modo || 'publicar') == 'publicar'

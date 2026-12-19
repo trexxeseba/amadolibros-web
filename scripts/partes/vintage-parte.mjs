@@ -96,16 +96,9 @@ export function armar({ vigia, nube, dia = null, memoria = null, ahora = Date.no
       for (const r of ret.slice(0, 60)) extra.push(`- ${r.titulo || '(sin título)'} | ${r.editorial || 'sin editorial'} | ${r.motivo}`);
       if (ret.length > 60) extra.push(`- y ${ret.length - 60} más (lista completa: workflow "Vintage nube", acción listar_en_riesgo).`);
     } else extra.push(`Libros retenidos: sin dato (${dia.errorRetenidos ?? 'no se pudo leer'}).`);
-    const h = dia.hermes;
-    if (h) {
-      extra.push(`Hermes (${h.fecha}): ${h.ofrece} fichas con oferta, ${h.sin_oferta} sin oferta, ${h.error} sin poder leer${h.ciegoDesde ? ` (no lee ninguna desde el ${h.ciegoDesde})` : ''}.`);
-      // 18/12/2026 (Seba): mientras siga roto, se avisa una vez por semana, no todos los días.
-      if (h.ciegoDesde) {
-        const toca = !mem || mem.hermes_ciego_desde !== h.ciegoDesde || !(ahora - Number(mem.hermes_avisado_at) < HERMES_REPETIR_DIAS * 86400000);
-        if (toca) fuerte.push(`el chequeo de Hermes no puede leer ninguna ficha desde el ${h.ciegoDesde} (este aviso se repite una vez por semana hasta que se arregle)`);
-        if (mem && toca) { mem.hermes_ciego_desde = h.ciegoDesde; mem.hermes_avisado_at = ahora; }
-      } else if (mem) { delete mem.hermes_ciego_desde; delete mem.hermes_avisado_at; }
-    }
+    // 18/12/2026 (Seba, opción B): chequeo de Hermes y fichas nuevas de Hermes apagados. Ya no se avisa que está ciego.
+    extra.push('Hermes: chequeo y fichas nuevas apagados desde el 18/12/2026 (Mercado Libre no deja ver las ofertas de otros vendedores).');
+    if (mem) { delete mem.hermes_ciego_desde; delete mem.hermes_avisado_at; }
   }
 
   const lineas = [publicador, riesgo, reputacion, restriccion, ...(extra.length ? ['', ...extra] : [])];

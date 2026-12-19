@@ -4,9 +4,10 @@ name: Hermes chequeo diario
 # pausa), guarda el historial en la rama hermes-datos, pausa SOLO las publicaciones propias asignadas
 # en el Excel cuando Hermes deja de ofrecer la ficha, y manda el resumen a adm@amadolibros.com.
 # No publica ni reactiva nada. Código y cómo apagarlo: hermes-monitor/README.md.
+# 18/12/2026 (Seba eligió la opción B): APAGADO. Desde el 24/11/2026 Mercado Libre no deja leer las ofertas de otros
+# vendedores (ni por la API ni por la página pública desde la nube) y el chequeo no veía ninguna ficha. Se saca el horario;
+# queda solo el arranque a mano. Para volver a prenderlo: reponer el bloque schedule con cron '23 11 * * *'.
 on:
-  schedule:
-    - cron: '23 11 * * *'   # 08:23 de Montevideo
   workflow_dispatch:
     inputs:
       real:
