@@ -517,7 +517,7 @@ function searchMissContext(url, { userAgent = 'Mozilla/5.0 (iPhone) Safari/604.1
 test('una búsqueda sin resultados se anota normalizada; con resultados, filtro o robot no', async () => {
   const miss = searchMissContext('https://amadolibros.com/catalogo?q=Zzxqv%20Inexistente');
   const response = await catalogRequest(miss.ctx);
-  assert.match(await response.text(), /No tenemos &ldquo;/);
+  assert.match(await response.text(), /En stock no tenemos &ldquo;/);
   await Promise.all(miss.pending);
   const writes = miss.writes.filter(w => w.sql.includes('search_misses'));
   assert.equal(writes.length, 1);
