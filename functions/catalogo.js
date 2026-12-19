@@ -1039,11 +1039,11 @@ async function renderCatalogo(ctx) {
                     : 'Comprar libros disponibles y por encargo | Amado Libros';
     const emptyMessage = rawQ
         ? `<section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
-      <h2 class="manual-request-title">No tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''} en este momento.</h2>
-      <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Si te interesa, lo buscamos con calma y te contamos qué hay en el exterior. Todas las semanas nos llegan libros de todas partes del mundo.</p>
+      <h2 class="manual-request-title">En stock no tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}, pero podemos conseguirlo.</h2>
+      <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Lo traemos por encargo: todas las semanas nos llegan libros nuevos y te confirmamos precio y demora antes de que decidas.</p>
       <div class="abroad" data-query="${escapeHtml(rawQ)}" hidden>
-        <p class="abroad-wait"><span class="abroad-spinner" aria-hidden="true"></span>Lo vemos juntos: dame unos segundos que reviso qué hay de &ldquo;${safeQ}&rdquo; afuera.</p>
-        <p class="abroad-title" hidden>Encontré estas opciones. Tocá la que te interesa y te la buscamos.</p>
+        <p class="abroad-wait"><span class="abroad-spinner" aria-hidden="true"></span>Lo vemos juntos: dame unos segundos que te muestro opciones de &ldquo;${safeQ}&rdquo;.</p>
+        <p class="abroad-title" hidden>Estas son opciones que podemos conseguirte por encargo. Tocá la que te interesa.</p>
         <ul class="abroad-list" aria-live="polite"></ul>
       </div>
       <p class="abroad-picked" role="status" aria-live="polite" hidden></p>

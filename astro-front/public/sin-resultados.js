@@ -66,7 +66,7 @@
           picked = (option.title + (option.author ? ' — ' + option.author : '') + (option.year ? ' (' + option.year + ')' : '')).slice(0, 290);
           if (pickedNote) {
             pickedNote.hidden = false;
-            pickedNote.textContent = 'Elegiste «' + option.title + '». Dejanos tu WhatsApp o correo y te contamos precio y demora.';
+            pickedNote.textContent = 'Elegiste «' + option.title + '». Dejanos tu WhatsApp o correo y te confirmamos precio y demora del encargo.';
           }
           contact.focus();
         });
@@ -120,7 +120,7 @@
         reply_contact: String(data.get('reply_contact') || '').trim(),
         contact_name: String(data.get('contact_name') || '').trim(),
         details: picked
-          ? 'Buscó «' + (form.getAttribute('data-query') || '') + '» y eligió una de las opciones del exterior: ' + picked + '. Avisar también si entra en stock.'
+          ? 'Buscó «' + (form.getAttribute('data-query') || '') + '» y eligió una de las opciones por encargo: ' + picked + '. Avisar también si entra en stock.'
           : 'Pidió opciones desde la búsqueda sin resultados. Avisar también si entra en stock.',
         source_url: window.location.href,
         website: String(data.get('website') || ''),
