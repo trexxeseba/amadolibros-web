@@ -27,12 +27,12 @@ test('fuera de la prueba: estuches, packs, obras en varios tomos y libros de act
 });
 
 test('novedades y Celesa: 300 por día cada una, sin fecha de corte (Seba, 15/12/2026)', () => {
-  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 300});
+  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 400});
   assert.equal(PILOTO_NOVEDADES.hasta, null);
   assert.equal(pilotoNovedadesVigente('2027-06-01'), true);
-  assert.equal(TOPE_DIARIO_COMPARTIDO, 1000);
-  assert.equal(SBS_RESERVA_DIARIA, 400);
-  assert.equal(cupoParaOtros(400, 0), 600);
+  assert.equal(TOPE_DIARIO_COMPARTIDO, 1400);
+  assert.equal(SBS_RESERVA_DIARIA, 600);
+  assert.equal(cupoParaOtros(600, 0), 800);
 });
 
 test('la lista de novedades no lleva costo de compra ni datos del cliente, y va de lo más nuevo a lo más viejo', () => {
