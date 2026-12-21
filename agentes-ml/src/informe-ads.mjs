@@ -38,8 +38,9 @@ const MAX_ANUNCIOS_MAIL = 12;
 
 // Separa los anuncios activos que conviene pausar de los que conviene revisar. Función pura.
 // Cada anuncio: { id, item, titulo, campania, m: { cost, clicks, cpc, units_quantity, total_amount } }.
-export function clasificarAnuncios(anuncios, nombres = new Map()) {
-  const filas = anuncios.map(a => {
+// Si se pasa `apagadas` (ids de campañas que no están activas), sus anuncios no se listan: ya no gastan.
+export function clasificarAnuncios(anuncios, nombres = new Map(), apagadas = null) {
+  const filas = anuncios.filter(a => !apagadas?.has(String(a.campania))).map(a => {
     const gasto = Math.round(num(a.m?.cost)), clics = num(a.m?.clicks), ventas = Math.round(num(a.m?.total_amount)), unidades = num(a.m?.units_quantity);
     const cpc = num(a.m?.cpc) || (clics > 0 ? num(a.m?.cost) / clics : 0);
     return { id: String(a.id), item: String(a.item ?? ''), titulo: String(a.titulo ?? a.item ?? a.id), campania: nombres.get(String(a.campania)) ?? '', gasto, clics, cpc: Math.round(cpc), ventas, unidades };
@@ -62,20 +63,20 @@ const tarjeta = (titulo, grande, chico) => `<td style="width:33%;padding:14px 12
 const seccion = (titulo, cuerpo) => `<div style="padding:28px 0 6px;font-size:12px;letter-spacing:.1em;font-weight:bold;color:${C.gris};border-bottom:1px solid ${C.linea}">${esc(titulo)}</div>${cuerpo}`;
 
 function htmlInforme(d) {
-  const { fecha, tHoy, tSem, tMes, proyeccion, estado, alerta, filas, clasif, anunciosLeidos, fechaTxt } = d;
+  const { fecha, tHoy, tSem, tMes, proyeccion, ritmo, estado, alerta, filas, clasif, anunciosLeidos, fechaTxt } = d;
   const pct = Math.min(100, Math.round(estado.pct ?? 0)), colorBarra = alerta ? C.rojo : C.verde;
   const sobre = proyeccion > estado.tope;
   const cab = `<div style="font-size:13px;color:${C.gris}">${esc(fechaTxt)}</div><div style="font-size:24px;font-weight:bold;color:${C.tinta};padding:2px 0 14px">Mercado Ads de Amado Libros</div>`
     + (alerta ? `<div style="padding:10px 14px;background:#fdecea;color:${C.rojo};font-weight:bold;font-size:14px">${esc(alerta.charAt(0).toUpperCase() + alerta.slice(1))}</div>` : `<div style="padding:10px 14px;background:#e8f5ee;color:${C.verde};font-weight:bold;font-size:14px">El mes viene dentro del tope</div>`);
   const kpis = `<table role="presentation" width="100%" cellspacing="6" cellpadding="0" style="margin:14px -6px 0;border-collapse:separate"><tr>${tarjeta('HOY', pesos(tHoy.gasto), `vendió ${pesos(tHoy.ventas)}`)}${tarjeta('ÚLTIMOS 7 DÍAS', pesos(tSem.gasto), `vendió ${pesos(tSem.ventas)} · ${veces(tSem.ventas, tSem.gasto)} por peso`)}${tarjeta('MES', pesos(tMes.gasto), `vendió ${pesos(tMes.ventas)} · ${veces(tMes.ventas, tMes.gasto)} por peso`)}</tr></table><div style="font-size:12px;color:${C.gris};padding-top:2px">Hoy: el día no cerró, Mercado Libre termina de sumar ventas más tarde.</div>`;
-  const tope = seccion('TOPE DEL MES', `<div style="padding:14px 0 0;font-size:15px;color:${C.tinta}"><b>${pesos(tMes.gasto)}</b> de ${pesos(estado.tope)} <span style="color:${C.gris}">(${Math.round(estado.pct ?? 0)} %)</span></div><div style="margin:8px 0;height:10px;background:${C.linea}"><div style="width:${pct}%;height:10px;background:${colorBarra}"></div></div><div style="font-size:13px;color:${C.gris}">Quedan ${pesos(estado.restante ?? 0)}. A este ritmo el mes cierra en <b style="color:${sobre ? C.rojo : C.tinta}">${pesos(proyeccion)}</b>${sobre ? ', por encima del tope' : ', dentro del tope'}.</div>`);
+  const tope = seccion('TOPE DEL MES', `<div style="padding:14px 0 0;font-size:15px;color:${C.tinta}"><b>${pesos(tMes.gasto)}</b> de ${pesos(estado.tope)} <span style="color:${C.gris}">(${Math.round(estado.pct ?? 0)} %)</span></div><div style="margin:8px 0;height:10px;background:${C.linea}"><div style="width:${pct}%;height:10px;background:${colorBarra}"></div></div><div style="font-size:13px;color:${C.gris}">Quedan ${pesos(estado.restante ?? 0)}. Con las campañas activas de hoy (cerca de ${pesos(ritmo)} por día) el mes cierra en <b style="color:${sobre ? C.rojo : C.tinta}">${pesos(proyeccion)}</b>${sobre ? ', por encima del tope' : ', dentro del tope'}.</div>`);
 
   const filaAnuncio = (a, color) => `<tr><td style="padding:12px 0;border-bottom:1px solid ${C.linea}"><div style="font-size:14px;color:${C.tinta};font-weight:bold">${esc(a.titulo)}</div><div style="font-size:12px;color:${C.gris};padding-top:2px">${esc(a.campania || 'sin campaña')}${a.item ? ` · ${esc(a.item)}` : ''}</div><div style="font-size:13px;color:${color};padding-top:6px">${esc(a.motivo)}</div><div style="font-size:12px;color:${C.gris};padding-top:4px">${a.clics} clics · clic a ${pesos(a.cpc)} · gastó ${pesos(a.gasto)} · ${ventasTxt(a.unidades)}</div></td></tr>`;
   const listaAnuncios = (lista, color) => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">${lista.slice(0, MAX_ANUNCIOS_MAIL).map(a => filaAnuncio(a, color)).join('')}</table>${lista.length > MAX_ANUNCIOS_MAIL ? `<div style="font-size:12px;color:${C.gris};padding-top:8px">y ${lista.length - MAX_ANUNCIOS_MAIL} más, de menor gasto.</div>` : ''}`;
   let anuncios;
   if (!anunciosLeidos) anuncios = seccion('ANUNCIOS', `<div style="padding:12px 0;font-size:13px;color:${C.gris}">Hoy no se pudieron leer los anuncios de Mercado Libre. Mañana vuelve.</div>`);
   else {
-    anuncios = seccion(`ANUNCIOS PARA PAUSAR (${clasif.pausar.length})`, clasif.pausar.length ? `<div style="padding:10px 0 0;font-size:12px;color:${C.gris}">Activos, ordenados por lo que gastaron en 30 días.</div>${listaAnuncios(clasif.pausar, C.rojo)}` : `<div style="padding:12px 0;font-size:13px;color:${C.verde}">Ninguno. Todos los anuncios activos que gastaron vendieron algo en 30 días.</div>`);
+    anuncios = seccion(`ANUNCIOS PARA PAUSAR (${clasif.pausar.length})`, clasif.pausar.length ? `<div style="padding:10px 0 0;font-size:12px;color:${C.gris}">Activos, de campañas activas, ordenados por lo que gastaron en 30 días.</div>${listaAnuncios(clasif.pausar, C.rojo)}` : `<div style="padding:12px 0;font-size:13px;color:${C.verde}">Ninguno. Todos los anuncios activos que gastaron vendieron algo en 30 días.</div>`);
     if (clasif.revisar.length) anuncios += seccion(`ANUNCIOS PARA REVISAR (${clasif.revisar.length})`, listaAnuncios(clasif.revisar, C.ambar));
   }
 
@@ -94,7 +95,6 @@ function htmlInforme(d) {
 export function armarInformeAds({ fecha, hoy, semana, mes, tope, anuncios = null }) {
   const tHoy = totalizar(hoy), tSem = totalizar(semana), tMes = totalizar(mes);
   const dia = Number(fecha.slice(8, 10)), dias = diasDelMes(fecha);
-  const proyeccion = Math.round(tMes.gasto / dia * dias);
   const estado = evaluarGastoAds(tMes.gasto, tope);
   const hoyPorId = new Map(hoy.map(c => [String(c.id), c]));
   const nombres = new Map(semana.concat(mes, hoy).map(c => [String(c.id), String(c.name ?? c.id)]));
@@ -102,10 +102,15 @@ export function armarInformeAds({ fecha, hoy, semana, mes, tope, anuncios = null
   const filas = semana.filter(c => String(c.status ?? '').toLowerCase() === 'active')
     .map(c => ({ nombre: String(c.name ?? c.id), gasto7: Math.round(num(c.metrics?.cost)), ventas7: Math.round(num(c.metrics?.total_amount)), unidades7: num(c.metrics?.units_quantity), gastoHoy: Math.round(num(hoyPorId.get(String(c.id))?.metrics?.cost)) }))
     .sort((a, b) => b.gasto7 - a.gasto7);
+  // Proyección: lo gastado en el mes más lo que gastan por día las campañas que hoy están activas (el mayor entre
+  // su promedio de 7 días y lo de hoy) por los días que faltan. Las pausadas ya no gastan y no cuentan.
+  const ritmo = Math.round(Math.max(filas.reduce((a, f) => a + f.gasto7, 0) / 7, filas.reduce((a, f) => a + f.gastoHoy, 0)));
+  const proyeccion = Math.round(tMes.gasto + ritmo * (dias - dia));
+  const apagadas = new Set(semana.concat(mes, hoy).filter(c => c.status && String(c.status).toLowerCase() !== 'active').map(c => String(c.id)));
   const sinVentas = filas.filter(f => f.gasto7 > 0 && f.ventas7 === 0);
   const pierden = filas.filter(f => f.gasto7 > 0 && f.ventas7 > 0 && f.ventas7 < f.gasto7);
   const alerta = estado.estado === 'superado' ? 'TOPE SUPERADO' : estado.estado === 'alerta' ? 'cerca del tope' : proyeccion > estado.tope ? 'el ritmo pasa el tope' : '';
-  const clasif = anuncios ? clasificarAnuncios(anuncios, nombres) : { pausar: [], revisar: [] };
+  const clasif = anuncios ? clasificarAnuncios(anuncios, nombres, apagadas) : { pausar: [], revisar: [] };
   const fechaTxt = `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}`;
   const l = [];
   l.push(`Mercado Ads de Amado Libros, ${fechaTxt}.`, '');
@@ -114,7 +119,7 @@ export function armarInformeAds({ fecha, hoy, semana, mes, tope, anuncios = null
   l.push(`- Hoy: gastó ${pesos(tHoy.gasto)}, vendió ${pesos(tHoy.ventas)} (el día no cerró; ML termina de sumar ventas más tarde).`);
   l.push(`- 7 días: gastó ${pesos(tSem.gasto)}, vendió ${pesos(tSem.ventas)} (${veces(tSem.ventas, tSem.gasto)} por peso).`);
   l.push(`- Mes: gastó ${pesos(tMes.gasto)} de ${pesos(estado.tope)} (${Math.round(estado.pct ?? 0)} %), vendió ${pesos(tMes.ventas)} (${veces(tMes.ventas, tMes.gasto)} por peso). Quedan ${pesos(estado.restante ?? 0)}.`);
-  l.push(`- A este ritmo el mes cierra en ${pesos(proyeccion)}${proyeccion > estado.tope ? ', por encima del tope' : ', dentro del tope'}.`, '');
+  l.push(`- Con las campañas activas de hoy (cerca de ${pesos(ritmo)} por día) el mes cierra en ${pesos(proyeccion)}${proyeccion > estado.tope ? ', por encima del tope' : ', dentro del tope'}.`, '');
   if (!anuncios) l.push('ANUNCIOS', '- Hoy no se pudieron leer los anuncios de Mercado Libre.', '');
   else {
     l.push(`ANUNCIOS PARA PAUSAR (${clasif.pausar.length})`);
@@ -137,8 +142,8 @@ export function armarInformeAds({ fecha, hoy, semana, mes, tope, anuncios = null
   for (const f of sinVentas) l.push(`- ${f.nombre}: gastó ${pesos(f.gasto7)} en 7 días y no vendió nada.`);
   for (const f of pierden) l.push(`- ${f.nombre}: vendió menos (${pesos(f.ventas7)}) de lo que gastó (${pesos(f.gasto7)}) en 7 días.`);
   l.push('', 'Este informe sólo lee. No pausa ni cambia campañas ni anuncios.');
-  const html = htmlInforme({ fecha, tHoy, tSem, tMes, proyeccion, estado, alerta, filas: filas.slice(0, 25), clasif, anunciosLeidos: Boolean(anuncios), fechaTxt });
-  return { fecha, hoy: tHoy, semana: tSem, mes: tMes, proyeccion, tope: estado, alerta, campanas: filas.length, anuncios_pausar: clasif.pausar.length, anuncios_revisar: clasif.revisar.length, para_mirar: sinVentas.length + pierden.length + (alerta ? 1 : 0), texto: l.join('\n'), html };
+  const html = htmlInforme({ fecha, tHoy, tSem, tMes, proyeccion, ritmo, estado, alerta, filas: filas.slice(0, 25), clasif, anunciosLeidos: Boolean(anuncios), fechaTxt });
+  return { fecha, hoy: tHoy, semana: tSem, mes: tMes, proyeccion, ritmo, tope: estado, alerta, campanas: filas.length, anuncios_pausar: clasif.pausar.length, anuncios_revisar: clasif.revisar.length, para_mirar: sinVentas.length + pierden.length + (alerta ? 1 : 0), texto: l.join('\n'), html };
 }
 
 export const asunto = (r, prueba = false) => `${prueba ? 'PRUEBA - ' : ''}${r.alerta ? 'ALERTA publicidad. ' : ''}Mercado Ads ${r.fecha}: hoy ${pesos(r.hoy.gasto)}, mes ${pesos(r.mes.gasto)} de ${pesos(r.tope.tope)}${r.anuncios_pausar ? `, ${r.anuncios_pausar} anuncios para pausar` : ''}`;
