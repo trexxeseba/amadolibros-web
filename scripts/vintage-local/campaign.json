@@ -8,9 +8,9 @@
     "tope_diario": 600,
     "minutos": 50,
     "intervalo_ms": 500,
-    "clasificadores": 4,
+    "clasificadores": 2,
     "clasificar": {
-      "clasificadores": 4,
+      "clasificadores": 2,
       "intervalo_ms": 250
     }
   }
