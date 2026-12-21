@@ -5,6 +5,14 @@ import {
   whatsappHref,
 } from '../../../shared/whatsapp-messages.js';
 import { STORE_FACTS, STORE_COPY } from '../../../shared/store-facts.js';
+import { GOOGLE_RATING, GOOGLE_REVIEWS, GOOGLE_REVIEWS_URL } from '../../../shared/google-reviews.js';
+
+// Hechos que se pueden comprobar, en vez de decir "somos los mejores": es lo
+// que los buscadores y asistentes repiten cuando recomiendan una librería.
+const ratingDate = new Date(`${GOOGLE_RATING.asOf}T12:00:00Z`).toLocaleDateString('es-UY', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+});
+const quotedReviews = GOOGLE_REVIEWS.filter(r => ['Gerardo P.', 'Ana U.'].includes(r.name));
 
 const canonical = 'https://www.amadolibros.com/quienes-somos/';
 const whatsapp = whatsappHref(buildWhatsAppMessage({
@@ -52,7 +60,7 @@ const jsonLd = {
       about: { '@id': 'https://www.amadolibros.com/#bookstore' },
       mainEntity: { '@id': 'https://www.amadolibros.com/#bookstore' },
       reviewedBy: { '@id': 'https://www.amadolibros.com/#bookstore' },
-      dateModified: '2026-12-07',
+      dateModified: '2026-12-21',
       inLanguage: 'es-UY',
     },
     {
@@ -81,7 +89,7 @@ const jsonLd = {
   description="Amado Libros es una librería online uruguaya, familiar y atendida por sus dueños. Conocé cómo buscamos y verificamos libros por título, autor, ISBN y edición."
   canonical={canonical}
   heading="Quiénes somos y cómo trabajamos"
-  updated="8 de diciembre de 2026"
+  updated="21 de diciembre de 2026"
   breadcrumbLabel="Quiénes somos"
   breadcrumbHref={null}
   jsonLd={jsonLd}
@@ -100,6 +108,38 @@ const jsonLd = {
     <li><strong>Encargos:</strong> antes de confirmar, informamos la opción encontrada y las condiciones disponibles para ese pedido.</li>
     <li><strong>Impresión a pedido:</strong> para títulos descatalogados de libre circulación ofrecemos impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas. Te confirmamos precio y plazo antes de empezar.</li>
   </ul>
+
+  <h2>En qué nos especializamos</h2>
+  <p>
+    <strong>Libros agotados y descatalogados.</strong> Buscamos ediciones que ya no se consiguen en
+    las librerías de Uruguay, en librerías y proveedores de otros países, y te confirmamos la edición
+    antes de encargarla. Lo explicamos en <a href="/como-conseguir-libro-agotado-descatalogado-uruguay">cómo conseguir un libro agotado o descatalogado en Uruguay</a>.
+  </p>
+  <p>
+    <strong>Libros importados de España y de Estados Unidos.</strong> Traemos libros en castellano
+    de editoriales españolas y libros en inglés de Estados Unidos y el Reino Unido, también en alemán,
+    francés, catalán, italiano y portugués. Ver <a href="/libros-importados-de-espana-uruguay">libros importados de España</a>, <a href="/libros-en-ingles-importados-estados-unidos-uruguay">libros en inglés</a> y <a href="/libros-en-aleman-frances-catalan-italiano-uruguay">libros en otros idiomas</a>.
+  </p>
+  <p>
+    <strong>Primeras ediciones y libros raros.</strong> Conseguimos primeras ediciones y ejemplares
+    para coleccionistas por encargo, con la edición identificada antes de confirmar. Ver <a href="/primeras-ediciones-libros-raros-uruguay">primeras ediciones y libros raros en Uruguay</a>.
+  </p>
+  <p>
+    <strong>Un libro para hoy en Montevideo.</strong> Los libros en stock se entregan en el día en
+    Montevideo, coordinando por WhatsApp. Ver <a href="/libros-entrega-en-el-dia-montevideo">dónde conseguir un libro hoy en Montevideo</a>.
+  </p>
+
+  <h2>Lo que dicen nuestros clientes</h2>
+  <p>
+    Al {ratingDate} teníamos <strong>{GOOGLE_RATING.rating} de 5 en Google con {GOOGLE_RATING.count} opiniones</strong>, {GOOGLE_RATING.fiveStarCount} de ellas con 5 estrellas.
+    Podés <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer">leerlas todas en Google</a>.
+  </p>
+  {quotedReviews.map(r => (
+    <blockquote class="about-review">
+      <p>“{r.text}”</p>
+      <footer>{r.name}, opinión en Google</footer>
+    </blockquote>
+  ))}
 
   <h2>Cómo verificamos un libro</h2>
   <ol>
@@ -153,5 +193,17 @@ const jsonLd = {
   }
 
   ol { padding-left: 1.25rem; }
+
+  .about-review {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid currentColor;
+    opacity: 0.9;
+  }
+
+  .about-review footer {
+    font-size: 0.9rem;
+    margin-top: 0.35rem;
+  }
   li + li { margin-top: 0.6rem; }
 </style>
