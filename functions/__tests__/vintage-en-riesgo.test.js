@@ -1,5 +1,7 @@
 // 13/12/2026: lista "en riesgo" (libro digital o no confirmado como papel): no se publica, queda anotado y llega un mail por libro.
 import test from 'node:test';
+// Los workflows apagan estos mails con variables de entorno; los tests miden el comportamiento con los mails prendidos.
+delete process.env.EN_RIESGO_MAILS;delete process.env.VINTAGE_CIERRE_MAIL;
 import assert from 'node:assert/strict';
 import {registrarEnRiesgo,resumenEnRiesgo,listarEnRiesgo,esEnRiesgo,reiniciarCorrida,MAX_MAILS_CORRIDA} from '../../scripts/vintage-cloud/en-riesgo.mjs';
 import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';

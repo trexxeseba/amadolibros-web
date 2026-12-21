@@ -38,8 +38,8 @@ test('the daily close counts the day in Montevideo and is sent only once',async 
  await f.query("INSERT INTO ml_vintage_pub_receipts VALUES('2341378249','old','published','MLU1','r',?,0)",[day-1000]);
  await f.query("INSERT INTO ml_vintage_pub_receipts VALUES('2341378249','u','uncertain',NULL,'r',?,0)",[day+5000]);
  const send=async m=>{mails.push(m);return 'enviado';};
- await run({report:ok,failed:false,query:f.query,now:justAfterMidnight,send});
- await run({report:ok,failed:false,query:f.query,now:justAfterMidnight+3600000,send});
+ await run({report:ok,failed:false,query:f.query,now:justAfterMidnight,send,env:{}});
+ await run({report:ok,failed:false,query:f.query,now:justAfterMidnight+3600000,send,env:{}});
  assert.equal(mails.length,1);
  assert.match(mails[0].asunto,/^7 altas el 06\/11$/);
  assert.match(mails[0].texto,/Total publicado por la campaña: 13/);
