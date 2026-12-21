@@ -16,7 +16,7 @@ test('la página institucional publica identidad, método y responsable visibles
   assert.match(page, /librería online uruguaya, familiar y atendida por sus dueños/i);
   assert.match(page, /Cómo verificamos un libro/);
   assert.match(page, /ISBN/);
-  assert.match(page, /revisada por el equipo de Amado Libros/);
+  assert.match(page, /<strong>Sebastián<\/strong> es librero y dueño de Amado Libros/);
   assert.match(page, /21 de diciembre de 2026/);
   assert.match(page, /impresión a pedido/i);
   assert.match(page, /Unibind/);

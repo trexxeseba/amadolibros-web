@@ -43,6 +43,15 @@ const jsonLd = {
       ],
     },
     {
+      '@type': 'Person',
+      '@id': 'https://www.amadolibros.com/#librero',
+      name: 'Sebastián',
+      jobTitle: 'Librero y dueño',
+      email: 'sebastian@amadolibros.com',
+      worksFor: { '@id': 'https://www.amadolibros.com/#bookstore' },
+      knowsAbout: ['Libros agotados y descatalogados', 'Libros importados', 'Primeras ediciones', 'Identificación de ediciones por ISBN'],
+    },
+    {
       '@type': 'WebSite',
       '@id': 'https://www.amadolibros.com/#website',
       url: 'https://www.amadolibros.com/',
@@ -59,7 +68,7 @@ const jsonLd = {
       isPartOf: { '@id': 'https://www.amadolibros.com/#website' },
       about: { '@id': 'https://www.amadolibros.com/#bookstore' },
       mainEntity: { '@id': 'https://www.amadolibros.com/#bookstore' },
-      reviewedBy: { '@id': 'https://www.amadolibros.com/#bookstore' },
+      reviewedBy: { '@id': 'https://www.amadolibros.com/#librero' },
       dateModified: '2026-12-21',
       inLanguage: 'es-UY',
     },
@@ -162,10 +171,11 @@ const jsonLd = {
     En bibliografía técnica conviene agregar la especialidad, el nivel de estudio y para qué se necesita.
   </p>
 
-  <h2>Quién revisa este contenido</h2>
+  <h2>Quién busca y revisa cada libro</h2>
   <p>
-    Esta página fue revisada por el equipo de Amado Libros, el mismo que atiende las consultas y
-    realiza las búsquedas. La fecha visible indica la última revisión del procedimiento publicado.
+    <strong>Sebastián</strong> es librero y dueño de Amado Libros. Atiende las consultas, busca los
+    libros agotados e importados y revisa cada edición antes de confirmar un encargo. También revisó
+    esta página; la fecha visible indica su última revisión. Podés escribirle a <a href="mailto:sebastian@amadolibros.com">sebastian@amadolibros.com</a> o por <a href={whatsapp}>WhatsApp al 099 841 325</a>.
   </p>
 
   <h2>Datos verificables y contacto</h2>
