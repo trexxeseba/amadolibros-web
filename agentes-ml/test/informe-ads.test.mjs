@@ -25,7 +25,7 @@ test('mes dentro del tope: sin alerta, con proyección y campañas ordenadas por
   assert.equal(asunto(r, true).startsWith('PRUEBA - '), true);
 });
 test('marca campañas que gastan sin vender, las que pierden y el ritmo que pasa el tope', () => {
-  const semana = [c(1, 'Sin ventas', 'active', 500, 0), c(2, 'Pierde', 'active', 400, 300)];
+  const semana = [c(1, 'Sin ventas', 'active', 500, 0), c(2, 'Pierde', 'active', 400, 300), c(3, 'Fuerte', 'active', 14000, 60000)];
   const r = armarInformeAds({ fecha: '2026-12-10', hoy: [], semana, mes: [c(1, 'x', 'active', 25000, 90000)], tope: 60000 });
   assert.equal(r.alerta, 'el ritmo pasa el tope');
   assert.equal(r.para_mirar, 3);
@@ -69,4 +69,14 @@ test('si no se pudieron leer los anuncios, el informe sale igual y lo dice', () 
 test('el html escapa los títulos', () => {
   const r = armarInformeAds({ fecha: '2026-12-10', hoy: [], semana: [], mes: [], tope: 60000, anuncios: [ad(9, '<b>x</b>', 1, 250, 8, 0, 0)] });
   assert.ok(!r.html.includes('<b>x</b>') && r.html.includes('&lt;b&gt;x'));
+});
+test('la proyección cuenta sólo las campañas activas y los anuncios de campañas pausadas no se listan', () => {
+  const semana = [c(1, 'Navidad', 'active', 4760, 30000), c(2, 'Apagada', 'paused', 13600, 20000)];
+  const hoy = [c(1, 'Navidad', 'active', 684, 2857), c(2, 'Apagada', 'paused', 0, 0)];
+  const r = armarInformeAds({ fecha: '2026-12-20', hoy, semana, mes: [c(1, 'Navidad', 'active', 10000, 60000), c(2, 'Apagada', 'paused', 40662, 118838)], tope: 60000, anuncios: [ad(8, 'De la apagada', 2, 350, 20, 0, 0), ad(9, 'De Navidad', 1, 235, 19, 0, 0)] });
+  assert.equal(r.ritmo, 684);
+  assert.equal(r.proyeccion, 50662 + 684 * 11);
+  assert.match(r.texto, /cerca de \$684 por día\) el mes cierra en \$58\.186, dentro del tope/);
+  assert.equal(r.anuncios_pausar, 1);
+  assert.ok(r.html.includes('De Navidad') && !r.html.includes('De la apagada'));
 });
