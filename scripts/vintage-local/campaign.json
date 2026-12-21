@@ -4,11 +4,11 @@
   "ejecutor": "nube",
   "nube": {
     "modo": "real",
-    "tanda": 25,
+    "tanda": 60,
     "tope_diario": 400,
     "minutos": 50,
     "intervalo_ms": 500,
-    "clasificadores": 1,
+    "clasificadores": 4,
     "clasificar": {
       "clasificadores": 4,
       "intervalo_ms": 250
