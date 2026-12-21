@@ -93,11 +93,12 @@ export const CUENTA_HERMES = 'vintage';
 // 13/12/2026 (Seba): 600 por día. SBS 200, novedades de Arnoia y Azeta 200 y Celesa 200. Las demás fuentes (NEIMOD, GLIC, Arnoia de catálogo) usan lo que sobre.
 // 15/12/2026 (Seba: "subamos el tope de sbs a 400 por día"): SBS 400. Novedades y Celesa siguen con 200 cada una, así que el total pasa a 800.
 // 15/12/2026 (Seba: "subí celesa y novedades a 300 cada una"): total 1.000 (SBS 400, novedades 300, Celesa 300).
-export const TOPE_DIARIO_COMPARTIDO = 1000;
+// 21/12/2026 (Seba: "subí el tope de SBS a 600 y Celesa y Arnoia"): SBS 600, novedades 300, Celesa 400 y el resto (Arnoia, NEIMOD, GLIC) hasta completar 1.400.
+export const TOPE_DIARIO_COMPARTIDO = 1400;
 // SBS tiene prioridad (Seba, 22/11/2026): sube hasta 2.000 por día (campaign.json) y esa parte queda RESERVADA: Arnoia y GLIC solo pueden usar lo que
 // sobra del techo después de la reserva de SBS, así nunca le quitan lugar.
 // 10/12/2026 (Seba: "quiero seguir subiendo de SBS"): dentro del mismo tope de 400, SBS 300 y el resto 100.
-export const SBS_RESERVA_DIARIA = 400;
+export const SBS_RESERVA_DIARIA = 600;
 export const cupoParaOtros = (sbsHoy, otrosHoy) => Math.max(0, TOPE_DIARIO_COMPARTIDO - Math.max(Number(sbsHoy) || 0, SBS_RESERVA_DIARIA) - (Number(otrosHoy) || 0));
 export const POR_CORRIDA = 25;
 export const inicioDiaUy = (now = Date.now()) => { const d = new Date(now - 3 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3; };
@@ -181,7 +182,7 @@ export const noEsNovedadSimple = titulo => /\b(estuches?|packs?|box ?set|colecci
 export const PILOTO_NOVEDADES = {topeDiario: 300, hasta: null};
 export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => !PILOTO_NOVEDADES.hasta || hoyIso <= PILOTO_NOVEDADES.hasta;
 // Fuentes que pueden publicar fuera de catálogo y su tope diario propio.
-export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 300};
+export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 400};
 
 // Medidas y peso del paquete que exige Mercado Libre (misma regla que el publicador de la cola: bandas por peso).
 const PACKAGE_BANDS = [[.4, 25, 18, 4], [.8, 30, 22, 6], [1.5, 35, 25, 10], [Infinity, 40, 30, 15]];
