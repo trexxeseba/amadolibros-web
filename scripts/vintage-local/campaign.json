@@ -10,7 +10,7 @@
     "intervalo_ms": 500,
     "clasificadores": 1,
     "clasificar": {
-      "clasificadores": 1,
+      "clasificadores": 4,
       "intervalo_ms": 250
     }
   }
