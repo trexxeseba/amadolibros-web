@@ -54,6 +54,8 @@ export function decide({report,failed,now=Date.now()}){
 export async function sendMail({asunto,texto,html=null,prefijo='Vintage nube',fetcher=fetch,env=process.env,inmediato=false}){
  const apiKey=env.RESEND_API_KEY,to=String(env.VINTAGE_EMAIL_TO||env.PRECIO_GANADOR_EMAIL_TO||'').split(',').map(s=>s.trim()).filter(Boolean);
  if(!apiKey||!to.length)return 'sin_credenciales';
+ // 22/12/2026 (Seba): una alarma o un fallo del publicador no puede esperar al lote de las 20:00; el 21/12 un freno de 7 horas se supo a la noche.
+ inmediato=inmediato||/^(ALARMA|AVISO|URGENTE)\b/i.test(String(asunto??''))||/^(el publicador falló|la corrida no publicó nada)/i.test(String(asunto??''));
  const armado=yaTieneEncabezado(texto)?null:formatoML({...fichaMail(prefijo,env),texto,html});
  const cuerpo=armado?{text:armado.texto,html:armado.html}:{text:texto,...(html?{html}:{})};
  const res=await fetcher('https://api.resend.com/emails',{method:'POST',headers:{Authorization:`Bearer ${apiKey}`,'Content-Type':'application/json'},signal:AbortSignal.timeout(30000),
@@ -78,7 +80,7 @@ export async function run({report,failed,runUrl,query,now=Date.now(),send=sendMa
    asunto=`${Number(day).toLocaleString('es-UY')} altas el ${d}/${m}`;
    texto=`Amado Vintage publicó ${Number(day).toLocaleString('es-UY')} libros nuevos el ${d}/${m}/${y}.\nTotal publicado por la campaña: ${Number(total+5).toLocaleString('es-UY')}.`;
   }
-  const result=await send({asunto,texto:texto+(runUrl?`\n\nDetalle de la última corrida: ${runUrl}`:'')});
+  const result=await send({asunto,texto:texto+(runUrl?`\n\nDetalle de la última corrida: ${runUrl}`:''),inmediato:!alert.daily});
   if(result==='enviado')await query('INSERT INTO ml_vintage_cloud_alerts(key,at) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET at=excluded.at',[alert.id,now]);
   sent.push({id:alert.id,result});
  }

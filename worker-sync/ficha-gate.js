@@ -21,6 +21,8 @@ const attr=(p,id)=>(p?.attributes??[]).filter(a=>a.id===id).flatMap(a=>[a.value_
 const digits=v=>String(v??'').replace(/[^\dX]/gi,'').toUpperCase();
 // Texto de los atributos de un ítem o ficha, para el doble control después de publicar.
 export function textoAtributos(obj){return TEXT_ATTRS.flatMap(id=>attr(obj,id)).join(' ');}
+// Igual, sin los atributos de género. 18/12/2026 (Seba): "misterio" como género no frena; el control posterior usa la misma regla que la ficha.
+export function textoAtributosSinGenero(obj){return TEXT_ATTRS.filter(id=>!GENERO_ATTRS.includes(id)).flatMap(id=>attr(obj,id)).join(' ');}
 export function editoriales(obj){return [...attr(obj,'BOOK_PUBLISHER'),...attr(obj,'PUBLISHER')];}
 // Para el control posterior a la publicación: ¿el ítem ya creado declara un formato que no es físico?
 export function formatoNoFisico(obj){

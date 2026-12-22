@@ -53,3 +53,19 @@ test('a stuck run alerts at most once every 3 hours',async t=>{
  assert.equal(mails.length,2);
  assert.ok(mails.every(m=>!/token|secret/i.test(m.texto)));
 });
+
+test('los avisos de fallo y las alarmas salen inmediatos, no en el lote de las 20:00 (22/12/2026)',async t=>{
+ const f=await fixture(t),vistos=[];
+ await run({report:null,failed:true,query:f.query,now:noon,send:async m=>{vistos.push(m);return 'enviado';},env:{}});
+ assert.equal(vistos[0].inmediato,true);
+ const cuerpos=[];
+ const fetcher=async(url,opt)=>{cuerpos.push(JSON.parse(opt.body));return {ok:true};};
+ const {sendMail}=await import('../../scripts/vintage-cloud/aviso.mjs');
+ const env={RESEND_API_KEY:'k',VINTAGE_EMAIL_TO:'a@b.c'};
+ await sendMail({asunto:'ALARMA: no se pudo cerrar MLU1',texto:'x',fetcher,env});
+ await sendMail({asunto:'el publicador falló',texto:'x',fetcher,env});
+ await sendMail({asunto:'resumen del día',texto:'x',fetcher,env});
+ assert.equal('scheduled_at' in cuerpos[0],false);
+ assert.equal('scheduled_at' in cuerpos[1],false);
+ assert.equal('scheduled_at' in cuerpos[2],true);
+});
