@@ -94,11 +94,12 @@ export const CUENTA_HERMES = 'vintage';
 // 15/12/2026 (Seba: "subamos el tope de sbs a 400 por día"): SBS 400. Novedades y Celesa siguen con 200 cada una, así que el total pasa a 800.
 // 15/12/2026 (Seba: "subí celesa y novedades a 300 cada una"): total 1.000 (SBS 400, novedades 300, Celesa 300).
 // 21/12/2026 (Seba: "subí el tope de SBS a 600 y Celesa y Arnoia"): SBS 600, novedades 300, Celesa 400 y el resto (Arnoia, NEIMOD, GLIC) hasta completar 1.400.
-export const TOPE_DIARIO_COMPARTIDO = 1400;
+// 22/12/2026 (Seba: "subí el tope de SBS a 800"): SBS 800; el resto no cambia (novedades 300, Celesa 400, otras hasta completar) y el total pasa a 1.600.
+export const TOPE_DIARIO_COMPARTIDO = 1600;
 // SBS tiene prioridad (Seba, 22/11/2026): sube hasta 2.000 por día (campaign.json) y esa parte queda RESERVADA: Arnoia y GLIC solo pueden usar lo que
 // sobra del techo después de la reserva de SBS, así nunca le quitan lugar.
 // 10/12/2026 (Seba: "quiero seguir subiendo de SBS"): dentro del mismo tope de 400, SBS 300 y el resto 100.
-export const SBS_RESERVA_DIARIA = 600;
+export const SBS_RESERVA_DIARIA = 800;
 export const cupoParaOtros = (sbsHoy, otrosHoy) => Math.max(0, TOPE_DIARIO_COMPARTIDO - Math.max(Number(sbsHoy) || 0, SBS_RESERVA_DIARIA) - (Number(otrosHoy) || 0));
 export const POR_CORRIDA = 25;
 export const inicioDiaUy = (now = Date.now()) => { const d = new Date(now - 3 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3; };
