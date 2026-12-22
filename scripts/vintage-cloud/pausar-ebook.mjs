@@ -30,7 +30,10 @@ export function motivoPorFicha({title,publisher}){
 }
 // 15/12/2026: lo que el filtro general frena hoy por editorial (Oxford, Macmillan, Longman, etc.). Solo para CONTAR lo ya publicado:
 // la pausa real sigue usando la lista corta de arriba.
-export function motivoAmplio({title,publisher}){let r=null;try{r=ipRisk(title,publisher);}catch{}return /^editorial/.test(r??'')?'editorial_filtro':null;}
+// 22/12/2026: también cuenta (sin pausar nunca) las activas con una palabra en observación, para medir con datos propios si Mercado Libre
+// las baja o no: hoy 'misterio'. OBSERVADAS son grupos del filtro que se quieren medir sobre lo ya publicado.
+const OBSERVADAS=new Set(['misterio']);
+export function motivoAmplio({title,publisher}){let r=null;try{r=ipRisk(title,publisher);}catch{}return /^editorial/.test(r??'')?'editorial_filtro':OBSERVADAS.has(r)?'obs_'+r:null;}
 export const motivoPorDescripcion=text=>getIpRiskLists().pausarEbook.ebook.test(normalizeText(text))?'ebook_en_descripcion':null;
 const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??'';
 
