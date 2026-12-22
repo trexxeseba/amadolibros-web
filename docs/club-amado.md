@@ -43,7 +43,7 @@ revisa con los datos del club después de los primeros meses.
 | Clientes de WhatsApp | Gaby genera su enlace personal en `/panel/club`. Lo pueden pedir con el botón de `/mi-cuenta` |
 | Sumar el correo | Dentro de `/mi-cuenta`, con un código que llega al correo. Une las compras de la web y de WhatsApp en una sola ficha |
 | Usar en la web | Casilla «Usar mis amaditos» en el carrito |
-| Usar por WhatsApp | `/panel/club` → Descontar |
+| Usar por WhatsApp | `/panel/club` → Descontar, y «Mandarle el precio final por WhatsApp» deja el mensaje escrito |
 | Filas dudosas de la planilla | `/panel/club` → Para revisar |
 
 ### La planilla

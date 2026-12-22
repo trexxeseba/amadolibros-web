@@ -184,6 +184,16 @@ export function sessionTokenFromRequest(request) {
   return parseCookies(request?.headers?.get?.('cookie')).get(SESSION_COOKIE_NAME) || '';
 }
 
+/**
+ * ¿Es la sesión corta, la de contraseña? Sirve sólo para ofrecer registrar el
+ * equipo; no decide quién entra. Mismo criterio que la renovación: lo que tiene
+ * más vida que SESSION_TTL_SECONDS nació de la huella o el PIN.
+ */
+export function isShortSession(request, { now = Date.now() } = {}) {
+  const expiresAt = Number(sessionTokenFromRequest(request).split('.')[1]);
+  return Number.isFinite(expiresAt) && expiresAt - Math.floor(now / 1000) <= SESSION_TTL_SECONDS;
+}
+
 export async function hasValidSession(request, sessionSecret, options = {}) {
   return verifySessionToken(sessionTokenFromRequest(request), sessionSecret, options);
 }

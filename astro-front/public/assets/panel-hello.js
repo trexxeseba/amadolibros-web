@@ -48,11 +48,11 @@
   if (entrarBtn) {
     if (!window.PublicKeyCredential) {
       entrarBtn.disabled = true;
-      avisoEntrada.textContent = 'Este navegador no permite Windows Hello. Entrá con la contraseña.';
+      avisoEntrada.textContent = 'Este navegador no permite entrar con huella o PIN. Entrá con la contraseña.';
     } else {
       var entrar = async function () {
         entrarBtn.disabled = true;
-        avisoEntrada.textContent = 'Esperando a Windows Hello…';
+        avisoEntrada.textContent = 'Poné tu huella o tu PIN…';
         try {
           var o = await postJson('/panel/passkey/opciones-entrada');
           var cred = await navigator.credentials.get({ publicKey: {
@@ -74,13 +74,13 @@
           entrarBtn.disabled = false;
           if (e && e.code === 'sin_equipos') {
             desmarcar();
-            avisoEntrada.textContent = 'Todavía no hay equipos registrados. Entrá con la contraseña y registralo en Ajustes.';
+            avisoEntrada.textContent = 'Todavía no hay equipos registrados. Entrá una vez con la contraseña y registralo.';
           } else if (e && e.code === 'demasiados_intentos') {
             avisoEntrada.textContent = 'Demasiados intentos fallidos. Probá de nuevo en 15 minutos.';
           } else if (e && e.name === 'NotAllowedError') {
             avisoEntrada.textContent = 'Se canceló. Tocá el botón para probar otra vez.';
           } else {
-            avisoEntrada.textContent = 'No se pudo entrar con Windows Hello. Si este equipo no está registrado, entrá con la contraseña y registralo en Ajustes.';
+            avisoEntrada.textContent = 'No se pudo entrar. Si es la primera vez en este equipo, entrá con la contraseña y registralo.';
           }
         }
       };
@@ -96,14 +96,14 @@
   if (registrarBtn) {
     if (!window.PublicKeyCredential) {
       registrarBtn.disabled = true;
-      avisoRegistro.textContent = 'Este navegador no permite Windows Hello.';
+      avisoRegistro.textContent = 'Este navegador no permite entrar con huella o PIN.';
       return;
     }
     registrarBtn.addEventListener('click', async function () {
       var nombre = (document.getElementById('nombre-equipo').value || '').trim();
       if (!nombre) { avisoRegistro.textContent = 'Poné un nombre, por ejemplo: PC de Seba.'; return; }
       registrarBtn.disabled = true;
-      avisoRegistro.textContent = 'Esperando a Windows Hello…';
+      avisoRegistro.textContent = 'Poné tu huella o tu PIN…';
       try {
         var o = await postJson('/panel/passkey/opciones-registro');
         var cred = await navigator.credentials.create({ publicKey: {
@@ -127,6 +127,7 @@
           authenticatorData: b64(cred.response.getAuthenticatorData()),
         });
         marcar();
+        if (registrarBtn.dataset.listo) { avisoRegistro.textContent = registrarBtn.dataset.listo; return; }
         location.reload();
       } catch (e) {
         registrarBtn.disabled = false;

@@ -8,13 +8,13 @@
 //   - Revisar las filas de la planilla que la corrida nocturna no acreditó sola.
 //
 // Sólo con sesión del panel. Nada de esto toca pedidos de la web ni precios.
-import { deriveSessionSecret, hasValidSession, resolvePanelConfig } from '../_shared/panel-auth.js';
+import { deriveSessionSecret, hasValidSession, isShortSession, resolvePanelConfig } from '../_shared/panel-auth.js';
 import { normalizarEmail, normalizarTelefono } from '../_shared/club-logic.js';
 import {
   acreditarCompra, anularMovimiento, asegurarMiembro, estadoMiembro, miembroPorLlave, restablecerMovimiento, usarEnWhatsapp,
 } from '../_shared/club-db.js';
 import { crearEnlace } from '../_shared/club-enlaces.js';
-import { mensajeWhatsappEnlace } from '../_shared/club-textos.js';
+import { mensajeWhatsappDescuento, mensajeWhatsappEnlace } from '../_shared/club-textos.js';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = n => `$${Math.round(Number(n) || 0).toLocaleString('es-UY')}`;
@@ -28,10 +28,26 @@ function page(body, status = 200) {
     headers: {
       'Content-Type': 'text/html;charset=UTF-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow',
       'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
     },
   });
 }
+
+// Los pasos, a mano en la misma pantalla que se usa.
+const AYUDA = `<details class="card"><summary><b>Cómo se usa</b></summary><ol>
+<li>Buscá al cliente por su celular.</li>
+<li>Escribí el libro y el precio completo. La pantalla calcula el descuento.</li>
+<li>Cuando el cliente confirme la compra, tocá «Descontar» una vez.</li>
+<li>Tocá «Mandarle el precio final por WhatsApp».</li>
+<li>En la planilla anotá lo que pagó de verdad, ya con el descuento.</li>
+</ol><p class="muted">¿Te equivocaste? En «Últimos movimientos» tocá «Anular» y los amaditos vuelven al cliente.</p></details>`;
+
+// Sólo con la sesión corta de la contraseña: el equipo registrado ya no la necesita.
+const REGISTRO = `<div class="card"><p><b>Entrá sin contraseña la próxima vez</b></p>
+<p class="muted">Si este equipo es tuyo, registralo una vez. Después entrás con la huella o el PIN con que lo desbloqueás.</p>
+<label>Nombre de este equipo<input id="nombre-equipo" maxlength="60" autocomplete="off" placeholder="Celular de Gaby"></label>
+<button type="button" id="registrar-hello" data-listo="Listo. La próxima vez entrás con la huella o el PIN.">Registrar este equipo</button>
+<p id="aviso-registro" role="status"></p></div><script src="/assets/panel-hello.js?v=2" defer></script>`;
 
 const buscarHtml = (valor = '') => `<form method="post" class="card"><input type="hidden" name="accion" value="buscar">
 <label>Celular o correo del cliente<input name="quien" value="${esc(valor)}" placeholder="099 123 456" autocomplete="off" required></label>
@@ -101,11 +117,11 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
     const { request, env } = context;
     const url = new URL(request.url);
     const config = resolvePanelConfig(env);
-    if (!config.ok || !await hasValidSession(request, await deriveSessionSecret(config.password))) return Response.redirect(`${url.origin}/panel`, 303);
+    if (!config.ok || !await hasValidSession(request, await deriveSessionSecret(config.password))) return Response.redirect(`${url.origin}/panel?ir=club`, 303);
     const db = env.ORDERS_DB;
     if (!db) return page('<p class="err">Servicio no disponible.</p>', 503);
     const now = getNow();
-    if (request.method === 'GET') return page(buscarHtml() + await revisionHtml(db));
+    if (request.method === 'GET') return page(buscarHtml() + AYUDA + (isShortSession(request) ? REGISTRO : '') + await revisionHtml(db));
     if (request.method !== 'POST') return page('<p>Método no permitido.</p>', 405);
     if (request.headers.get('origin') !== url.origin) return page('<p class="err">Origen no válido.</p>', 403);
 
@@ -150,6 +166,7 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
     }
 
     let extra = '';
+    let vendido = null;
     if (accion === 'usar') {
       const precio = Number(String(form.get('precio') || '').replace(/\D/g, ''));
       const monto = Number(String(form.get('monto') || '').replace(/\D/g, ''));
@@ -157,6 +174,7 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
         extra = '<p class="err">Falta el precio del libro.</p>';
       } else {
         const r = await usarEnWhatsapp(db, { miembroId, montoPedido: monto, precioUyu: precio, libro: form.get('libro'), creadoPor: 'panel', clave: /^[0-9a-f-]{36}$/.test(String(form.get('clave') || '')) ? String(form.get('clave')) : null, now });
+        if (r.ok) vendido = { monto: r.monto, paga: precio - r.monto, libro: String(form.get('libro') || '').trim() };
         extra = r.ok
           ? `<p class="ok"><b>Listo: se descontaron ${r.monto} amaditos.</b> El cliente paga ${pesos(precio - r.monto)}${r.recortado ? ` (el máximo para ese precio era ${r.maximo})` : ''}.</p>`
           : `<p class="err">${esc(r.mensaje)}</p>`;
@@ -174,6 +192,12 @@ export function createClubPanel({ getNow = () => new Date() } = {}) {
     }
 
     const datos = await estadoMiembro(db, miembroId, now);
+    const telVenta = vendido && datos.llaves.find(l => l.tipo === 'tel')?.valor;
+    if (telVenta) {
+      const texto = mensajeWhatsappDescuento({ ...vendido, saldo: datos.estado.saldo });
+      extra += `<p><a class="btn" href="${esc(waUrl(telVenta, texto))}" target="_blank" rel="noopener">Mandarle el precio final por WhatsApp</a><br><small>Se abre el chat con el mensaje escrito. Lo leés y lo mandás vos.</small></p>
+<p><small>En la planilla anotá ${pesos(vendido.paga)} en MONTO COBRADO.</small></p>`;
+    }
     if (accion === 'enlace') {
       const tel = datos.llaves.find(l => l.tipo === 'tel')?.valor;
       if (tel) {
