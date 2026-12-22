@@ -112,7 +112,7 @@ test('la consulta rápida valida y entrega los campos completos a WhatsApp sin i
 
 test('la home V2 posiciona el diferencial comercial y enlaza la landing', () => {
   const home = read('astro-front/src/pages/index.astro');
-  const hero = read('astro-front/src/components/HomeV2Hero.astro');
+  const hero = read('astro-front/src/components/HomeBuscador.astro');
   const ideas = read('astro-front/src/components/HomeV2Ideas.astro');
   const footer = read('astro-front/src/components/Footer.astro');
 
@@ -121,7 +121,7 @@ test('la home V2 posiciona el diferencial comercial y enlaza la landing', () => 
   assert.match(home, /búsqueda enfocada por encargo/);
   assert.match(home, /agotadas, descatalogadas o difíciles de conseguir/);
   assert.match(hero, /Libros difíciles de encontrar\./);
-  assert.match(hero, /una persona revisa opciones y lo busca por encargo/);
+  assert.match(hero, /Te lo conseguimos por encargo/);
   assert.match(ideas, /href="\/libros-agotados-importados-uruguay"/);
   assert.match(footer, /href="\/libros-agotados-importados-uruguay"/);
 });
