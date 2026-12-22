@@ -24,3 +24,9 @@ Pedido de Seba (21/12/2026): que el publicador no falle cada dos días. Esto es 
 - **Sonda diaria de la API:** una corrida a primera hora que lea con cada endpoint que usamos y avise si Mercado Libre devuelve `ResourceDeprecated` o 403.
 - **Parte de las 07:00:** sumar "horas sin publicar de ayer" y las corridas fallidas.
 - **Ritmo:** subir de 2 a 3 clasificadores solo si pasan 3 días seguidos sin pausas del reloj de pedidos.
+
+## Eficiencia (22/12/2026)
+Se midió el 21/12 con los registros de las corridas de SBS:
+- Con 1 clasificador y tanda 25, cada corrida hacía las 25 altas en unos 15 minutos y quedaba parada los 45 restantes de la hora (25 % de uso). El ritmo de publicación era de 1,7 a 4 altas por minuto.
+- Con 4 clasificadores y tanda 60 el ritmo cayó a 0,4 a 1 alta por minuto: los clasificadores usan el mismo reloj de pedidos que el publicador y le sacan turnos.
+- Cambio: 1 clasificador (el ritmo ya probado, sin pausas de Mercado Libre) y tanda 100, para que la corrida use sus 50 minutos.
