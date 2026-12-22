@@ -529,3 +529,20 @@ test('12/12 SBS: si la relectura muestra que NO se cerró, se registra el MLU, s
  assert.equal(r.fallos.length,1);assert.equal(r.fallos[0].itemId,'MLU1');assert.equal(r.fallos[0].estado,'active');
  assert.equal(r.cerradas.length,0);
 });
+
+test('el contador de pedidos a Mercado Libre cuenta los enviados y los 429 sin tocar la base (22/12/2026)',async()=>{
+ const {createVintageBulkFetch,usoPedidos}=await import('../_shared/meli-vintage-bulk.js');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db=openDatabase(':memory:');
+ await db.prepare('CREATE TABLE ml_vintage_bulk_rate (id INTEGER PRIMARY KEY CHECK(id=1),next_at INTEGER NOT NULL DEFAULT 0,cooldown INTEGER NOT NULL DEFAULT 0,strikes INTEGER NOT NULL DEFAULT 0)').run();
+ await db.prepare('INSERT INTO ml_vintage_bulk_rate(id) VALUES(1)').run();
+ await db.prepare('CREATE TABLE ml_vintage_bulk_cache (url TEXT PRIMARY KEY,expires_at INTEGER NOT NULL,response_json TEXT NOT NULL)').run();
+ const antes=usoPedidos();
+ const respuestas=[new Response('{}',{status:200}),new Response('{}',{status:429,headers:{'retry-after':'1'}})];
+ const f=createVintageBulkFetch({fetcher:async()=>respuestas.shift(),intervalMs:250,sleep:async()=>{}});
+ await f({ORDERS_DB:db},'https://api.mercadolibre.com/items/MLU1',{});
+ await f({ORDERS_DB:db},'https://api.mercadolibre.com/items/MLU2',{});
+ const despues=usoPedidos();
+ assert.equal(despues.n-antes.n,2);assert.equal(despues.n429-antes.n429,1);
+ db.close();
+});

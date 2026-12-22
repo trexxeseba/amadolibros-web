@@ -30,6 +30,7 @@ import {hasSupplierStock} from '../../worker-sync/publication-policy.js';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
+import {usoPedidos} from '../../functions/_shared/meli-vintage-bulk.js';
 import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
 
 export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno','listar_en_riesgo','fechas'];
@@ -178,6 +179,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   const ganadas=Number.isFinite(after.published_total)&&Number.isFinite(status.published_total)?after.published_total-status.published_total:after.daily_created-status.daily_created;
   report.en_riesgo_resumen=await resumenEnRiesgo(dq);
   report.publicacion={estado:result.state,publicados_total:result.published_total,altas_de_esta_corrida:Math.max(0,ganadas)};
+  report.pedidos_ml=usoPedidos();// 22/12/2026: pedidos a Mercado Libre de esta corrida (enviados, 429 y servidos de caché) para medir el ritmo real
   return {...report,estado:result.state};
  }finally{
   // La conexión no queda abierta entre corridas: la próxima pide una nueva.
