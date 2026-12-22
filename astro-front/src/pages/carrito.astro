@@ -49,7 +49,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         </button>
         <h1 class="cart-h1">Finalizar compra</h1>
         {checkoutEnabled && (
-          <p class="cart-commercial-line">Transferencia 12% menos · Mercado Pago hasta 12 cuotas</p>
+          <p id="cart-pay-hint" class="cart-commercial-line">Transferencia 12% menos · Mercado Pago hasta 12 cuotas</p>
         )}
       </div>
 
@@ -1563,6 +1563,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
   .transfer-total-card p { display: flex; justify-content: space-between; gap: 1rem; margin: 0; font-size: .84rem; }
   .transfer-total-card p + p { margin-top: .45rem; }
   .transfer-total-card .transfer-saving { color: #176f3e; }
+  .transfer-total-card .transfer-saving[hidden] { display: none; }
   .transfer-total-card .transfer-final { border-top: 1px solid #b9dfc7; color: var(--ink); font-size: 1rem; padding-top: .7rem; }
   .transfer-total-card .transfer-final strong { color: #126536; font-size: 1.25rem; white-space: nowrap; }
   .transfer-security-note { background: #fff8ed; border-left: 3px solid #c88731; color: #5b4636; font-size: .8rem; line-height: 1.5; margin: 0 0 1rem; padding: .75rem .85rem; }
@@ -2507,6 +2508,14 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
       return subtotal - Math.round(discount);
     }
 
+    // Con amaditos, transferencia + amaditos llegan hasta el 25 % de los libros:
+    // espejo de transferTotalWithAmaditos() en functions/_shared/descuentos.js.
+    // Devuelve el total por transferencia antes de restar los amaditos.
+    function transferConAmaditos(subtotal, transferProductsTotal, amaditos) {
+      if (!(amaditos > 0)) return transferProductsTotal;
+      return Math.max(transferProductsTotal, Math.ceil(subtotal * (1 - MAX_TOTAL_DISCOUNT)) + amaditos);
+    }
+
     // Si el tope recorta el 12 %, los textos dejan de prometerlo.
     function syncTransferLabels(subtotal, transferProductsTotal) {
       var full = subtotal - Math.round(subtotal * TRANSFER_FACTOR);
@@ -2515,6 +2524,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         var el = document.getElementById(id);
         if (el) el.textContent = text;
       };
+      set('cart-pay-hint', capped ? 'Transferencia o Mercado Pago hasta 12 cuotas' : 'Transferencia 12% menos · Mercado Pago hasta 12 cuotas');
       set('transfer-badge', capped ? 'Precio final' : '12% menos');
       set('transfer-order-label', capped ? 'Confirmar compra por transferencia' : 'Confirmar compra con 12% OFF');
       set('transfer-saving-label', capped ? 'Ahorro por transferencia' : 'Ahorrás 12% en los libros');
@@ -2949,6 +2959,11 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
           : (descuento > 0 ? 'Te descontamos ' + fmt.format(descuento) + ' en esta compra.' : 'Podés usar hasta el ' + clubInfo.tope_uso_pct + ' % del total de libros.');
       }
     }
+    // Se llama después de clubRender: suma la aclaración cuando el tope recorta la transferencia.
+    function clubAvisoTope(recortado) {
+      if (!recortado || !clubMsgEl) return;
+      clubMsgEl.textContent += ' Por transferencia, el descuento junto con tus amaditos llega hasta el 25 %.';
+    }
     if (clubCheckEl) {
       clubCheckEl.addEventListener('change', function () { clubUsar = !!clubCheckEl.checked; updateTotals(); });
     }
@@ -3020,7 +3035,10 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         // reflejan el monto real con el 12% aplicado — antes mostraban dos
         // importes distintos a la vez (el preview de la card vs. el total
         // del resumen), lo que confundía al comprador.
-        var transferProductsTotal = transferProductsTotalFor(subtotal);
+        var transferSinClub = transferProductsTotalFor(subtotal);
+        var transferProductsTotal = transferConAmaditos(subtotal, transferSinClub, clubDesc);
+        var topeConClub = transferProductsTotal > transferSinClub;
+        clubAvisoTope(topeConClub);
         syncTransferLabels(subtotal, transferProductsTotal);
         var transferPayable = Math.max(0, transferProductsTotal - pickupDiscount - premioTransf - clubDesc);
         var paymentMethod = getPaymentMethod();
@@ -3030,7 +3048,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         if (totalLineEl)         totalLineEl.hidden         = false;
         if (totalEl)             totalEl.textContent        = fmt.format(displayTotal);
         if (shippingNoteEl)      shippingNoteEl.hidden      = true;
-        if (transferNoteEl)      transferNoteEl.hidden      = false;
+        if (transferNoteEl)      transferNoteEl.hidden      = topeConClub;
         if (shippingCostLineEl)  shippingCostLineEl.hidden  = true;
         if (totalShippingLineEl) totalShippingLineEl.hidden = true;
         if (shippingMsgEl)       { shippingMsgEl.hidden = true; shippingMsgEl.textContent = ''; }
@@ -3038,7 +3056,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         if (cartSummaryTotalEl)  cartSummaryTotalEl.textContent = fmt.format(displayTotal);
 
         if (transferDiscountLineEl) {
-          transferDiscountLineEl.hidden = paymentMethod !== 'transfer';
+          transferDiscountLineEl.hidden = paymentMethod !== 'transfer' || (clubDesc > 0 && subtotal <= transferProductsTotal);
           if (transferDiscountEl) transferDiscountEl.textContent = '− ' + fmt.format(subtotal - transferProductsTotal);
         }
 
@@ -3059,7 +3077,9 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         // — igual que calculateTransferTotals() del servidor. displayTotal
         // decide qué importe real mostrar en resumen/sticky según el medio
         // de pago elegido, para que nunca difiera del importe de la card.
-        var transferProductsTotalShip = transferProductsTotalFor(subtotal);
+        var transferSinClubShip = transferProductsTotalFor(subtotal);
+        var transferProductsTotalShip = transferConAmaditos(subtotal, transferSinClubShip, clubDesc);
+        clubAvisoTope(transferProductsTotalShip > transferSinClubShip);
         syncTransferLabels(subtotal, transferProductsTotalShip);
         var transferPayableShip = Math.max(0, transferProductsTotalShip + shippingCost - premioTransf - clubDesc);
         var paymentMethod = getPaymentMethod();
@@ -3087,7 +3107,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         if (cartSummaryTotalEl) cartSummaryTotalEl.textContent = fmt.format(displayTotalShip);
 
         if (transferDiscountLineEl) {
-          transferDiscountLineEl.hidden = paymentMethod !== 'transfer';
+          transferDiscountLineEl.hidden = paymentMethod !== 'transfer' || (clubDesc > 0 && subtotal <= transferProductsTotalShip);
           if (transferDiscountEl) transferDiscountEl.textContent = '− ' + fmt.format(subtotal - transferProductsTotalShip);
         }
 
@@ -3814,6 +3834,8 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         document.getElementById('transfer-club').textContent = '− ' + fmt.format(transferClub);
       }
       document.getElementById('transfer-saving').textContent = '− ' + fmt.format(payment.transfer_discount_uyu);
+      // Con amaditos al tope, la transferencia no suma: se muestra la línea de amaditos sola.
+      document.getElementById('transfer-saving').parentElement.hidden = transferClub > 0 && !(Number(payment.transfer_discount_uyu) > 0);
       var transferPremioLine = document.getElementById('transfer-premio-line');
       if (transferPremioLine) {
         transferPremioLine.hidden = transferPremio <= 0;

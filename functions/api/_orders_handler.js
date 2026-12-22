@@ -23,6 +23,7 @@ import {
   premioPublico,
 } from '../_shared/premio-web.js';
 import { amaditosParaPedido, sentenciasClubPedido } from '../_shared/club-pedido.js';
+import { transferTotalWithAmaditos } from '../_shared/descuentos.js';
 import { resolveConfig, checkoutDisabledResponse } from './_env_config.js';
 import {
   heldMessage,
@@ -262,7 +263,10 @@ export function createOrdersHandler({
 
     const { productsTotal, pickupDiscount, shippingCost, payableTotal } =
       calculateTotals(snapshot, body.delivery_type, { premioDiscount: premioDiscount + clubDiscount });
-    const transferProductsTotal = Math.max(0, transferProductsTotalForSnapshot(snapshot, now) - premioTransferDiscount - clubDiscount);
+    // Con amaditos, transferencia + amaditos llegan hasta el 25 % de los libros.
+    const transferProductsTotal = Math.max(0, transferTotalWithAmaditos(
+      totalLibros, transferProductsTotalForSnapshot(snapshot, now) - premioTransferDiscount, clubDiscount,
+    ));
 
     let publicCode = null;
     try {

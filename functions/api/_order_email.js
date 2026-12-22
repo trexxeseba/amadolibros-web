@@ -67,7 +67,10 @@ function totalsText(order, payment) {
     lines.push('Envío: Gratis');
   }
   if (payment.method === 'bank_transfer') {
-    lines.push(`Descuento por transferencia: −${formatMoney(payment.transfer_discount_uyu)}`);
+    // Con amaditos al tope del 25 % la transferencia no suma descuento: la línea no va.
+    if (Number(payment.transfer_discount_uyu) > 0) {
+      lines.push(`Descuento por transferencia: −${formatMoney(payment.transfer_discount_uyu)}`);
+    }
     lines.push(`Total a transferir: ${formatMoney(payment.total_uyu)} UYU`);
   } else {
     lines.push(`Total pagado: ${formatMoney(order.payable_total_uyu)} UYU`);
