@@ -23,6 +23,7 @@ import {hasSupplierStock,stockIsFresh,safeCode,quoteMercadoLibre,VINTAGE_STOCK_M
 import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 import {createVintageBulkFetch} from '../../functions/_shared/meli-vintage-bulk.js';
 import {vintageMinimumFor} from '../../worker-sync/vintage-pricing.js';
+import {riesgoVintage} from '../../worker-sync/ip-risk.js';
 
 // 'correct': pasada con tiempo limitado que mira al ganador de la ficha de cada libro ya
 // publicado (el más viejo sin mirar primero) y le pone el precio competitivo. Es el 30 % del
@@ -30,7 +31,13 @@ import {vintageMinimumFor} from '../../worker-sync/vintage-pricing.js';
 // 'stock_only': pausa y reactiva como pause_and_reactivate pero nunca toca precios. Es el modo de
 // la nube: los precios de Vintage los maneja Precio Ganador (precio-ganador/) y no hay que pisarlos.
 export const MODES=['report','pause_only','pause_and_reactivate','stock_only','correct'];
-export const ITEM_FIELDS='id,seller_id,status,available_quantity,seller_custom_field,price,currency_id';
+export const ITEM_FIELDS='id,seller_id,status,available_quantity,seller_custom_field,price,currency_id,title,attributes';
+// 22/12/2026 (Seba: "es un error que eso haya quedado"): una pausada por falta de stock no se reactiva si el filtro de HOY frena su
+// título o su editorial. Así quedaron activas publicaciones de editoriales bloqueadas: estaban pausadas el día de la limpieza (que mira
+// solo las activas) y esta sincronización las reactivó después.
+const editorialDe=item=>(item?.attributes??[]).filter(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id)).map(a=>a?.value_name).filter(Boolean);
+// Solo frena con un motivo real del filtro: sin listas cargadas o sin título no hay qué juzgar (las altas ya fallan cerrado por su lado).
+export function frenadaPorFiltro(item,evaluar=riesgoVintage){let r;try{r=evaluar(item?.title,...editorialDe(item));}catch{return null;}return r&&!['lista_no_cargada','sin_titulo'].includes(r)?r:null;}
 export const MAX_PRICE_RATIO=2;
 const SCHEMA=`CREATE TABLE IF NOT EXISTS vintage_stock_sync (isbn TEXT PRIMARY KEY,item_id TEXT NOT NULL,desired_status TEXT,applied_status TEXT,missing_since INTEGER NOT NULL DEFAULT 0,feed_id TEXT,attempts INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,last_error TEXT,updated_at INTEGER NOT NULL DEFAULT 0)`;
 const TRANSIENT_MS=300000,LONG_MS=86400000;
@@ -111,6 +118,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
     const quantity=Number(item.available_quantity);
     if(item.status===row.desired_status&&(row.desired_status==='paused'||quantity>0)){await applied(row,item.status);summary.unchanged++;continue;}
     if(row.desired_status==='active'&&(await pausadasIpSet(blockedIds)).has(String(row.item_id))){await failed(row,'pausada_por_propiedad_intelectual',LONG_MS);summary.skipped++;continue;}
+    if(row.desired_status==='active'&&frenadaPorFiltro(item)){await failed(row,'frenada_por_filtro',LONG_MS);summary.skipped++;summary.frenadas_por_filtro=(summary.frenadas_por_filtro??0)+1;continue;}
     if(row.desired_status==='active'&&item.status==='paused'&&row.applied_status!=='paused'&&quantity!==0){await failed(row,'paused_externally',LONG_MS);summary.skipped++;continue;}
     const body=row.desired_status==='paused'?{status:'paused'}:{status:'active',available_quantity:1};
     try{await api.call(env,`/items/${row.item_id}`,{method:'PUT',body});}
