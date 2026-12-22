@@ -233,4 +233,3 @@ export function planificar({ pendientes, recientes, ahora = new Date(), tope = 5
   }
   return plan;
 }
-

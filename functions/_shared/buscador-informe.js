@@ -68,4 +68,3 @@ export function informe(rows, ahora = new Date()) {
   if (!rows.length) lineas.push('Todavía no hay búsquedas.');
   return lineas.join('\n');
 }
-
