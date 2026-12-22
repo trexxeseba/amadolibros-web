@@ -64,6 +64,10 @@ export class VintageBulkStore extends VintageStore {
 // que empiece el siguiente. parallel=true (la nube con clasificadores): se espacia el comienzo de
 // cada pedido igual, pero puede haber varios en vuelo. cacheTtlMs: vigencia de la caché de
 // categorías y atributos (30 min por defecto).
+// 22/12/2026 (Seba: medir cuántos pedidos hace SBS a Mercado Libre): contadores en memoria de este proceso, sin escribir en la base.
+// n = pedidos enviados, n429 = respuestas "demasiados pedidos", cache = respuestas servidas sin pedir. La corrida los suma al reporte.
+const USO={n:0,n429:0,cache:0,desde:Date.now()};
+export const usoPedidos=()=>({n:USO.n,n429:USO.n429,cache:USO.cache,minutos:Math.max(1,Math.round((Date.now()-USO.desde)/60000))});
 export function createVintageBulkFetch({fetcher=(...args)=>fetch(...args),now=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),random=Math.random,intervalMs=2000,cooldownFloorMs=120000,parallel=false,cacheTtlMs=1800000}={}){
  const gap=Math.max(250,Math.min(10000,Number(intervalMs)||2000));
  let tail=Promise.resolve();
@@ -85,8 +89,9 @@ export function createVintageBulkFetch({fetcher=(...args)=>fetch(...args),now=Da
    return {strikes:rate.strikes};
   });
   const request=async({cached,strikes})=>{
-   if(cached)return cached;
+   if(cached){USO.cache++;return cached;}
    const response=await fetcher(url,options);
+   USO.n++;if(response.status===429)USO.n429++;
    if(response.ok&&strikes>0)await db.prepare('UPDATE ml_vintage_bulk_rate SET strikes=0 WHERE id=1 AND cooldown<=?').bind(now()).run();
    if(cacheable&&response.ok){try{const text=await response.clone().text();if(text.length<=524288){JSON.parse(text);await db.prepare('INSERT INTO ml_vintage_bulk_cache(url,expires_at,response_json) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET expires_at=excluded.expires_at,response_json=excluded.response_json').bind(url,now()+cacheTtlMs,text).run();}}catch{}}
    if(response.status===429){

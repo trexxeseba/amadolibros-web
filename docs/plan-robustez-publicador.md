@@ -30,3 +30,18 @@ Se midió el 21/12 con los registros de las corridas de SBS:
 - Con 1 clasificador y tanda 25, cada corrida hacía las 25 altas en unos 15 minutos y quedaba parada los 45 restantes de la hora (25 % de uso). El ritmo de publicación era de 1,7 a 4 altas por minuto.
 - Con 4 clasificadores y tanda 60 el ritmo cayó a 0,4 a 1 alta por minuto: los clasificadores usan el mismo reloj de pedidos que el publicador y le sacan turnos.
 - Cambio: 1 clasificador (el ritmo ya probado, sin pausas de Mercado Libre) y tanda 100, para que la corrida use sus 50 minutos.
+
+## Pedidos a Mercado Libre: medición (22/12/2026)
+El límite es por aplicación (Client ID), no por proceso. Lo que corrió en las 24 h previas al 22/12 (minutos de ejecución en GitHub):
+| Proceso | Corridas | Minutos |
+|---|---|---|
+| Vintage publicador (nube, SBS) | 32 | 929 |
+| Vintage vigía de propiedad intelectual | 139 | 526 |
+| Hermes y Arnoia publicar | 55 | 189 |
+| Precio Ganador (Vintage y general) | 9 | 99 |
+| Vintage latido de la campaña | 94 | 29 |
+| Ventas Vintage en PEDIDOS | 24 | 29 |
+
+SBS publica unas 15,5 h del día, y durante ese tiempo el vigía (cada 10 min), Hermes (cada 10 a 30 min) y los pedidos (cada hora) también usan el mismo cupo.
+- **Medición nueva:** cada corrida de SBS agrega `pedidos_ml` a su reporte: pedidos enviados, respuestas 429 y respuestas servidas de caché, con los minutos de la corrida. Con eso se ve el ritmo real por minuto de SBS.
+- **Falta medir:** Hermes, vigía y Precio Ganador (clientes propios). Con el ritmo de SBS y el tiempo de ejecución de cada uno alcanza para una primera estimación del total.
