@@ -13,6 +13,7 @@ import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {CRONS_PRECIO_GANADOR} from '../../worker-sync/precio-ganador-trigger.js';
 import {CRONS_PODA} from '../../worker-sync/poda-trigger.js';
+import {CRON_ML_VISIBLE_PRICES} from '../../worker-sync/ml-visible-prices.js';
 
 const leer = f => fs.readFileSync(f, 'utf8');
 // Sin comentarios de línea (// o #) ni de bloque: los comentarios pueden nombrar la otra cuenta.
@@ -138,7 +139,7 @@ test('el Worker de sync (Libros) no dispara trabajos de Vintage ni usa sus datos
   // Cada cron del Worker tiene su manejador (uno sin manejador cae en la sincronización completa).
   const toml = leer('worker-sync/wrangler.toml');
   const crons = JSON.parse(toml.match(/^crons\s*=\s*(\[.*\])\s*$/m)[1]);
-  const conocidos = new Set(['15 7 * * *', '*/5 * * * *', '* * * * *', '55 22 * * *', '58 22 * * *', ...CRONS_PRECIO_GANADOR, ...CRONS_PODA]);
+  const conocidos = new Set(['15 7 * * *', '*/5 * * * *', '* * * * *', '55 22 * * *', '58 22 * * *', ...CRONS_PRECIO_GANADOR, ...CRONS_PODA, CRON_ML_VISIBLE_PRICES]);
   assert.deepEqual(crons.filter(c => !conocidos.has(c)), []);
   assert.doesNotMatch(sinComentarios(toml), /VINTAGE_/);
 });

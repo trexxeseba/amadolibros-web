@@ -1787,6 +1787,9 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
     // presentación: el servidor guarda el total real al crear el pedido.
     var TRANSFER_DISCOUNT           = 0.12;
     var MAX_TOTAL_DISCOUNT          = 0.25;
+    // Espejo de TRANSFER_MAX_TOTAL_DISCOUNT: el 12 % por transferencia se suma
+    // mientras el total sobre el precio habitual no pase el 35 %.
+    var TRANSFER_MAX_TOTAL_DISCOUNT = 0.35;
     var DISCOUNT_CAP_STARTS_AT      = Date.parse('2026-11-10T00:00:00-03:00');
     var CHECKOUT_DRAFT_KEY           = 'amado-checkout-draft-v2';
     var WHATSAPP_NUMBER              = '59899841325';
@@ -2502,7 +2505,7 @@ const googleClientId = import.meta.env.PUBLIC_GOOGLE_CLIENT_ID || '';
         var qty = Number(item.quantity) || 0;
         if (price <= 0 || qty <= 0) return;
         var habitual = Number(item.original_price) > price ? Number(item.original_price) : price;
-        var room = Math.max(0, price - Math.ceil(habitual * (1 - MAX_TOTAL_DISCOUNT)));
+        var room = Math.max(0, price - Math.ceil(habitual * (1 - TRANSFER_MAX_TOTAL_DISCOUNT)));
         discount += Math.min(price * TRANSFER_DISCOUNT, room) * qty;
       });
       return subtotal - Math.round(discount);

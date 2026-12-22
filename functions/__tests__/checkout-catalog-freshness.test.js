@@ -23,7 +23,7 @@ test('carrito y cobro usan el alta vigente aunque el manifest histórico no la i
     { product_id: 'MLU2', quantity: 1, unit_price_uyu: 1000 },
     { product_id: 'MLU3', quantity: 1, unit_price_uyu: 100 },
   ];
-  const ctx = { env: { APP_ENV: 'production', WEB_PROMO_OFF: '1' }, waitUntil() {},
+  const ctx = { env: { APP_ENV: 'production', WEB_PROMO_OFF: '1', PRECIO_WEB_ML_OFF: '1' }, waitUntil() {},
     request: new Request('https://www.amadolibros.com/api/cart/validate', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }),
     }) };
