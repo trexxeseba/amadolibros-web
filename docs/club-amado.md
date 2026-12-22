@@ -12,7 +12,9 @@ Club de fidelidad de Amado Libros. Decidido por Seba el 2/12/2026.
 - 100 por cumpleaños, una vez por año.
 - Todo vence a los 12 meses. Al usar, se gastan primero los que vencen antes.
 - En una compra se usa hasta el 25 % del total de libros, nunca más que el saldo.
-- Se suman al 12 % por transferencia. No se juntan con un premio de la Rueda o
+- Se combinan con el 12 % por transferencia: los dos juntos llegan hasta el 25 %
+  de los libros (Seba, 22/12/2026). Los amaditos valen completos y se recorta la
+  transferencia. No se juntan con un premio de la Rueda o
   el Acertijo: si hay premio, gana el premio y los amaditos quedan guardados.
 - Cuentan la web y WhatsApp. Mercado Libre queda afuera.
 - Niveles: Lector y Coleccionista. Coleccionista desde $12.000 en compras de los
