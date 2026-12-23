@@ -79,6 +79,9 @@ jobs:
         run: node --experimental-sqlite --test functions/__tests__/vintage-pausar.test.js
       - name: Pausar
         env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: resto
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
           REAL: ${{ inputs.real }}
           CONFIRMAR: ${{ inputs.confirmar }}
         shell: bash

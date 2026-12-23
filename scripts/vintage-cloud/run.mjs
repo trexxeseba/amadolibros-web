@@ -30,7 +30,10 @@ import {hasSupplierStock} from '../../worker-sync/publication-policy.js';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
-import {usoPedidos} from '../../functions/_shared/meli-vintage-bulk.js';
+import {usoPedidos,BULK_RUN} from '../../functions/_shared/meli-vintage-bulk.js';
+import {esPasajero,codigoDe} from './pasajeros.mjs';
+import {guardarCola,restaurarCola} from './cola.mjs';
+import {esquema as esquemaCorridas,tomarCandado,soltarCandado,anotarInicio,anotarFin,altasDesde,quienSoy,CANDADO_MS} from './corridas.mjs';
 import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
 
 export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno','listar_en_riesgo','fechas'];
@@ -54,6 +57,8 @@ export function cloudSettings(campaign,{tanda,tope}={}){
  const nube=campaign?.nube??{},int=(v,d)=>Number.isInteger(Number(v))&&Number(v)>=0&&String(v).trim()!==''?Number(v):d;
  return {
   real:campaign?.ejecutor==='nube'&&nube.modo==='real',
+  // Interruptor del motor robusto (Seba, 23/12/2026): en false vuelve todo a como era.
+  robusto:nube.robusto===true,
   ejecutor:campaign?.ejecutor==='nube'?'nube':'pc',
   modo:nube.modo==='real'?'real':nube.modo==='apagado'?'apagado':'prueba',
   tanda:Math.min(HARD_MAX_PER_RUN,int(tanda,int(nube.tanda,50))),
@@ -93,10 +98,57 @@ async function syncWithD1State({query,directory,connection,excel,mode,intervalMs
  return {...summary,estado_guardado_en_d1:saved};
 }
 
+// Esperas entre intentos dentro de la misma corrida, cuando la falla es pasajera.
+export const ESPERAS_MS=[20000,60000,180000];
+const REPROGRAMABLES=['publicar','keepalive','fechas'];
 export async function cloudRun(options){
- const state={fase:'inicio'};
- try{return await cloudRunInner(options,state);}
- catch(error){error.fase=state.fase;throw error;}
+ const state={fase:'inicio',arranque:Date.now()};
+ const unaVez=async()=>{try{return await cloudRunInner(options,state);}catch(error){error.fase=state.fase;error.stock=state.stock??null;throw error;}};
+ const settings=cloudSettings(options.campaign,options.overrides??{});
+ if(!settings.robusto||!REPROGRAMABLES.includes(options.action))return unaVez();
+ const sleep=options.deps?.sleep??(ms=>new Promise(r=>setTimeout(r,ms))),limite=settings.minutos*60000;
+ const publica=options.action==='publicar'&&settings.real,yo=options.deps?.quienSoy??quienSoy(options.env),fallas=[];
+ // El registro y el candado viven en D1. Si D1 no contesta, la subida sigue: GitHub ya deja una sola corrida a la vez.
+ let q=null;const conD1=async(f,defecto=null)=>{try{q??=options.query??d1Client();return await f(q);}catch{return defecto;}};
+ let latido=null;
+ if(publica){
+  const libre=await conD1(async d=>{await esquemaCorridas(d);return tomarCandado(d,yo.id);},true);
+  if(!libre)return {accion:options.action,estado:'otra_corrida_en_curso'};
+  await conD1(d=>anotarInicio(d,{id:yo.id,inicio:state.arranque,manual:yo.manual}));
+  latido=setInterval(()=>{conD1(d=>tomarCandado(d,yo.id));},CANDADO_MS/4);latido.unref?.();
+ }
+ const cerrar=async report=>{
+  report.intentos=fallas.length+1;if(fallas.length)report.fallas_pasajeras=fallas;
+  if(publica){
+   const altas=await conD1(d=>altasDesde(d,state.arranque));report.altas_confirmadas=altas;
+   await conD1(d=>anotarFin(d,{id:yo.id,fin:Date.now(),estado:report.estado,motivo:report.motivo??null,altas,pendientes:state.pendientes??null,intentos:report.intentos}));
+  }
+  return report;
+ };
+ try{
+  for(let i=0;;i++){
+   try{return await cerrar(await unaVez());}
+   catch(error){
+    if(!esPasajero(error)){
+     if(publica)await conD1(d=>anotarFin(d,{id:yo.id,fin:Date.now(),estado:'fallo',motivo:codigoDe(error),intentos:i+1}));
+     throw error;
+    }
+    const pedida=(error.retryAfter||0)*1000,espera=Math.max(ESPERAS_MS[i]??0,pedida);
+    fallas.push({motivo:codigoDe(error),fase:error.fase,...(error.stock?.state?{stock:error.stock.state}:{})});
+    console.log(JSON.stringify({falla_pasajera:fallas.at(-1),intento:i+1}));
+    // Sin más intentos, sin tiempo o con una pausa larga: queda guardado y sigue la próxima hora.
+    if(i>=ESPERAS_MS.length||pedida>600000||Date.now()-state.arranque+espera>=limite)return await cerrar({accion:options.action,estado:'reprogramado',motivo:codigoDe(error),fase:error.fase,ajustes:settings});
+    await sleep(espera);
+   }
+  }
+ }finally{clearInterval(latido);if(publica)await conD1(d=>soltarCandado(d,yo.id));}
+}
+// Sube a D1 lo que cambió en la cola. Nunca corta la corrida: lo que no se pudo subir se sube en la próxima.
+async function subirCola(query,directory){
+ let db=null;
+ try{db=openDatabase(path.join(directory,'publisher.sqlite'));const n=await guardarCola(query,db,BULK_RUN);const cuenta=(await db.prepare("SELECT state,COALESCE(error_code,'') error_code,COUNT(*) n FROM ml_vintage_pub_jobs WHERE run_id=? AND state='uncertain' GROUP BY state,error_code").bind(BULK_RUN).all()).results;return {guardados:n,sin_confirmar:Object.fromEntries(cuenta.map(r=>[r.error_code||'sin_codigo',r.n]))};}
+ catch(error){return {error:codigoDe(error)};}
+ finally{db?.close();}
 }
 async function cloudRunInner({action,directory,campaign,overrides={},env=process.env,query=null,deps={}},state){
  if(!ACTIONS.includes(action))throw problem('accion_invalida');
@@ -135,6 +187,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   state.fase='numeros';const c=JSON.parse(await fs.readFile(connection,'utf8')),policy=checkConfiguration(c);
   const input=await (deps.inspect??inspectWorkbook)(excel);
   report.numeros=campaignNumbers(input.rows,c.receipts,policy);
+  state.pendientes=report.numeros?.candidatos_nuevos??null;
   if(action==='numeros')return {...report,estado:'listo'};
   state.fase='stock';const q=query??d1Client();
   // Acción "fechas" (14/12/2026): mide cuándo creó Mercado Libre la ficha de cada candidato. Solo lecturas; no publica ni toca stock.
@@ -152,6 +205,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
    try{report.orden_por_novedad=await (deps.cargarFechas??cargarFechasLocal)({query:q,db:dbf});}catch(error){report.orden_por_novedad={error:String(error?.code??error?.message??'fallo').slice(0,80)};}finally{dbf.close();}
   }
   if(action!=='clasificar')report.stock=await (deps.sync??syncWithD1State)({query:q,directory,connection,excel,mode:action==='publicar'?'stock_only':'report',intervalMs:settings.intervalo_ms});
+  state.stock=report.stock??null;
   if(action==='clasificar'){
    state.fase='clasificar';
    const result=await (deps.engine??runEngine)({excel,connection,directory,target:settings.target_total,intervalMs:settings.clasificar.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificar.clasificadores,classifyOnly:true,maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});
@@ -168,11 +222,13 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
    return {...report,estado:'prueba_lista'};
   }
   state.fase='motor';const status=await (deps.broker??makeBroker)(c)('status');
-  const n=batchSize(settings,status.daily_created);
+  // Tras un reintento, la tanda descuenta lo que ya se publicó en esta misma corrida.
+  state.altasAntes??=Number(status.daily_created)||0;
+  const n=batchSize({...settings,tanda:Math.max(0,settings.tanda-Math.max(0,(Number(status.daily_created)||0)-state.altasAntes))},status.daily_created);
   report.freno={altas_hoy:status.daily_created,tope_diario:settings.tope_diario,tanda:n};
   if(n===0)return {...report,estado:'tope_diario_alcanzado'};
   let result;
-  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
+  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,...(settings.robusto?{robusto:true,restaurarCola:db=>restaurarCola(dq,db,BULK_RUN).then(x=>{report.cola_restaurada=x;}).catch(()=>{})}:{}),target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.robusto?Math.max(60000,settings.minutos*60000-(Date.now()-state.arranque)):settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
   const after=await (deps.broker??makeBroker)(c)('status');
   // Con el total de la campaña y no con las altas del día: el contador del día vuelve a 0 a la
   // medianoche y una corrida que la cruza parecía no haber publicado nada.
@@ -182,6 +238,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.pedidos_ml=usoPedidos();// 22/12/2026: pedidos a Mercado Libre de esta corrida (enviados, 429 y servidos de caché) para medir el ritmo real
   return {...report,estado:result.state};
  }finally{
+  if(settings.robusto&&action==='publicar')report.cola=await subirCola(dq,directory);
   // La conexión no queda abierta entre corridas: la próxima pide una nueva.
   await post('revoke').catch(()=>{});
   await fs.rm(connection,{force:true});
@@ -216,10 +273,10 @@ async function main(){
   report=await cloudRun({action,directory,campaign,overrides:{tanda:get('--tanda'),tope:get('--tope')}});
   if(report.estado==='stopped_close_failed')process.exitCode=1;
  }catch(error){
-  const code=[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'fallo_nube';
+  const code=codigoDe(error);
   // Dónde falló: fase y primeras líneas de la pila con rutas del repo (sin valores ni claves).
   const donde=String(error.stack??'').split('\n').filter(l=>/scripts\/|functions\/|worker-sync\//.test(l)).slice(0,4).map(l=>l.trim().replace(/^at /,'').replace(/.*amadolibros-web\//,'').replace(/\)$/,''));
-  report={accion:action,estado:'fallo',error:code,fase:error.fase??null,http:error.status??error.detail?.http_status??null,donde,detalle:error.detail??{}};
+  report={accion:action,estado:'fallo',error:code,fase:error.fase??null,http:error.status??error.detail?.http_status??null,donde,detalle:error.detail??{},stock:error.stock??null};
   console.error(JSON.stringify({fase:report.fase,error:code,donde}));
   process.exitCode=1;
  }

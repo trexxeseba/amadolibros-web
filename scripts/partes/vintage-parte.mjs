@@ -13,6 +13,7 @@ import fs from 'node:fs/promises';
 import { cliente, ultimoJson, jsonDespuesDe, horasDesde, horaUy } from './github.mjs';
 import { sendMail } from '../vintage-cloud/aviso.mjs';
 import { d1Client } from '../vintage-cloud/d1.mjs';
+import { leerSubida, lineasSubida } from './vintage-subida.mjs';
 
 export const VIGIA_MAX_HORAS = 2;
 const pct = n => n === null || n === undefined ? 'sin dato' : `${(n * 100).toFixed(1).replace('.', ',')} %`;
@@ -22,7 +23,7 @@ const pct = n => n === null || n === undefined ? 'sin dato' : `${(n * 100).toFix
 //  memoria: lo que ya se avisó en partes anteriores ({restriccion, hermes_ciego_desde, hermes_avisado_at}), o null si no
 //  se pudo leer (entonces se avisa todo, como antes). Devuelve la memoria nueva para guardar.
 export const HERMES_REPETIR_DIAS = 7;
-export function armar({ vigia, nube, dia = null, memoria = null, ahora = Date.now() }) {
+export function armar({ vigia, nube, dia = null, subida = null, memoria = null, ahora = Date.now() }) {
   const fuerte = [], mem = memoria ? { ...memoria } : null;
   const v = vigia?.salida, pi = v?.vigia_pi, s = v?.senales;
 
@@ -101,7 +102,8 @@ export function armar({ vigia, nube, dia = null, memoria = null, ahora = Date.no
     if (mem) { delete mem.hermes_ciego_desde; delete mem.hermes_avisado_at; }
   }
 
-  const lineas = [publicador, riesgo, reputacion, restriccion, ...(extra.length ? ['', ...extra] : [])];
+  if (subida?.trabados) fuerte.push(`${subida.trabados} libros llevan más de 2 días sin terminar ni apartarse`);
+  const lineas = [...(subida ? [...lineasSubida(subida), ''] : []), publicador, riesgo, reputacion, restriccion, ...(extra.length ? ['', ...extra] : [])];
   return {
     atencion: fuerte.length > 0,
     asunto: fuerte.length ? `ATENCIÓN: ${fuerte[0]}` : 'todo normal',
@@ -192,7 +194,12 @@ async function main() {
       const { TOPE_DIARIO_COMPARTIDO } = await import('../../hermes-monitor/lib.mjs');
       dia = await leerDia({ gh, repo, query: query ?? d1Client(), tope: TOPE_DIARIO_COMPARTIDO ?? campaign?.nube?.tope_diario ?? null });
     } catch (e) { dia = { fecha: diaAnteriorUy().fecha, errorAltas: e.message ?? 'error', errorRetenidos: e.message ?? 'error' }; }
-    parte = armar({ ...leido, dia, memoria });
+    let subida = null;
+    try {
+      const deHermes = Object.entries(JSON.parse(await gh.archivo(repo, 'publicadas-vintage.json', 'hermes-datos')) ?? {}).filter(([, p]) => p?.item_id).map(([k, p]) => String(p.ean ?? k.split(':').pop()));
+      subida = await leerSubida({ query: query ?? d1Client(), dia: diaAnteriorUy(), deHermes });
+    } catch (e) { console.error(JSON.stringify({ resumen_subida: 'sin_dato' })); }
+    parte = armar({ ...leido, dia, subida, memoria });
   }
   catch (error) { parte = { atencion: true, asunto: 'ATENCIÓN: el parte no pudo leer GitHub', texto: `El parte de Vintage no pudo leer las corridas (${/^[a-z0-9_]{1,60}$/.test(error.message) ? error.message : 'error'}).`, fuerte: ['sin lectura'] }; }
   const pie = process.env.RUN_URL ? `\n\nDetalle: ${process.env.RUN_URL}` : '';

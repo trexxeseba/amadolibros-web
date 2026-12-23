@@ -164,6 +164,9 @@ jobs:
         id: correr
         shell: bash
         env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: resto
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
           DRY_VAR: ${{ vars.PRECIO_GANADOR_DRY_RUN }}
           EVENTO: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
