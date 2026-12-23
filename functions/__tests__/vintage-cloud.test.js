@@ -546,3 +546,14 @@ test('el contador de pedidos a Mercado Libre cuenta los enviados y los 429 sin t
  assert.equal(despues.n-antes.n,2);assert.equal(despues.n429-antes.n429,1);
  db.close();
 });
+
+test('23/12/2026: con la pausa de Mercado Libre puesta el motor espera y sigue; si es muy larga o es otro error, corta',async()=>{
+ const {conEsperaDePausa}=await import('../../scripts/vintage-local/engine.mjs');
+ const pausa=s=>Object.assign(new Error('vintage_rate_cooldown'),{code:'vintage_rate_cooldown',status:429,retryAfter:s});
+ const esperas=[];let n=0;const esperar=async ms=>{esperas.push(ms);};
+ assert.equal(await conEsperaDePausa(async()=>{if(n++<2)throw pausa(30);return 'ok';},{esperar}),'ok');
+ assert.deepEqual(esperas,[31000,31000]);
+ await assert.rejects(conEsperaDePausa(async()=>{throw pausa(3600);},{esperar}),{code:'vintage_rate_cooldown'});
+ await assert.rejects(conEsperaDePausa(async()=>{throw Object.assign(new Error('x'),{status:401});},{esperar}),{status:401});
+ assert.equal(esperas.length,2);
+});

@@ -61,7 +61,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
  await fs.mkdir(directory,{recursive:true});
  const db=openDatabase(path.join(directory,'publisher.sqlite')),stmt=(sql,...args)=>db.prepare(sql).bind(...args);
  const env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id};
- const broker=brokerFactory(c),limited=createVintageBulkFetch({intervalMs});
+ const broker=brokerFactory(c),limited=createVintageBulkFetch({intervalMs,cooldownFloorMs:intervalMs<2000?15000:120000}); // misma pausa inicial que el motor: comparten el reloj
  let tokenCache=null;
  const api=apiFactory({sellerId:SELLER,timeouts:{request:60000,create:60000},tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>limited(env,url,options)});
  try{

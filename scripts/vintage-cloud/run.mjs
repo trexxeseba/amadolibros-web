@@ -96,7 +96,7 @@ async function syncWithD1State({query,directory,connection,excel,mode,intervalMs
 export async function cloudRun(options){
  const state={fase:'inicio'};
  try{return await cloudRunInner(options,state);}
- catch(error){error.fase=state.fase;throw error;}
+ catch(error){error.fase=state.fase;error.stock=state.stock??null;throw error;}
 }
 async function cloudRunInner({action,directory,campaign,overrides={},env=process.env,query=null,deps={}},state){
  if(!ACTIONS.includes(action))throw problem('accion_invalida');
@@ -152,6 +152,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
    try{report.orden_por_novedad=await (deps.cargarFechas??cargarFechasLocal)({query:q,db:dbf});}catch(error){report.orden_por_novedad={error:String(error?.code??error?.message??'fallo').slice(0,80)};}finally{dbf.close();}
   }
   if(action!=='clasificar')report.stock=await (deps.sync??syncWithD1State)({query:q,directory,connection,excel,mode:action==='publicar'?'stock_only':'report',intervalMs:settings.intervalo_ms});
+  state.stock=report.stock??null;
   if(action==='clasificar'){
    state.fase='clasificar';
    const result=await (deps.engine??runEngine)({excel,connection,directory,target:settings.target_total,intervalMs:settings.clasificar.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificar.clasificadores,classifyOnly:true,maxMs:settings.minutos*60000,onStatus:x=>console.log(x)});
@@ -219,7 +220,7 @@ async function main(){
   const code=[error.code,error.message].find(x=>/^[a-z0-9_]{1,100}$/.test(x??''))??'fallo_nube';
   // Dónde falló: fase y primeras líneas de la pila con rutas del repo (sin valores ni claves).
   const donde=String(error.stack??'').split('\n').filter(l=>/scripts\/|functions\/|worker-sync\//.test(l)).slice(0,4).map(l=>l.trim().replace(/^at /,'').replace(/.*amadolibros-web\//,'').replace(/\)$/,''));
-  report={accion:action,estado:'fallo',error:code,fase:error.fase??null,http:error.status??error.detail?.http_status??null,donde,detalle:error.detail??{}};
+  report={accion:action,estado:'fallo',error:code,fase:error.fase??null,http:error.status??error.detail?.http_status??null,donde,detalle:error.detail??{},stock:error.stock??null};
   console.error(JSON.stringify({fase:report.fase,error:code,donde}));
   process.exitCode=1;
  }
