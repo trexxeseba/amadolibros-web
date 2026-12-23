@@ -90,6 +90,9 @@ jobs:
           pip install -q opencv-python-headless numpy pillow
       - name: Validar o publicar
         env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: resto
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
           FUENTE: ${{ inputs.fuente || 'todo' }}
           CANTIDAD: ${{ inputs.cantidad }}
         run: |

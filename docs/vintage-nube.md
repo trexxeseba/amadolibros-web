@@ -119,3 +119,22 @@ Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con 
 - Google: se ofrecen para indexar solo las fichas con sinopsis (200 caracteres o más) y editorial. Antes de subir `CUPO`, mirar en
   Search Console el sitemap de encargo: seguir si se indexó el 70 % o más a las 3 o 4 semanas.
 - Para sacarlos de la web: vaciar la tabla `vintage_web` y desactivar el workflow.
+
+## Motor robusto (23/12/2026)
+
+Un límite de pedidos, un corte o un error pasajero no tira abajo la subida: espera, repite y, si sigue, queda
+`reprogramado` y continúa en la próxima hora.
+
+- **Interruptor:** `campaign.json` → `nube.robusto`. En `false` vuelve el motor anterior y se apaga el ritmo compartido.
+- **Ritmo compartido** (`ritmo.mjs`, tabla `vintage_ritmo`): los workflows de Vintage lo cargan con `NODE_OPTIONS` y
+  `VINTAGE_RITMO` (`subida`, `resto`, `seguridad`). Un "demasiados pedidos" pausa a todos el tiempo que pide Mercado Libre.
+  Con la subida activa, el resto usa lo que sobra. No toca el código que comparte Amado Libros.
+- **Fallas pasajeras** (`pasajeros.mjs`): hasta 4 intentos por corrida (20 s, 1 min y 3 min de espera).
+- **Cola** (`cola.mjs`, tabla `vintage_cola`): qué libros están en proceso, publicados o apartados, con su motivo.
+- **Altas sin confirmar:** las que Mercado Libre rechazó por exceso de pedidos vuelven a la cola; antes de crear se busca
+  el libro por SKU. Las demás, tras 8 búsquedas, se apartan y se revisan una vez por semana.
+- **Una corrida a la vez** (`corridas.mjs`, tablas `vintage_candado` y `vintage_corridas`).
+- **Vigilancia** (`vigilancia.mjs`, `vintage-latido.yml`): si no arrancó o no terminó, la relanza; avisa por mail sólo
+  cuando hay que mirarlo.
+- **Resumen:** en el parte de las 07:00, con la cuenta "en observación, día X de 7" (`scripts/partes/vintage-subida.mjs`).
+- **Pruebas:** corren en el PR (`functions/__tests__/vintage-robusto.test.js`), ya no antes de cada subida.

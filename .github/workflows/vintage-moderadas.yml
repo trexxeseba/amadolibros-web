@@ -38,6 +38,9 @@ jobs:
           node-version: '22'
       - name: Leer publicaciones moderadas
         env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: resto
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
           VINTAGE_AUDITORIA: ${{ inputs.auditoria == false && 'no' || 'si' }}
         run: node scripts/vintage-cloud/moderadas.mjs --salida "$RUNNER_TEMP/moderadas"
       - name: Reporte

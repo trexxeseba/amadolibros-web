@@ -3,7 +3,8 @@
   "mode": "correct_only",
   "ejecutor": "nube",
   "nube": {
-    "modo": "real",
+    "modo": "prueba",
+    "robusto": true,
     "tanda": 100,
     "tope_diario": 800,
     "minutos": 50,

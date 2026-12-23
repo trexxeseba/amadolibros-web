@@ -62,8 +62,8 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Tests
-        run: node --experimental-sqlite --test functions/__tests__/vintage-cloud.test.js functions/__tests__/vintage-fichas-fecha.test.js functions/__tests__/vintage-stock-sync-local.test.js functions/__tests__/vintage-cloud-aviso.test.js
+      # 23/12/2026 (Seba): las pruebas ya no corren acá. Una que falló el 18/12 dejó dos días sin subir. Corren en el PR,
+      # con estas mismas variables (scripts/validate-ci.sh), y un cambio no llega a main si no pasan.
 
       - name: Decidir qué hacer
         id: decidir
@@ -122,6 +122,9 @@ jobs:
           IN_TANDA: ${{ inputs.tanda }}
           IN_TOPE: ${{ inputs.tope }}
           GH_TOKEN: ${{ github.token }}
+          # Ritmo compartido de pedidos a Mercado Libre: la subida tiene prioridad (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: subida
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
         shell: bash
         run: |
           ARGS=(--accion "$ACCION" --dir "$RUNNER_TEMP/vintage" --salida "$RUNNER_TEMP/reporte")

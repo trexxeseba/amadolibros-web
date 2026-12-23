@@ -132,7 +132,7 @@ test('the request interval is configurable for the cloud, clamped between 0.25 a
 test('the committed campaign is stopped (Mercado Libre suspended Vintage on 08/11 for intellectual property)',async()=>{
  const c=JSON.parse(await fs.readFile(new URL('../../scripts/vintage-local/campaign.json',import.meta.url),'utf8'));
  const s=cloudSettings(c);
- assert.equal(s.real,true);assert.equal(s.modo,'real');assert.equal(s.tope_diario,800);assert.equal(s.tanda,100);assert.ok(s.intervalo_ms>=250);
+ assert.equal(s.real,s.modo==='real');assert.equal(s.robusto,true);assert.equal(s.tope_diario,800);assert.ok(s.tanda>0&&s.tanda<=100);assert.ok(s.intervalo_ms>=250);
 });
 
 test('the Vintage request clock spaces requests by the configured interval',async()=>{

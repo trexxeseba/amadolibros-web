@@ -41,5 +41,9 @@ jobs:
         with:
           node-version: '22'
       - name: Actualizar la lista
+        env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: resto
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
         run: node scripts/vintage-cloud/web.mjs ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} ${{ inputs.renovar && '--renovar' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
