@@ -23,3 +23,15 @@ test('sin --real solo cuenta; con --real escribe los bloqueos',async()=>{
  const a=await run({query,real:false,log(){}});assert.equal(a.isbn_nuevos_bloqueados,1);assert.equal(escritos.length,0);
  const b=await run({query,real:true,log(){}});assert.equal(b.aprender,'aplicado');assert.equal(escritos.length,1);assert.equal(escritos[0][2],'aprendido_duplis');
 });
+
+test('aprende también de lo publicado por Hermes, Celesa y Arnoia, y mide las duplicadas entre fuentes (23/12/2026)',async()=>{
+ const {leerHermes}=await import('../../scripts/vintage-cloud/aprender.mjs');
+ const hermes=leerHermes({'arnoia:9780000000007':{item_id:'MLU7',fuente:'arnoia'},'MLU555':{item_id:'MLU8',fuente:'celesa'},'celesa:9780000000001':{item_id:'MLU10',ean:'9780000000001',fuente:'celesa'},'x':{omitido:'y'}});
+ assert.equal(hermes.size,3);
+ const recibos=new Map([['MLU1','9780000000001']]);
+ const filas=[{item_id:'MLU7',subgroup:'FOTOS',ip:0},{item_id:'MLU8',subgroup:'CATALOG',ip:0},{item_id:'MLU10',subgroup:'DUPLIS',ip:0},{item_id:'MLU99',subgroup:'FOTOS',ip:0}];
+ const {nuevas,resumen}=aprender(filas,recibos,new Set(),hermes);
+ assert.deepEqual(nuevas,[{item_id:'MLU7',isbn:'9780000000007',motivo:'aprendido_fotos'},{item_id:'MLU8',isbn:null,motivo:'aprendido_catalog',catalog_id:'MLU555'},{item_id:'MLU10',isbn:'9780000000001',motivo:'aprendido_duplis'}]);
+ assert.deepEqual(resumen.por_fuente,{arnoia:1,celesa:2});assert.equal(resumen.sin_recibo,1);
+ assert.equal(resumen.duplicadas.mismo_libro_en_sbs_y_otra_fuente,1);
+});
