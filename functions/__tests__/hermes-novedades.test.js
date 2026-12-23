@@ -64,6 +64,7 @@ test('la lista de Agrícola Jerez trae precio y peso verificados, sin costos ni 
   for (const l of d.libros) {
     assert.match(l.ean, /^97884\d{8}$|^97913[789]\d{7}$/);
     assert.ok(l.titulo && l.editorial && l.precio >= 3000 && l.peso_g >= 150 && l.peso_g <= 2200 && l.compra === 'jerez', l.ean);
+    for (const u of l.url_portada) if (u.startsWith('tapas-')) assert.ok(fs.statSync(new URL('../../hermes-monitor/data/' + u, import.meta.url)).size > 8000, u);
     assert.doesNotMatch(l.sinopsis ?? '', /https?:|www\.|@|WhatsApp/i, l.ean);
   }
 });

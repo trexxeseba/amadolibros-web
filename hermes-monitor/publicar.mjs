@@ -195,9 +195,11 @@ const buscarPortada = async (ean, urlPropia) => {
   const candidatas = [...(Array.isArray(urlPropia) ? urlPropia : urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
   for (const url of candidatas) {
     if (url.includes('agricolajerez.com')) await pausa(10000); // su robots.txt pide 10 segundos entre pedidos
-    const r = await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
-    if (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? '')) continue;
-    const bytes = await r.arrayBuffer().catch(() => new ArrayBuffer(0));
+    // "tapas-…/ISBN.jpg" es una tapa guardada junto a la lista; el resto son direcciones web.
+    const guardada = /^tapas-[a-z]+\/\d{13}\.jpg$/.test(url);
+    const r = guardada ? null : await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
+    if (!guardada && (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? ''))) continue;
+    const bytes = guardada ? await fs.readFile(new URL(`./data/${url}`, import.meta.url)).catch(() => new ArrayBuffer(0)) : await r.arrayBuffer().catch(() => new ArrayBuffer(0));
     if (bytes.byteLength < MIN_BYTES_PORTADA) continue;
     if (!real && process.env.HERMES_PORTADA_PRUEBA) return {url};
     let rev;
@@ -205,6 +207,7 @@ const buscarPortada = async (ean, urlPropia) => {
     if (rev.estado === 'limpia') {
       const nueva = await recodificarTapa(bytes);
       const idNueva = nueva ? await subirFoto(nueva).catch(() => null) : null;
+      if (!idNueva && guardada) return {rechazada: 'no_se_pudo_subir_la_tapa', sinMarca: true};
       return idNueva ? {pictureId: idNueva} : {url};
     }
     // Una @ en la tapa: el libro se salta, sin limpiar ni subir nada (regla de Seba, 20/11/2026).
