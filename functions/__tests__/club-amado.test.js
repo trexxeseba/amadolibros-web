@@ -185,6 +185,15 @@ async function panel(db, campos) {
 test('panel: sin sesión manda al login', async () => {
   const res = await createClubPanel()({ request: new Request('https://www.amadolibros.com/panel/club'), env: { ...PANEL_ENV, ORDERS_DB: clubD1() } });
   assert.equal(res.status, 303);
+  assert.equal(res.headers.get('location'), 'https://www.amadolibros.com/panel?ir=club');
+});
+
+test('panel: con la contraseña ofrece registrar el equipo; con la huella ya no', async () => {
+  const db = clubD1();
+  assert.match((await panel(db)).html, /id="registrar-hello"/);
+  const token = await createSessionToken(await deriveSessionSecret(PANEL_ENV.PANEL_PASSWORD), { ttlSeconds: 30 * 24 * 3600 });
+  const res = await createClubPanel()({ request: new Request('https://www.amadolibros.com/panel/club', { headers: { Cookie: `amado_panel_session=${token}` } }), env: { ...PANEL_ENV, ORDERS_DB: db } });
+  assert.doesNotMatch(await res.text(), /id="registrar-hello"/);
 });
 
 test('panel: Gaby suma a un cliente, genera el enlace y descuenta en una venta', async () => {
@@ -197,6 +206,9 @@ test('panel: Gaby suma a un cliente, genera el enlace y descuenta en una venta',
   assert.match(enlace.html, /\/mi-cuenta\?t=[A-Za-z0-9_-]{43}/);
   const usar = await panel(db, { accion: 'usar', quien: '094197233', precio: '200', monto: '100', libro: 'Rayuela' });
   assert.match(usar.html, /se descontaron 50 amaditos/);
+  assert.match(usar.html, /Mandarle el precio final por WhatsApp/);
+  assert.match(decodeURIComponent(usar.html.match(/wa\.me\/59894197233\?text=([^"]+)/)[1]), /«Rayuela» te queda en \$150\.\s+Te quedan 50 amaditos/);
+  assert.match(usar.html, /anotá \$150 en MONTO COBRADO/);
   const id = await miembroPorLlave(db, 'tel', '094197233');
   assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 50);
 });
