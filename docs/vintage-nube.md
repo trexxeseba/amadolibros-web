@@ -88,6 +88,7 @@ Precio Ganador (`precio-ganador/src/turno.mjs` y `chico.mjs`) es el que cede:
 - **Antes de cada libro** vuelve a mirar. Si la subida arrancó, termina ese libro, guarda por dónde iba y suelta el turno.
 - **Cupo**: 9 minutos y 1.200 consultas por tanda, 2.000 por día (la subida usa unas 37.000 para 800 libros).
 - **Un 429** corta la tanda y lo frena una hora.
+- **20 libros seguidos sin poder leer la competencia** (403) también la cortan. El libro queda en la lista: el bloqueo va y viene.
 - Cada cambio se anota en D1 (`vintage_pg_cambios`) antes de mandarlo: si la corrida se corta, el precio original no se pierde.
 - Si D1 no contesta, no corre. La subida sí.
 

@@ -22,7 +22,7 @@ import { cargarCotizadorVintage } from './costos-vintage.mjs';
 import { d1Client } from '../../scripts/vintage-cloud/d1.mjs';
 import * as turno from './turno.mjs';
 
-export const LISTA_MAX = 100, VISITAS_MIN = 5, MARGEN_MIN = 18, DIAS_VISITAS = 30;
+export const LISTA_MAX = 100, VISITAS_MIN = 5, MARGEN_MIN = 18, DIAS_VISITAS = 30, SEGUIDOS_403 = 20;
 const cuenta = CUENTAS.vintage;
 // Compite, pero las reglas de precio no dejan bajarlo: no ocupa un lugar de la lista.
 const NO_SE_GANA = new Set(['sin_tocar_umbral', 'saltear_piso', 'saltear_ganador_inmediato', 'saltear_vendedor_excluido']);
@@ -51,6 +51,7 @@ export async function correrTanda({ ml, query, estado, guardarEstado, mem, guard
   const excluirVendedores = new Set((cuenta.vendedoresExcluidos ?? []).map(v => v.toLowerCase()));
   const reglas = { umbral: cuenta.umbral, topePct: cuenta.topePct, umbralInclusivo: cuenta.umbralInclusivo, descuento: cuenta.descuento, pasoMinimoSubida: cuenta.pasoMinimoSubida, tocarStock: cuenta.tocarStockDemanda, stockDemanda };
   const pisoDe = id => Math.max(cuenta.minimo, Number(pisos[id]) || 0);
+  let seguidos403 = 0;
   const demasiados = () => (ml.stats.porStatus[429] ?? 0) > 0;
   const hoy = fechaMontevideo(new Date(reloj()));
   if (mem.lista_dia !== hoy) { mem.lista_dia = hoy; mem.pos_lista = 0; }
@@ -107,15 +108,17 @@ export async function correrTanda({ ml, query, estado, guardarEstado, mem, guard
     const previo = estado.publicaciones[id];
     const comp = await competencia(ml, item, { necesitaTecho: Boolean(previo), sellerId: cuenta.sellerId, soloContraDemanda: cuenta.soloContraDemanda, descuento: cuenta.descuento, cache: cacheEntrega, excluirVendedores, cacheVendedores });
     if (demasiados()) return;
-    if (/http_403/.test(comp.error ?? '')) t.con_403++;
+    // Mercado Libre niega la lectura de a ratos (medido el 23/12: el mismo libro se lee en una corrida y en otra no).
+    // El libro sigue en la lista; si niega muchos seguidos, se corta para no insistirle.
+    const negado = /http_403/.test(comp.error ?? '');
+    if (negado) { t.con_403++; seguidos403++; } else seguidos403 = 0;
     const base = { item, comp, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), ahora: reloj(), ...reglas };
     let d = decidir({ ...base, promo: false });
     if (CAMBIA.has(d.accion)) d = decidir({ ...base, promo: await promocionActiva(ml, id) });
     if (demasiados()) return;
     if (d.accion === 'liberar_editada') delete estado.publicaciones[id];
-    // De la lista salen los que no compiten y los que Mercado Libre no deja leer: gastan consultas y no cambian nada.
-    if (deLista && comp.error) sacar(id, /http_403/.test(comp.error) ? 'mercado_libre_no_deja_leer' : 'no_compite');
-    else if (deLista && !['competing', 'winning', 'sharing_first_place'].includes(comp.estado)) sacar(id, 'no_compite');
+    // De la lista salen los que no compiten: gastan consultas y no cambian nada. Un error de lectura no los saca.
+    if (deLista && !comp.error && !['competing', 'winning', 'sharing_first_place'].includes(comp.estado)) sacar(id, 'no_compite');
     else if (deLista && !previo && NO_SE_GANA.has(d.accion)) sacar(id, 'no_se_gana_con_las_reglas');
     if (CAMBIA.has(d.accion) && d.precio < item.price) {
       const no = await porQueNoVale({ ml, item, precio: d.precio, cotizar });
@@ -144,6 +147,7 @@ export async function correrTanda({ ml, query, estado, guardarEstado, mem, guard
   let fin = 'terminada', tocados = 0;
   for (;;) {
     if (demasiados()) { fin = 'demasiados_pedidos'; break; }
+    if (seguidos403 >= SEGUIDOS_403) { fin = 'mercado_libre_no_deja_leer'; break; }
     if (reloj() - inicio >= maxMs) { fin = 'tiempo'; break; }
     if (ml.stats.llamadas >= maxConsultas) { fin = 'consultas'; break; }
     const soltar = await turno.motivoParaSoltar(query, reloj());

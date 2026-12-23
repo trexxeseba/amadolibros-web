@@ -184,6 +184,13 @@ test('después de la lista sigue con el resto de a poco, y la lista nunca pasa d
  assert.equal(JSON.parse(await fs.readFile(new URL('../../precio-ganador/lista/vintage.json',import.meta.url),'utf8')).length,LISTA_MAX);
 });
 
+test('Mercado Libre no deja leer la competencia (403): el libro queda en la lista y a los 20 seguidos se corta',async t=>{
+ const query=await base(t);let niega=p=>/MLU10[01]\//.test(p);
+ const m=mundo(query,libros(40),{antes:({path})=>path.includes('price_to_win')&&niega(path)?error(403):null});
+ let r=await m.correr({maxConsultas:40});assert.equal(r.con_403,2);assert.ok(m.mem.lista.includes('MLU100'));assert.ok(m.puts.length>0);
+ m.mem.pos_lista=0;niega=()=>true;r=await m.correr();assert.equal(r.estado,'mercado_libre_no_deja_leer');assert.equal(r.revisados,20);assert.equal(m.mem.lista.length,40);
+});
+
 test('vigilancia: a los 30 minutos de atraso frena Precio Ganador, relanza y avisa una vez; una corrida larga no es atraso',async t=>{
  const ids=x=>evaluar({tope:800,altasHoy:100,ultimaAlta:T0-H,ahora:T0,...x}).problemas.map(p=>p.id);
  assert.deepEqual(ids({corridas:[{inicio:T0-82*MIN,fin:T0-50*MIN}]}),[]);assert.deepEqual(ids({corridas:[{inicio:T0-91*MIN,fin:T0-50*MIN}]}),['no_arranco']);
