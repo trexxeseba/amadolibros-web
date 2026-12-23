@@ -1,0 +1,40 @@
+name: Envios y plazos (solo lectura)
+
+# Lee la configuración de envíos de Amado Vintage y Amado Libros y lo que Mercado Libre deja ver de un competidor. Solo GET: no cambia nada.
+# Pedido de Seba del 23/12/2026. Ver scripts/vintage-cloud/envios-lectura.mjs.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vintage-envios-lectura
+  cancel-in-progress: false
+
+jobs:
+  leer:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: hermes-datos
+          path: hermes-datos
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Leer
+        run: |
+          PRODUCTOS=$(node -e "const d=require('./hermes-datos/publicadas-vintage.json');console.log(Object.entries(d).filter(([k,v])=>/^MLU\d+$/.test(k)&&v.precio_hermes).slice(-400).map(([k])=>k).join(','))")
+          export PRODUCTOS
+          node scripts/vintage-cloud/envios-lectura.mjs
