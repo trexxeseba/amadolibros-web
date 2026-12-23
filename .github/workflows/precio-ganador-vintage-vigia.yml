@@ -1,7 +1,7 @@
 name: Precio Ganador Vintage (vigía)
 
 # Comprueba que Precio Ganador de Amado Vintage (precio-ganador-vintage.yml) haya corrido bien.
-# Vintage corre dos veces por día (09:00 y 21:00 de Montevideo), así que el margen es de 15 horas.
+# Vintage corre dos veces por día (15:00 y 21:00 de Montevideo): entre la noche y la tarde pasan 18 horas, así que el margen es de 21.
 # Separado del vigía de Libros en el desenganche de cuentas (27/11/2026). Sólo lee la API de GitHub.
 # Si no, manda un mail de alarma y falla (GitHub manda también su mail de falla).
 on:
@@ -29,7 +29,7 @@ jobs:
           PRECIO_GANADOR_EMAIL_TO: undiaes@gmail.com
           VIGIA_WORKFLOW: precio-ganador-vintage.yml
           VIGIA_CUENTA: vintage
-          VIGIA_MAX_HORAS: '15'
-          VIGIA_FRECUENCIA: 'a las 09:00 y a las 21:00 de Montevideo'
+          VIGIA_MAX_HORAS: '21'
+          VIGIA_FRECUENCIA: 'a las 15:00 y a las 21:00 de Montevideo'
           MAIL_PREFIJO: ALARMA Precio Ganador Vintage
         run: node precio-ganador/src/vigia.mjs

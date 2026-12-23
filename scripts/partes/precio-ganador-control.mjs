@@ -26,6 +26,8 @@ export const WORKFLOWS = {
 };
 // De 21:00 a 09:00 no corre (12 h); con el atraso habitual del cron, 15 h sin resumen nuevo ya es raro.
 export const RESUMEN_MAX_HORAS = 15;
+// Vintage corre a las 15:00 y a las 21:00: entre la noche y la tarde pasan 18 h.
+export const RESUMEN_MAX_HORAS_VINTAGE = 21;
 const CLAVES = ['bajadas', 'ajustadas', 'subidas', 'restauradas', 'verificadas', 'errores', 'ganador_inmediato'];
 
 // Pura: sin red. corridas y vigia son corridas de la API; resumenes es {cuenta: resumen|null}.
@@ -44,12 +46,12 @@ export function evaluar({ corridas = [], vigia = null, resumenes = {}, ahora = D
     const r = resumenes[cuenta], c = r?.contadores;
     if (!c) { atencion.push(`no se pudo leer el resumen de ${cuenta}`); lineas.push(`${cuenta}: sin resumen.`); continue; }
     lineas.push(`${cuenta} (${horaUy(c.fecha)}, modo ${c.modo}): ${CLAVES.map(k => `${k.replace('_', ' ')} ${c[k] ?? 0}`).join(', ')}; activas ${c.activas ?? 'sin dato'}.`);
-    if (horasDesde(c.fecha, ahora) > RESUMEN_MAX_HORAS) atencion.push(`el resumen de ${cuenta} es del ${horaUy(c.fecha)}`);
+    if (horasDesde(c.fecha, ahora) > (cuenta === 'vintage' ? RESUMEN_MAX_HORAS_VINTAGE : RESUMEN_MAX_HORAS)) atencion.push(`el resumen de ${cuenta} es del ${horaUy(c.fecha)}`);
     if (c.errores > 0) atencion.push(`${cuenta}: ${c.errores} errores en la última corrida`);
     if (c.no_verificadas > 0) atencion.push(`${cuenta}: ${c.no_verificadas} cambios sin verificar`);
     if (c.modo !== 'real') atencion.push(`${cuenta}: está en modo ${c.modo}`);
   }
-  lineas.push(cuentas.length === 1 && cuentas[0] === 'vintage' ? 'Corre a las 09:00 y a las 21:00 de Montevideo.' : 'Corre cada 2 horas de 09:00 a 21:00 de Montevideo.');
+  lineas.push(cuentas.length === 1 && cuentas[0] === 'vintage' ? 'Corre a las 15:00 y a las 21:00 de Montevideo.' : 'Corre cada 2 horas de 09:00 a 21:00 de Montevideo.');
   return { atencion, lineas, texto: `${atencion.length ? `Atención:\n${atencion.map(a => `- ${a}`).join('\n')}` : 'Todo bien.'}\n\n${lineas.join('\n')}` };
 }
 

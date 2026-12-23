@@ -7,10 +7,10 @@ name: Precio Ganador Vintage (control)
 # Esta copia es la de Amado Vintage (desenganche de cuentas, 27/11/2026): mira precio-ganador-vintage.yml,
 # su vigía y la rama estado/precio-ganador-vintage. Libros: precio-ganador-control.yml.
 #
-# 09:50 y 21:50 de Montevideo (UTC-3), después de las corridas de Vintage de las 09:00 y las 21:00.
+# 15:50 y 21:50 de Montevideo (UTC-3), después de las corridas de Vintage de las 15:00 y las 21:00.
 on:
   schedule:
-    - cron: '50 12 * * *'
+    - cron: '50 18 * * *'
     - cron: '50 0 * * *'
   workflow_dispatch:
 

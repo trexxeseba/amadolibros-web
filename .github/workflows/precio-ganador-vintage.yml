@@ -6,8 +6,9 @@ name: Precio Ganador (Vintage)
 # el token de la otra cuenta. Lo dispara sólo el cron de GitHub (el Worker de Cloudflare ya no
 # lanza trabajos de Vintage).
 #
-# Dos corridas por día: 09:00 y 21:00 de Montevideo (12:00 y 00:00 UTC), los mismos horarios que
-# tenía Vintage dentro de Precio Ganador mientras Mercado Libre lo tenga restringido para ganar en
+# Dos corridas por día: 15:00 y 21:00 de Montevideo (18:00 y 00:00 UTC). La de la mañana pasó de 09:00 a 15:00
+# (Seba, 23/12/2026): mientras corre, el publicador no sube, y el cupo del día se completa desde la medianoche.
+# Son dos por día mientras Mercado Libre lo tenga restringido para ganar en
 # catálogo (Seba, 11/11/2026). El mail diario sale con la de las 21:00.
 # Modo real si precio-ganador/modo.json dice "real" para vintage. Para pausar sin tocar código:
 # variable del repo PRECIO_GANADOR_DRY_RUN = true, o desactivar este workflow.
@@ -19,7 +20,7 @@ name: Precio Ganador (Vintage)
 # original de lo que ya está bajado.
 on:
   schedule:
-    - cron: '0 12 * * *'
+    - cron: '0 18 * * *'
     - cron: '0 0 * * *'
   workflow_dispatch:
     inputs:
