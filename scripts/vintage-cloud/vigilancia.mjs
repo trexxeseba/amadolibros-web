@@ -38,7 +38,7 @@ export async function vigilar({query,campaign,relanzar,enviar=sendMail,runUrl=nu
  await esquema(query);
  await query('CREATE TABLE IF NOT EXISTS ml_vintage_cloud_alerts (key TEXT PRIMARY KEY,at INTEGER NOT NULL)');
  const corridas=await query(`SELECT id,inicio,fin,estado,motivo FROM ${CORRIDAS} ORDER BY inicio DESC LIMIT 5`);
- const [alta]=await query("SELECT MAX(created_at) at FROM ml_vintage_pub_receipts WHERE seller_id='2341378249' AND state='published'");
+ const [alta]=await query("SELECT MAX(updated_at) at FROM ml_vintage_pub_receipts WHERE seller_id='2341378249' AND state='published'");
  const r=evaluar({corridas,ultimaAlta:alta?.at,altasHoy:await altasDesde(query,uyDayStart(uyDate(ahora))),tope:s.tope_diario,freno:await brakeOn(query,{now:ahora}),publica:s.real&&s.robusto,ahora});
  const cuando=async key=>Number((await query('SELECT at FROM ml_vintage_cloud_alerts WHERE key=?',[key]))[0]?.at??0);
  const anotar=key=>query('INSERT INTO ml_vintage_cloud_alerts(key,at) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET at=excluded.at',[key,ahora]);

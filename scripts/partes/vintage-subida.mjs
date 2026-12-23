@@ -35,7 +35,7 @@ export async function leerSubida({ query, dia, deHermes = [] }) {
   const corridas = await query(`SELECT inicio,fin,estado,motivo,pendientes,manual FROM ${CORRIDAS} WHERE inicio>=? AND inicio<? ORDER BY inicio`, [dia.desde, dia.hasta]);
   const cola = await resumenCola(query), publicados = await altasDesde(query, dia.desde, dia.hasta);
   const ajenos = new Set(deHermes);
-  const duplicados = (await query("SELECT isbn FROM ml_vintage_pub_receipts WHERE seller_id='2341378249' AND state='published' AND created_at>=? AND created_at<?", [dia.desde, dia.hasta])).filter(r => ajenos.has(String(r.isbn))).length;
+  const duplicados = (await query("SELECT isbn FROM ml_vintage_pub_receipts WHERE seller_id='2341378249' AND state='published' AND updated_at>=? AND updated_at<?", [dia.desde, dia.hasta])).filter(r => ajenos.has(String(r.isbn))).length;
   const motivos = motivosDelDia({ corridas, trabados: cola.trabados, duplicados });
   if (dia.iso >= OBSERVACION_DESDE) await query('INSERT INTO vintage_dias(dia,ok,motivos) VALUES(?,?,?) ON CONFLICT(dia) DO UPDATE SET ok=excluded.ok,motivos=excluded.motivos', [dia.iso, motivos.length ? 0 : 1, JSON.stringify(motivos)]);
   const seguidos = diasSeguidos(await query('SELECT dia,ok FROM vintage_dias'), dia.iso);

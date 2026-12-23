@@ -6,7 +6,9 @@ const E2=`CREATE TABLE IF NOT EXISTS ${CANDADO} (id INTEGER PRIMARY KEY CHECK(id
 export const CANDADO_MS=10*60000;
 const SELLER='2341378249';
 export async function esquema(query){await query(E1);await query(E2);}
-export const altasDesde=async(query,desde,hasta=Number.MAX_SAFE_INTEGER)=>Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=? AND created_at<?",[SELLER,desde,hasta]))[0]?.n??0);
+// Por la fecha en que quedó publicado y no por la del recibo: un alta rechazada que vuelve a la cola conserva la fecha de
+// su primer intento, y el 23/12/2026 9 de 20 no se contaron ni para el tope del día.
+export const altasDesde=async(query,desde,hasta=Number.MAX_SAFE_INTEGER)=>Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND updated_at>=? AND updated_at<?",[SELLER,desde,hasta]))[0]?.n??0);
 
 // true = la corrida puede seguir. El candado vence solo a los 10 minutos si la corrida muere.
 export async function tomarCandado(query,dueno,ahora=Date.now()){
