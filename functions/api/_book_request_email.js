@@ -150,6 +150,49 @@ function customerHtml({ heading, hello, intro, rows, promise, help, waLink }) {
   </table></body></html>`;
 }
 
+/**
+ * Correo con la página de opciones que encontró el buscador. Lo manda el
+ * equipo desde /panel/busquedas después de revisarlas. Nunca nombra la tienda
+ * de origen ni su precio: lleva al cliente a /opciones/<token>.
+ */
+export function buildOptionsEmail({ name, query, code, pageUrl, count }) {
+  const heading = 'Te conseguimos opciones';
+  const hello = `${greeting(name)}, buscamos tu libro.`;
+  const many = count === 1 ? 'una opción' : `${count} opciones`;
+  const intro = `Para "${query}" encontramos ${many} que podemos traerte por encargo, con foto de cada ejemplar.`;
+  const promise = 'Elegí la que te guste y te confirmamos el precio y la demora antes de que decidas. Sin compromiso.';
+  const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hola, les escribo por las opciones de mi búsqueda ${code}.`)}`;
+  const help = `Si tenés dudas, respondé este correo o escribinos por WhatsApp al ${WHATSAPP_DISPLAY} con tu código ${code}.`;
+  const ink = '#1F1B18', soft = '#5A524B', line = '#E4DCCF', paper = '#FAF6EF', action = '#B4442A';
+  const serif = "Georgia,'Times New Roman',serif";
+  return {
+    subject: `Opciones para tu búsqueda · ${code}`,
+    text: [heading, '', hello, intro, '', `Ver las opciones: ${pageUrl}`, '', promise, '', help, `WhatsApp: ${waLink}`].join('\n'),
+    html: `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:${paper}">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${paper};font-family:Arial,Helvetica,sans-serif;color:${ink};line-height:1.55">
+    <tr><td align="center" style="padding:24px 12px">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid ${line};border-radius:12px">
+        <tr><td align="center" bgcolor="#f6f6f6" style="padding:16px 28px;background:#f6f6f6;border-radius:11px 11px 0 0;border-bottom:3px solid ${action}">
+          <a href="${SITE}/"><img src="${SITE}/images/logo-amado.jpg" width="96" alt="Amado Libros" style="display:block;border:0;font-family:${serif};font-size:22px;color:${ink}"></a>
+        </td></tr>
+        <tr><td style="padding:28px">
+          <h1 style="margin:0 0 14px;font-family:${serif};font-size:26px;line-height:1.2">${escape(heading)}</h1>
+          <p style="margin:0 0 18px">${escape(hello)}<br>${escape(intro)}</p>
+          <p style="margin:0 0 22px"><a href="${escape(pageUrl)}" style="${BUTTON};background:${action};margin:0">Ver las opciones</a></p>
+          <p style="margin:0 0 14px;padding:14px 16px;border-left:4px solid ${action};background:#fff7f3;font-weight:bold">${escape(promise)}</p>
+          <p style="margin:0 0 18px">${escape(help)}</p>
+          <p style="margin:0"><a href="${escape(waLink)}" style="${BUTTON};background:#1a7a48;margin:0">Escribirnos por WhatsApp</a></p>
+        </td></tr>
+        <tr><td align="center" style="padding:20px 28px;border-top:1px solid ${line};color:${soft};font-size:13px">
+          ${escape(BRAND.tagline)}<br><a href="${SITE}/" style="color:${action}">www.amadolibros.com</a>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table></body></html>`,
+  };
+}
+
 async function send({ fetchFn, timeoutMs, apiKey, payload, idempotencyKey }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -193,5 +236,19 @@ export function createBookRequestConfirmer({ fetchFn = fetch, timeoutMs = 7000 }
   };
 }
 
+/** Opciones al cliente, cuando el equipo las revisó y tocó «Mandarle las opciones por correo». */
+export function createOptionsSender({ fetchFn = (...args) => fetch(...args), timeoutMs = 7000 } = {}) {
+  return async function sendOptions({ env, to, requestId, ...content }) {
+    const address = clean(to);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return { ok: false, code: 'NO_EMAIL' };
+    const apiKey = clean(env?.RESEND_API_KEY);
+    const from = clean(env?.SALES_NOTIFICATION_FROM);
+    if (!apiKey || !from) return { ok: false, code: 'EMAIL_CONFIG_MISSING' };
+    return send({ fetchFn, timeoutMs, apiKey, idempotencyKey: `book-request-options-${requestId}`,
+      payload: { from, to: [address], ...buildOptionsEmail(content) } });
+  };
+}
+
 export const notifyBookRequest = createBookRequestNotifier();
 export const confirmBookRequest = createBookRequestConfirmer();
+export const sendOptionsEmail = createOptionsSender();
