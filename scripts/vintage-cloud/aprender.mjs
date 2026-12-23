@@ -30,7 +30,7 @@ export function leerHermes(publicadas){
  return m;
 }
 export function aprender(filas,recibos,yaBloqueadas=new Set(),hermes=new Map(),isbnsSbs=null){
- const nuevas=new Map(),resumen={infracciones:filas.length,de_la_campaña:0,ya_bloqueadas:0,sin_recibo:0,por_subgrupo:{},por_fuente:{},duplicadas:{por_fuente:{},mismo_libro_en_sbs_y_otra_fuente:0}};
+ const nuevas=new Map(),resumen={infracciones:filas.length,de_la_campaña:0,ya_bloqueadas:0,sin_recibo:0,por_subgrupo:{},por_fuente:{},duplicadas:{por_fuente:{},mismo_libro_en_sbs_y_otra_fuente:0,por_dia:{}}};
  isbnsSbs??=new Set(recibos.values());const isbnsHermes=new Set([...hermes.values()].map(h=>h.isbn).filter(Boolean));
  for(const f of filas){
   const id=String(f.item_id??'');if(!/^MLU\d+$/.test(id))continue;
@@ -38,7 +38,7 @@ export function aprender(filas,recibos,yaBloqueadas=new Set(),hermes=new Map(),i
   const h=hermes.get(id),isbn=recibos.get(id)??h?.isbn??null,fuente=recibos.has(id)?'sbs':h?.fuente??null;
   if(!fuente){resumen.sin_recibo++;continue;}
   resumen.de_la_campaña++;resumen.por_fuente[fuente]=(resumen.por_fuente[fuente]??0)+1;
-  if(/^DUPLIS$/i.test(String(f.subgroup??''))){resumen.duplicadas.por_fuente[fuente]=(resumen.duplicadas.por_fuente[fuente]??0)+1;if(isbn&&isbnsSbs.has(isbn)&&isbnsHermes.has(isbn))resumen.duplicadas.mismo_libro_en_sbs_y_otra_fuente++;}
+  if(/^DUPLIS$/i.test(String(f.subgroup??''))){resumen.duplicadas.por_fuente[fuente]=(resumen.duplicadas.por_fuente[fuente]??0)+1;{const d=String(f.created??'').slice(0,10);if(/^\d{4}-\d\d-\d\d$/.test(d))resumen.duplicadas.por_dia[d]=(resumen.duplicadas.por_dia[d]??0)+1;}if(isbn&&isbnsSbs.has(isbn)&&isbnsHermes.has(isbn))resumen.duplicadas.mismo_libro_en_sbs_y_otra_fuente++;}
   const motivo=motivoAprendido(f.subgroup);if(!motivo)continue;
   resumen.por_subgrupo[f.subgroup]=(resumen.por_subgrupo[f.subgroup]??0)+1;
   if(yaBloqueadas.has(id)){resumen.ya_bloqueadas++;continue;}
@@ -50,7 +50,7 @@ export function aprender(filas,recibos,yaBloqueadas=new Set(),hermes=new Map(),i
 
 export async function run({query,real=false,log=console.log,publicadasHermes=null}){
  await blockedSchema(query);
- const filas=await query(`SELECT item_id,subgroup,ip FROM ${SEEN} WHERE item_id IS NOT NULL`);
+ const filas=await query(`SELECT item_id,subgroup,ip,created FROM ${SEEN} WHERE item_id IS NOT NULL`);
  const recibos=new Map();
  for(const r of await query("SELECT item_id,isbn FROM ml_vintage_pub_receipts WHERE seller_id=? AND item_id IS NOT NULL AND isbn IS NOT NULL",[SELLER]))recibos.set(String(r.item_id),String(r.isbn));
  const ya=new Set((await query(`SELECT item_id FROM ${BLOCKED}`)).map(r=>String(r.item_id)));
