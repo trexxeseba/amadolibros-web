@@ -96,7 +96,8 @@ Precio Ganador (`precio-ganador/src/turno.mjs` y `chico.mjs`) es el que cede:
 El parte de las 07:00 trae subidos, pendientes, precios cambiados y choques. Un choque es una tanda y una subida en marcha
 a la vez más de un minuto; la cuenta de 7 días sin choques empieza el 24/12/2026.
 
-Para apagar Precio Ganador sin tocar la subida: `precio-ganador/modo.json`, `"vintage": "apagado"`.
+**Apagado desde el 23/12/2026** (Seba) mientras se estabiliza la subida: no baja, sube ni reajusta precios, y los ya cambiados
+quedan como están. Interruptor: `precio-ganador/modo.json`, `"vintage": "apagado"`; para prenderlo, `"real"`. No toca la subida.
 
 ## Secretos en GitHub
 
