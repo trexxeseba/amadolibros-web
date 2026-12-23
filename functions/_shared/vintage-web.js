@@ -62,7 +62,8 @@ export async function fetchVintageIndex(ctx, { now = Date.now() } = {}) {
                 const item = filaAItem({ ...f, datos: '{}' });
                 return item && { ...item, author: f.autor || null, thumbnail: f.tapa || null, slug: slugify(f.titulo), creado_at: Number(f.creado_at) || null };
             }).filter(Boolean);
-            if (cache && typeof ctx.waitUntil === 'function') {
+            // Una lista vacía no se guarda: puede ser la tabla a medio cargar.
+            if (items.length && cache && typeof ctx.waitUntil === 'function') {
                 ctx.waitUntil(cache.put(key, Response.json(items, { headers: { 'cache-control': `public, max-age=${CACHE_S}` } })));
             }
             return items;
