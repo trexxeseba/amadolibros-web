@@ -6,6 +6,7 @@
 //  - prioridad_hasta: marca de que la subida está activa. Sin subida, el resto va a su velocidad de siempre.
 // El vigía de propiedad intelectual ("seguridad") no hace cola: sólo respeta la pausa, y no más de un minuto.
 // Si D1 no contesta, cada proceso sigue con su propio ritmo: el control nunca tira abajo una corrida.
+import {anotarConsulta,anotarRespuesta,anotarFalla,anotarRechazoPropio,anotarPausa,verPausa,anotarEspera} from './medicion.mjs';
 export const TABLA='vintage_ritmo';
 export const ESQUEMA=`CREATE TABLE IF NOT EXISTS ${TABLA} (id INTEGER PRIMARY KEY CHECK(id=1),next_at INTEGER NOT NULL DEFAULT 0,pausa_hasta INTEGER NOT NULL DEFAULT 0,golpes INTEGER NOT NULL DEFAULT 0,prioridad_hasta INTEGER NOT NULL DEFAULT 0,quien TEXT,actualizado INTEGER NOT NULL DEFAULT 0)`;
 export const GAP_MS=500,BLOQUE_SUBIDA=10,BLOQUE_RESTO=2,PRIORIDAD_MS=60000;
@@ -40,9 +41,9 @@ export function crearRitmo({query,tipo='resto',quien=tipo,now=Date.now,sleep=ms=
  const mirar=async()=>{
   if(now()-miradoAt<MIRAR_CADA_MS)return;
   miradoAt=now();const r=(await q(`SELECT pausa_hasta,prioridad_hasta FROM ${TABLA} WHERE id=1`))?.[0];
-  if(r)visto={pausa_hasta:Number(r.pausa_hasta)||0,prioridad_hasta:Number(r.prioridad_hasta)||0};
+  if(r)visto={pausa_hasta:Number(r.pausa_hasta)||0,prioridad_hasta:Number(r.prioridad_hasta)||0};verPausa(visto.pausa_hasta);
  };
- const dormir=async ms=>{if(ms>0){stats.esperado_ms+=ms;await sleep(ms);}};
+ const dormir=async ms=>{if(ms>0){stats.esperado_ms+=ms;anotarEspera('turno',ms);await sleep(ms);}};
  // Reserva un bloque de turnos en el reloj común. false = hay una pausa puesta por otro.
  const reservar=async()=>{
   const n=tipo==='subida'?BLOQUE_SUBIDA:BLOQUE_RESTO,t=now();
@@ -75,7 +76,7 @@ export function crearRitmo({query,tipo='resto',quien=tipo,now=Date.now,sleep=ms=
  const pausar=async pedida=>{
   const t=now();stats.n429++;
   const r=await q(`UPDATE ${TABLA} SET golpes=CASE WHEN ?-pausa_hasta>? THEN 1 ELSE MIN(golpes+1,6) END,pausa_hasta=MAX(pausa_hasta,?+MAX(?,MIN(?,?*(1<<(CASE WHEN ?-pausa_hasta>? THEN 0 ELSE MIN(golpes,5) END))))),quien=?,actualizado=? WHERE id=1 RETURNING pausa_hasta`,[t,OLVIDO_MS,t,Math.round(pedida),PAUSA_MAX_MS,PAUSA_BASE_MS,t,OLVIDO_MS,quien,t]);
-  visto.pausa_hasta=Math.max(visto.pausa_hasta,Number(r?.[0]?.pausa_hasta)||t+Math.max(pedida,PAUSA_BASE_MS));miradoAt=now();cupos=[];
+  visto.pausa_hasta=Math.max(visto.pausa_hasta,Number(r?.[0]?.pausa_hasta)||t+Math.max(pedida,PAUSA_BASE_MS));miradoAt=now();cupos=[];anotarPausa(visto.pausa_hasta,t);
  };
  return {tipo,turno,pausar,stats};
 }
@@ -87,13 +88,17 @@ export function conRitmo(fetcher,ritmo){
  return async(url,options)=>{
   if(!esMercadoLibre(url))return fetcher(url,options);
   const t0=Date.now(),falta=await ritmo.turno();
+  if(falta>0)anotarRechazoPropio(url,falta);
   if(falta>0)return new Response(JSON.stringify({error:'pausa_compartida',message:'pausa de pedidos de la cuenta'}),{status:429,headers:{'Content-Type':'application/json','retry-after':String(Math.ceil(falta/1000))}});
   ritmo.stats.pedidos++;
   // El límite de tiempo del pedido empezó a correr antes de esperar el turno: si hubo espera, se renueva. La subida no lo
   // necesita (no espera acá) y su propio límite tiene que seguir mandando sobre las altas.
   const opciones=options?.signal&&ritmo.tipo!=='subida'&&Date.now()-t0>1000?{...options,signal:AbortSignal.timeout(options.method==='POST'?60000:25000)}:options;
-  const res=await fetcher(url,opciones);
-  if(res.status===429)await ritmo.pausar(esperaPedida(res.headers.get('retry-after')));
+  const consulta=anotarConsulta(url,options);
+  let res;try{res=await fetcher(url,opciones);}catch(error){anotarFalla(consulta);throw error;}
+  const pedida=res.status===429?esperaPedida(res.headers.get('retry-after')):0;
+  await anotarRespuesta(consulta,res,url,pedida);
+  if(res.status===429)await ritmo.pausar(pedida);
   return res;
  };
 }
