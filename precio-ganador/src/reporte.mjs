@@ -33,6 +33,7 @@ export function resumir(filas, { cuenta, real, inicio, ids, stats, umbral }) {
     sin_costo: filas.filter(f => f.d.accion === 'saltear_piso' && /piso 1000000000000/.test(f.d.motivo)).length,
     otras_salteadas: filas.filter(f => /^saltear_(moneda|variaciones|sin_precio)$/.test(f.d.accion)).length,
     editadas_a_mano: c('liberar_editada'),
+    precio_a_mano: c('saltear_a_mano') + c('saltear_excluida'),
     // Rechazos 403 de Mercado Libre (PolicyAgent, desde el 23/11/2026): no son errores nuestros ni
     // cambian precios. Se cuentan aparte para que el mail no los llame "errores" (Seba, 02/12/2026).
     bloqueos_ml: filas.filter(f => f.d.accion === 'error_consulta' && /http_403/.test(String(f.d.motivo ?? ''))).length,
@@ -73,7 +74,7 @@ const ACCION = {
   saltear_variaciones: 'Saltear: tiene variaciones', saltear_moneda: 'Saltear: no está en pesos', saltear_sin_precio: 'Saltear: sin precio ganador',
   saltear_vendedor_excluido: 'No tocar: el ganador es un vendedor con el que no se compite', saltear_ganador_inmediato: 'No tocar: el ganador entrega de inmediato', saltear_ganador_sin_dato: 'No tocar: sin dato del plazo del ganador',
   saltear_precio_dinamico: 'No tocar: precio administrado por Mercado Libre', mantener: 'Mantener', mantener_promo: 'Mantener: promoción en curso', saltear_cambio_reciente: 'Saltear: el precio cambió durante la corrida', mantener_umbral: 'Mantener: el ganador bajó más de 360 desde el original', mantener_piso: 'Mantener: piso',
-  liberar_editada: 'Liberar: editada a mano', liberar_automatizada: 'Liberar: precio automatizado por Mercado Libre',
+  liberar_editada: 'Liberar: editada a mano', saltear_a_mano: 'No tocar: precio puesto a mano', saltear_excluida: 'No tocar: excluida por pedido de Seba', liberar_automatizada: 'Liberar: precio automatizado por Mercado Libre',
   saltear_automatizada: 'No tocar: precio automatizado por Mercado Libre', saltear_automatizacion_desconocida: 'Saltear: no se pudo confirmar la automatización de ML',error_consulta: 'Error de consulta', error_aplicar: 'Error al aplicar', inactiva: 'Inactiva',
 };
 
@@ -160,6 +161,8 @@ export function armarReporteDiario({ cuenta, acum, resumen, ayer = null, fecha =
     for (const c of cambios.slice(0, 15)) L.push(`- ${c.titulo}: ${peso(c.antes)} → ${peso(c.despues)} (${VERBO[c.accion] ?? c.accion}, ${c.hora})`);
     if (cambios.length > 15) L.push(`… y ${cambios.length - 15} cambios más (están en el detalle del repositorio privado).`);
   }
+  const aMano = Number(acum.corridas.at(-1)?.precio_a_mano) || 0;
+  if (aMano) L.push(`${aMano} publicaciones tienen precio puesto a mano por vos: el sistema no las toca.`);
   L.push('');
   L.push('3. QUIÉN NOS PERSIGUE');
   if (!persegidas.length) L.push('Ningún libro se movió 3 veces o más hoy: no hay persecuciones.');

@@ -1,7 +1,7 @@
 // Publicaciones activas de la cuenta: scan completo + /items/bulk en lotes de 20
 // (/items?ids= quedó dado de baja: responde 403 ResourceDeprecated).
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
-const ATRIBUTOS = 'id,title,seller_custom_field,tags,price,currency_id,catalog_listing,catalog_product_id,available_quantity,sale_terms,variations,status,original_price,deal_ids,permalink,attributes,sold_quantity';
+const ATRIBUTOS = 'id,title,seller_custom_field,tags,price,currency_id,catalog_listing,catalog_product_id,available_quantity,sale_terms,variations,status,original_price,deal_ids,permalink,attributes,sold_quantity,user_product_id';
 
 export async function idsActivos(ml, sellerId, { limite = Infinity } = {}) {
   const ids = []; let scroll = null;
@@ -50,7 +50,7 @@ export function normalizar(b) {
     precio_dinamico: Array.isArray(b.tags) && b.tags.includes('dynamic_standard_price'), price: Number(b.price), currency_id: b.currency_id, status: b.status,
     catalog_listing: b.catalog_listing === true, catalog_product_id: b.catalog_product_id ?? null,
     available_quantity: Number(b.available_quantity), variaciones: Array.isArray(b.variations) && b.variations.length > 0,
-    demanda: dias !== null, dias_demanda: dias, original_price: b.original_price ?? null,
+    demanda: dias !== null, dias_demanda: dias, original_price: b.original_price ?? null, user_product_id: b.user_product_id ?? null,
     deal_ids: Array.isArray(b.deal_ids) ? b.deal_ids : [], permalink: b.permalink ?? null,
     // Unidades vendidas de la publicación (para el tanteo: saber si vendió desde la última subida).
     vendidos: Number.isFinite(Number(b.sold_quantity)) && b.sold_quantity !== null && b.sold_quantity !== undefined ? Number(b.sold_quantity) : NaN,
