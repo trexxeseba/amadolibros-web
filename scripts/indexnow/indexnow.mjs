@@ -106,6 +106,8 @@ async function main() {
   ];
   const fichaUrls = parseLocs(await getText(`${SITE}/sitemap-books-active.xml`));
   if (fichaUrls.length === 0) throw new Error('sitemap de fichas vacío; no se avisa nada');
+  // Libros por encargo con precio (sitemap propio). Si no responde, se avisa igual el resto.
+  fichaUrls.push(...parseLocs(await getText(`${SITE}/sitemap-books-encargo.xml`).catch(() => '')));
 
   const pages = await pageHashes([...new Set(pageUrls)]);
   const toSend = [

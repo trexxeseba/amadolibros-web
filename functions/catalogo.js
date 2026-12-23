@@ -36,6 +36,7 @@
  * garantizado.
  */
 
+import { esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
 import { slugify } from './_shared/slug.js';
@@ -407,7 +408,9 @@ const CAT_SELECT_STYLES = `
 // URL de la ficha cuando existe. Nunca se muestra "pausado"/"paused" en el
 // texto visible.
 function buildOrderWaMessage(book, href) {
+    const encargoConPrecio = esEncargoConPrecio(book);
     return buildBookWhatsAppMessage({
+        ...(encargoConPrecio ? { encargoConPrecio, price: `$${Number(book.price).toLocaleString('es-UY')} UYU` } : {}),
         title: book.title,
         author: book.author,
         page: href,
@@ -771,9 +774,10 @@ async function renderCatalogo(ctx) {
     // búsqueda, en Preview y en producción — se piden siempre que la
     // funcionalidad de categorías esté habilitada, no solo cuando hay ?q=.
     const needPausedIndex = categoryFeaturesEnabled || useCompactSearch;
-    const [activeIndex, pausedIndex] = await Promise.all([
+    const [activeIndex, pausedIndex, vintageItems] = await Promise.all([
         useCompactSearch ? fetchActiveIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchPausedIndex(ctx) : Promise.resolve(null),
+        needPausedIndex ? fetchVintageIndex(ctx) : Promise.resolve([]),
     ]);
     // El catálogo completo sólo se necesita para el índice sin compactar,
     // producción o fallback de una versión compacta ausente/corrupta. Una
@@ -798,7 +802,7 @@ async function renderCatalogo(ctx) {
         return catalogUnavailableResponse();
     }
     const items = (catalog && Array.isArray(catalog.items)) ? catalog.items : [];
-    const pausedItems = Array.isArray(pausedIndex?.items) ? pausedIndex.items : [];
+    const ownPausedItems = Array.isArray(pausedIndex?.items) ? pausedIndex.items : [];
     const previewBase = ctx.env?.APP_ENV === 'preview'
         ? new URL(ctx.request.url).origin
         : BASE;
@@ -806,6 +810,10 @@ async function renderCatalogo(ctx) {
     const activeItems = Array.isArray(activeIndex?.items)
         ? activeIndex.items
         : items.filter(b => b.status === 'active' && Number(b.available_quantity) > 0);
+    // Los de Amado Vintage se suman a los de encargo, sin repetir ISBN.
+    const pausedItems = vintageItems.length
+        ? [...ownPausedItems, ...sinRepetir(vintageItems, [...activeItems, ...ownPausedItems])]
+        : ownPausedItems;
     // "Todos" (CF-CATEGORÍAS-2C/2D) = activas visibles + pausadas visibles,
     // exactamente — ninguna exclusión por confianza, ninguna cerrada o
     // eliminada (esas nunca llegan a activeIndex/pausedIndex).
@@ -982,8 +990,11 @@ async function renderCatalogo(ctx) {
     <a href="${href}" class="rc-cta">Ver ficha →</a>`
             : isPaused
                 ? `<div class="rc-order-info">
-      <strong>Disponible por encargo</strong>
-      <span>Precio y disponibilidad a confirmar.</span>
+      ${esEncargoConPrecio(b)
+          ? `<strong>$${escapeHtml(priceStr)} UYU</strong>
+      <span>${b.plazo_dias ? `Lo recibimos en unos ${b.plazo_dias} días.` : 'Te confirmamos la fecha de entrega.'}</span>`
+          : `<strong>Disponible por encargo</strong>
+      <span>Precio y disponibilidad a confirmar.</span>`}
     </div>
     <a href="${escapeHtml(orderWaHref)}" class="rc-cta rc-wa" target="_blank" rel="noopener noreferrer">Pedir este libro</a>`
                 : `<div class="rc-order-info">

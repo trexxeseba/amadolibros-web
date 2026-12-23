@@ -10,7 +10,8 @@ import { SEO_CATEGORIES } from '../_shared/seo-categories.js';
 import { PAUSED_SEO_COHORT } from '../_shared/paused-seo-cohort.js';
 
 test('sitemap.xml separa activos y la cohorte controlada de pausados', () => {
-  assert.equal(SITEMAP_SEGMENTS.length, 4);
+  assert.equal(SITEMAP_SEGMENTS.length, 5);
+  assert.ok(SITEMAP_SEGMENTS.some(url => url.endsWith('/sitemap-books-encargo.xml')));
   assert.ok(SITEMAP_SEGMENTS.some(url => url.endsWith('/sitemap-pages.xml')));
   assert.ok(SITEMAP_SEGMENTS.some(url => url.endsWith('/sitemap-categories.xml')));
   assert.ok(SITEMAP_SEGMENTS.some(url => url.endsWith('/sitemap-books-active.xml')));

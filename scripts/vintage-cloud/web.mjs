@@ -1,0 +1,140 @@
+// Libros de Amado Vintage (2341378249) en amadolibros.com (Seba, 23/12/2026: "subirlas con un 20 % de aumento las de Vintage").
+//
+// Arma y mantiene la tabla vintage_web de D1, que la web lee y muestra "por encargo" con precio (functions/_shared/vintage-web.js).
+//  1. Relee en Mercado Libre los que ya están: actualiza el precio. El que dejó de estar a la venta queda como
+//     "consultar" (precio_web 0, fuera del buscador y del sitemap); el que frena el filtro o ya tiene ficha propia se borra.
+//  2. Completa hasta CUPO con publicaciones activas que tengan todo lo que hace falta para una ficha buena.
+// En Mercado Libre solo hace GET: no cambia ninguna publicación ni precio. No toca la cuenta Amado Libros.
+//
+//   node scripts/vintage-cloud/web.mjs [--real]      (sin --real muestra lo que haría)
+import '../lib/ip-risk-auto.mjs';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {CUENTAS} from '../../precio-ganador/src/config.mjs';
+import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
+import {crearCliente} from '../../precio-ganador/src/ml.mjs';
+import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
+import {slimItem,ML_ITEM_FIELDS,catalogProductDescription} from '../../worker-sync/meli-catalog.js';
+import {bookIsbn} from '../../worker-sync/isbn.js';
+import {ipRiskListsLoaded} from '../../worker-sync/ip-risk-lists.js';
+import {isGenericAuthor} from '../../functions/_shared/generic-author.js';
+import {TABLA_WEB} from '../../functions/_shared/vintage-web.js';
+import {frenadaPorFiltro} from '../vintage-local/stock-sync.mjs';
+import {d1Client} from './d1.mjs';
+import {SELLER,blockedIds,blockedIsbns} from './vigia-pi.mjs';
+
+export const CUPO=500;            // tanda de prueba; subir cuando Search Console y las consultas den bien
+export const AUMENTO=1.20;        // 20 % sobre el precio de venta de Vintage
+export const MAX_FALTANTES=0.2;   // si Mercado Libre no devuelve más de este tramo, la lectura no sirve para sacar libros
+const MUESTRA=5000,SINOPSIS_MIN=200,POR_EDITORIAL=40;
+const CAMPOS=ML_ITEM_FIELDS+',seller_id,sale_terms,sold_quantity';
+const CATALOGO_WEB='https://www.amadolibros.com/api/catalogo-publico';
+export const ESQUEMA=`CREATE TABLE IF NOT EXISTS ${TABLA_WEB} (item_id TEXT PRIMARY KEY,isbn TEXT NOT NULL,titulo TEXT NOT NULL,autor TEXT,tapa TEXT,precio_vintage REAL NOT NULL,precio_web INTEGER NOT NULL,plazo_dias INTEGER,datos TEXT NOT NULL,indexable INTEGER NOT NULL DEFAULT 0,creado_at INTEGER NOT NULL,visto_at INTEGER NOT NULL)`;
+
+const BORRAR=new Set(['bloqueada','filtro','ya_en_la_web','otra_cuenta']);
+export const precioWeb=p=>Math.round(Number(p)*AUMENTO);
+export const plazoDias=it=>{const t=(it?.sale_terms??[]).find(x=>x?.id==='MANUFACTURING_TIME');const n=Number(t?.value_struct?.number??parseInt(t?.value_name,10));return n>0?n:null;};
+const editorial=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id))?.value_name??null;
+
+// Motivo por el que un libro no va a la web, o null si va.
+export function motivoNo(it,{bloqueados=new Set(),isbnsBloqueados=new Set(),filtro=frenadaPorFiltro}={}){
+ if(String(it?.seller_id)!==SELLER)return 'otra_cuenta';
+ if(it.status!=='active')return 'no_activa';
+ if(!(Number(it.available_quantity)>0))return 'sin_stock';
+ if(it.currency_id!=='UYU'||!(Number(it.price)>0))return 'precio';
+ if(it.condition!=='new')return 'no_nuevo';
+ if(!/BOOKS?$/.test(String(it.domain_id??'')))return 'no_libro';
+ if(!plazoDias(it))return 'sin_plazo';
+ const isbn=bookIsbn((it.attributes??[]).find(a=>['GTIN','ISBN','EAN'].includes(a?.id))?.value_name);
+ if(!isbn)return 'sin_isbn';
+ if(bloqueados.has(it.id)||isbnsBloqueados.has(isbn))return 'bloqueada';
+ const autor=(it.attributes??[]).find(a=>a?.id==='AUTHOR')?.value_name;
+ if(!autor||isGenericAuthor(autor))return 'sin_autor';
+ if(!it.pictures?.length)return 'sin_foto';
+ if(filtro(it))return 'filtro';
+ return null;
+}
+export function fila(it,sinopsis,{ahora,creado=ahora}){
+ const s=slimItem(it),datos={author:s.author,thumbnail:s.thumbnail,pictures:s.pictures,publisher:editorial(it)??s.publisher,pages:s.pages,bibliographic:s.bibliographic,dimensions:s.dimensions,domain_id:s.domain_id,description:sinopsis||null};
+ // Google: solo se ofrece para indexar la ficha que tiene algo propio que decir (sinopsis, editorial). El resto queda visible en la web.
+ const indexable=String(sinopsis??'').length>=SINOPSIS_MIN&&!!datos.publisher?1:0;
+ return {item_id:it.id,isbn:bookIsbn(s.isbn),titulo:s.title,autor:s.author,tapa:(s.pictures?.[0]??s.thumbnail)||null,precio_vintage:Number(it.price),precio_web:precioWeb(it.price),plazo_dias:plazoDias(it),datos:JSON.stringify(datos),indexable,creado_at:creado,visto_at:ahora};
+}
+// Orden de preferencia: lo que ya vendió, en español, con más datos; tope por editorial para que la tanda sea variada.
+export function elegir(items,cupo){
+ const pts=it=>Math.min(Number(it.sold_quantity)||0,20)*10+(/espa/i.test((it.attributes??[]).find(a=>a?.id==='LANGUAGE')?.value_name??'')?5:0)+(it.catalog_product_id?2:0)+Math.min(it.pictures.length,3);
+ const h=x=>createHash('sha1').update(x.id).digest('hex'),porEd={},isbns=new Set(),r=[];
+ for(const it of [...items].sort((a,b)=>pts(b)-pts(a)||h(a).localeCompare(h(b)))){
+  if(r.length>=cupo)break;
+  const e=String(editorial(it)??'').toLowerCase(),isbn=bookIsbn((it.attributes??[]).find(a=>['GTIN','ISBN','EAN'].includes(a?.id))?.value_name);
+  if((porEd[e]??0)>=POR_EDITORIAL||isbns.has(isbn))continue;
+  porEd[e]=(porEd[e]??0)+1;isbns.add(isbn);r.push(it);
+ }
+ return r;
+}
+
+async function leer(ml,ids){
+ const m=new Map(),grupos=[];for(let i=0;i<ids.length;i+=20)grupos.push(ids.slice(i,i+20));
+ let n=0;await Promise.all(Array.from({length:3},async()=>{for(;;){const g=grupos[n++];if(!g)return;let r;try{r=await ml.get(bulkItemsPath(g,CAMPOS));}catch{continue;}for(const e of Array.isArray(r)?r:[]){const it=bulkEntryItem(e);if(it?.id)m.set(it.id,it);}}}));
+ return m;
+}
+async function idsActivos(ml){
+ const ids=[];let scroll=null;
+ for(let p=0;p<800;p++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);const r=await ml.get(`/users/${SELLER}/items/search?${q}`);if(!r?.results?.length)break;ids.push(...r.results);scroll=r.scroll_id;if(!scroll)break;}
+ return ids;
+}
+async function isbnsDeLaWeb(){
+ const r=await fetch(CATALOGO_WEB,{signal:AbortSignal.timeout(60000)}),d=r.ok?await r.json():null;
+ if(d?.complete!==true||!Array.isArray(d.items))throw Object.assign(new Error('catalogo_web'),{code:'catalogo_web_no_disponible'});
+ return new Set(d.items.map(i=>bookIsbn(i.isbn)).filter(Boolean));
+}
+
+export async function correr({real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,log=console.log}={}){
+ if(!filtroListo())throw Object.assign(new Error('filtro'),{code:'listas_pi_no_cargadas'}); // sin filtro no se muestra nada nuevo
+ const existe=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name=?",[TABLA_WEB])).length>0;
+ if(!existe&&real)await query(ESQUEMA);
+ const [bloqueados,isbnsBloqueados,propios]=[await blockedIds(query),await blockedIsbns(query),await enLaWeb()];
+ const ctx={bloqueados,isbnsBloqueados},actuales=existe?await query(`SELECT item_id,isbn,precio_web,creado_at,visto_at,datos FROM ${TABLA_WEB}`):[];
+ const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[];
+ const sumar=(o,k)=>{o[k]=(o[k]??0)+1;};
+ const leidos=await leer(ml,actuales.map(a=>a.item_id));
+ const lecturaBuena=actuales.length-leidos.size<=actuales.length*MAX_FALTANTES;
+ for(const a of actuales){
+  const it=leidos.get(a.item_id);
+  if(!it){res.sin_leer++;if(lecturaBuena&&ahora-Number(a.visto_at)>7*86400000){sumar(res.sacadas,'sin_leer_7_dias');retirar.push(a.item_id);}continue;} // no se renueva visto_at: si sigue sin leerse, la web deja de mostrarlo sola
+  const no=propios.has(a.isbn)?'ya_en_la_web':motivoNo(it,ctx);
+  if(no){if(BORRAR.has(no)){sumar(res.sacadas,no);sacar.push(a.item_id);}else if(a.precio_web>0){sumar(res.sacadas,no);retirar.push(a.item_id);}continue;}
+  const f=fila(it,JSON.parse(a.datos||'{}').description,{ahora,creado:a.creado_at});
+  if(f.precio_web!==a.precio_web)res.precio_cambiado++;
+  res.actualizadas++;guardar.push(f);
+ }
+ const lugar=lecturaBuena?cupo-guardar.length-res.sin_leer:0;
+ if(lugar>0){
+  const ya=new Set(actuales.map(a=>a.item_id)),h=id=>createHash('sha1').update(id).digest('hex');
+  const ids=(await idsActivos(ml)).filter(id=>!ya.has(id)).sort((a,b)=>h(a).localeCompare(h(b))).slice(0,MUESTRA);
+  const yaIsbn=new Set(guardar.map(g=>g.isbn)),buenos=[];
+  for(const it of (await leer(ml,ids)).values()){
+   const isbn=bookIsbn((it.attributes??[]).find(a=>['GTIN','ISBN','EAN'].includes(a?.id))?.value_name);
+   const no=isbn&&(propios.has(isbn)||yaIsbn.has(isbn))?'ya_en_la_web':motivoNo(it,ctx);
+   if(no)sumar(res.descartes,no);else buenos.push(it);
+  }
+  res.candidatos=buenos.length;
+  const elegidos=elegir(buenos,lugar);let n=0;
+  await Promise.all(Array.from({length:3},async()=>{for(;;){const it=elegidos[n++];if(!it)return;
+   let s=null;if(it.catalog_product_id){try{s=catalogProductDescription(await ml.get(`/products/${it.catalog_product_id}`));}catch{}}
+   guardar.push(fila(it,s,{ahora}));res.altas++;
+  }}));
+ }
+ res.indexables=guardar.filter(g=>g.indexable).length;
+ res.ejemplos=guardar.slice(-5).map(g=>({id:g.item_id,titulo:g.titulo,precio_web:g.precio_web,plazo:g.plazo_dias,indexable:g.indexable}));
+ if(real){
+  for(let i=0;i<retirar.length;i+=50)await query(`UPDATE ${TABLA_WEB} SET precio_web=0,indexable=0 WHERE item_id IN (${retirar.slice(i,i+50).map(()=>'?').join(',')})`,retirar.slice(i,i+50));
+  for(let i=0;i<sacar.length;i+=50)await query(`DELETE FROM ${TABLA_WEB} WHERE item_id IN (${sacar.slice(i,i+50).map(()=>'?').join(',')})`,sacar.slice(i,i+50));
+  const cols=['item_id','isbn','titulo','autor','tapa','precio_vintage','precio_web','plazo_dias','datos','indexable','creado_at','visto_at'],grupos=[];
+  for(let i=0;i<guardar.length;i+=8)grupos.push(guardar.slice(i,i+8)); // 8 x 12 = 96 parámetros (D1 admite 100)
+  let n=0;await Promise.all(Array.from({length:6},async()=>{for(;;){const g=grupos[n++];if(!g)return;await query(`INSERT INTO ${TABLA_WEB}(${cols.join(',')}) VALUES ${g.map(()=>`(${cols.map(()=>'?').join(',')})`).join(',')} ON CONFLICT(item_id) DO UPDATE SET ${cols.slice(1).filter(c=>c!=='creado_at').map(c=>`${c}=excluded.${c}`).join(',')}`,g.flatMap(r=>cols.map(c=>r[c]??null)));}}));
+ }
+ log(JSON.stringify({vintage_web:real?'real':'simulacro',...res}));
+ return {res,guardar,sacar,retirar};
+}
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href)correr({real:process.argv.includes('--real')}).catch(e=>{console.log(JSON.stringify({vintage_web:'error',error:e.code??String(e).slice(0,200)}));process.exit(1);});

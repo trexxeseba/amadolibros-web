@@ -275,6 +275,7 @@ function analyzeSitemapBody(body, kind) {
       BASE_URL + '/sitemap-categories.xml',
       BASE_URL + '/sitemap-books-active.xml',
       BASE_URL + '/sitemap-books-paused.xml',
+      BASE_URL + '/sitemap-books-encargo.xml',
     ];
     for (const value of required) {
       if (!locs.includes(value)) return { ok: false, reason: 'sitemap index missing ' + value };
