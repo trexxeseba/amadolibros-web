@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  correoMarkdown,
   dayOrdinal,
   flattenRichResults,
   inspectUrl,
@@ -31,7 +32,7 @@ test('600 por día cubren 2996 URLs en cinco bloques sin solapamiento', () => {
   for (let ordinal = 0; ordinal < 5; ordinal += 1) {
     const slice = rotationSlice(urls, 600, ordinal);
     assert.equal(slice.cycleCount, 5);
-    assert.equal(slice.rows.length, ordinal === 4 ? 596 : 600);
+    assert.equal(slice.rows.length, ordinal === 0 ? 600 : 599);
     for (const url of slice.rows) {
       assert.equal(all.has(url), false, `URL repetida antes de cerrar el ciclo: ${url}`);
       all.add(url);
@@ -42,9 +43,9 @@ test('600 por día cubren 2996 URLs en cinco bloques sin solapamiento', () => {
 
 test('la rotación envuelve al terminar el ciclo y elimina duplicados de entrada', () => {
   const urls = ['c', 'b', 'a', 'a'];
-  assert.deepEqual(rotationSlice(urls, 2, 0).rows, ['a', 'b']);
-  assert.deepEqual(rotationSlice(urls, 2, 1).rows, ['c']);
-  assert.deepEqual(rotationSlice(urls, 2, 2).rows, ['a', 'b']);
+  assert.deepEqual(rotationSlice(urls, 2, 0).rows, ['a', 'c']);
+  assert.deepEqual(rotationSlice(urls, 2, 1).rows, ['b']);
+  assert.deepEqual(rotationSlice(urls, 2, 2).rows, ['a', 'c']);
 });
 
 test('resume PASS, errores, coverage y canonical mismatch por cohorte', () => {
@@ -132,4 +133,22 @@ test('inspectUrl incorpora resultados enriquecidos y el resumen los cuenta', asy
   assert.equal(summary.richResults.withErrors, 1);
   assert.equal(summary.richResults.types['Merchant listings'], 1);
   assert.equal(summary.richResults.issues['WARNING: Missing field "priceValidUntil"'], 1);
+});
+
+test('el correo estima el total, separa Vintage y explica los motivos en castellano', () => {
+  const md = correoMarkdown({
+    date: '2026-12-23',
+    selections: { active: { totalUrls: 1000 }, vintage: { totalUrls: 50 } },
+    rows: [
+      { cohort: 'active', verdict: 'PASS', coverageState: 'Enviada e indexada', error: '' },
+      { cohort: 'active', verdict: 'NEUTRAL', coverageState: 'Rastreada: actualmente sin indexar', error: '' },
+      { cohort: 'vintage', verdict: 'NEUTRAL', coverageState: 'Google no reconoce esta URL (desconocida)', error: '' },
+      { cohort: 'vintage', verdict: '', coverageState: '', error: 'HTTP 500' },
+    ],
+  });
+  assert.match(md, /\| En stock \| 2 \| 50 % \| 500 de 1000 \|/);
+  assert.match(md, /\| Vintage por encargo, con precio \| 1 \| 0 % \| 0 de 50 \|/);
+  assert.match(md, /Google las visitó y decidió no mostrarlas por ahora: \*\*1\*\*/);
+  assert.match(md, /Google todavía no las conoce: \*\*1\*\*/);
+  assert.match(md, /no contestó por 1 fichas/);
 });
