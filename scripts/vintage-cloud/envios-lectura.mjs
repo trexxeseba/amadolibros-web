@@ -8,6 +8,9 @@ import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 import {HERMES_SELLER_ID} from '../../hermes-monitor/lib.mjs';
 
+import {d1Client} from './d1.mjs';
+import {TABLES} from '../mercadolibre/catalogo-competidor.mjs';
+
 const CP='11100'; // Ciudad Vieja, Montevideo
 const plazo=x=>(x?.sale_terms??[]).find(t=>t?.id==='MANUFACTURING_TIME')?.value_name??null;
 const envio=s=>s?{mode:s.mode??null,logistic_type:s.logistic_type??null,free_shipping:s.free_shipping??null,local_pick_up:s.local_pick_up??null,store_pick_up:s.store_pick_up??null,tags:s.tags??[]}:null;
@@ -16,7 +19,30 @@ export const resumenOpciones=r=>(r?.options??[]).map(o=>({nombre:o?.name??null,c
 export const resumenPrefs=p=>({modes:p?.modes??null,local_pick_up:p?.local_pick_up??null,logistics:(p?.logistics??[]).map(l=>({mode:l?.mode,types:(l?.types??[]).map(t=>({type:t?.type,default:t?.default,status:t?.status}))})),mandatory:p?.mandatory_settings?.mode??null,tags:p?.tags??null,custom_calculator:!!p?.custom_calculator});
 const resumenPromo=x=>({tipo:x?.type??null,sub_tipo:x?.sub_type??null,estado:x?.status??null,nombre:x?.name??null,desde:x?.start_date??null,hasta:x?.finish_date??null,pct_ml:x?.meli_percentage??null,pct_vendedor:x?.seller_percentage??null});
 
+// Segunda parte: fotos guardadas del competidor (cuando Mercado Libre todavía dejaba leer sus ofertas), plazo máximo de la categoría Libros,
+// la publicación propia del ISBN consultado y la fecha de entrega que calcula Mercado Libre para publicaciones nuestras con y sin plazo.
+async function detalle(){
+ const di=(k,v)=>console.log('LEC\t'+k+'\t'+JSON.stringify(v)),q=d1Client(),H=String(HERMES_SELLER_ID);
+ const sql=async(k,t,p=[])=>{try{di(k,await q(t,p));}catch(e){di(k,{error:e.code??String(e)});}};
+ await sql('fotos',`SELECT id,started_at,nivel,ventas_60d,productos,items,completa FROM ${TABLES.fotos} WHERE seller_id=? ORDER BY id DESC LIMIT 5`,[H]);
+ await sql('logistica',`SELECT i.logistica,i.envio_gratis,COUNT(*) filas,COUNT(DISTINCT i.item_id) publicaciones,MIN(i.precio) min_precio,MAX(i.precio) max_precio FROM ${TABLES.items} i JOIN ${TABLES.fotos} f ON f.id=i.foto_id WHERE f.seller_id=? GROUP BY 1,2`,[H]);
+ await sql('ejemplos',`SELECT i.item_id,i.producto,i.nombre,i.precio,i.cantidad,i.envio_gratis,i.logistica,f.started_at FROM ${TABLES.items} i JOIN ${TABLES.fotos} f ON f.id=i.foto_id WHERE f.id=(SELECT MAX(foto_id) FROM ${TABLES.items}) AND f.seller_id=? LIMIT 12`,[H]);
+ await sql('martes',`SELECT i.item_id,i.precio,i.cantidad,i.envio_gratis,i.logistica,f.started_at FROM ${TABLES.items} i JOIN ${TABLES.fotos} f ON f.id=i.foto_id WHERE f.seller_id=? AND (i.isbn='9788415140153' OR i.nombre LIKE '%viejo profesor%') ORDER BY f.id DESC LIMIT 3`,[H]);
+ for(const clave of ['vintage','libros']){
+  const ml=crearCliente(fuenteTokenD1(CUENTAS[clave]),{concurrencia:2}),id=CUENTAS[clave].sellerId;
+  const get=async p=>{try{return {ok:true,data:await ml.get(p)};}catch(e){return {ok:false,error:e.code??String(e),detalle:e.detalle?.message??null,causa:e.detalle?.cause??null};}};
+  if(clave==='vintage'){const c=await get('/categories/MLU1196/sale_terms');di('plazo_maximo',c.ok?(c.data??[]).filter(t=>t.id==='MANUFACTURING_TIME'):c);}
+  const ids=new Set();for(const sku of ['9788415140153','AMADO-AR-9788415140153']){const r=await get(`/users/${id}/items/search?seller_sku=${sku}`);if(r.ok)(r.data?.results??[]).forEach(x=>ids.add(x));}
+  for(let g=0,scroll=null;g<10;g++){const u=new URLSearchParams({search_type:'scan',status:'active',limit:'100'});if(scroll)u.set('scroll_id',scroll);const r=await get(`/users/${id}/items/search?${u}`);if(!r.ok)break;(r.data?.results??[]).forEach(x=>ids.add(x));scroll=r.data?.scroll_id;if(!scroll)break;}
+  const items=[],l=[...ids];for(let i=0;i<l.length;i+=20){const r=await get(bulkItemsPath(l.slice(i,i+20)));if(r.ok)for(const e of Array.isArray(r.data)?r.data:[]){const it=bulkEntryItem(e);if(it)items.push(it);}}
+  const c={};for(const it of items){const k=`${plazo(it)??'sin plazo'}|${it.shipping?.mode}|${it.shipping?.logistic_type}`;c[k]=(c[k]??0)+1;}di('muestra_mayor',{cuenta:clave,leidas:items.length,combinaciones:c});
+  for(const it of items.filter(i=>/9788415140153/.test(JSON.stringify([i.seller_custom_field,i.attributes]))||/viejo profesor/i.test(i.title??'')))di('mismo_libro',{cuenta:clave,...resumenItem(it)});
+  const m=[...items.filter(plazo).slice(0,2),...items.filter(i=>!plazo(i)).slice(0,1)];
+  for(const it of m)for(const ruta of [`/items/${it.id}/shipping_options?zip_code=${CP}&quantity=1`,`/items/${it.id}/shipping_options?city_to=TUxVQ0NJVTE2ZGI`,`/items/${it.id}/shipping_options`]){const o=await get(ruta);di('entrega_propia',{cuenta:clave,id:it.id,plazo:plazo(it),ruta:ruta.replace(/.*shipping_options/,''),...(o.ok?{opciones:resumenOpciones(o.data)}:o)});if(o.ok)break;}
+ }
+}
 async function main(){
+ if(process.argv.includes('--detalle'))return detalle();
  const di=(k,v)=>console.log('LEC\t'+k+'\t'+JSON.stringify(v));
  const leer=ml=>async p=>{try{return {ok:true,data:await ml.get(p)};}catch(e){return {ok:false,error:e.code??String(e),detalle:e.detalle?.message??null};}};
  const cuentas={};

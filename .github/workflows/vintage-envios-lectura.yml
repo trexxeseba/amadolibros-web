@@ -4,6 +4,11 @@ name: Envios y plazos (solo lectura)
 # Pedido de Seba del 23/12/2026. Ver scripts/vintage-cloud/envios-lectura.mjs.
 on:
   workflow_dispatch:
+    inputs:
+      detalle:
+        description: 'Fotos guardadas del competidor y plazos propios'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,4 +42,4 @@ jobs:
         run: |
           PRODUCTOS=$(node -e "const d=require('./hermes-datos/publicadas-vintage.json');console.log(Object.entries(d).filter(([k,v])=>/^MLU\d+$/.test(k)&&v.precio_hermes).slice(-400).map(([k])=>k).join(','))")
           export PRODUCTOS
-          node scripts/vintage-cloud/envios-lectura.mjs
+          node scripts/vintage-cloud/envios-lectura.mjs ${{ inputs.detalle && '--detalle' || '' }}
