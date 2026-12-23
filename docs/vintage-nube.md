@@ -97,6 +97,11 @@ consultas por tarea y ruta (hechas, repetidas, rechazadas, negadas, fallidas), q
 propios, cuánta espera pidió Mercado Libre y cuánta pusimos nosotros, y qué parte de las esperas del motor cubre la pausa común
 (`pausa_comun`) o agrega el motor (`agregada_por_el_motor`). Sólo conteos: el reporte es público.
 
+**Lecturas guardadas** (`scripts/vintage-local/lecturas.mjs`, sólo con `robusto: true`): dentro de una corrida, la búsqueda y la
+lectura de una ficha se reutilizan 10 minutos y las comisiones una hora. Las ofertas de otros vendedores se dejan de pedir tras
+tres negativas seguidas. Duplicados, identidad de la cuenta y publicaciones se consultan siempre. `medicion.evitadas` dice cuántas
+consultas se ahorraron.
+
 `vintage-latido.yml` mira cada 15 minutos: con 30 minutos de atraso frena Precio Ganador, relanza la subida y manda un mail.
 El parte de las 07:00 trae subidos, pendientes, precios cambiados y choques. Un choque es una tanda y una subida en marcha
 a la vez más de un minuto; la cuenta de 7 días sin choques empieza el 24/12/2026.

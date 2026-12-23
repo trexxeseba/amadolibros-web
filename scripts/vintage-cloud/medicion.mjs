@@ -2,7 +2,7 @@
 // quién ordenó cada espera. Sólo cuenta: no cambia ningún pedido ni ninguna espera, y si algo falla acá, la corrida sigue.
 // El reporte es público: van sólo conteos, tiempos y rutas sin números. Nunca ISBN, publicaciones, precios ni claves.
 const REAL='mercado_libre',PROPIO='propio';
-const nuevo=()=>({consultas:{},vistas:new Map(),pedidos:0,rechazos:{},ultimos:[],pausas:{pedida_ms:0,puesta_ms:0},esperas:{},pausaHasta:0});
+const nuevo=()=>({consultas:{},vistas:new Map(),pedidos:0,evitadas:{},rechazos:{},ultimos:[],pausas:{pedida_ms:0,puesta_ms:0},esperas:{},pausaHasta:0});
 let m=nuevo(),fase='inicio';
 const sinConfirmar=new Set();
 const intentar=f=>{try{return f();}catch{return undefined;}};
@@ -37,6 +37,8 @@ export const anotarConsulta=(url,options)=>intentar(()=>{
  if(metodo==='GET'){const v=m.vistas.get(String(url))??0;if(v)f.repetidas++;m.vistas.set(String(url),v+1);}
  return f;
 });
+// Una consulta que no salió porque la respuesta ya se tenía en esta corrida.
+export const anotarEvitada=url=>intentar(()=>{const k=tareaDe(url,'GET');m.evitadas[k]=(m.evitadas[k]??0)+1;});
 // Lo que contestó Mercado Libre. Del cuerpo de un rechazo se guarda sólo el código de error.
 export const anotarRespuesta=async(f,res,url,pedida=0)=>{try{
  if(!f)return;
@@ -65,7 +67,7 @@ export const anotarEsperaMotor=(ms,ahora=Date.now())=>intentar(()=>{
 export function resumen(){
  const seg=ms=>Math.round(ms/1000),tareas={},repetidas=Object.values(m.consultas).reduce((a,f)=>a+f.repetidas,0);
  for(const [k,f] of Object.entries(m.consultas)){const t=k.split(' ')[0],x=tareas[t]??={n:0,repetidas:0};x.n+=f.n;x.repetidas+=f.repetidas;}
- return {pedidos:m.pedidos,repetidas,tareas,detalle:m.consultas,rechazos:m.rechazos,ultimos_rechazos:m.ultimos,
+ return {pedidos:m.pedidos,repetidas,evitadas:m.evitadas,tareas,detalle:m.consultas,rechazos:m.rechazos,ultimos_rechazos:m.ultimos,
   pausas:{pidio_mercado_libre_s:seg(m.pausas.pedida_ms),pusimos_nosotros_s:seg(m.pausas.puesta_ms)},
   esperas:Object.fromEntries(Object.entries(m.esperas).map(([k,e])=>[k,{veces:e.veces,segundos:seg(e.ms)}]))};
 }
