@@ -12,6 +12,7 @@ import {VintageBulkStore,createVintageBulkFetch,BULK_RUN} from '../../functions/
 import {vintagePolicy,VINTAGE_COMPETITIVE_MINIMUM_UYU} from '../../worker-sync/vintage-pricing.js';
 import {openDatabase} from './db.mjs';
 import {marcarSinConfirmar,anotarEspera,anotarEsperaMotor} from '../vintage-cloud/medicion.mjs';
+import {conLecturasGuardadas} from './lecturas.mjs';
 import {postCreateControl} from '../../worker-sync/post-control.js';
 export const SELLER='2341378249';
 // Tope duro del objetivo total (incluye los 5 del piloto). El objetivo vigente vive en la base
@@ -105,7 +106,8 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   }catch{}
   return response;
  };
- api=apiFactory({sellerId:SELLER,timeouts:{request:requestTimeoutMs,create:60000},trustPreparedMs,productNotFoundAsMissing,catalogOnly,blockedCatalogIds,onRetenido,tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<Date.now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>watched(url,options)});
+ const lector=robusto?conLecturasGuardadas(watched):watched;
+ api=apiFactory({sellerId:SELLER,timeouts:{request:requestTimeoutMs,create:60000},trustPreparedMs,productNotFoundAsMissing,catalogOnly,blockedCatalogIds,onRetenido,tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<Date.now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>lector(url,options)});
  // Motor robusto (23/12/2026): un "demasiados pedidos" al crear es un rechazo seguro (no se creó nada). Se espera y se
  // repite en el lugar, dentro del turno de 5 minutos; antes el libro quedaba "sin confirmar" para siempre.
  if(robusto){const crear=api.create;api={...api,create:(...a)=>conEsperaDePausa(()=>crear(...a),{esperar:waitFor,maxMs:180000,onStatus})};}
