@@ -7,9 +7,11 @@
 // En Mercado Libre solo hace GET: no cambia ninguna publicación ni precio. No toca la cuenta Amado Libros.
 //
 //   node scripts/vintage-cloud/web.mjs [--real] [--renovar]      (sin --real muestra lo que haría)
+//   --fijos=<publicadas-vintage.json>: suma, además de CUPO, lo publicado de Agrícola Jerez (Seba, 23/12/2026) con su sinopsis.
 //   --renovar: cambia los que no tienen sinopsis por otros que sí (se usa a mano, al ajustar la tanda).
 import '../lib/ip-risk-auto.mjs';
 import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
@@ -93,7 +95,13 @@ async function isbnsDeLaWeb(){
  return new Set(d.items.map(i=>bookIsbn(i.isbn)).filter(Boolean));
 }
 
-export async function correr({real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
+// Libros que van siempre a la web, además de CUPO: publicación -> sinopsis de la lista (o '' si no tiene).
+export function fijosDe(publicadas,libros){
+ const sin=new Map(libros.map(l=>[l.ean,l.sinopsis??'']));
+ return new Map(Object.values(publicadas??{}).filter(p=>p?.item_id&&p.fuente==='jerez'&&sin.has(p.ean)).map(p=>[p.item_id,sin.get(p.ean)]));
+}
+
+export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
  if(!filtroListo())throw Object.assign(new Error('filtro'),{code:'listas_pi_no_cargadas'}); // sin filtro no se muestra nada nuevo
  const existe=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name=?",[TABLA_WEB])).length>0;
  if(!existe&&real)await query(ESQUEMA);
@@ -109,13 +117,22 @@ export async function correr({real=false,query=d1Client(),ml=crearCliente(fuente
   const no=propios.has(a.isbn)?'ya_en_la_web':motivoNo(it,ctx);
   if(no){if(BORRAR.has(no)){sumar(res.sacadas,no);sacar.push(a.item_id);}else if(a.precio_web>0){sumar(res.sacadas,no);retirar.push(a.item_id);}continue;}
   const f=fila(it,JSON.parse(a.datos||'{}').description,{ahora,creado:a.creado_at});
-  if(renovar&&!f.indexable){cambiables.push(f);continue;}
+  if(renovar&&!f.indexable&&!fijos.has(f.item_id)){cambiables.push(f);continue;}
   if(f.precio_web!==a.precio_web)res.precio_cambiado++;
   res.actualizadas++;guardar.push(f);
  }
- const lugar=lecturaBuena?cupo-guardar.length-res.sin_leer:0;
+ const lugar=lecturaBuena?cupo-guardar.filter(g=>!fijos.has(g.item_id)).length-res.sin_leer:0;
+ const enTabla=new Set(actuales.map(a=>a.item_id)),nuevosFijos=[...fijos.keys()].filter(id=>!enTabla.has(id));
+ if(nuevosFijos.length){
+  res.fijos={nuevos:0,descartes:{}};const isbns=new Set(guardar.map(g=>g.isbn));
+  for(const it of (await leer(ml,nuevosFijos)).values()){
+   const no=motivoNo(it,ctx),f=no?null:fila(it,fijos.get(it.id),{ahora});
+   const motivo=no??(propios.has(f.isbn)||isbns.has(f.isbn)?'ya_en_la_web':null);
+   if(motivo)sumar(res.fijos.descartes,motivo);else{isbns.add(f.isbn);guardar.push(f);res.fijos.nuevos++;res.altas++;}
+  }
+ }
  if(lugar>0){
-  const ya=new Set(actuales.map(a=>a.item_id)),h=id=>createHash('sha1').update(id).digest('hex');
+  const ya=new Set([...enTabla,...fijos.keys()]),h=id=>createHash('sha1').update(id).digest('hex');
   const ids=(await idsActivos(ml)).filter(id=>!ya.has(id)).sort((a,b)=>h(a).localeCompare(h(b))).slice(0,MUESTRA);
   const yaIsbn=new Set([...guardar,...cambiables].map(g=>g.isbn)),buenos=[];
   for(const it of (await leer(ml,ids)).values()){
@@ -149,4 +166,6 @@ export async function correr({real=false,query=d1Client(),ml=crearCliente(fuente
  log(JSON.stringify({vintage_web:real?'real':'simulacro',...res}));
  return {res,guardar,sacar,retirar};
 }
-if(import.meta.url===pathToFileURL(process.argv[1]??'').href)correr({real:process.argv.includes('--real'),renovar:process.argv.includes('--renovar')}).catch(e=>{console.log(JSON.stringify({vintage_web:'error',error:e.code??String(e).slice(0,200)}));process.exit(1);});
+const leerJson=(ruta,siNo)=>{try{return JSON.parse(readFileSync(ruta,'utf8'));}catch{return siNo;}};
+const rutaFijos=process.argv.find(a=>a.startsWith('--fijos='))?.slice(8);
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href)correr({fijos:rutaFijos?fijosDe(leerJson(rutaFijos,{}),leerJson(new URL('../../hermes-monitor/data/jerez-2026-12-23.json',import.meta.url),{libros:[]}).libros):new Map(),real:process.argv.includes('--real'),renovar:process.argv.includes('--renovar')}).catch(e=>{console.log(JSON.stringify({vintage_web:'error',error:e.code??String(e).slice(0,200)}));process.exit(1);});

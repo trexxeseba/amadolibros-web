@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       fuente:
-        description: 'todo (NEIMOD, GLIC, Arnoia, Arnoia ampliado y Celesa), o una sola: hermes, arnoia, arnoia2, glic, celesa, neimod o novedades'
+        description: 'todo (NEIMOD, GLIC, Arnoia, Arnoia ampliado y Celesa), o una sola: hermes, arnoia, arnoia2, glic, celesa, neimod, novedades o jerez (jerez va solo a mano)'
         type: choice
-        options: [todo, hermes, arnoia, arnoia2, glic, celesa, neimod, novedades]
+        options: [todo, hermes, arnoia, arnoia2, glic, celesa, neimod, novedades, jerez]
         default: todo
       modo:
         description: 'validar (no crea nada) o publicar (crea publicaciones)'
@@ -109,6 +109,8 @@ jobs:
           # 200 por día (topes en lib.mjs, TOPES_FUERA_DE_CATALOGO). Va primera en la tanda: lo nuevo es lo que nadie tiene.
           novedades() { node hermes-monitor/publicar.mjs hermes-monitor/data/novedades-2026-12-13.json "$DATOS" --fuente=novedades --ambos $REAL --max="$1" --minutos="${2:-25}"; }
           celesa() { node hermes-monitor/publicar.mjs hermes-monitor/data/celesa-catalogo-22-11.json "$DATOS" --fuente=celesa --ambos $REAL --max="$1" --minutos="${2:-25}"; }
+          # Agrícola Jerez (Seba, 23/12/2026): 48 libros, con ficha si existe y si no publicación normal con su tapa. No entra en "todo".
+          jerez() { node hermes-monitor/publicar.mjs hermes-monitor/data/jerez-2026-12-23.json "$DATOS" --fuente=jerez --ambos $REAL --max="$1" --minutos="${2:-25}"; }
           # Reapertura del 02/12/2026: 7 por corrida para repartir las 100 del día (el techo real está en lib.mjs).
           # 23/12/2026 (Seba): Arnoia a 400 por día (TOPE_ARNOIA en lib.mjs); 14 por corrida alcanza aunque GitHub saltee alguna.
           case "$FUENTE" in
@@ -119,6 +121,7 @@ jobs:
             glic) glic "${CANTIDAD:-60}" ;;
             arnoia) arnoia "${CANTIDAD:-70}" ;;
             novedades) novedades "${CANTIDAD:-40}" ;;
+            jerez) jerez "${CANTIDAD:-50}" ;;
             # 18/12/2026 (Seba, opción B): no se publican fichas nuevas de Hermes. Su chequeo está apagado (no puede ver si Hermes
             # sigue ofreciendo) y sin chequeo se podría vender sin stock. Novedades, Celesa, Arnoia, NEIMOD y GLIC siguen igual.
             *) echo "Fichas de Hermes apagadas desde el 18/12/2026 (pedido de Seba): no se publica nada de Hermes." ;;

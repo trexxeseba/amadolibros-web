@@ -1,0 +1,636 @@
+{
+ "origen": "Agrícola Jerez (2026-12-23)",
+ "plazo_dias": 18,
+ "nota": "Tanda de prueba (Seba, 23/12/2026). Precio con ganancia fija y peso verificado contra medidas y páginas; el costo no se guarda acá. \"compra\" dice a quién pedirlo.",
+ "libros": [
+  {
+   "ean": "9788499285153",
+   "titulo": "Primeros auxilios. La salud de tu perro",
+   "autor": "Roberta Baxter",
+   "editorial": "Tikal",
+   "precio": 3620,
+   "peso_g": 490,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/primeros-auxilios-la-salud-de-tu-perro/image-max"
+   ],
+   "sinopsis": "Esta guía práctica proporciona una enorme cantidad de información sobre todos los aspectos de la salud de tu perro. Ofrece una información actualizada y práctica para poder hacer frente a los problemas de nuestra mascota de manera clara y positiva. La parte final es una útil guía de primeros auxilios para momentos en los que se necesita una actuación inmediata. Toda esta información sanitaria está acompañada con fotografías ilustrativas y gráficos explicativos."
+  },
+  {
+   "ean": "9788492928910",
+   "titulo": "Conocer la agricultura y la ganadería",
+   "autor": "Caridad Calero Castillo",
+   "editorial": "Mº Agricultura, Pesca y Alimentación",
+   "precio": 4490,
+   "peso_g": 850,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/conocer-la-agricultura-y-la-ganaderia-caridad-calero-castillo/image-max"
+   ],
+   "sinopsis": "Segunda edición de una obra dirigida tanto a niños como adultos interesados en saber de dónde vienen los alimentos que compra en la tienda y como se producen. En estas páginas se muestran los diferentes sistemas de producción, opciones con sus ventajas e inconvenientes. Se intenta aproximar la realidad del campo al lector para que, como consumidor que es, tenga más información acerca de la historia que rodea al alimento que está comprando y sepa valorarlo en su justa medida."
+  },
+  {
+   "ean": "9788409375301",
+   "titulo": "¡Quiero ser apicultor! Todo lo que necesitas saber para tener tus propias colmenas",
+   "autor": "VV.AA.",
+   "editorial": "La tienda del apicultor",
+   "precio": 5130,
+   "peso_g": 1070,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/quiero-ser-apicultor-todo-lo-que-necesitas-saber-para-tener-tus-propias-colmenas/image-max"
+   ],
+   "sinopsis": "Se trata del libro más moderno, completo y adaptado a la apicultura nacional que hay sobre el mundo de las abejas. Dispone de 384 páginas a color, con muchísimas fotografías e ilustraciones. Válido para apicultores que empiezan desde cero, hasta para profesional que quieren profundizar en algún tema en concreto. Aprenderás a cómo iniciarte, y profundizarás en temas tan importantes como la nutrición y sanidad, y como actuar para mejorar la salud de tus colmenas. También se explican con detalle todo el proceso de la cosecha y el procesamiento de los productos de la colmena (como lo son el polen, la jalea real, la cera y el propóleo). Además, se tratan temas tan fundamentales como la botánica apícola y todas las flores melíferas que hay en nuestro territorio. UNIDADES TEMÁTICAS LAS ABEJAS LOS INICIOS MANEJO SANIDAD NUTRICIÓN PRODUCTOS DE LA COLMENA LA MIEL Y SU PROCESADO AMENAZAS DE LA APICULTURA LA BOTÁNICA APÍCOLA APICULTURA PROFESIONAL"
+  },
+  {
+   "ean": "9788498285673",
+   "titulo": "¿Las algas se comen? Un periplo por la biología, la historia, las curiosidades y la gastronomía",
+   "autor": "José Lucas Pérez; Ignacio Hernández; Juan José Vergara; Fernando G. Brun; Ángel León",
+   "editorial": "UCA",
+   "precio": 5000,
+   "peso_g": 1460,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/las-algas-se-comen-un-periplo-por-la-biologia-la-historia-las-curiosidades-y-la-gastronomia/image-max"
+   ]
+  },
+  {
+   "ean": "9788424105198",
+   "titulo": "¡A por setas! Busca, encuentra y degusta",
+   "autor": "David García Castillo",
+   "editorial": "Everest",
+   "precio": 4260,
+   "peso_g": 850,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/a-por-setas-busca-encuentra-y-degusta/image-max"
+   ],
+   "sinopsis": "Los aficionados a la recolección de setas son cada vez más numerosos en nuestro país, en buena parte gracias a nuestra riqueza micológica y también a lo gratificante de esta actividad de ocio que reúne naturaleza y gastronomía. Esta guía de los mejores lugares para recolectarlas proporciona un sinfín de pistas interesantes a los amantes de las setas: estructurada por provincias, da cuenta de los lugares donde son más abundantes, con mapa de acceso e información sobre las especies dominantes en cada uno. También incluye todos los datos prácticos necesarios sobre las restricciones de recolección, permisos y licencias, jornadas y asociaciones micológicas y los mejores restaurantes donde degustarlas. Con anexo de especies principales para su fácil identificación, consejos para su búsqueda, trucos y precauciones."
+  },
+  {
+   "ean": "9788433871657",
+   "titulo": "La Sierra de Agua. 120 viejas historias de Cazorla y Segura",
+   "autor": "Antonio Castillo; David Oya",
+   "editorial": "EUG",
+   "precio": 4830,
+   "peso_g": 1330,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/la-sierra-de-agua-120-viejas-historias-de-cazorla-y-segura/image-max"
+   ]
+  },
+  {
+   "ean": "9788420008264",
+   "titulo": "Bebidas. Tecnología, química y microbiología",
+   "autor": "Alan H. Varnam; Jane P. Sutherland",
+   "editorial": "Acribia",
+   "precio": 5770,
+   "peso_g": 1020,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/bebidas-tecnologia-quimica-y-microbiologia/image-max"
+   ],
+   "sinopsis": "Agua mineral y otras aguas embotelladas. Zumos de frutas. Bebidas refrescantes. Té. Café. Cacao, chocolate para beber y bebidas afines. Bebidas alcohólicas: Cerveza. Vinos y bebidas afines. Bebidas espirituosas."
+  },
+  {
+   "ean": "9788428217415",
+   "titulo": "Felinos y hienas del mundo",
+   "autor": "José R. Castelló",
+   "editorial": "Omega",
+   "precio": 5070,
+   "peso_g": 630,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/felinos-y-hienas-del-mundo/image-max"
+   ],
+   "sinopsis": "La guía de campo fotográfica más completa y fácil de usar de felinos y hienas del mundo. Esta guía incluye más de 150 magníficas láminas a todo color, con más de 600 fotografías, que describen e ilustran a todas las especies y subespecies, mostrando poses similares que permiten una comparación rápida y fácil. Basándose en los más recientes estudios taxonómicos e investigaciones, cada página que acompaña a cada especie incluye mapas de distribución, nombres comunes y científicos e información detallada sobre características clave de identificación, distribución, comportamiento, reproducción, especies similares, hábitat, estado de conservación y dónde observar cada especie. • 41 especies de felinos y 4 de hienas • Más de 150 láminas a todo color con más de 600 fotografías • Incluye claves para su identificación, hábitat, comportamiento, reproducción • Basada en los últimos estudios taxonómicos • Incluye mapas de distribución﻿"
+  },
+  {
+   "ean": "9788409151035",
+   "titulo": "Aves desde un castillo en el sur de España",
+   "autor": "William Hutton Riddell; Juan Carlos Rodríguez y Javier Ruiz",
+   "editorial": "Palitroque",
+   "precio": 4730,
+   "peso_g": 1140,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788409151035.jpg",
+    "https://www.agricolajerez.com/es/products/aves-desde-un-castillo-en-el-sur-de-espana/image-max"
+   ]
+  },
+  {
+   "ean": "9791399123050",
+   "titulo": "El Rebusco. Selección de artículos sobre la historia del vino de Jerez",
+   "autor": "Jose Luis Jiménez García",
+   "editorial": "Palacio San Dionisio",
+   "precio": 7250,
+   "peso_g": 2110,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9791399123050.jpg",
+    "https://www.agricolajerez.com/es/products/el-rebusco-seleccion-de-articulos-sobre-la-historia-del-vino-de-jerez/image-max"
+   ],
+   "sinopsis": "El vino de Jerez no solo se bebe: se hereda, se recuerda y, sobre todo, se cuenta. Durante años, la sección El Rebusco del Diario de Jerez ha rescatado historias que dormian en archivos, etiquetas olvidadas, libros de viajes, memorias familiares y periódicos de otro tiempo. Pequeños relatos -a veces curiosos, otras sorprendentes, siempre reveladores- que demuestran que el Jerez ha estado presente mucho más allá de sus bodegas: en la literatura, en el cine, en la política, en las costumbres y en la vida cotidiana de medio mundo. Por estas páginas desfilan bodegueros y comerciantes, aristocratas y aventureros, escritores universales, artistas, publicistas y viajeros que encontraron en el sherry algo más que un vino: un símbolo cultural. Desde Inglaterra a Japón, de Rusia a México, desde Shakespeare hasta el rebujito, el Jerez aparece como protagonista inesperado de innumerables historias que ayudan a comprender su verdadera dimensión histórica. Esta obra reúne una selección de artículos que, leídos en conjunto, componen un mosaico: el retrato vivo de una tradición única construida a lo largo de los siglos. No es un tratado técnico ni un manual académico, sino una invitación a descubrir el alma del Marco de Jerez a través de sus huellas en el mundo. Porque la historia del Jerez no solo está en las botas. También está en las palabras."
+  },
+  {
+   "ean": "9788436849325",
+   "titulo": "¿En qué piensan las abejas?",
+   "autor": "Mathieu Lihoreau",
+   "editorial": "Pirámide",
+   "precio": 3690,
+   "peso_g": 330,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/en-que-piensan-las-abejas/image-max"
+   ],
+   "sinopsis": "¿Alguna vez has mirado una abeja y te has preguntado qué le pasa por la cabeza? Los cerebros de los insectos ocupan la mayor parte del espacio de sus cabezas, igual que los nuestros, pero los suyos son más pequeños que un grano de arroz. ¿De qué les sirven y cómo dirigen su creatividad, moral y emociones? En esta obra, Mathieu Lihoreau revisa un siglo de investigaciones sobre la evolución y conducta de los insectos. Nos explica los últimos descubrimientos científicos, nos cuenta anécdotas de los investigadores y reflexiona sobre la capacidad cognitiva de estas fascinantes criaturas. El autor, mediante su investigación, así como la de otros científicos, nos recuerda la importancia de protegerlos y preservarlos dado que nuestra supervivencia depende de la suya. Este libro nos abre una ventana al mundo de la cognición de los insectos y nos transmite un importante mensaje ecologista sobre las abejas: inteligentes criaturas que comparten su frágil ecosistema con nosotros."
+  },
+  {
+   "ean": "9788418882487",
+   "titulo": "50 Plantas perfectas",
+   "autor": "Silvia Burés",
+   "editorial": "Larousse",
+   "precio": 3930,
+   "peso_g": 560,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/50-plantas-perfectas-silvia-bures/image-max"
+   ],
+   "sinopsis": "¿Te han regalado una planta y no sabes cómo cuidarla? ¿Quieres alegrar tu casa y tu balcón con macetas y no sabes por qué todas acaban pochas? ¿Te acabas de comprar un ficus y no sabes en qué lugar ponerlo? Estas y muchas otras preguntas quedarán resueltas con esta guía de las plantas más frecuentes en casa. Podrás encontrar consejos sobre el momento de comprarlas, el tipo de maceta que necesitan, cuándo regarlas y abonarlas o cómo combatir las enfermedades y plagas que suelen amenazarlas. Consigue que tus plantas sobrevivan felices."
+  },
+  {
+   "ean": "9788428217309",
+   "titulo": "¿Qué bayas y plantas silvestres son estas?",
+   "autor": "Eva María Dreyer",
+   "editorial": "Omega",
+   "precio": 3090,
+   "peso_g": 180,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/que-bayas-y-plantas-silvestres-son-estas/image-max"
+   ],
+   "sinopsis": "Una práctica y competente guía de bolsillo sobre bayas y plantas silvestres DETALLADA: Identificación segura de las 130 bayas y plantas silvestres más conocidas. FÁCIL: Todas las características típicas a golpe de vista. PRECISA: Reconocimiento inequívoco con el eficiente código de colores.﻿﻿"
+  },
+  {
+   "ean": "9788416702022",
+   "titulo": "Un águila en casa",
+   "autor": "Jordi Sierra i Fabra",
+   "editorial": "Tundra",
+   "precio": 3250,
+   "peso_g": 250,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/aguila-en-casa-un/image-max"
+   ],
+   "sinopsis": "Un polluelo de águila real cae del nido hostigado por su propio hermano. Su suerte está echada. Sin embargo, un naturalista observa la escena y decide salvarle la vida. Una vez en casa, comienzan las aventuras de la familia para sacarlo adelante, aprendiendo día a día sobre el mundo de las águilas. Mientras, el Zoológico aguarda para interponer barrotes entre el cielo y sus alas."
+  },
+  {
+   "ean": "9788426725943",
+   "titulo": "Diseño de experimentos",
+   "autor": "Jorge Domínguez Domínguez; Eduardo Castaño Tostado",
+   "editorial": "Marcombo",
+   "precio": 4160,
+   "peso_g": 1060,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/diseno-de-experimentos/image-max"
+   ],
+   "sinopsis": "Está dirigido a estudiantes de ingeniería, ciencias bioquímicas y carreras afines, así como a usuarios de la estadística y a profesionales. El lector adquirirá las habilidades esenciales para planear eficazmente el diseño de experimentos. Se presentan los conceptos y estrategias necesarias para realizar el análisis estadístico de los resultados generados, así como su aplicación en la mejora de procesos y en proyectos de innovación. Esta exposición se refuerza con ejercicios, con investigaciones y aplicaciones recientes del tema. En el material web del libro, el alumno y el docente encontrarán los siguientes recursos: mapas conceptuales; presentación de lecturas complementarias, investigaciones y temas de actualidad, y solución de problemas por medio de paquetes estadísticos. Jorge Domínguez y Domínguez es licenciado en Física y Matemáticas por parte del Instituto Politécnico Nacional y maestro en ciencias por la Universidad Nacional Autónoma de México; es doctor en Matemáticas por la Universidad Politécnica de Valencia. Actualmente es investigador titular A del Centro de Investigaciones en Matemáticas y al Sistema Nacional de Investigadores (nivel I). Sus principales líneas de investigación son métodos de optimización multi-respuesta; análisis de costes en producción; diseño de experimentos clásico, robusto y confiabilidad."
+  },
+  {
+   "ean": "9788412570724",
+   "titulo": "Viñadores. Hijos de la tierra y del vino",
+   "autor": "Alejandro Muchada; Ismael Pinteño",
+   "editorial": "Abalon Books",
+   "precio": 4050,
+   "peso_g": 460,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/vinadores-hijos-de-la-tierra-y-del-vino/image-max"
+   ],
+   "sinopsis": "A través de breves y profundos textos, acompañados de ilustraciones llenas de luz, Alejandro Muchada comparte en Viñadores su particular visión del oficio y el valor humano y profesional que otorga a esta figura de la viticultura artesanal. De una manera muy sencilla y accesible a todos los públicos, Muchada -él mismo aspirante a viñador en Sanlúcar de Barrameda- nos relata los pequeños secretos de la elaboración del vino llevada a cabo por quien trabaja su propio viñedo. Ismael Pinteño, ilustrador de la obra, ha sabido traducir a la perfección los bocetos originales del autor, transmitiendo el amor y el respeto de este por la profesión. La raíz se encuentra en el viticultor de la vieja escuela, de quien el viñador toma los saberes ancestrales, los conocimientos técnicos y el respeto por los ritmos de la naturaleza. Con ese legado, da un paso hacia delante para obrar un vino lleno de vibraciones, que transmite con elegancia y sensibilidad su esfuerzo en la viña y su arte en la bodega."
+  },
+  {
+   "ean": "9788484769804",
+   "titulo": "12 meses con mis colmenas",
+   "autor": "Gilles & Paul Fert",
+   "editorial": "Mundi Prensa",
+   "precio": 3880,
+   "peso_g": 320,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/12-meses-con-mis-colmenas/image-max"
+   ],
+   "sinopsis": "Intervenciones y visitas a tus colmenas, seguimiento de la buena salud delas abejas, cosecha de miel y propóleos: ¡recomendaciones, ideas y buenos consejospara manejar colmenas y abejas de manera brillante! Este libro es una guía mes a mes y paso a paso para ayudar a que tuaño apícola sea un éxito."
+  },
+  {
+   "ean": "9788480768924",
+   "titulo": "Permítame que le hable sobre el vino",
+   "autor": "Oz Clarke",
+   "editorial": "Blume",
+   "precio": 4050,
+   "peso_g": 1010,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/permitame-que-le-hable-sobre-el-vino/image-max"
+   ]
+  },
+  {
+   "ean": "9788428217286",
+   "titulo": "¿Qué flor es esta?",
+   "autor": "W. Dreyer",
+   "editorial": "Omega",
+   "precio": 3100,
+   "peso_g": 180,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/que-flor-es-esta/image-max"
+   ],
+   "sinopsis": "Una práctica y competente guía de bolsillo sobre flores silvestres DETALLADA: Identificación segura de las 170 flores autóctonas más conocidas FÁCIL: Todas las características típicas a golpe de vista. PRECISA: Reconocimiento inequívoco con el eficiente código de colores﻿﻿."
+  },
+  {
+   "ean": "9788496754232",
+   "titulo": "100 setas fácilmente identificables",
+   "autor": "Jaume Sañé",
+   "editorial": "Hedera",
+   "precio": 3120,
+   "peso_g": 235,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/100-setas-facilmente-identificables/image-max"
+   ],
+   "sinopsis": "Hay setas comestibles y muy apreciadas, otras son tóxicas o alucinógenas y algunas incluso pueden provocar la muerte. En este libro proponemos introducirse en el mundo de las setas desde la base, a partir de cien especies bien escogidas entre miles. Son las setas que tendría que reconocer cualquier principiante."
+  },
+  {
+   "ean": "9788492937387",
+   "titulo": "El águila Imperial Ibérica. El resurgir de una especie amenazada",
+   "autor": "Luis Mariano González; Andoni Canela",
+   "editorial": "Fundación BBVA",
+   "precio": 5240,
+   "peso_g": 1715,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788492937387.jpg",
+    "https://www.agricolajerez.com/es/products/aguila-imperial-iberica-el-el-resurgir-de-una-especie-amenazada/image-max"
+   ],
+   "sinopsis": "A comienzos de la segunda mitad del siglo XX, el águila imperial ibérica además de ser la rapaz peninsular en mayor peligro de extinción, era una de las cinco aves de presa más amenazadas del planeta. Tras décadas de regresión, a partir de los años ochenta del pasado siglo con el surgimiento de la conciencia conservacionista en la sociedad española, la población de nuestras águilas comenzó un lento pero continuado crecimiento que poco a poco la está alejando de dicho peligro. La Fundación BBVA y la Fundación Amigos del Águila Imperial, Lince Ibérico y Espacios Naturales Privados ponen a disposición del público este libro sustentado en espectaculares e inéditas fotografías, en el que se narran las peripecias evolutivas de esta especie exclusiva de la fauna ibérica, se detallan los aspectos más relevantes de su biología y ecología destacando su estrecha vinculación con el monte mediterráneo y gran dependencia alimentaria del conejo de monte, se relata su historia conservacionista y se plantean las medidas más efectivas para su conservación y gestión. Sus autores aúnan el conocimiento científico que aporta uno de los biólogos máximo especialista en la especie, con las imágenes captadas por uno de los más prestigiosos fotógrafos de nuestra fauna y naturaleza. El libro contiene información muy amplia y completa sobre el águila imperial ibérica, y está dirigido tanto a naturalistas aficionados y expertos como a gestores de fincas con presencia de la especie, técnicos especialistas en fauna y público en general interesado por la naturaleza."
+  },
+  {
+   "ean": "9788409279111",
+   "titulo": "Carqueisa florida, loba parida. El lobo en la cultura tradicional del noroeste de Zamora",
+   "autor": "Javier Talegón Sevillano",
+   "editorial": "Llobu, ecoturismo y medio ambiente",
+   "precio": 5720,
+   "peso_g": 1300,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788409279111.jpg",
+    "https://www.agricolajerez.com/es/products/carqueisa-florida-loba-parida-el-lobo-en-la-cultura-tradicional-del-noroeste-de-zamora/image-max"
+   ],
+   "sinopsis": "“CARQUEISA FLORIDA, LOBA PARIDA” es uno de los refranes sobre el lobo que los habitantes del noroeste de Zamora aprendieron de sus abuelos. Este dicho también es el nombre de este libro monográfico sobre los lobos y los humanos de un territorio donde, ambos competidores, han interaccionado históricamente. Para conocer los múltiples aspectos de la cultura rural modelada por la presencia de lobos durante el siglo XX, entre 2011 y 2020 el biólogo zamorano Javier Talegón ha visitado más de 100 aldeas de las comarcas de Aliste, La Carballeda, Sanabria y Tábara. Allí, durante más de 90 jornadas de campo, ha entrevistado a 308 personas mayores -con una media de 76 años de edad- y sabedoras de la temática lobuna: pastores, participantes en ojeos, tramperos, responsadores o simplemente, múltiples testigos de episodios relacionados con el lobo. “CARQUEISA FLORIDA, LOBA PARIDA” es el resultado de recopilar miles de apuntes y centenares de frases coloquiales. Tiene 464 páginas y unas 200 imágenes inéditas (algunas antiguas y otras de lobos salvajes fotografiados en el noroeste de Zamora). También incluye una veintena de ilustraciones elaboradas por el autor. Lo abren dos prologuistas de excepción: Carles Vilà (Doctor en Biología y profesor de investigación en la Estación Biológica de Doñana-CSIC) y Víctor Gutiérrez (naturalista y autor del libro El lobo ibérico en Andalucía. Historia, mitología, relaciones con el hombre). El libro incluye 17 capítulos, además de otros apartados dedicados a la introducción, a la justificación, al área de estudio y a la metodología, así como un extenso glosario con más de 800 palabras relacionadas con el lobo. Esta es la temática de los capítulos: Capítulo 1: Lobos en un hábitat cambiante • Capítulo 2: El lobo en el conocimiento tradicional • Capítulo 3: El pueblo contra el lobo • Capítulo 4: Ganados, pastores y lobos • Capítulo 5: Pernoctar junto al rebaño • Capítulo 6: Los rediles • Capítulo 7: Paredes y tejados: la urbanización rural para evadir al lobo • Capítulo 8: El mastín como aliado • Capítulo 9: Las carlancas, baluartes para los perros de lobo • Capítulo 10: Perros menores y lobos • Capítulo 11: La religión frente al lobo • Capítulo 12: Curar las dentadas del lobo • Capítulo 13: Aprovechándose del lobo • Capítulo 14: Piedad con el lobo • Capítulo 15: El lobo en la tradición oral • Capítulo 16: En lobo en otras formas de cultura • Capítulo 17: Los otros lobos: el miedo y la superstición"
+  },
+  {
+   "ean": "9788496614352",
+   "titulo": "Abeja",
+   "autor": "Claire Preston",
+   "editorial": "Melusina",
+   "precio": 3880,
+   "peso_g": 460,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abeja/image-max"
+   ],
+   "sinopsis": "La fascinación que ejercen las abejas sobre el ser humano viene de largo: siempre han sido admiradas por sus notables capacidades sociales y arquitectónicas y se las ha asociado con significados simbólicos. Sin embargo, la imagen cultural de estos animales ha ido evolucionando a lo largo del tiempo: desde la encarnación de la virtud y el civismo a las analogías políticas que se establecían en la Antigüedad, desde los debates renacentistas sobre la monarquía hasta los actuales estudios del comportamiento de estos animales, con conclusiones aplicables a nuestra propia socialización y al uso de las tecnologías. Claire Preston muestra el papel de estos animales en el arte, la política y el pensamiento social, citando estudios científicos y textos literarios e históricos."
+  },
+  {
+   "ean": "9788441542365",
+   "titulo": "#CONVINOCONTODO",
+   "autor": "Meritxell Falgueras",
+   "editorial": "Oberon",
+   "precio": 3400,
+   "peso_g": 775,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/convinocontodo/image-max"
+   ],
+   "sinopsis": "Cambia tu forma de percibir el vino. ¿Te gusta? ¿Combina bien? ¿Has pasado una rato genial bebiéndolo? ¡Pues adelante, y a disfrutar! Desde un conocimiento familiar y profesional del vino, Meritxell Falgueras nos anima a aprender de manera divertida no solo el ABC del vino, sino hasta la Z que encontrarás en el Viccionario del vino para que, tras hacer un chispeante recorrido por todos los sentidos (los cinco más el de la intuición), puedas disfrutar del vino con soltura y sin complejos. #ConVinoConTodo te propone: * Probar y disfrutar del vino como una experiencia sensorial. * Descubrir el vino como parte esencial del arte de vivir, porque el vino nos ayuda a compartir y hacer únicos lugares y momentos. * Una visión mediterránea, alegre y sensual, de nuestro vínculo con el vino. * Un viaje por las tierras del vino, desde nuestro sofá hasta los antípodas. * Prácticas, catas, retos y consejos, mucha historia, más actualidad y una pizca de humor. Además, pasa un buen rato con los divertidos videoconsejos de Meritxell."
+  },
+  {
+   "ean": "9788494003714",
+   "titulo": "A mí no se me mueren las plantas",
+   "autor": "Silvia Burés",
+   "editorial": "Cuadrilátero",
+   "precio": 3530,
+   "peso_g": 330,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/a-mi-no-se-me-mueren-las-plantas/image-max"
+   ],
+   "sinopsis": "¿Tu planta está amarilleando? ¿No sabes curar la plaga que sufren tus geranios? Silvia Burés te sacará de muchas dudas. Es experta en jardinería y sabe explicar las cosas con claridad y sencillez. Un manual para todos los públicos, fresco y moderno, lleno de ideas y sugerencias. Todos los trucos, sugerencias y consejos para el cuidado de las plantas. Abandona tus prejuicios y empieza a leer: en poco tiempo te convertirás en un experto del riego, la compra de herramientas, la poda o la ubicación de cada planta y, de paso, conocerás más clases de vegetales y sabrás algunas curiosidades como qué tipos de jardines están más de moda o cómo funciona un huerto urbano. El libro se adentra en los tipos de plantas, su historia, las modas que se generan, las aplicaciones que tienen, las curiosidades y los mitos que las envuelven, incluso, las soluciones que las plantas nos ofrecen en tiempos de crisis. Cuando llegues a la última página, tus macetas serán la admiración del vecindario."
+  },
+  {
+   "ean": "9788413963969",
+   "titulo": "¿Qué nos dicen las plantas? Una botánica sugerente",
+   "autor": "Gerardo Stübing Martínez; Enrique Sanchís Duato; Juan Bautista Peris Gisbert",
+   "editorial": "UPV",
+   "precio": 6290,
+   "peso_g": 1300,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788413963969.jpg",
+    "https://www.agricolajerez.com/es/products/que-nos-dicen-las-plantas-una-botanica-sugerente/image-max"
+   ],
+   "sinopsis": "¿Qué nos dicen las plantas? es una invitación a adentrarse en el universo vegetal desde la belleza de las imágenes y el rigor de la ciencia. A través de ensayos independientes, el lector puede descubrir los secretos y estrategias del mundo de las plantas sin necesidad de una formación previa en Botánica. La obra recorre su modo de vida, sus usos medicinales y su toxicidad, así como su papel en la alimentación y las múltiples relaciones que las vinculan con el arte, la tradición, la tecnología y el simbolismo, con especial atención a la riqueza vegetal del ámbito mediterráneo. Apoyado en un destacado material fotográfico y en una mirada próxima al ecocriticismo visual, este libro tiende puentes entre la investigación científica y la divulgación, revelando a las plantas como protagonistas esenciales de la vida en la Tierra. Está dirigido tanto a especialistas como a toda persona curiosa y sensible a la naturaleza."
+  },
+  {
+   "ean": "9788428338035",
+   "titulo": "Presupuestos en la construcción",
+   "autor": "Luis Jiménez López",
+   "editorial": "Paraninfo",
+   "precio": 3980,
+   "peso_g": 650,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/presupuestos-en-la-construccion-luis-jimenez-lopez/image-max"
+   ],
+   "sinopsis": "Este libro desarrolla los contenidos del módulo profesional de Mediciones y Valoraciones de Construcción, del Ciclo Formativo de grado superior de Proyectos de Edificación, perteneciente a la familia profesional de Edificación y Obra Civil. Para ello, se ha tenido en cuenta el Real Decreto 690/2010, de 20 de mayo, por el que se establece el título de Técnico Superior en Proyectos de Edificación y se fijan sus enseñanzas mínimas. La obra también desarrolla contenidos de la asignatura de Mediciones y Valoraciones de Obra, impartida en distintas carreras universitarias relacionadas con la ingeniería y la arquitectura técnica. La obra se organiza en tres capítulos, que desarrollan los siguientes contenidos: • Capítulo 1. El proyecto arquitectónico. • Capítulo 2. Contenido de un proyecto de construcción. • Capítulo 3. Estructuración de un presupuesto. En el primer capítulo se indica en qué consiste el proyecto arquitectónico, sus tipos y fases y los agentes que intervienen en el proceso constructivo. En el segundo capítulo se explican los documentos que forman parte de un proyecto de construcción. Finalmente, en el tercer capítulo se analizan los distintos componentes de un proyecto de construcción: medición, precios, presupuestos y certificaciones. Además, cada capítulo ofrece gran número de esquemas y ejemplos aclaratorios para poner en práctica los contenidos teóricos y ayudar a una mejor comprensión de la materia, además de figuras y tablas que complementan las explicaciones. Por último, se incluye un ejemplo de proyecto arquitectónico con toda la documentación, así como tres útiles anexos de consulta al final del libro. Por todo ello, la obra, fruto de la experiencia docente de su autor, es una herramienta muy útil tanto para estudiantes como para profesionales que quieran aprender a realizar presupuestos de forma adecuada. Contenido: 1. El proyecto arquitectónico; 2. Contenido de un proyecto de construcción; 3. Estructuración de un presupuesto; Anexo I. Listado de criterios de medición; Anexo II. Cuadro de fórmulas tipo generales de revisión de precios; Anexo III. Listado de precios auxiliares y descompuestos."
+  },
+  {
+   "ean": "9788489197879",
+   "titulo": "La abeja. Conducta y cuidados",
+   "autor": "Matthias K. Thun",
+   "editorial": "Rudolf Steiner",
+   "precio": 3600,
+   "peso_g": 470,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abeja-la-conducta-y-cuidados/image-max"
+   ],
+   "sinopsis": "En este libro, gracias al trabajo y observación de su autor con las abejas durante muchos años, y teniendo en cuenta las enseñanzas de Rudolf Steiner sobre el Ser de la abeja, tratamos de dar una respuesta y posibles soluciones a los problemas con los que hoy en día se enfrentan los apicultores. Contenido: Cuidado de las abejas en el pasado. Apicultura en la actualidad. Instalación de la colmena. Diferentes colmenas. El hábitat de la abeja. Los materiales de construcción para el cajón. Diferentes tipos de colmenas. Colmenas de apertura anterior, superior. Colmena rústica de paja. Las herramientas y el equipo del apicultor. Navidad. El año de la abeja. El cuidado de las abejas según los ritmos cósmicos. La primera revisión de la colmena en primavera. El instinto de enjambrazón. El cuadro de construcción. Rejuvenecimiento y multiplicación de las colmenas. Cría de reinas. Construcción de panales. La miel. El alimento de invierno. Enfermedades de las abejas. Métodos de incineración. Plantas cultivadas para las abejas. El significado y la tarea de las abejas. Matenimiento de la abeja en el futuro."
+  },
+  {
+   "ean": "9788494795534",
+   "titulo": "100 Bodegas para el futuro",
+   "autor": "PlanetAVino",
+   "editorial": "PlanetAVino",
+   "precio": 4170,
+   "peso_g": 1150,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788494795534.jpg",
+    "https://www.agricolajerez.com/es/products/100-bodegas-para-el-futuro/image-max"
+   ],
+   "sinopsis": "“100 Bodegas para el futuro” supone el cuarto monográfico anual de PlanetAVino. Ensalza, en esta ocasión, a las protagonistas del desarrollo del vino español, que son las bodegas punteras, las que ponen el foco en aspectos como el territorio, las buenas tradiciones, la viticultura, las técnicas y tecnologías de elaboración… en definitiva las bodegas que esgrimen la calidad como argumento indispensable de futuro. Una selección de cien nombres que implica a las bodegas subsidiarias, las integradas en un grupo, y que supone un recorrido por las tendencias actuales del vino español embotellado. De este modo, el número 100 que se destaca en portada se ve ampliamente superado. En cada uno de los capítulos se ofrece una breve referencia histórica, pero el objetivo principal es hablar de tendencias en los vinos y de futuro. El monográfico abre con un reportaje sobre la evolución de la bodega como espacio físico."
+  },
+  {
+   "ean": "9788430534661",
+   "titulo": "El ABC de la poda. Paso a paso",
+   "autor": "Jean-Yves Prat; Denis Retournard",
+   "editorial": "Susaeta",
+   "precio": 4160,
+   "peso_g": 1140,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abc-de-la-poda-el-paso-a-paso/image-max"
+   ],
+   "sinopsis": "Un sinnúmero de consejos específicos, para limitar el crecimiento de un árbol en un jardín pequeño, mantener un seto, rejuvenecer un árbol ya viejo..., así como una introducción al injerto en algunas especies, completan este útil manual. Indispensable para aficionados y expertos, este libro será su compañero diario en el jardín."
+  },
+  {
+   "ean": "9788409757138",
+   "titulo": "Biometría de un encuentro",
+   "autor": "Carlos Lozano Robledo",
+   "editorial": "Guardabosques",
+   "precio": 4810,
+   "peso_g": 1030,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788409757138.jpg",
+    "https://www.agricolajerez.com/es/products/biometria-de-un-encuentro/image-max"
+   ],
+   "sinopsis": "Retratos a vuelapluma de 40 observadores de aves en su ambiente natural. Un mundo raro y diverso, no el de la avifauna, sino el de los “pajareros”. Un grupo ecléctico y fascinante que solo una pluma como la de Carlos Lozano es capaz de retratar. Un viaje con los local patchers más interesantes del panorama nacional para adentrarnos en un mundo tan interesante como el que ellos mismos se dedican a estudiar. Un safari ornitológico donde el espectáculo no está en el cielo, sino en quienes sujetan los prismáticos. Solo la pluma de Carlos Lozano puede retratar a los mejores local patchers y desentrañar sus manías, obsesiones y secretos mejor guardados. 31 relatos eclécticos y fascinantes de pura pasión por la naturaleza."
+  },
+  {
+   "ean": "9788416690060",
+   "titulo": "Abejas",
+   "autor": "Piotr Socha",
+   "editorial": "Maeva",
+   "precio": 4980,
+   "peso_g": 1100,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abejas-piotr-socha/image-max"
+   ],
+   "sinopsis": "Asómbrate, déjate llevar y disfruta con este libro, el más increíble que se haya hecho nunca sobre las abejas. Su autor, Piotr Socha, uno de los ilustradores más prestigiosos de Polonia, conoce bien a estos interesantes insectos, ya que creció entre ellos."
+  },
+  {
+   "ean": "9788430534678",
+   "titulo": "El ABC del esqueje",
+   "autor": "Rosenn Le Page; Denis Retournard",
+   "editorial": "Susaeta",
+   "precio": 4130,
+   "peso_g": 1100,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abc-del-esqueje-el/image-max"
+   ],
+   "sinopsis": "Este libro ofrece el método más adecuado para 200 especies: qué parte de la planta se debe esquejar y en qué momento, la mezcla para que arraigue mejor, cuándo transplantarla y cómo favorecer su desarrollo. Todos los pasos del proceso están claramente explicados e ilustrados a todo color."
+  },
+  {
+   "ean": "9788420463629",
+   "titulo": "Abejas grises",
+   "autor": "Andréi Kurkov",
+   "editorial": "Alfaguara",
+   "precio": 4250,
+   "peso_g": 770,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abejas-grises/image-max"
+   ],
+   "sinopsis": "En Malaia Starogradovka, un pueblo de apenas tres calles en la zona gris de Ucrania, la tierra de nadie disputada en 2014 entre las fuerzas ucranianas y los separatistas prorrusos, solo quedan dos residentes: Serguéi Sergueich, inspector de seguridad retirado convertido en apicultor, y Pashka Jmelenko, amigo y rival suyo desde sus días de escuela. Sin electricidad, con poca comida y con la constante amenaza de los bombardeos, el único placer que le queda a Sergueich son sus abejas, adormiladas por el invierno. Con la llegada de la primavera, tendrá que alejarlas de la zona gris para que puedan recolectar su polen en paz, una misión que lo llevará a conocer a combatientes y civiles de ambos lados de la línea de batalla. Su bondad y su impecable brújula moral irán desarmando a todos los que se crucen en su camino, convirtiendo la salvación de sus abejas en una metáfora sobre la vida en tiempos de guerra."
+  },
+  {
+   "ean": "9788494795510",
+   "titulo": "100 Figuras históricas del vino español",
+   "autor": "PlanetAVino",
+   "editorial": "PlanetAVino",
+   "precio": 4080,
+   "peso_g": 1040,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788494795510.jpg",
+    "https://www.agricolajerez.com/es/products/100-figuras-historicas-del-vino-espanol/image-max"
+   ],
+   "sinopsis": "Los personajes que influyeron en la configuración de la industria vinícola española son los protagonistas del tercer monográfico editado por PlanetAVino. Un homenaje a figuras, algunas desconocidas, que tuvieron trascendencia en el desarrollo del vino español tal como lo conocemos hoy. Enólogos, químicos, agrónomos, bodegueros, comerciantes, políticos, periodistas y hasta clérigos y militares, y algunos casos en los que confluyeron más de una de esas artes, configuran un plantel insospechado de sabios que, en diferentes épocas, aportaron su conocimiento o su intuición a la industria vinícola. Gentes del vino o de otros entornos que, afrontando las dificultades que siempre hubo para ello en España, se dedicaron a la investigación en distintas facetas del cultivo de la vid y de la elaboración de vino"
+  },
+  {
+   "ean": "9788412327151",
+   "titulo": "La mítica Marisma de Doñana... y sus patos",
+   "autor": "Antonio Rodríguez Ramírez",
+   "editorial": "Palitroque",
+   "precio": 4940,
+   "peso_g": 1260,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788412327151.jpg",
+    "https://www.agricolajerez.com/es/products/la-mitica-marisma-de-donana-y-sus-patos/image-max"
+   ]
+  },
+  {
+   "ean": "9788411710312",
+   "titulo": "Agricultura de jardines",
+   "autor": "Gregorio de los Ríos",
+   "editorial": "Maxtor",
+   "precio": 3170,
+   "peso_g": 225,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/agricultura-de-jardines/image-max"
+   ]
+  },
+  {
+   "ean": "9788433865113",
+   "titulo": "20 plantas saludables para combatir el estrés. Vuelta a lo natural",
+   "autor": "Nídida Pastor",
+   "editorial": "Universidad de Granada",
+   "precio": 4150,
+   "peso_g": 510,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/20-plantas-saludables-para-combatir-el-estres-vuelta-a-lo-natural/image-max"
+   ],
+   "sinopsis": "Las actividades estresantes o difíciles de realizar tienen un impacto en la nutrición, en la cantidad y calidad de las horas de sueño, en el ejercicio físico, y en el tiempo que dedicamos a otras actividades. Nos centramos tanto en lo que queremos hacer, a dirigir la energía a la tarea en sí, que dejamos en un segundo plano hábitos físicos y mentales, que son clave para nuestro bienestar. Pero ¿Cómo se puede evitar esta situación sin dejar de prestar atención a lo que nos demanda un pleno rendimiento? En este libro se refleja hasta qué punto pasan factura los grandes esfuerzos, a través del estudio realizado con emprendedores y estudiantes de postgrado como ejemplo de dos colectivos bajo presión, pero la implicación es mucho más amplia, ya que las situaciones en las que nos exigimos el máximo nos afectan a todos en cualquier momento de nuestra vida. Cuantos más avances se producen en el conocimiento de la bioquímica de nuestro organismo, más evidente resulta la influencia de una adecuada nutrición y el impacto que tienen las plantas medicinales en la salud, comprobando su efectividad a través del uso popular y científico. Con una aproximación de prevención y de vuelta a lo natural, he identificado 20 plantas que pueden convertirse en aliadas en estas etapas, donde buscamos, energía, sueño reparador, concentración, control de estrés, y un buen estado de salud en general. Esta selección se ha llevado a cabo tras una revisión exhaustiva y contrastada con el uso etnobotánico y clínico. Además, se complementa con entrevistas a personas singulares que de manera totalmente desinteresada comparten su experiencia y pensamientos al respecto, lo que convierte a este libro en un relato de valor incalculable. En definitiva, en este libro encontraras una selección de 20 plantas con información concreta contrastada junto con datos reales del comportamiento en situaciones de sobredemanda, y enriquecida con la experiencia de los entrevistados."
+  },
+  {
+   "ean": "9788460677291",
+   "titulo": "Aves de presa. Las águilas de España y Europa",
+   "autor": "Luis Mariano González; José Luis G. Grande",
+   "editorial": "Fonat",
+   "precio": 6320,
+   "peso_g": 1685,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788460677291.jpg",
+    "https://www.agricolajerez.com/es/products/aves-de-presa-las-aguilas-de-espana-y-europa/image-max"
+   ],
+   "sinopsis": "En esa obra se ofrecen inéditas y extraordinarias imágenes de las águilas europeas, junto a detalladas y actualizadas informaciones biológicas, que nos permitirán conocerlas mejor en todos sus aspectos. Con ella pretendemos, también, contribuir a aumentar el número de sus seguidores y, por ende, protectores, proponiéndoles que disfruten de su heráldica belleza mediante la observación o la fotografía de naturaleza. Las rapaces, son el auténtico baluarte de nuestra fauna y depende de todos sus conservación. Cuanto más las conozcamos más nos atraerán y más lucharemos por defenderlas. Las páginas de este libro encierran espectaculares instantes de la vida de las águilas. Seguro que, quien descubra en su interior tales escenas, se sentirá cautivado, tentado y absolutamente convencido a practicar la satisfactoria actividad de fotografiarlas personalmente."
+  },
+  {
+   "ean": "9788428217507",
+   "titulo": "Abejas salvajes de Europa. Biología, dinámica de hábitats y peligros",
+   "autor": "Heinz Wiesbauer",
+   "editorial": "Omega",
+   "precio": 7520,
+   "peso_g": 1820,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/abejas-salvajes-de-europa-biologia-dinamica-de-habitats-y-peligros/image-max"
+   ],
+   "sinopsis": "Las abejas son consideradas insectos muy activos que se dedican a producir miel. Pero en nuestras latitudes solo existe un tipo de abeja que se dedique a esta misión: las abejas melíferas. Se desconoce el motivo por el que, junto a este animal doméstico, también existe una gran variedad de «abejas salvajes». En este libro, que aquí aparece en su segunda edición ampliada, las abejas salvajes se presentan con multitud de imágenes y fichas breves 470 variedades expandidas por toda Europa. En la introducción se trata sobre la biología y las exigencias de espacios vitales de estas abejas. Además se exponen las graves modificaciones que están sufriendo sus hábitats y las consecuencias para ellas. Varios capítulos se dedican a su protección en los cultivos y se aportan gran cantidad de consejos para los jardines y las terrazas, así como instrucciones para ayudarlas en la nidificación. Magníficas fotografias y textos muy claros invitan a descubrir el maravilloso mundo de las abejas salvajes"
+  },
+  {
+   "ean": "9788416742134",
+   "titulo": "Amigos para siempre. Los árboles y sus compañeros los hongos",
+   "autor": "Juan Andrés Oria de Rueda; Rocío Silva Vicente",
+   "editorial": "Cálamo",
+   "precio": 3910,
+   "peso_g": 700,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/amigos-para-siempre-los-arboles-y-sus-companeros-los-hongos/image-max"
+   ],
+   "sinopsis": "\"'Amigos para siempre' incluye una historia entre árboles y hongos del bosque, pero no se queda ahí. Combina la belleza de las ilustraciones con las originales y sorprendentes narraciones de los hongos y su amistad con los árboles y arbustos de los bosques. Con esta obra los autores pretenden contagiar su ilusión a todas las personas amantes de la naturaleza, desde niños a mayores, de una forma divertida y amena, con historias que asombran y estimulan la curiosidad.\""
+  },
+  {
+   "ean": "9788446041566",
+   "titulo": "Las 100 palabras del vino",
+   "autor": "Gérard Margeon",
+   "editorial": "Akal",
+   "precio": 3150,
+   "peso_g": 230,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/100-palabras-del-vino-las/image-max"
+   ],
+   "sinopsis": "En 100 palabras clave, de «45 segundos» a «placer», de «amaderado» a «vinificación», Gérard Margeon, sumiller jefe de Alain Ducasse, nos invita a saborear el vino, a identificar paulatinamente todos los elementos que configuran la riqueza de esta bebida. Al hilo de las palabras elegidas, Margeon explica la influencia del clima, del suelo, de las cepas, de la vinificación, del embotellado, de la elección de un vaso o incluso de un decantador. Con ello invita al lector a convertirse en un aficionado, es decir, a descubrir poco a poco cuál es su tipo de vino, a explorar producciones menos conocidas y a agudizar su curiosidad para apreciar su enorme diversidad."
+  },
+  {
+   "ean": "9788497725507",
+   "titulo": "Aprovechamientos micológicos en España. Régimen jurídico",
+   "autor": "José Miguel García Asensio",
+   "editorial": "FEMP-Dykinson",
+   "precio": 3940,
+   "peso_g": 530,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/aprovechamientos-micologicos-en-espana-regimen-juridico/image-max"
+   ],
+   "sinopsis": "La dimensión jurídica de las setas y su aprovechamiento alcanza una importante relevancia, toda vez que la gestión del mismo depende de la respuesta que desde los poderes públicos se desee adoptar para cada territorio singular. Realiza un análisis doctrinal, legislativo y jurisprudencial y también aporta modelos de Ordenanzas, Pliegos de Cláusulas Administrativas Particulares y otros documentos administrativos. Todo ello actualizado conforme la nueva Ley de Montes, la cual es objeto de diversos comentarios."
+  },
+  {
+   "ean": "9788419934277",
+   "titulo": "Fisiología de los cítricos",
+   "autor": "Manuel Agustí; Eduardo Primo-Millo",
+   "editorial": "Mundi Prensa",
+   "precio": 6150,
+   "peso_g": 1140,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/fisiologia-de-los-citricos/image-max"
+   ],
+   "sinopsis": "Los cítricos son de interés no solo por la importancia agronómica que poseen, sino porque ya son una especie de referencia en la fisiología del árbol frutal. En un sentido amplio, el conocimiento de los aspectos relacionados con el desarrollo de las especies frutícolas ha progresado espectacularmente en los últimos años de la mano de la Biología Molecular, lo que ha permitido avanzar notablemente en su fisiología. Especialmente relevantes han sido, en el caso de los cítricos, los avances en el conocimiento de la brotación, nutrición, floración, cuajado, crecimiento del fruto y maduración, es decir, en todo lo que puede suponer una mejora de la cosecha y de la calidad de los frutos. En esta obra se abordan en profundidad y de forma actualizada su dependencia climática, particularmente hídrica, la propagación sexual y vegetativa, sus exigencias nutricionales, el desarrollo vegetativo y del fruto, y el comportamiento de la planta frente a las situaciones de estrés, lo que ayuda a comprender mejor los mecanismos mediante los que los tejidos y órganos realizan sus funciones. Fisiología de los cítricos no solo tiene valor en sí mismo, sino que puede ser una magnífica ayuda para alumnos y profesionales de la Ingeniería Agronómica, a los que facilitará la comprensión del comportamiento de estas especies y el fundamento de las técnicas de su cultivo, y les permitirá decidir, con criterio, ante situaciones problemáticas. Finalmente, también interesará a otros profesionales para los que la Fisiología Vegetal es una disciplina necesaria y a los que aportará conocimientos que podrán extender a otras especies frutícolas."
+  },
+  {
+   "ean": "9788412327182",
+   "titulo": "Faenas en la viña",
+   "autor": "Francisco Rodríguez Sánchez; Francisco Gómez Bernal",
+   "editorial": "Palitroque",
+   "precio": 4450,
+   "peso_g": 875,
+   "compra": "jerez",
+   "url_portada": [
+    "tapas-jerez/9788412327182.jpg",
+    "https://www.agricolajerez.com/es/products/faenas-en-la-vina/image-max"
+   ],
+   "sinopsis": "Este libro pretende explicar las faenas en la viña del Marco de Jerez con un lenguaje coloquial acompañadas con detalles fotográficos para su mejor comprensión. Todas estas faenas se han realizado en diversas parcelas situadas en los términos de Chiclana de la Frontera y Puerto Real, pertenecientes a socios de la Sociedad Cooperativa Andaluza Unión de Viticultores Chiclaneros. En esta zona sur de la Denominación de Origen Jerez --Xerez-Sherry se encuentran presentes tres tipos de tierras: albarizas, arenas y barros. La variedad de uva mayoritaria es la Palomino Fino, junto a la Moscatel de Alejandría. Queda algún reducto minoritario de uva Rey. Al estar geográficamente más cercana al Estrecho de Gibraltar que el resto del Marco de Jerez, esta zona se ve más condicionada por el fuerte viento de levante, procedente del Este o Sureste, que va a determinar cuándo y cómo realizar muchas de estas faenas. Su cercanía al Océano Atlántico y a la Bahía de Cádiz facilita que el frío y, sobre todo, el calor sean algo menos extremos que algunos kilómetros tierra adentro. La veintena de faenas recogida aquí culminan en la vendimia y en la entrega de las uvas a la bodega. El ciclo descrito en estas páginas comienza, por tanto, por la faena inmediatamente posterior, el abonado con materia orgánica. A continuación toca \"desbarbar\", cortar la \"esparta\", aplicar herbicida, podar, recoger y quemar los sarmientos, arreglar las espalderas, amarrar las varas y brotes verdes, poner \"perdíos\", labrar y escardar, injertar, poner las cañas, echar hierro, castrar y recastrar, aplicar productos fitosanitarios y pasar la cuchilla y la tabla. Todas estas faenas son descritas y documentadas en este libro, que reúne las apapiencia y tenacidad de Francisco Rodríguez Sánchez, viñista y cooperativista, con la pasión y el entusiasmo del fotógrafo Francisco Gómez Bernal. Ambos han legado para las nuevas generaciones un libro imprescindible."
+  },
+  {
+   "ean": "9788410209428",
+   "titulo": "El verdadero origen del caballo criollo. Los caballos de España en la colonización americana",
+   "autor": "José Manuel Sanz Timón",
+   "editorial": "Kolima Books",
+   "precio": 3830,
+   "peso_g": 400,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/el-verdadero-origen-del-caballo-criollo-los-caballos-de-espana-en-la-colonizacion-americana/image-max"
+   ],
+   "sinopsis": "La gran empresa que representó el descubrimiento del Nuevo Mundo difícimente se podría haber logrado sin los caballos. Gracias a los caballos, los asnos y las mulas se cubrieron comunicaciones, intendencia militar y necesidades agrícolas para llevar la civilización europea a las lejanas provincias virreinales. Durante 45 años el autor ha tratado de encontrar y leer los libros más notables que sobre el criollo se han escrito y publicado que pudiesen explicar las diferentes contradicciones existentes (algunas observables, como la diferente alzada de ambas especies) en la teoría asumida acerca del origen del caballo criollo, y expone el resultado de sus investigaciones en este interesantísimo estudio sobre el verdadero origen del caballo criollo, que se produce en el denominado «periodo o época colonial» (s. XVI-XVIII), objeto del presente trabajo. Este libro contribuye así a un mejor conocimiento de los ancestros de los caballos criollos actuales de América, reparando y corrigiendo una tradición incompleta, y al mismo tiempo aportando visibilidad a nuestras antiguas razas equinas en honor a una verdad histórica, particularmente sobre sus orígenes en la Península Ibérica y con especial énfasis en el caballo criollo argentino, como uno de sus más notables y genuinos descendientes. Durante años se ha entendido o sobreentendido que los caballos desde España eran los de la raza española actual, citándose frecuentemente en los libros sobre el tema a los caballos españoles, en vez de hablar de caballos de España, y de este modo fijando el origen del caballo criollo en el caballo español."
+  },
+  {
+   "ean": "9788411316729",
+   "titulo": "El libro de los vinos de Jerez",
+   "autor": "César Saldaña",
+   "editorial": "Almuzara",
+   "precio": 5780,
+   "peso_g": 1510,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/el-libro-de-los-vinos-de-jerez/image-max"
+   ],
+   "sinopsis": "El descubrimiento de la extraordinaria diversidad de los vinos de Jerez es un viaje colosal a través de la enología, la historia y la cultura. Pero el vino de Jerez no tiene por qué ser algo críptico. Su singularidad, resultado de una historia milenaria, de unas condiciones naturales genuinas y del conocimiento acumulado durante siglos por viticultores y bodegueros, puede explicarse y conocerse. César Saldaña resulta un guía fabuloso para adentrarnos en el apasionante mundo del rey de los vinos. «Un libro con estilo y profundidad, con una prosa ocurrente y sobria. Con vocación didáctica, se une la solidez del conocimiento compartido con la generosidad del sabio, destilando un bálsamo de respuestas y de información. Un libro histórico. Y de históricos, no hay tantos ». Josep Roca, sumiller y jefe de sala del Celler de Can Roca «César Saldaña es un escritor formidable: seguro, cautivador, autorizado. Acompáñele en este libro definitivo, escrito desde su profundo conocimiento, en el que nos propone un viaje a través de la vida y milagros de uno de los vinos únicos en el mundo». Sarah Jane Evans, Master of Wine «Este libro es más que un libro, es un completo manual de conocimiento y reflexión acerca del apasionante vino de Jerez. Que además viene de la mano de César Saldaña, toda una autoridad en la materia y uno de sus mejores y más apasionados divulgadores, lo que lo convierte en una obra imprescindible de formación acerca de estos vinos». Carlos González, director de la Guía Peñín «Un gran libro, cuyo autor es una persona que conoce el vino de Jerez como nadie. En mi opinión, es el mejor libro que se ha escrito para conocer este vino tan complejo y excepcional». Beltrán Domecq, expresidente del Consejo Regulador «El libro de referencia para conocer, comprender y amar algunos de los mejores vinos del mundo. Una solera sabia y fragante que nos adentra en el universo mágico y luminoso de los vinos de Jerez». Manuel Pimentel, editor y expresidente del Consejo Regulador de Montilla-Moriles"
+  },
+  {
+   "ean": "9788419414311",
+   "titulo": "Artrópodos. Las fascinantes criaturas que cambiaron la historia",
+   "autor": "J. Manuel Vidal-Cordero",
+   "editorial": "Guadalmazán",
+   "precio": 4370,
+   "peso_g": 780,
+   "compra": "jerez",
+   "url_portada": [
+    "https://www.agricolajerez.com/es/products/artropodos-las-fascinantes-criaturas-que-cambiaron-la-historia/image-max"
+   ],
+   "sinopsis": "¿Conoces a los responsables de los estornudos del 30 % de la población mundial? ¿Qué tipo de bicho perseguido hasta la muerte está siendo clave en los estudios biomédicos? ¿Sabías que la revolución de la escritura en Occidente fue posible gracias a unas avispas con muchas agallas? ¿Has oído hablar de un fósil viviente con varios récords Guinness? ¿Y de algún animal que haya ganado premios Nobel? ¿Cómo se puede viajar por el mundo en cubo? ¿Llegará el Apocalipsis de la mano de un insecto antes que de otro agente? Artrópodos. Las fascinantes criaturas que cambiaron la historia es un colosal trabajo que ha reunido a una veintena de profesionales y divulgadores de la entomología y otras disciplinas para dimensionar el magno papel de tan pequeños seres en el devenir de nuestro planeta. Destilando el mensaje científico con convicción, con la pasión y el tiento del que descifra un enigma y anhela anunciarlo a todo el orbe, expertos e investigadores de diversos campos de estudio se han unido para hablar de la cara más desconocida y alucinante de abejas, ácaros, artemias, cangrejos cacerola, cucarachas, escarabajos coprófagos, hormigas, libélulas y otros taxones cuya existencia, a veces casi inadvertida, ha marcado y marcará la vida en la Tierra. Acompáñanos en esta aventura por tierra, mar y aire en busca de los animales más curiosos de nuestra naturaleza y redescubre, con ellos, nuestra memoria como especie. J. Manuel Vidal-Cordero coordina a veinte grandes divulgadores en un genial ensayo sobre el mundo de los artrópodos. Con ilustraciones de Sergio Ibarra Mellado."
+  }
+ ]
+}

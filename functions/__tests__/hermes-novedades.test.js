@@ -27,7 +27,7 @@ test('fuera de la prueba: estuches, packs, obras en varios tomos y libros de act
 });
 
 test('novedades y Celesa: 300 por día cada una, sin fecha de corte (Seba, 15/12/2026)', () => {
-  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 400});
+  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 400, jerez: 50});
   // 23/12/2026 (Seba): Arnoia a 400 por día, dentro de lo que queda después de la reserva de SBS.
   assert.equal(TOPE_ARNOIA, 400);
   assert.ok(TOPE_ARNOIA <= TOPE_DIARIO_COMPARTIDO - SBS_RESERVA_DIARIA);
@@ -54,4 +54,17 @@ test('la lista de novedades no lleva costo de compra ni datos del cliente, y va 
 test('los retenidos por ficha sin formato se vuelven a evaluar en las fuentes de papel (14/12/2026)', () => {
   const pub = fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8');
   assert.match(pub, /anotadoVigente = p => Boolean\(p\) && !\(arnoia && p\.omitido === 'ficha_formato_ausente'\)/);
+});
+
+test('la lista de Agrícola Jerez trae precio y peso verificados, sin costos ni datos de contacto (Seba, 23/12/2026)', () => {
+  const d = JSON.parse(fs.readFileSync(new URL('../../hermes-monitor/data/jerez-2026-12-23.json', import.meta.url), 'utf8'));
+  assert.ok(d.libros.length > 0 && d.libros.length <= TOPES_FUERA_DE_CATALOGO.jerez);
+  assert.equal(new Set(d.libros.map(l => l.ean)).size, d.libros.length);
+  assert.deepEqual([...new Set(d.libros.flatMap(l => Object.keys(l)))].sort(), ['autor', 'compra', 'ean', 'editorial', 'peso_g', 'precio', 'sinopsis', 'titulo', 'url_portada']);
+  for (const l of d.libros) {
+    assert.match(l.ean, /^97884\d{8}$|^97913[789]\d{7}$/);
+    assert.ok(l.titulo && l.editorial && l.precio >= 3000 && l.peso_g >= 150 && l.peso_g <= 2200 && l.compra === 'jerez', l.ean);
+    for (const u of l.url_portada) if (u.startsWith('tapas-')) assert.ok(fs.statSync(new URL('../../hermes-monitor/data/' + u, import.meta.url)).size > 8000, u);
+    assert.doesNotMatch(l.sinopsis ?? '', /https?:|www\.|@|WhatsApp/i, l.ean);
+  }
 });

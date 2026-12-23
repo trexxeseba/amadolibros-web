@@ -143,6 +143,9 @@ Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con 
 - Si un libro deja de venderse, o pasan 36 horas sin leerlo, se muestra "a consultar", sin precio y fuera del sitemap.
 - Google: se ofrecen para indexar solo las fichas con sinopsis (200 caracteres o más) y editorial. Antes de subir `CUPO`, mirar en
   Search Console el sitemap de encargo: seguir si se indexó el 70 % o más a las 3 o 4 semanas.
+- Agrícola Jerez (Seba, 23/12/2026): lo que `hermes-publicar.yml` publica con `fuente: jerez` entra a la web además del tope de 500, con la
+  sinopsis de `hermes-monitor/data/jerez-2026-12-23.json` y los mismos controles. Es una tanda de prueba que se lanza a mano y no está en
+  "todo". Nadie revisa todavía si Jerez sigue teniendo el libro: antes de comprar hay que mirarlo en su ficha.
 - Para sacarlos de la web: vaciar la tabla `vintage_web` y desactivar el workflow.
 
 ## Motor robusto (23/12/2026)

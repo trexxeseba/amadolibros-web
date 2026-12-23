@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { correr, elegir, fila, motivoNo, precioWeb, ESQUEMA, CUPO } from '../../scripts/vintage-cloud/web.mjs';
+import { correr, fijosDe, elegir, fila, motivoNo, precioWeb, ESQUEMA, CUPO } from '../../scripts/vintage-cloud/web.mjs';
 import { fetchVintageIndex, fetchVintageItem, sinRepetir, esEncargoConPrecio, VIGENCIA_MS } from '../_shared/vintage-web.js';
 import { encargoSitemapEntries } from '../sitemap-books-encargo.xml.js';
 import { renderPage } from '../libro/[[path]].js';
@@ -100,6 +100,25 @@ test('renovar cambia los que no tienen sinopsis por otros que sí, sin pasar el 
     assert.deepEqual([igual.res.altas, igual.guardar.map(g => g.item_id)], [0, ['MLU900']], 'si no hay mejores, queda el que estaba');
     await correr({ ...op, ml: soloDe('MLU701'), renovar: true });
     assert.deepEqual((await query('SELECT item_id,indexable FROM vintage_web')).map(r => ({ ...r })), [{ item_id: 'MLU901', indexable: 1 }]);
+});
+
+test('los libros fijos (Agrícola Jerez) van además del tope, con su sinopsis, y pasan los mismos controles', async () => {
+    const { query } = base();
+    const items = [libro(0), libro(1), libro(2)], sinopsis = 'Texto propio del libro. '.repeat(15);
+    const fijos = fijosDe({ a: { item_id: 'MLU901', fuente: 'jerez', ean: ISBN[1] }, b: { item_id: 'MLU902', fuente: 'jerez', ean: ISBN[2] }, c: { item_id: 'MLU900', fuente: 'celesa', ean: ISBN[0] } }, [{ ean: ISBN[1], sinopsis }, { ean: ISBN[2] }]);
+    assert.deepEqual([...fijos.keys()], ['MLU901', 'MLU902']);
+    const op = { real: true, query, ml: mlFalso(items), cupo: 1, filtroListo: () => true, log() {} };
+    const a = await correr({ ...op, ahora: AHORA, fijos, enLaWeb: async () => new Set([ISBN[2]]) });
+    assert.deepEqual([a.res.fijos.nuevos, a.res.fijos.descartes], [1, { ya_en_la_web: 1 }]);
+    assert.deepEqual(a.guardar.map(g => g.item_id).sort(), ['MLU900', 'MLU901']);
+    assert.equal(JSON.parse(a.guardar.find(g => g.item_id === 'MLU901').datos).description, sinopsis);
+    // La corrida siguiente los mantiene y los fijos no ocupan lugar del tope.
+    const b = await correr({ ...op, ahora: AHORA + 1, fijos, enLaWeb: async () => new Set([ISBN[2]]) });
+    assert.deepEqual([b.res.altas, b.guardar.length], [0, 2]);
+    // Los controles de siempre (motivoNo) también corren para los fijos.
+    const vacia = base();
+    const c = await correr({ ...op, query: vacia.query, cupo: 0, ahora: AHORA, fijos: new Map([['MLU903', '']]), ml: mlFalso([libro(0, { id: 'MLU903', seller_id: 1 })]), enLaWeb: async () => new Set() });
+    assert.deepEqual([c.res.fijos.nuevos, c.res.fijos.descartes], [0, { otra_cuenta: 1 }]);
 });
 
 test('la elección prefiere el libro con sinopsis aunque otro haya vendido', () => {
