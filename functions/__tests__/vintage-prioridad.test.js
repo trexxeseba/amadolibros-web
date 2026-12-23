@@ -211,10 +211,14 @@ test('el mail de las 07:00: precios cambiados, choques y la cuenta de 7 días, q
  const query=await base(t),desde=Date.parse('2026-12-24T03:00:00Z'),dia=(n,iso)=>({desde:desde+n*24*H,hasta:desde+(n+1)*24*H,iso,fecha:iso});
  await turno.tomarTurno(query,'t',T0);await turno.anotarCambio(query,{item:'MLU1',tanda:'t',entrada:{},ahora:T0}).then(id=>turno.cerrarCambio(query,id,'aplicado',{}));
  await turno.soltarTurno(query,'t',{fin:T0+8*MIN,estado:'tiempo',revisados:70,cambios:1,consultas:500});
- assert.match(lineasPrecios(await leerPrecios({query,dia:dia(0,'2026-12-24')})).join('\n'),/1 precios cambiados, 0 choques.*70 libros[\s\S]*día 1 de 7/);
- assert.match(lineasPrecios(await leerPrecios({query,dia:dia(1,'2026-12-25')})).join('\n'),/No corrió[\s\S]*día 2 de 7/);
+ assert.match(lineasPrecios(await leerPrecios({query,apagado:false,dia:dia(0,'2026-12-24')})).join('\n'),/1 precios cambiados, 0 choques.*70 libros[\s\S]*día 1 de 7/);
+ assert.match(lineasPrecios(await leerPrecios({query,apagado:false,dia:dia(1,'2026-12-25')})).join('\n'),/No corrió[\s\S]*día 2 de 7/);
  await anotarInicio(query,{id:'s',inicio:T0+2*24*H,manual:false});await turno.tomarTurno(query,'u',T0+2*24*H);
- assert.match(lineasPrecios(await leerPrecios({query,dia:dia(2,'2026-12-26')})).join('\n'),/1 choques[\s\S]*vuelve a cero/);
+ assert.match(lineasPrecios(await leerPrecios({query,apagado:false,dia:dia(2,'2026-12-26')})).join('\n'),/1 choques[\s\S]*vuelve a cero/);
+ // Apagado: el día no suma ni corta la cuenta, y el mail lo dice.
+ const antes=await query('SELECT COUNT(*) n FROM vintage_pg_dias');
+ assert.match(lineasPrecios(await leerPrecios({query,apagado:true,dia:dia(3,'2026-12-27')})).join('\n'),/0 precios cambiados[\s\S]*apagado[\s\S]*en pausa/);
+ assert.deepEqual(await query('SELECT COUNT(*) n FROM vintage_pg_dias'),antes);
 });
 
 test('la subida no mira a Precio Ganador y Precio Ganador tiene su interruptor',async()=>{
