@@ -33,9 +33,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: hermes-datos
+          path: hermes-datos
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Aprender
         run: |
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.real }}" = "true" ]; then node scripts/vintage-cloud/aprender.mjs --real | tee -a "$GITHUB_STEP_SUMMARY"; else node scripts/vintage-cloud/aprender.mjs | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.real }}" = "true" ]; then node scripts/vintage-cloud/aprender.mjs --real --hermes hermes-datos/publicadas-vintage.json | tee -a "$GITHUB_STEP_SUMMARY"; else node scripts/vintage-cloud/aprender.mjs --hermes hermes-datos/publicadas-vintage.json | tee -a "$GITHUB_STEP_SUMMARY"; fi
