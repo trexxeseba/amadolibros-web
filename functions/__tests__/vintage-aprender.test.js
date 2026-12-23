@@ -35,3 +35,11 @@ test('aprende también de lo publicado por Hermes, Celesa y Arnoia, y mide las d
  assert.deepEqual(resumen.por_fuente,{arnoia:1,celesa:2});assert.equal(resumen.sin_recibo,1);
  assert.equal(resumen.duplicadas.mismo_libro_en_sbs_y_otra_fuente,1);
 });
+
+test('ranking por editorial: alerta por tasa y no por total (23/12/2026)',async()=>{
+ const {ranking,claveEditorial}=await import('../../scripts/vintage-cloud/editoriales-infracciones.mjs');
+ const inf=[...Array(5).fill({editorial:'Chica Ed.',subgroup:'FOTOS'}),...Array(5).fill({editorial:'GRANDE',subgroup:'CATALOG'}),{editorial:'Una',subgroup:'DP'}];
+ const r=ranking(inf,new Map([[claveEditorial('chica ed'),15],['grande',2000],['una',0]]));
+ assert.equal(r[0].editorial,'Chica Ed.');assert.equal(r[0].alerta,true);assert.equal(r[0].tasa,0.25);
+ assert.equal(r.find(x=>x.editorial==='GRANDE').alerta,false);assert.equal(r.find(x=>x.editorial==='Una').alerta,false);
+});

@@ -12,6 +12,10 @@ on:
         description: 'Aplicar los bloqueos (sin tildar solo cuenta)'
         type: boolean
         default: false
+      editoriales:
+        description: 'Solo lectura: infracciones por editorial (tarda ~15 min)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -24,7 +28,7 @@ jobs:
   aprender:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
@@ -41,6 +45,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Infracciones por editorial (solo lectura)
+        if: inputs.editoriales == true
+        run: node scripts/vintage-cloud/editoriales-infracciones.mjs --hermes hermes-datos/publicadas-vintage.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Aprender
+        if: inputs.editoriales != true
         run: |
           if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.real }}" = "true" ]; then node scripts/vintage-cloud/aprender.mjs --real --hermes hermes-datos/publicadas-vintage.json | tee -a "$GITHUB_STEP_SUMMARY"; else node scripts/vintage-cloud/aprender.mjs --hermes hermes-datos/publicadas-vintage.json | tee -a "$GITHUB_STEP_SUMMARY"; fi
