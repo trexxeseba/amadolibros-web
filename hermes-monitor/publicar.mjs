@@ -29,7 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO} from './lib.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_ARNOIA} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -121,12 +121,13 @@ console.log(`hoy: SBS ${hoySbs}, Hermes+Arnoia ${hoyHermes}, tope compartido ${T
 // El cupo solo limita publicar de verdad; validar no crea nada y se puede hacer sin cupo.
 if (real && cupo === 0) { console.log('Sin cupo diario: no se publica nada.'); process.exit(0); }
 max = real ? Math.min(maxPedido, cupo) : maxPedido;
-if (fueraDeCatalogo && ambos) {
-  const tope = TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo];
-  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fueraDeCatalogo && Number(p.ts) >= inicio).length;
+const fuenteConTope = fueraDeCatalogo ?? (arnoia ? 'arnoia' : null);
+if (fuenteConTope) {
+  const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : TOPE_ARNOIA;
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio).length;
   const cupoFuente = Math.max(0, tope - hoyFuente);
-  console.log(`${fueraDeCatalogo}: hoy ${hoyFuente} de ${tope}`);
-  if (real && cupoFuente === 0) { console.log(`${fueraDeCatalogo}: ya están las del día.`); process.exit(0); }
+  console.log(`${fuenteConTope}: hoy ${hoyFuente} de ${tope}`);
+  if (real && cupoFuente === 0) { console.log(`${fuenteConTope}: ya están las del día.`); process.exit(0); }
   if (real) max = Math.min(max, cupoFuente);
 }
 

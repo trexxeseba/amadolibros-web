@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {NOVEDADES, pesoNovedad, precioNovedad, noEsNovedadSimple, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_DIARIO_COMPARTIDO, SBS_RESERVA_DIARIA, cupoParaOtros} from '../../hermes-monitor/lib.mjs';
+import {NOVEDADES, pesoNovedad, precioNovedad, noEsNovedadSimple, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_ARNOIA, TOPE_DIARIO_COMPARTIDO, SBS_RESERVA_DIARIA, cupoParaOtros} from '../../hermes-monitor/lib.mjs';
 
 test('precio de novedad: costo + flete + envío + ganancia, sobre 0,83, redondeo a 10 y mínimo $1.200', () => {
   const libro = 10 * NOVEDADES.eurUyu, flete = 0.55 * 16 * NOVEDADES.usdUyu;
@@ -28,6 +28,9 @@ test('fuera de la prueba: estuches, packs, obras en varios tomos y libros de act
 
 test('novedades y Celesa: 300 por día cada una, sin fecha de corte (Seba, 15/12/2026)', () => {
   assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 400});
+  // 23/12/2026 (Seba): Arnoia a 400 por día, dentro de lo que queda después de la reserva de SBS.
+  assert.equal(TOPE_ARNOIA, 400);
+  assert.ok(TOPE_ARNOIA <= TOPE_DIARIO_COMPARTIDO - SBS_RESERVA_DIARIA);
   assert.equal(PILOTO_NOVEDADES.hasta, null);
   assert.equal(pilotoNovedadesVigente('2027-06-01'), true);
   assert.equal(TOPE_DIARIO_COMPARTIDO, 1600);
