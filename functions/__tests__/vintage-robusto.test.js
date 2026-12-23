@@ -159,6 +159,15 @@ test('altas rechazadas por exceso de pedidos que habían quedado sin confirmar v
  assert.equal(m.recibos.get(isbn).state,'published');assert.equal(m.items.size,2);m.sinDuplicados();
 });
 
+test('un alta que volvió a la cola cuenta para el tope del día en que se publicó, y el reporte trae la cola',async t=>{
+ const {query}=d1(t);await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ // 798 publicadas hoy con recibo de otro día: el servidor informa 0, pero al tope de 800 le quedan 2.
+ for(let i=0;i<798;i++)await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'i'+i,'published','MLU'+i,'r',1,Date.now()]);
+ let pedido=null;const h=await nube(t,query,{motor:async o=>{pedido=o.limitNew;return {state:'time_slice_done',published_total:9};}});
+ const r=await h.correr();assert.equal(pedido,2);assert.equal(r.freno.altas_hoy,798);
+ assert.ok(r.cola,'el reporte dice qué quedó guardado de la cola');
+});
+
 test('ritmo: el 429 de un proceso frena a todos, respeta Retry-After y no hay más pedidos hasta que vence',async t=>{
  const {query}=d1(t);let ahora=1e12;const now=()=>ahora,sleep=async ms=>{ahora+=ms;};
  const enviados=[];let responder=()=>new Response('{}');
@@ -214,7 +223,7 @@ test('vigilancia: distingue no arrancó, no terminó y no publicó; con freno, t
 test('vigilancia: primero relanza sola; sólo escribe si eso no alcanzó, y no repite el mail',async t=>{
  const {query}=d1(t),mails=[];let lanzadas=0,ahora=Date.parse('2026-12-24T20:00:00Z');
  await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
- await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',ahora-H,0]);
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,ahora-H]);
  await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-4*H,ahora-3.5*H]);
  const ir=()=>vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,relanzar:async()=>{lanzadas++;return 'lanzada';},enviar:async m=>{mails.push(m);return 'enviado';}});
  await ir();await ir();assert.equal(lanzadas,1);assert.equal(mails.length,0);
@@ -230,7 +239,7 @@ test('la cuenta de 7 días: un día con falla, reinicio a mano, trabados o dupli
  assert.equal(diasSeguidos([f(24,1),f(25,1),f(26,1)],'2026-12-26'),3);assert.equal(diasSeguidos([f(24,1),f(25,0),f(26,1)],'2026-12-26'),1);assert.equal(diasSeguidos([f(24,1),f(26,1)],'2026-12-26'),1);
  const {query}=d1(t);await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
  const desde=Date.parse('2026-12-24T03:00:00Z'),dia={desde,hasta:desde+24*H,iso:'2026-12-24',fecha:'24/12/2026'};
- await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'9','published','MLU1','r',desde+5,0]);
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'9','published','MLU1','r',0,desde+5]);
  await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado,pendientes) VALUES('a',?,?,'time_slice_done',44000)",[desde+1,desde+9]);
  assert.match(lineasSubida(await leerSubida({query,dia})).join('\n'),/1 publicados, 44\.000 pendientes[\s\S]*día 1 de 7/);
  assert.match(lineasSubida(await leerSubida({query,dia,deHermes:['9']})).join('\n'),/vuelve a cero \(1 duplicados\)/);

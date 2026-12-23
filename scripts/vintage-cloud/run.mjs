@@ -32,6 +32,7 @@ import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {usoPedidos,BULK_RUN} from '../../functions/_shared/meli-vintage-bulk.js';
 import {esPasajero,codigoDe} from './pasajeros.mjs';
+import {uyDate,uyDayStart} from './aviso.mjs';
 import {guardarCola,restaurarCola} from './cola.mjs';
 import {esquema as esquemaCorridas,tomarCandado,soltarCandado,anotarInicio,anotarFin,altasDesde,quienSoy,CANDADO_MS} from './corridas.mjs';
 import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
@@ -118,6 +119,7 @@ export async function cloudRun(options){
   latido=setInterval(()=>{conD1(d=>tomarCandado(d,yo.id));},CANDADO_MS/4);latido.unref?.();
  }
  const cerrar=async report=>{
+  if(state.cola)report.cola=state.cola;
   report.intentos=fallas.length+1;if(fallas.length)report.fallas_pasajeras=fallas;
   if(publica){
    const altas=await conD1(d=>altasDesde(d,state.arranque));report.altas_confirmadas=altas;
@@ -222,6 +224,8 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
    return {...report,estado:'prueba_lista'};
   }
   state.fase='motor';const status=await (deps.broker??makeBroker)(c)('status');
+  // El tope del día cuenta también las altas que volvieron a la cola, que el servidor cuenta en el día de su primer intento.
+  if(settings.robusto)status.daily_created=Math.max(Number(status.daily_created)||0,await altasDesde(dq,uyDayStart(uyDate(Date.now()))).catch(()=>0));
   // Tras un reintento, la tanda descuenta lo que ya se publicó en esta misma corrida.
   state.altasAntes??=Number(status.daily_created)||0;
   const n=batchSize({...settings,tanda:Math.max(0,settings.tanda-Math.max(0,(Number(status.daily_created)||0)-state.altasAntes))},status.daily_created);
@@ -238,7 +242,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.pedidos_ml=usoPedidos();// 22/12/2026: pedidos a Mercado Libre de esta corrida (enviados, 429 y servidos de caché) para medir el ritmo real
   return {...report,estado:result.state};
  }finally{
-  if(settings.robusto&&action==='publicar')report.cola=await subirCola(dq,directory);
+  if(settings.robusto&&action==='publicar')state.cola=await subirCola(dq,directory);
   // La conexión no queda abierta entre corridas: la próxima pide una nueva.
   await post('revoke').catch(()=>{});
   await fs.rm(connection,{force:true});
