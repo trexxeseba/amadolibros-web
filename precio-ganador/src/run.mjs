@@ -13,6 +13,7 @@ import { crearCliente } from './ml.mjs';
 import { idsActivos, detalle } from './publicaciones.mjs';
 import { competencia, porQuePierde, promocionActiva, nuevoCacheVendedores, MUESTRAS } from './competencia.mjs';
 import { decidir, CAMBIA } from './decision.mjs';
+import { registrar, precioNormal } from './a-mano.mjs';
 import { automatizadaMl, decisionPorAutomatizacion, filasARevisar } from './automatizada-ml.mjs';
 import { resumir, tablaMarkdown, enviarResumen, informeRegla, listaDemanda, enviarListaDemanda } from './reporte.mjs';
 import { cargarPisosVintage } from './costos-vintage.mjs';
@@ -84,11 +85,19 @@ async function main() {
       if (!e.pendiente) continue;
       const actual = items.get(id)?.price;
       if (actual === e.pendiente.precio) { e.precio_aplicado = e.pendiente.precio; e.fecha = e.pendiente.desde; if (e.pendiente.stock_original !== undefined) e.stock_original = e.pendiente.stock_original; }
+      if (actual === e.pendiente.precio && estado.vistos) estado.vistos[id] = actual;
       if (actual === e.pendiente.precio && e.pendiente.restaurar) delete estado.publicaciones[id];
       else { delete e.pendiente; if (e.precio_aplicado === null) delete estado.publicaciones[id]; }
       tocado = true;
     }
     if (tocado) guardarEstado();
+  }
+
+  // Precios cambiados a mano desde la corrida anterior: quedan anotados y no se tocan.
+  if (cuenta.respetarAMano) {
+    const r = registrar({ estado, items, seguir, ahora: inicio.toISOString() });
+    console.log('Precios puestos a mano:', JSON.stringify({ ...r, total: Object.keys(estado.a_mano).length }));
+    if (real) guardarEstado();
   }
 
   // Piso por costo (Vintage). Sin costo conocido, el piso es inalcanzable: no se baja.
@@ -112,11 +121,11 @@ async function main() {
       const item = items.get(id), previo = estado.publicaciones[id];
       try {
         const comp = await competencia(ml, item, { necesitaTecho: Boolean(previo), sellerId: cuenta.sellerId, soloContraDemanda: cuenta.soloContraDemanda === true, descuento: cuenta.descuento ?? 0, cache: cacheEntrega, excluirVendedores, cacheVendedores: cacheGanadores });
-        let d = decidir({ item, comp, promo: false, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
+        let d = decidir({ item, comp, promo: false, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), aMano: estado.a_mano?.[id] ?? null, tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
         let promo;
         if (CAMBIA.has(d.accion)) {
           promo = await promocionActiva(ml, id);
-          d = decidir({ item, comp, promo, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
+          d = decidir({ item, comp, promo, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), aMano: estado.a_mano?.[id] ?? null, tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
         }
         return { item, comp, d, previo, promo };
       } catch (e) {
@@ -238,6 +247,14 @@ async function main() {
   // Editadas a mano: salen del estado sin tocarlas.
   // Automatizadas por ML: salen del estado sin restaurar (el precio lo maneja ML).
   if (real) for (const f of filas) if (f.d.accion === 'liberar_editada' || f.d.accion === 'liberar_automatizada') delete estado.publicaciones[f.item.id];
+
+  // Último precio normal conocido de cada activa, para reconocer mañana un cambio a mano. En las
+  // salteadas por un cambio reciente queda el precio del listado: la próxima corrida ve la diferencia.
+  if (real && cuenta.respetarAMano) for (const f of filas) {
+    if (f.item?.status !== 'active') continue;
+    const p = f.aplicado ? f.d.precio : f.precio_leido ?? precioNormal(f.item);
+    if (Number.isFinite(p)) estado.vistos[f.item.id] = p;
+  }
 
   const resumen = resumir(filas, { cuenta, real, inicio, ids: ids.length, stats: ml.stats, umbral: reglas.umbral });
   if (infoPisos) resumen.pisos = infoPisos;

@@ -44,7 +44,9 @@ Si el motor se vuelve a prender hay que apagar uno de los dos: se pisarían.
    - si el ganador quedó 360 o más (o más del 30 %) por debajo del original, la deja donde está;
    - si dejaron de estar marcadas, las sube hasta un peso por debajo del competidor
      más barato, o hasta el original si no hay competidor más barato;
-   - si alguien les cambió el precio a mano, las saca del sistema y no las vuelve a tocar.
+   - si alguien les cambió el precio a mano, las saca del sistema y no las vuelve a tocar
+     (en Libros quedan anotadas en `a_mano` del estado desde el 23/12/2026; ver `src/a-mano.mjs`).
+     Para devolver una al sistema: anotarla en `seguir/libros.json`.
 5. Las publicaciones que el sistema nunca tocó no se modifican nunca. El stock de
    Libros no se toca nunca.
 

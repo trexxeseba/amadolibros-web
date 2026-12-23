@@ -138,7 +138,7 @@ async function main() {
   // 3. La regla recalculada desde cero para cada marcada nueva de la última corrida.
   // Los errores de aplicación o de consulta no son un desacuerdo con la regla: se cuentan
   // aparte (erroresAplicar) y sólo tumban el job si superan el umbral.
-  for (const f of ultima.filter(f => (f.marcada || f.compite) && !f.en_estado_antes && !/^error/.test(f.accion))) {
+  for (const f of ultima.filter(f => (f.marcada || f.compite) && !f.en_estado_antes && !/^error|^saltear_(excluida|a_mano)$/.test(f.accion))) {
     const g = Math.floor(f.ganador + 1e-9), dif = f.precio - g;
     const { esperado, objetivo } = reglaEsperada(f);
     const hecho = f.accion === 'bajar' ? 'bajar' : /^sin_tocar/.test(f.accion) ? 'no_tocar' : /^saltear/.test(f.accion) ? 'saltear' : f.accion === 'sin_marcar' ? 'no_tocar' : f.accion;

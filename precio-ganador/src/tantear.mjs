@@ -128,7 +128,7 @@ async function main() {
   const motivos = {}, propuestas = [];
   const planes = [];
   for (const item of ordenar([...items.values()])) {
-    const d = decidirTanteo({ item, previo: estado.publicaciones[item.id], mem: mem.publicaciones[item.id], piso: pisoDe(item.id), excluida: excluida(item.id) });
+    const d = decidirTanteo({ item, previo: estado.publicaciones[item.id], mem: mem.publicaciones[item.id], piso: pisoDe(item.id), excluida: excluida(item.id) ?? (estado.a_mano?.[item.id] ? 'a mano' : null) });
     if (d.accion === 'nada') { const k = d.motivo.replace(/\d+/g, 'N'); motivos[k] = (motivos[k] ?? 0) + 1; continue; }
     planes.push({ item, d });
   }
@@ -162,6 +162,7 @@ async function main() {
       const previo = estado.publicaciones[id], m = mem.publicaciones[id] ?? {};
       if (d.accion === 'volver') {
         delete estado.publicaciones[id];
+        if (estado.vistos) estado.vistos[id] = d.precio;
         mem.publicaciones[id] = { base: d.precio, vuelta_fecha: ahoraIso };
         conteo.vueltas++;
       } else {

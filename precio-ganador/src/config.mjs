@@ -31,6 +31,8 @@ export const CUENTAS = {
     pasoMinimoSubida: 10,
     // Las que comparten el primer lugar bajan 1 % para ganar solas (Seba, 11/11/2026).
     ganarCompartida: true,
+    // Un precio cambiado a mano no se vuelve a tocar (Seba, 23/12/2026). Ver a-mano.mjs.
+    respetarAMano: true,
     habilitada: true,
   },
   // Vintage corre acá desde el 05/11/2026 (Seba): el motor de la PC no está andando.
