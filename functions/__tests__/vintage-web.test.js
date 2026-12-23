@@ -89,6 +89,24 @@ test('corrida completa: agrega, actualiza el precio, saca lo pausado y no escrib
     assert.match(encargoSitemapEntries(lista)[0].loc, /\/libro\/MLU900\/libro-0$/);
 });
 
+test('renovar cambia los que no tienen sinopsis por otros que sí, sin pasar el tope', async () => {
+    const { query } = base();
+    const items = [libro(0, { sold_quantity: 9 }), libro(1)];
+    const soloDe = id => ({ ...mlFalso(items), get: async p => (p.startsWith('/products/') && !p.endsWith(id) ? {} : mlFalso(items).get(p)) });
+    const op = { real: true, query, ahora: AHORA, cupo: 1, enLaWeb: async () => new Set(), filtroListo: () => true, log() {} };
+    await correr({ ...op, ml: soloDe('ninguno') });
+    assert.deepEqual((await query('SELECT item_id,indexable FROM vintage_web')).map(r => ({ ...r })), [{ item_id: 'MLU900', indexable: 0 }]);
+    const igual = await correr({ ...op, ml: soloDe('ninguno'), renovar: true });
+    assert.deepEqual([igual.res.altas, igual.guardar.map(g => g.item_id)], [0, ['MLU900']], 'si no hay mejores, queda el que estaba');
+    await correr({ ...op, ml: soloDe('MLU701'), renovar: true });
+    assert.deepEqual((await query('SELECT item_id,indexable FROM vintage_web')).map(r => ({ ...r })), [{ item_id: 'MLU901', indexable: 1 }]);
+});
+
+test('la elección prefiere el libro con sinopsis aunque otro haya vendido', () => {
+    const r = elegir([libro(0, { sold_quantity: 9 }), libro(1)], 1, { sinopsis: new Map([['MLU901', 'x'.repeat(250)]]) });
+    assert.equal(r[0].id, 'MLU901');
+});
+
 test('sin las listas del filtro no corre; sin --real no escribe', async () => {
     const { query } = base();
     const op = { query, ml: mlFalso([libro(0)]), ahora: AHORA, enLaWeb: async () => new Set(), log() {} };

@@ -11,6 +11,10 @@ on:
         description: 'Guardar en la web (sin tildar solo muestra lo que haría)'
         type: boolean
         default: false
+      renovar:
+        description: 'Cambiar los que no tienen sinopsis por otros que sí'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,5 +41,5 @@ jobs:
         with:
           node-version: '22'
       - name: Actualizar la lista
-        run: node scripts/vintage-cloud/web.mjs ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node scripts/vintage-cloud/web.mjs ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} ${{ inputs.renovar && '--renovar' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash

@@ -6,7 +6,8 @@
 //  2. Completa hasta CUPO con publicaciones activas que tengan todo lo que hace falta para una ficha buena.
 // En Mercado Libre solo hace GET: no cambia ninguna publicación ni precio. No toca la cuenta Amado Libros.
 //
-//   node scripts/vintage-cloud/web.mjs [--real]      (sin --real muestra lo que haría)
+//   node scripts/vintage-cloud/web.mjs [--real] [--renovar]      (sin --real muestra lo que haría)
+//   --renovar: cambia los que no tienen sinopsis por otros que sí (se usa a mano, al ajustar la tanda).
 import '../lib/ip-risk-auto.mjs';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
@@ -61,14 +62,16 @@ export function fila(it,sinopsis,{ahora,creado=ahora}){
  const indexable=String(sinopsis??'').length>=SINOPSIS_MIN&&!!datos.publisher?1:0;
  return {item_id:it.id,isbn:bookIsbn(s.isbn),titulo:s.title,autor:s.author,tapa:(s.pictures?.[0]??s.thumbnail)||null,precio_vintage:Number(it.price),precio_web:precioWeb(it.price),plazo_dias:plazoDias(it),datos:JSON.stringify(datos),indexable,creado_at:creado,visto_at:ahora};
 }
-// Orden de preferencia: lo que ya vendió, en español, con más datos; tope por editorial para que la tanda sea variada.
-export function elegir(items,cupo){
- const pts=it=>Math.min(Number(it.sold_quantity)||0,20)*10+(/espa/i.test((it.attributes??[]).find(a=>a?.id==='LANGUAGE')?.value_name??'')?5:0)+(it.catalog_product_id?2:0)+Math.min(it.pictures.length,3);
+// Orden de preferencia: con sinopsis (es lo que Google puede mostrar), lo que ya vendió, en español, con más datos.
+// Tope por editorial para que la tanda sea variada.
+const sirveSinopsis=(it,s)=>String(s??'').length>=SINOPSIS_MIN&&!!editorial(it);
+export function elegir(items,cupo,{sinopsis=new Map(),porEditorial=POR_EDITORIAL}={}){
+ const pts=it=>(sirveSinopsis(it,sinopsis.get(it.id))?1000:0)+Math.min(Number(it.sold_quantity)||0,20)*10+(/espa/i.test((it.attributes??[]).find(a=>a?.id==='LANGUAGE')?.value_name??'')?5:0)+(it.catalog_product_id?2:0)+Math.min(it.pictures.length,3);
  const h=x=>createHash('sha1').update(x.id).digest('hex'),porEd={},isbns=new Set(),r=[];
  for(const it of [...items].sort((a,b)=>pts(b)-pts(a)||h(a).localeCompare(h(b)))){
   if(r.length>=cupo)break;
   const e=String(editorial(it)??'').toLowerCase(),isbn=bookIsbn((it.attributes??[]).find(a=>['GTIN','ISBN','EAN'].includes(a?.id))?.value_name);
-  if((porEd[e]??0)>=POR_EDITORIAL||isbns.has(isbn))continue;
+  if((porEd[e]??0)>=porEditorial||isbns.has(isbn))continue;
   porEd[e]=(porEd[e]??0)+1;isbns.add(isbn);r.push(it);
  }
  return r;
@@ -90,13 +93,13 @@ async function isbnsDeLaWeb(){
  return new Set(d.items.map(i=>bookIsbn(i.isbn)).filter(Boolean));
 }
 
-export async function correr({real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,log=console.log}={}){
+export async function correr({real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
  if(!filtroListo())throw Object.assign(new Error('filtro'),{code:'listas_pi_no_cargadas'}); // sin filtro no se muestra nada nuevo
  const existe=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name=?",[TABLA_WEB])).length>0;
  if(!existe&&real)await query(ESQUEMA);
  const [bloqueados,isbnsBloqueados,propios]=[await blockedIds(query),await blockedIsbns(query),await enLaWeb()];
- const ctx={bloqueados,isbnsBloqueados},actuales=existe?await query(`SELECT item_id,isbn,precio_web,creado_at,visto_at,datos FROM ${TABLA_WEB}`):[];
- const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[];
+ const ctx={bloqueados,isbnsBloqueados},actuales=existe?await query(`SELECT item_id,isbn,precio_web,indexable,creado_at,visto_at,datos FROM ${TABLA_WEB}`):[];
+ const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[],cambiables=[];
  const sumar=(o,k)=>{o[k]=(o[k]??0)+1;};
  const leidos=await leer(ml,actuales.map(a=>a.item_id));
  const lecturaBuena=actuales.length-leidos.size<=actuales.length*MAX_FALTANTES;
@@ -106,6 +109,7 @@ export async function correr({real=false,query=d1Client(),ml=crearCliente(fuente
   const no=propios.has(a.isbn)?'ya_en_la_web':motivoNo(it,ctx);
   if(no){if(BORRAR.has(no)){sumar(res.sacadas,no);sacar.push(a.item_id);}else if(a.precio_web>0){sumar(res.sacadas,no);retirar.push(a.item_id);}continue;}
   const f=fila(it,JSON.parse(a.datos||'{}').description,{ahora,creado:a.creado_at});
+  if(renovar&&!f.indexable){cambiables.push(f);continue;}
   if(f.precio_web!==a.precio_web)res.precio_cambiado++;
   res.actualizadas++;guardar.push(f);
  }
@@ -113,19 +117,26 @@ export async function correr({real=false,query=d1Client(),ml=crearCliente(fuente
  if(lugar>0){
   const ya=new Set(actuales.map(a=>a.item_id)),h=id=>createHash('sha1').update(id).digest('hex');
   const ids=(await idsActivos(ml)).filter(id=>!ya.has(id)).sort((a,b)=>h(a).localeCompare(h(b))).slice(0,MUESTRA);
-  const yaIsbn=new Set(guardar.map(g=>g.isbn)),buenos=[];
+  const yaIsbn=new Set([...guardar,...cambiables].map(g=>g.isbn)),buenos=[];
   for(const it of (await leer(ml,ids)).values()){
    const isbn=bookIsbn((it.attributes??[]).find(a=>['GTIN','ISBN','EAN'].includes(a?.id))?.value_name);
    const no=isbn&&(propios.has(isbn)||yaIsbn.has(isbn))?'ya_en_la_web':motivoNo(it,ctx);
    if(no)sumar(res.descartes,no);else buenos.push(it);
   }
   res.candidatos=buenos.length;
-  const elegidos=elegir(buenos,lugar);let n=0;
-  await Promise.all(Array.from({length:3},async()=>{for(;;){const it=elegidos[n++];if(!it)return;
-   let s=null;if(it.catalog_product_id){try{s=catalogProductDescription(await ml.get(`/products/${it.catalog_product_id}`));}catch{}}
-   guardar.push(fila(it,s,{ahora}));res.altas++;
+  // Se busca la sinopsis de unos 10 candidatos por lugar, en orden de preferencia, y se eligen primero los que la tienen.
+  const sondeo=elegir(buenos,Math.max(200,lugar*10),{porEditorial:Infinity}),sinopsis=new Map();let n=0;
+  await Promise.all(Array.from({length:3},async()=>{for(;;){const it=sondeo[n++];if(!it)return;
+   if(it.catalog_product_id){try{sinopsis.set(it.id,catalogProductDescription(await ml.get(`/products/${it.catalog_product_id}`)));}catch{}}
   }}));
+  const elegidos=elegir(sondeo,lugar,{sinopsis}).map(it=>fila(it,sinopsis.get(it.id),{ahora}));
+  if(renovar){ // primero los nuevos con sinopsis; después los que ya estaban; el que se queda sin lugar sale
+   const nuevos=elegidos.filter(f=>f.indexable),quedan=cambiables.slice(0,Math.max(0,lugar-nuevos.length));
+   for(const f of cambiables.slice(quedan.length)){sumar(res.sacadas,'cambiada_por_otra_con_sinopsis');sacar.push(f.item_id);}
+   guardar.push(...nuevos,...quedan);res.altas+=nuevos.length;
+  }else{guardar.push(...elegidos);res.altas+=elegidos.length;}
  }
+ if(!(lugar>0))guardar.push(...cambiables);
  res.indexables=guardar.filter(g=>g.indexable).length;
  res.ejemplos=guardar.slice(-5).map(g=>({id:g.item_id,titulo:g.titulo,precio_web:g.precio_web,plazo:g.plazo_dias,indexable:g.indexable}));
  if(real){
@@ -138,4 +149,4 @@ export async function correr({real=false,query=d1Client(),ml=crearCliente(fuente
  log(JSON.stringify({vintage_web:real?'real':'simulacro',...res}));
  return {res,guardar,sacar,retirar};
 }
-if(import.meta.url===pathToFileURL(process.argv[1]??'').href)correr({real:process.argv.includes('--real')}).catch(e=>{console.log(JSON.stringify({vintage_web:'error',error:e.code??String(e).slice(0,200)}));process.exit(1);});
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href)correr({real:process.argv.includes('--real'),renovar:process.argv.includes('--renovar')}).catch(e=>{console.log(JSON.stringify({vintage_web:'error',error:e.code??String(e).slice(0,200)}));process.exit(1);});
