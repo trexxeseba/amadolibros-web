@@ -49,6 +49,7 @@ test('solo va a la web un libro nuevo, activo, con stock, plazo, ISBN, autor, fo
     assert.equal(motivoNo(libro(0, { sale_terms: [] }), sinFiltro), 'sin_plazo');
     assert.equal(motivoNo(libro(0, { domain_id: 'MLU-VINYL_RECORDS' }), sinFiltro), 'no_libro');
     assert.equal(motivoNo(libro(0, { pictures: [] }), sinFiltro), 'sin_foto');
+    assert.equal(motivoNo(libro(0, { title: 'Título Ãâroto' }), sinFiltro), 'datos_rotos', 'un título roto no corta la tanda');
     assert.equal(motivoNo(libro(0), { filtro: () => 'editorial_educativa' }), 'filtro');
     assert.equal(motivoNo(libro(0), { ...sinFiltro, isbnsBloqueados: new Set([ISBN[0]]) }), 'bloqueada');
 });

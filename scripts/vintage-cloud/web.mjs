@@ -52,6 +52,7 @@ export function motivoNo(it,{bloqueados=new Set(),isbnsBloqueados=new Set(),filt
  if(!autor||isGenericAuthor(autor))return 'sin_autor';
  if(!it.pictures?.length)return 'sin_foto';
  if(filtro(it))return 'filtro';
+ try{slimItem(it);}catch{return 'datos_rotos';} // un título con caracteres rotos descarta ese libro, no la tanda
  return null;
 }
 export function fila(it,sinopsis,{ahora,creado=ahora}){
