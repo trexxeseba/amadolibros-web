@@ -76,10 +76,12 @@ Un workflow por cuenta desde el desenganche de cuentas (Seba, 27/11/2026): ning�
   (Seba, 06/11/2026). Las dispara el Worker de Libros (`worker-sync/precio-ganador-trigger.js`); el cron
   de GitHub queda de respaldo y se saltea si ya hubo una corrida en la última hora.
 - **Vintage** (`.github/workflows/precio-ganador-vintage.yml`, cola `precio-ganador-vintage`, estado en la
-  rama `estado/precio-ganador-vintage`, alarmas, vigía y control propios): a las 09:00 y a las 21:00
-  (Seba, 11/11/2026), sólo con el cron de GitHub. Mercado Libre lo tiene restringido para ganar en
-  catálogo ("vendedor no confiable"); cuando se levante la restricción se agregan horarios en ese
-  workflow. La primera corrida arma su rama de estado desde la compartida, sin los archivos de Libros.
+  rama `estado/precio-ganador-vintage`, alarmas y vigía propios): en tandas de hasta 9 minutos, cada hora de
+  09:07 a 22:07, sólo si la subida de libros ya completó el tope del día (Seba, 23/12/2026). Revisa primero
+  una lista de hasta 100 (`lista/vintage.json` es la inicial; la vigente está en `state/vintage-turno.json`) y
+  después el resto de a poco. Para bajar un precio, el libro tiene que tener ventas o 5 visitas en 30 días y
+  dejar 18 % sobre el costo; las reglas de precio no cambiaron. No manda mail propio: sale en el parte de
+  Vintage de las 07:00. Código: `src/turno.mjs` y `src/chico.mjs`. Ver `docs/vintage-nube.md`.
 - El lector de tokens (`src/token.mjs`) exige una cuenta de `CUENTAS` y verifica con `/users/me` que el
   token sea de ese seller antes de usarlo; si no coincide, la corrida se corta. El mail de
 resumen del día sale a undiaes@gmail.com con la corrida de las 21:00. Si un día no llega,
@@ -114,7 +116,7 @@ espera 8 minutos y después falla.
 
 ## Cómo pausarlo
 
-- `precio-ganador/modo.json`: `"real"` cambia precios; cualquier otro valor solo informa.
+- `precio-ganador/modo.json`: `"real"` cambia precios; cualquier otro valor solo informa (en Vintage, no corre).
 - Variable del repo `PRECIO_GANADOR_DRY_RUN` = `true`: pausa sin tocar código (solo informa).
 - También se puede desactivar el workflow **Precio Ganador** en Actions.
 
@@ -173,7 +175,7 @@ para Vintage antes de decidir si se adopta. La regla real no cambia (los $400 si
   - el precio bajo del rival tiene que verse en 2 corridas seguidas;
   - como máximo una bajada por día por publicación.
 
-Corre como paso aparte después de cada corrida real de Vintage (09:00 y 21:00), sobre sus filas
+Terminó; desde el 23/12/2026 sólo corre a mano. Corría después de cada corrida real de Vintage, sobre sus filas
 (`ultima/vintage-filas.json`). Sólo lee de Mercado Libre (atributos de las dos publicaciones) y de D1
 (el costo). Si falla, no frena la corrida. Se apaga solo a los 7 días (`sombra.dias` en `config.mjs`).
 También se puede correr a mano: acción `sombra`.

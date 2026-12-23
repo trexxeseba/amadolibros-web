@@ -90,11 +90,7 @@ jobs:
             if [ "$EVENTO" != "schedule" ]; then exit 1; fi
             ACCION=keepalive
           fi
-          # Precio Ganador de Vintage y el publicador no se cruzan: si está corriendo, esta vuelta sólo cuida el token.
-          if [ "$ACCION" = "publicar" ]; then
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/precio-ganador-vintage.yml/runs?status=in_progress&per_page=5" --jq '.total_count' 2>/dev/null || echo 0)
-            if [ "${n:-0}" -gt 0 ]; then echo "Precio Ganador está corriendo: esta vuelta no publica"; ACCION=keepalive; fi
-          fi
+          # 23/12/2026 (Seba): la subida va siempre primero. No mira a Precio Ganador: él le cede el turno (precio-ganador/src/turno.mjs).
           echo "Acción: $ACCION (publicación real habilitada: $REAL)"
           echo "accion=$ACCION" >> "$GITHUB_OUTPUT"
 

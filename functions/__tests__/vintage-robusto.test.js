@@ -220,15 +220,15 @@ test('vigilancia: distingue no arrancó, no terminó y no publicó; con freno, t
  assert.deepEqual(ids({corridas:[],ultimaAlta:0,freno:{tipo:'denuncia'}}),[]);
 });
 
-test('vigilancia: primero relanza sola; sólo escribe si eso no alcanzó, y no repite el mail',async t=>{
+test('vigilancia: relanza y avisa en el momento, y no repite el mail',async t=>{
  const {query}=d1(t),mails=[];let lanzadas=0,ahora=Date.parse('2026-12-24T20:00:00Z');
  await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
  await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,ahora-H]);
  await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-4*H,ahora-3.5*H]);
  const ir=()=>vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,relanzar:async()=>{lanzadas++;return 'lanzada';},enviar:async m=>{mails.push(m);return 'enviado';}});
- await ir();await ir();assert.equal(lanzadas,1);assert.equal(mails.length,0);
- ahora+=2*H+1;await ir();assert.equal(lanzadas,2);assert.equal(mails.length,1);assert.match(mails[0].asunto,/^AVISO/);
- ahora+=2*H+1;await ir();assert.equal(mails.filter(m=>/no arranca/.test(m.asunto)).length,1);
+ await ir();await ir();assert.equal(lanzadas,1);assert.equal(mails.length,1);assert.match(mails[0].asunto,/^AVISO.*atrasada/);
+ ahora+=2*H+1;await ir();assert.equal(lanzadas,2);assert.equal(mails.length,1);
+ ahora+=2*H+1;await ir();assert.equal(mails.filter(m=>/atrasada/.test(m.asunto)).length,1);
 });
 
 test('la cuenta de 7 días: un día con falla, reinicio a mano, trabados o duplicados la vuelve a cero',async t=>{
@@ -249,7 +249,8 @@ test('la cuenta de 7 días: un día con falla, reinicio a mano, trabados o dupli
 
 test('los workflows de Vintage que consultan a Mercado Libre cargan el ritmo, y la subida no corre pruebas',async()=>{
  const wf=f=>fs.readFile(new URL('../../.github/workflows/'+f,import.meta.url),'utf8');
- for(const [f,tipo] of [['vintage-nube.yml','subida'],['hermes-publicar.yml','resto'],['precio-ganador-vintage.yml','resto'],['vintage-ventas.yml','resto'],['vintage-web.yml','resto'],['vintage-vigia.yml','seguridad']]){const s=await wf(f);assert.match(s,new RegExp(`VINTAGE_RITMO: ${tipo}\\n\\s+NODE_OPTIONS: --import=.*ritmo-auto\\.mjs`),f);}
+ for(const [f,tipo] of [['vintage-nube.yml','subida'],['hermes-publicar.yml','resto'],['vintage-ventas.yml','resto'],['vintage-web.yml','resto'],['vintage-vigia.yml','seguridad']]){const s=await wf(f);assert.match(s,new RegExp(`VINTAGE_RITMO: ${tipo}\\n\\s+NODE_OPTIONS: --import=.*ritmo-auto\\.mjs`),f);}
  assert.doesNotMatch(await wf('vintage-nube.yml'),/--test /);
+ assert.match(await wf('precio-ganador-vintage.yml'),/VINTAGE_RITMO: \$\{\{ .*'precio' \|\| 'resto' \}\}\n\s+NODE_OPTIONS: --import=.*ritmo-auto\.mjs/);
  assert.doesNotMatch(await wf('precio-ganador.yml'),/VINTAGE_RITMO/);
 });
