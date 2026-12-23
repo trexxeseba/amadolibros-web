@@ -224,11 +224,11 @@ test('sitemap-pages publica la raíz y sólo las páginas vigentes 2..N', async 
 
 test('la home V2 ofrece consulta rápida y el hub mantiene la landing informativa', () => {
   const home = readFileSync('astro-front/src/pages/index.astro', 'utf8');
-  const hero = readFileSync('astro-front/src/components/HomeV2Hero.astro', 'utf8');
+  const hero = readFileSync('astro-front/src/components/HomeBuscador.astro', 'utf8');
   const ideas = readFileSync('astro-front/src/components/HomeV2Ideas.astro', 'utf8');
   const hub = readFileSync('functions/libros-por-encargo.js', 'utf8');
 
-  assert.match(home, /<HomeV2Hero \/>/);
+  assert.match(home, /<HomeBuscador \/>/);
   assert.match(home, /<HomeV2Ideas \/>/);
   assert.match(hero, /href="\/pedir-libro\/\?tipo=exacto"/);
   assert.match(ideas, /href="\/pedir-libro\/\?tipo=exacto"/);

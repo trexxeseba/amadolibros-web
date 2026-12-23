@@ -1,0 +1,185 @@
+---
+// Encabezado de la portada: el logo a la izquierda, WhatsApp y carrito a la
+// derecha. Nada más. El menú vive debajo del buscador (HomeBuscador.astro) y
+// el resto del sitio sigue con su encabezado de siempre.
+//
+// Queda fijo arriba, así que WhatsApp está siempre a mano y la portada no
+// lleva el botón flotante (serían dos accesos iguales en la misma pantalla).
+import CartIcon from './CartIcon.astro';
+import {
+  buildWhatsAppMessage,
+  whatsappHref,
+} from '../../../shared/whatsapp-messages.js';
+
+const WA_HREF = whatsappHref(buildWhatsAppMessage({
+  motive: 'Consulta general',
+  page: Astro.url.pathname,
+  closing: 'Quisiera hacerles una consulta. ¿Podrían ayudarme? Gracias.',
+}));
+---
+
+<header class="hs-header">
+  <div class="hs-header-inner">
+    <a class="hs-brand" href="/" aria-label="Amado Libros, inicio">
+      <img src="/images/logo-amado-120.webp" alt="" width="58" height="57" />
+      <span>
+        <strong>Amado Libros</strong>
+        <small>Librería en línea · Uruguay</small>
+      </span>
+    </a>
+
+    <div class="hs-actions">
+      <a
+        class="hs-wa"
+        href={WA_HREF}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Escribinos por WhatsApp"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.663 1.437 5.17L2.057 22.5l5.373-1.408A9.953 9.953 0 0 0 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/>
+        </svg>
+        <span>WhatsApp</span>
+      </a>
+      <CartIcon label="Carrito" />
+    </div>
+  </div>
+</header>
+
+<style>
+  .hs-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: #fffdf9;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hs-header-inner {
+    max-width: 1200px;
+    min-height: 68px;
+    margin: 0 auto;
+    padding: 0.5rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .hs-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+    min-height: 48px;
+    color: var(--ink);
+  }
+
+  .hs-brand img {
+    width: 48px;
+    height: 48px;
+    object-fit: contain;
+    flex: 0 0 auto;
+  }
+
+  .hs-brand span,
+  .hs-brand strong,
+  .hs-brand small { display: block; }
+
+  .hs-brand strong {
+    font-family: var(--font-display);
+    font-size: 1.125rem;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .hs-brand small {
+    display: none;
+    margin-top: 0.2rem;
+    color: var(--ink-2);
+    font-size: 1rem;
+    line-height: 1.2;
+  }
+
+  .hs-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 0 0 auto;
+  }
+
+  /* WhatsApp y carrito comparten forma: botón claro con borde. El acento
+     terracota queda reservado para «Buscar». */
+  .hs-wa,
+  .hs-header :global(.cart-icon-btn) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0 0.85rem;
+    border: 1px solid #8a7d70;
+    border-radius: 0.6rem;
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    transition: none;
+  }
+
+  .hs-wa svg { color: #0b7a4b; flex: 0 0 auto; }
+
+  .hs-wa:hover,
+  .hs-header :global(.cart-icon-btn:hover) {
+    border-color: var(--ink);
+    background: #f6f0e6;
+    color: var(--ink);
+  }
+
+  .hs-header a:focus-visible,
+  .hs-header :global(.cart-icon-btn:focus-visible) {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .hs-header :global(.cart-icon-label) { display: none; }
+
+  .hs-header :global(.cart-badge) {
+    top: -8px;
+    right: -8px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border: 2px solid #fffdf9;
+    background: var(--action);
+    color: #fff;
+    font-size: 0.875rem;
+    line-height: 20px;
+  }
+
+  /* En el celular el nombre va en dos renglones para que entren el logo,
+     WhatsApp con su palabra y el carrito sin cortar nada. */
+  @media (max-width: 599px) {
+    .hs-brand strong { width: min-content; white-space: normal; }
+  }
+
+  @media (max-width: 349px) {
+    .hs-wa { padding: 0; }
+    .hs-wa span { display: none; }
+  }
+
+  @media (min-width: 600px) {
+    .hs-header-inner { min-height: 76px; padding: 0.5rem 2rem; }
+    .hs-brand img { width: 54px; height: 54px; }
+    .hs-brand strong { font-size: 1.35rem; }
+    .hs-brand small { display: block; }
+    .hs-actions { gap: 0.75rem; }
+    .hs-wa,
+    .hs-header :global(.cart-icon-btn) { padding: 0 1.1rem; }
+    .hs-header :global(.cart-icon-label) { display: inline; }
+  }
+</style>

@@ -1,19 +1,16 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { purchaseTrustHtml } from '../../../shared/purchase-trust.js';
-import HomeV2Header from '../components/HomeV2Header.astro';
-import HomeV2Hero from '../components/HomeV2Hero.astro';
+import HomeAviso from '../components/HomeAviso.astro';
+import HomeHeader from '../components/HomeHeader.astro';
+import HomeBuscador from '../components/HomeBuscador.astro';
 import HomeV2Liquidacion from '../components/HomeV2Liquidacion.astro';
 import HomeV2Authors from '../components/HomeV2Authors.astro';
 import HomeV2Topics from '../components/HomeV2Topics.astro';
 import HomeV2Shelf from '../components/HomeV2Shelf.astro';
 import HomeV2Ideas from '../components/HomeV2Ideas.astro';
 import GoogleReviews from '../components/GoogleReviews.astro';
-import HomeNavidad from '../components/HomeNavidad.astro';
-import WAFloat from '../components/WAFloat.astro';
 import Footer from '../components/Footer.astro';
-import SearchOverlay from '../components/SearchOverlay.astro';
-import CatalogSearchOverlay from '../components/CatalogSearchOverlay.astro';
 import { STORE_FACTS } from '../../../shared/store-facts.js';
 
 const jsonLd = {
@@ -57,61 +54,266 @@ const jsonLd = {
   description="Comprá libros importados en Uruguay o pedinos una búsqueda enfocada por encargo para ediciones agotadas, descatalogadas o difíciles de conseguir."
   jsonLd={jsonLd}
 >
-  <HomeV2Header />
-  <main class="home-v2-main">
-    <HomeNavidad />
-    <HomeV2Hero />
+  <!-- Orden de la portada (de arriba hacia abajo): un aviso discreto, el
+       encabezado con logo, WhatsApp y carrito, el buscador con el menú, y
+       recién después los libros, las reseñas y las promociones. WhatsApp
+       vive en el encabezado fijo, por eso esta página no lleva el botón
+       flotante; y el buscador está a la vista, por eso tampoco lleva los
+       buscadores en ventana que abría la lupa. -->
+  <HomeAviso />
+  <HomeHeader />
+  <main id="inicio" class="home-v2-main">
+    <HomeBuscador />
     <HomeV2Shelf />
+    <GoogleReviews />
+    <HomeV2Liquidacion />
     <HomeV2Authors />
     <div class="home-purchase-trust"><Fragment set:html={purchaseTrustHtml({ summary: true })} /></div>
-    <HomeV2Liquidacion />
     <HomeV2Topics />
-    <GoogleReviews />
     <HomeV2Ideas />
   </main>
   <Footer />
-  <WAFloat />
-  <script is:inline>
-    // En celular el botón de WhatsApp quedaba arriba del botón «Buscar» del
-    // buscador de la portada. Se esconde mientras ese buscador está a la vista
-    // y aparece apenas la persona baja.
-    (function () {
-      var search = document.querySelector('.v2-search');
-      if (!search || !('IntersectionObserver' in window)) return;
-      new IntersectionObserver(function (entries) {
-        document.body.classList.toggle('home-search-visible', entries[0].isIntersecting);
-      }).observe(search);
-    })();
-  </script>
-  <SearchOverlay />
-  <CatalogSearchOverlay />
 </BaseLayout>
 
 <style is:global>
+  /* ── Portada sobria ─────────────────────────────────────────────────
+     Fondo claro, texto casi negro y un solo acento (el terracota de la
+     marca, --action). Las secciones de abajo comparten componentes con
+     /preview-v2/, que conserva la dirección anterior; acá se aclaran y se
+     agranda la letra desde #inicio, sin tocar esos componentes. */
   body {
     padding-bottom: 0 !important;
-    background: #fffaf3;
+    background: var(--paper);
+    font-size: 1.125rem;
   }
 
   .home-v2-main { overflow: clip; }
   .home-purchase-trust { padding: 0 1rem; }
 
-  body.home-search-visible .wa-float-dock {
-    opacity: 0;
-    pointer-events: none;
-  }
-  .wa-float-dock { transition: opacity 0.2s; }
-
-  /* El encabezado es fijo: sin este margen, al entrar por «Temas»,
-     «Recomendados» o «Ideas» el título de la sección quedaba debajo de él. */
-  .home-v2-main > section[id] { scroll-margin-top: 128px; }
-
-  @media (min-width: 960px) {
-    .home-v2-main > section[id] { scroll-margin-top: 104px; }
-  }
+  /* El encabezado es fijo: sin este margen, al entrar por «Recomendados» o
+     «Ideas» el título de la sección quedaba debajo de él. */
+  .home-v2-main > section[id] { scroll-margin-top: 88px; }
 
   ::selection {
-    background: #ef6844;
-    color: #1b1714;
+    background: #b4442a;
+    color: #fff;
+  }
+
+  /* Títulos de sección: una serif, un tamaño. */
+  #inicio .v2-shelf-head h2,
+  #inicio .v2-deck-title,
+  #inicio .v2-section-head h2,
+  #inicio .v2-ideas-head h2,
+  #inicio .v2-human-copy h2 {
+    max-width: 26ch;
+    color: var(--ink);
+    font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+
+  /* Rótulos chicos sobre los títulos. */
+  #inicio .v2-shelf-head > div:first-child > p,
+  #inicio .v2-deck-eyebrow,
+  #inicio .v2-section-head p,
+  #inicio .v2-ideas-head p,
+  #inicio .v2-human-copy > p,
+  #inicio .v2-liq-eyebrow {
+    color: var(--action);
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* Enlaces de texto de las secciones: zona táctil de 48 px. */
+  #inicio .v2-shelf-note a,
+  #inicio .gr-foot a,
+  #inicio .v2-deck-efem a,
+  #inicio .v2-deck-foot a,
+  #inicio .purchase-trust a,
+  #inicio .v2-section-head > a,
+  #inicio .v2-human-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 48px;
+  }
+
+  /* ── Libros disponibles ── */
+  #inicio .v2-shelf {
+    padding: 2.5rem 0 3rem;
+    background: #fff;
+    color: var(--ink);
+  }
+  #inicio .v2-shelf-head { align-items: flex-start; margin-bottom: 1.5rem; }
+  #inicio .v2-shelf-note span { margin-bottom: 0; color: var(--ink-2); font-size: 1rem; letter-spacing: 0.04em; }
+  #inicio .v2-shelf-note a {
+    color: var(--ink);
+    font-size: 1.125rem;
+    text-decoration-color: var(--action);
+    text-decoration-thickness: 2px;
+  }
+  #inicio .v2-book-strip { scrollbar-color: #8a7d70 transparent; }
+  #inicio .v2-book { animation: none; }
+  #inicio .v2-book-cover,
+  #inicio .v2-book:hover .v2-book-cover {
+    border: 1px solid var(--border);
+    box-shadow: 0 6px 18px rgba(31, 27, 24, 0.12);
+    transform: none;
+    transition: none;
+  }
+  #inicio .v2-book-meta { grid-template-columns: minmax(0, 1fr); }
+  #inicio .v2-book-meta > span { display: none; }
+  #inicio .v2-book-meta h3 { font-size: 1.125rem; line-height: 1.3; }
+  #inicio .v2-book-meta p { color: var(--ink-2); font-size: 1rem; }
+  #inicio .v2-book-meta strong { color: var(--ink); font-size: 1.25rem; }
+  #inicio .v2-shelf-empty { color: var(--ink-2); }
+  #inicio .delivery-today { background: #e7f1ea; color: #0f4f2e; }
+  #inicio .delivery-today strong,
+  #inicio .delivery-today > span { font-size: 1rem; }
+
+  /* ── Reseñas, liquidación y confianza ── */
+  #inicio .home-reviews { background: var(--paper); border-top: 1px solid var(--border); }
+  #inicio .gr-head h2 { font-family: var(--font-display); font-size: clamp(1.75rem, 3.2vw, 2.5rem); line-height: 1.15; }
+  #inicio .gr-score { color: var(--ink-2); font-size: 1.0625rem; }
+  #inicio .gr-stars { color: #a65b00; font-size: 1.0625rem; }
+  #inicio .gr-card { border-color: var(--border); }
+  #inicio .gr-card blockquote { color: var(--ink); font-size: 1.125rem; }
+  #inicio .gr-card figcaption { color: var(--ink-2); font-size: 1rem; flex-wrap: wrap; }
+  #inicio .gr-foot { font-size: 1.125rem; }
+  #inicio .gr-foot a { color: var(--action); text-decoration: underline; text-underline-offset: 0.2em; }
+  #inicio .v2-liq { margin-top: 0; padding-top: 0.5rem; padding-bottom: 2.5rem; }
+  #inicio .v2-liq-title { font-size: 1.25rem; }
+  #inicio .v2-liq-cta { font-size: 1.125rem; }
+  #inicio .purchase-trust { font-size: 1.0625rem; }
+  #inicio .purchase-trust h2 { font-size: 1.25rem; }
+
+  /* ── Autores ── */
+  #inicio .v2-deck {
+    border-top: 1px solid var(--border);
+    background: #fff;
+    color: var(--ink);
+  }
+  #inicio .v2-deck-lead { max-width: 60ch; color: var(--ink-2); font-size: 1.125rem; }
+  #inicio .v2-deck-efem { border-color: var(--border); background: var(--paper); }
+  #inicio .v2-deck-efem span { color: var(--action); font-size: 1rem; letter-spacing: 0.05em; }
+  #inicio .v2-deck-efem a { color: var(--ink); font-size: 1.0625rem; text-decoration-color: var(--action); }
+  #inicio .v2-deck-toggle { border-radius: 0.6rem; background: var(--action); color: #fff; font-size: 1.125rem; }
+  #inicio .v2-deck-toggle:hover { background: #963621; }
+  #inicio .v2-deck-arrows button { border-color: #8a7d70; color: var(--ink); }
+  #inicio .v2-deck-arrows button:hover { border-color: var(--ink); color: var(--ink); }
+  #inicio .v2-deck-cards { scrollbar-color: #8a7d70 transparent; }
+  #inicio .v2-deck-foot a { color: var(--ink); font-size: 1.125rem; text-decoration-color: var(--action); }
+  #inicio .v2-deck-toggle:focus-visible,
+  #inicio .v2-deck-arrows button:focus-visible,
+  #inicio .v2-card:focus-visible,
+  #inicio .v2-shelf a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* ── Temas ── */
+  #inicio .v2-topics { background: var(--paper); border-top: 1px solid var(--border); }
+  #inicio .v2-section-head > a { border-bottom-color: var(--action); font-size: 1.125rem; }
+  #inicio .v2-topic,
+  #inicio .v2-topic:hover {
+    min-height: 0;
+    gap: 0.9rem;
+    border: 1px solid var(--border);
+    background: #fff;
+    box-shadow: none;
+    color: var(--ink);
+    transform: none;
+    transition: none;
+  }
+  #inicio .v2-topic:hover { border-color: var(--action); }
+  #inicio .v2-topic-mark { color: var(--action); font-size: 1rem; }
+  #inicio .v2-topic-arrow { color: var(--ink-2); }
+  #inicio .v2-topic-copy small {
+    color: var(--ink-2);
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.3;
+    opacity: 1;
+    text-transform: none;
+  }
+  #inicio .v2-topic-copy strong { max-width: none; font-size: 1.3rem; line-height: 1.15; }
+  #inicio .v2-more-topics a { min-height: 48px; background: #fff; font-size: 1.0625rem; }
+  #inicio .v2-more-topics a:hover { background: #f6f0e6; }
+  #inicio .v2-more-topics .v2-all-topics { border-color: var(--ink); background: var(--ink); color: #fff; }
+  #inicio .v2-rare-books { border-style: solid; border-color: var(--border); }
+  #inicio .v2-rare-books strong { font-size: 1.3rem; }
+  #inicio .v2-rare-books div span { color: var(--ink-2); font-size: 1.0625rem; }
+  #inicio .v2-rare-books > a {
+    min-height: 48px;
+    background: var(--action);
+    color: #fff;
+    font-size: 1.0625rem;
+  }
+
+  /* ── Ideas ── */
+  #inicio .v2-ideas { background: #fff; border-top: 1px solid var(--border); padding-top: 3rem; padding-bottom: 3rem; }
+  #inicio .v2-ideas-head > span { color: var(--ink-2); font-size: 1rem; letter-spacing: 0.04em; }
+  #inicio .v2-idea,
+  #inicio .v2-idea:hover {
+    min-height: 0;
+    justify-content: flex-start;
+    border: 1px solid var(--border);
+    background: var(--paper);
+    box-shadow: none;
+    transform: none;
+    transition: none;
+  }
+  #inicio .v2-idea:hover { border-color: var(--action); }
+  #inicio .v2-idea-label { color: var(--action); font-size: 1rem; letter-spacing: 0.05em; }
+  #inicio .v2-idea h3 { max-width: 24ch; font-size: clamp(1.4rem, 2.2vw, 1.8rem); letter-spacing: -0.01em; line-height: 1.2; }
+  #inicio .v2-idea p { color: var(--ink-2); font-size: 1.125rem; }
+  #inicio .v2-idea strong { color: var(--action); font-size: 1.125rem; }
+  #inicio .v2-idea-photo,
+  #inicio .v2-idea-photo:hover { min-height: 300px; justify-content: flex-end; background: #29211d; }
+  #inicio .v2-idea-photo .v2-idea-label,
+  #inicio .v2-idea-photo strong { color: #fff; }
+  #inicio .v2-idea-photo h3 { color: #fff; }
+  #inicio .v2-ideas a:focus-visible,
+  #inicio .v2-topics a:focus-visible,
+  #inicio .v2-human a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  /* ── Tu búsqueda nos importa ── */
+  #inicio .v2-human { background: var(--paper); border-top: 1px solid var(--border); color: var(--ink); }
+  #inicio .v2-human-art { min-height: 220px; background: #f3ece1; }
+  #inicio .v2-human-art img { box-shadow: 0 10px 26px rgba(31, 27, 24, 0.14); transform: none; }
+  #inicio .v2-human-orbit { display: none; }
+  #inicio .v2-human-copy { padding-top: 2.5rem; padding-bottom: 3rem; }
+  #inicio .v2-human-text { color: var(--ink); font-size: 1.125rem; }
+  #inicio .v2-human-text p + p { color: var(--ink-2); font-size: 1.0625rem; }
+  #inicio .v2-human-actions > a:first-child {
+    min-height: 52px;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.6rem;
+    background: var(--action);
+    color: #fff;
+    font-size: 1.125rem;
+  }
+  #inicio .v2-human-link { color: var(--ink); font-size: 1.125rem; }
+
+  /* ── Pie: misma letra legible que el resto de la portada ── */
+  #inicio ~ .site-footer .footer-list li,
+  #inicio ~ .site-footer .footer-tagline,
+  #inicio ~ .site-footer .footer-text-link,
+  #inicio ~ .site-footer .footer-hours,
+  #inicio ~ .site-footer .footer-delivery { font-size: 1rem; }
+  #inicio ~ .site-footer .footer-wa-link { font-size: 1.0625rem; }
+  #inicio ~ .site-footer .footer-info-title,
+  #inicio ~ .site-footer .footer-copy { font-size: 1rem; }
+  #inicio ~ .site-footer .footer-list a,
+  #inicio ~ .site-footer .footer-wa-link,
+  #inicio ~ .site-footer .footer-text-link { display: inline-flex; align-items: center; min-height: 48px; }
+  #inicio ~ .site-footer .footer-wa-link { margin-bottom: 0; }
+
+  @media (min-width: 700px) {
+    #inicio .v2-shelf { padding: 3.5rem 0 4rem; }
+    #inicio .v2-shelf-head { align-items: flex-end; }
+  }
+
+  @media (min-width: 720px) {
+    #inicio .v2-human-art { min-height: 380px; }
+    #inicio .v2-idea-photo,
+    #inicio .v2-idea-photo:hover { min-height: 340px; }
   }
 </style>

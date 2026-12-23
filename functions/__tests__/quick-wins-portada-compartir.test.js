@@ -9,14 +9,19 @@ import { WHATSAPP_NUMBER } from '../../shared/whatsapp-messages.js';
 const root = rel => fileURLToPath(new URL('../../' + rel, import.meta.url));
 const read = rel => readFileSync(root(rel), 'utf8');
 
-test('la portada tiene el botón de WhatsApp y la franja de Navidad', () => {
+test('la portada tiene WhatsApp en el encabezado fijo y el aviso único', () => {
   const home = read('astro-front/src/pages/index.astro');
-  assert.match(home, /<WAFloat \/>/);
-  assert.match(home, /<HomeNavidad \/>/);
+  const header = read('astro-front/src/components/HomeHeader.astro');
+  assert.match(home, /<HomeHeader \/>/);
+  assert.match(home, /<HomeAviso \/>/);
+  assert.match(header, /whatsappHref\(buildWhatsAppMessage\(/);
+  assert.match(header, /position: sticky/);
+  // WhatsApp ya está siempre a la vista en el encabezado: sin botón flotante duplicado.
+  assert.doesNotMatch(home, /<WAFloat \/>/);
 });
 
-test('la franja de Navidad lleva a /regalos y se apaga el 25 de diciembre', () => {
-  const band = read('astro-front/src/components/HomeNavidad.astro');
+test('el aviso de Navidad lleva a /regalos y se apaga el 25 de diciembre', () => {
+  const band = read('astro-front/src/components/HomeAviso.astro');
   assert.match(band, /href="\/regalos"/);
   assert.match(band, /Date\.UTC\(year, 11, 25, 3\)/);
   assert.match(band, /data-navidad-hasta/);
