@@ -24,8 +24,8 @@ export function tareaDe(url,metodo,enFase=fase){
  if(r==='/products/search')return 'publicar_buscar_ficha';
  if(r==='/products/#')return 'publicar_leer_ficha';
  if(r==='/products/#/items')return 'publicar_ofertas';
- if(r==='/items'&&metodo==='POST')return 'publicar_crear';
- if(r==='/items/validate')return 'publicar_validar';
+ // El motor manda sólo dos POST: la validación y el alta.
+ if(metodo==='POST')return r.endsWith('/validate')?'publicar_validar':'publicar_crear';
  if(r==='/items/#')return metodo==='GET'?(u.searchParams.get('attributes')==='id,sale_terms'?'publicar_plazo_rival':'publicar_releer'):'publicar_corregir';
  if(r==='/items/bulk'||r.endsWith('/items/search'))return 'inventario';
  return 'publicar_preparar';
