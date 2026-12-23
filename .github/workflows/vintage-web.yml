@@ -45,5 +45,8 @@ jobs:
           # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
           VINTAGE_RITMO: resto
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
-        run: node scripts/vintage-cloud/web.mjs ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} ${{ inputs.renovar && '--renovar' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          # Lo publicado de Agrícola Jerez sale de la rama hermes-datos; si no se puede leer, el resto de la lista se actualiza igual.
+          git fetch -q --depth=1 origin hermes-datos && git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/publicadas.json" || echo '{}' > "$RUNNER_TEMP/publicadas.json"
+          node scripts/vintage-cloud/web.mjs --fijos="$RUNNER_TEMP/publicadas.json" ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} ${{ inputs.renovar && '--renovar' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash

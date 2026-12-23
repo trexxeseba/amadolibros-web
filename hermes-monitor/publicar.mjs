@@ -53,15 +53,17 @@ const real = flags.includes('--real');
 const celesa = flags.includes('--fuente=celesa'); // mismo flujo que Arnoia (catálogo por EAN, tapa propia), con la tapa que trae el archivo de Celesa
 // Prueba de novedades (Seba, 13/12/2026): mismo flujo que Arnoia, con la lista de novedades de Arnoia y Azeta.
 const novedades = flags.includes('--fuente=novedades');
-const arnoia = flags.includes('--fuente=arnoia') || celesa || novedades;
+// Agrícola Jerez (Seba, 23/12/2026): mismo flujo, con ficha si existe y si no publicación normal con su tapa. Precio y peso ya vienen verificados en la lista.
+const jerez = flags.includes('--fuente=jerez');
+const arnoia = flags.includes('--fuente=arnoia') || celesa || novedades || jerez;
 const neimod = flags.includes('--fuente=neimod'); // mismo flujo que GLIC, con la oferta de NEIMOD como referencia
 const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de catálogo que Hermes, pero la oferta de referencia es la de GLIC
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
 // Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
 // Excepción (Seba, 13/12/2026): las novedades (Arnoia y Azeta) y Celesa, que casi nunca tienen ficha en Uruguay. Solo esas dos fuentes, con --ambos y 200 por día cada una.
-const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : null;
-if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades y Celesa, y --tradicional está apagado.'); process.exit(1); }
+const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : jerez ? 'jerez' : null;
+if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades, Celesa y Agrícola Jerez, y --tradicional está apagado.'); process.exit(1); }
 if (novedades && !ambos) { console.log('La prueba de novedades corre con --ambos.'); process.exit(1); }
 if (novedades && !pilotoNovedadesVigente()) { console.log(`La prueba de novedades terminó el ${PILOTO_NOVEDADES.hasta}: no se publica nada.`); process.exit(0); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
@@ -192,6 +194,7 @@ const buscarPortada = async (ean, urlPropia) => {
   // urlPropia puede ser una lista (novedades: tapa de Arnoia grande y chica, y la de Azeta).
   const candidatas = [...(Array.isArray(urlPropia) ? urlPropia : urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
   for (const url of candidatas) {
+    if (url.includes('agricolajerez.com')) await pausa(10000); // su robots.txt pide 10 segundos entre pedidos
     const r = await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
     if (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? '')) continue;
     const bytes = await r.arrayBuffer().catch(() => new ArrayBuffer(0));
@@ -277,7 +280,7 @@ const resolverArnoia = async f => {
   const prod = await ml.get(`/products/${id}`).catch(() => null);
   if (!prod || prod.status !== 'active') return {etiqueta: f.ean, saltar: 'ficha_inactiva'};
   if ((prod.children_ids ?? []).length) return {etiqueta: f.ean, saltar: 'ficha_con_variantes'};
-  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', registro: {ean: f.ean, ...(f.compra ? {compra: f.compra} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
+  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', ...(jerez ? {pesoG: f.peso_g} : {}), registro: {ean: f.ean, ...(f.compra ? {compra: f.compra} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
 };
 
 for (const f of fichas) {
@@ -332,7 +335,7 @@ for (const f of fichas) {
     let v = await validar({...payload, shipping});
     // Fichas de catálogo sin medidas de paquete (pasa con muchos libros importados): se agregan las de la banda de un libro de 500 g y se valida de nuevo.
     if (!v.ok && v.causas.some(c => /package\.dimensions/.test(String(c.code))) && !payload.attributes?.some(a => /SELLER_PACKAGE/.test(a.id))) {
-      payload = {...payload, attributes: [...(payload.attributes ?? []), ...paqueteDeVendedor(500)]};
+      payload = {...payload, attributes: [...(payload.attributes ?? []), ...paqueteDeVendedor(ctx.pesoG ?? 500)]};
       await pausa(500);
       v = await validar({...payload, shipping});
     }
@@ -394,7 +397,7 @@ for (const f of fichas) {
       continue;
     }
     if (ctx.descripcion && r?.id) await ml.post(`/items/${r.id}/description`, {plain_text: ctx.descripcion}).catch(e => console.log(`${ctx.etiqueta}\tdescripción no cargada (${e.code})`));
-    publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: celesa ? 'celesa' : novedades ? 'novedades' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
+    publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
     await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
     erroresSeguidos = 0; hechas++;
     console.log(`${ctx.etiqueta}\tPUBLICADA ${r?.id} precio ${precio}`);

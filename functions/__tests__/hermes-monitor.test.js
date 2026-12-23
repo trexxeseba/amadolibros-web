@@ -280,7 +280,7 @@ test('Celesa: precio estimado con 15 % de descuento, flete de USD 15 por kilo y 
   assert.ok(d.libros.length > 3000 && d.libros.every(l => !eans.has(l.ean) && !/@/.test(l.titulo + l.autor + l.editorial) && l.url_portada && l.precio >= 1200));
   const src = fs.readFileSync('hermes-monitor/publicar.mjs', 'utf8');
   assert.match(src, /publicadas\[id\]\?\.item_id\) return \{omitir: true\}/);
-  assert.match(src, /fuente: celesa \? 'celesa'/);
+  assert.match(src, /fuente: jerez \? 'jerez' : celesa \? 'celesa'/);
 });
 
 test('Hermes no duplica lo que SBS ya publicó en Vintage (09/12/2026)', async () => {
