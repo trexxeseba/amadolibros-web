@@ -6,11 +6,12 @@ name: Precio Ganador (Vintage)
 # el token de la otra cuenta. Lo dispara sólo el cron de GitHub (el Worker de Cloudflare ya no
 # lanza trabajos de Vintage).
 #
-# Dos corridas por día: 09:00 y 21:00 de Montevideo (12:00 y 00:00 UTC), los mismos horarios que
-# tenía Vintage dentro de Precio Ganador mientras Mercado Libre lo tenga restringido para ganar en
-# catálogo (Seba, 11/11/2026). El mail diario sale con la de las 21:00.
-# Modo real si precio-ganador/modo.json dice "real" para vintage. Para pausar sin tocar código:
-# variable del repo PRECIO_GANADOR_DRY_RUN = true, o desactivar este workflow.
+# La subida de libros va siempre primero (Seba, 23/12/2026). Esta corrida sale cada hora de 09:07 a 22:07 de
+# Montevideo, pero sólo trabaja si la subida ya completó el tope del día; si no, termina enseguida. Cada tanda dura
+# como mucho 9 minutos y 1.200 consultas (2.000 por día), suelta el turno si llega la subida y corta ante el primer
+# "demasiados pedidos". Código: precio-ganador/src/turno.mjs y chico.mjs. Lo que hizo sale en el parte de las 07:00.
+# Para apagarlo sin tocar la subida: precio-ganador/modo.json, vintage "apagado";
+# o la variable del repo PRECIO_GANADOR_DRY_RUN = true, o desactivar este workflow.
 #
 # Estado (precio original de cada publicación bajada) y reportes en la rama
 # estado/precio-ganador-vintage del repo PRIVADO trexxeseba/amadolibros-privado. La primera vez
@@ -19,27 +20,20 @@ name: Precio Ganador (Vintage)
 # original de lo que ya está bajado.
 on:
   schedule:
-    - cron: '0 12 * * *'
-    - cron: '0 0 * * *'
+    - cron: '7 12-23 * * *'
+    - cron: '7 0-1 * * *'
   workflow_dispatch:
     inputs:
       accion:
-        description: 'correr = corrida normal (con auditoría) · auditar = sólo la auditoría, no cambia nada · restaurar = volver al precio original (todo, o sólo los IDs de abajo) · ventas = cruce de ventas, sólo lee · baratos = publicaciones que ganamos muy por debajo del competidor, sólo lee · subir = aplica la lista de subidas aprobada por Seba (con prueba=true sólo lista) · inmediatos = más caras que un vendedor con entrega inmediata, sólo lee · cotizar = cotiza una muestra con el cotizador (costo y margen), sólo lee · cotizar_todas = cotiza todas las que pierden la ficha, con el perfil de los rivales, sólo lee · sombra = modo sombra sobre la última corrida (regla 18 % vs $400 con frenos), sólo lee'
+        description: 'correr = una tanda corta (si a la subida no le falta nada) · auditar = sólo la auditoría, no cambia nada · restaurar = volver al precio original (todo, o sólo los IDs de abajo) · ventas = cruce de ventas, sólo lee · baratos = publicaciones que ganamos muy por debajo del competidor, sólo lee · subir = aplica la lista de subidas aprobada por Seba (con prueba=true sólo lista) · inmediatos = más caras que un vendedor con entrega inmediata, sólo lee · cotizar = cotiza una muestra con el cotizador (costo y margen), sólo lee · cotizar_todas = cotiza todas las que pierden la ficha, con el perfil de los rivales, sólo lee · sombra = modo sombra sobre la última corrida (regla 18 % vs $400 con frenos), sólo lee'
         type: choice
         options: [correr, auditar, restaurar, diagnosticar, ventas, baratos, subir, inmediatos, cotizar, cotizar_todas, sombra]
         default: correr
-      max_marcadas:
-        description: 'Cortar al encontrar N marcadas (vacío = todas)'
-        required: false
       ids:
         description: 'Sólo para diagnosticar o restaurar: IDs separados por coma'
         required: false
       prueba:
         description: 'Prueba: consulta y reporta, no cambia ningún precio'
-        type: boolean
-        default: false
-      correo:
-        description: 'Mandar el mail de resumen'
         type: boolean
         default: false
 
@@ -52,31 +46,25 @@ permissions:
   actions: read
 
 jobs:
-  # Si una programada llega tarde y ya hubo una corrida en la última hora, se saltea para no
-  # duplicar. Una programada atrasada que cae fuera de horario (antes de las 09:00 o desde las
-  # 23:00 de Montevideo) no corre.
+  # ¿Le toca? Lo decide turno.mjs con lo que dejó la subida en D1. Si no se puede leer, no corre.
   franja:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     outputs:
       saltar: ${{ steps.chequeo.outputs.saltar }}
     steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'schedule'
+        with:
+          persist-credentials: false
       - id: chequeo
+        if: github.event_name == 'schedule'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          saltar=no
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            hora=$(TZ=America/Montevideo date +%-H)
-            if [ "$hora" -lt 9 ] || [ "$hora" -ge 23 ]; then saltar=si; echo "Programada fuera de horario ($hora h de Montevideo): se saltea"; fi
-          fi
-          if [ "$saltar" = "no" ] && [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/precio-ganador-vintage.yml/runs?branch=main&per_page=15" \
-              --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.event == \"schedule\" or .event == \"workflow_dispatch\") | select((now - (.created_at | fromdateiso8601)) < 3600) | select(.status != \"completed\" or .conclusion == \"success\")] | length" 2>/dev/null || echo 0)
-            if [ "${n:-0}" -gt 0 ]; then saltar=si; echo "Ya hubo una corrida en la última hora: se saltea"; fi
-          fi
-          echo "saltar=$saltar" >> "$GITHUB_OUTPUT"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DRY_VAR: ${{ vars.PRECIO_GANADOR_DRY_RUN }}
+        run: node precio-ganador/src/turno.mjs
 
   run:
     needs: franja
@@ -110,8 +98,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Tests
-        run: node --test precio-ganador/test/*.test.mjs
+      # Las pruebas corren en el PR (scripts/validate-ci.sh), no acá.
 
       - name: Traer el estado
         shell: bash
@@ -165,14 +152,11 @@ jobs:
         shell: bash
         env:
           # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
-          VINTAGE_RITMO: resto
+          VINTAGE_RITMO: ${{ (github.event_name == 'schedule' || inputs.accion == 'correr') && 'precio' || 'resto' }}
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
           DRY_VAR: ${{ vars.PRECIO_GANADOR_DRY_RUN }}
           EVENTO: ${{ github.event_name }}
-          SCHEDULE: ${{ github.event.schedule }}
           IN_ACCION: ${{ inputs.accion }}
-          IN_MAX: ${{ inputs.max_marcadas }}
-          IN_CORREO: ${{ inputs.correo }}
           IN_PRUEBA: ${{ inputs.prueba }}
           IN_IDS: ${{ inputs.ids }}
         run: |
@@ -219,28 +203,18 @@ jobs:
           echo "salida=$SALIDA" >> "$GITHUB_OUTPUT"
           if [ "$IN_ACCION" = "auditar" ]; then echo "Sólo auditoría"; exit 0; fi
           if [ "$IN_ACCION" = "diagnosticar" ]; then node precio-ganador/src/diagnostico.mjs --cuenta "$CUENTA" --ids "$IN_IDS" --salida "estado/pruebas/$GITHUB_RUN_ID"; exit $?; fi
-          if [[ "$IN_MAX" =~ ^[0-9]+$ ]]; then ARGS+=(--max-marcadas "$IN_MAX"); fi
-          if [ "$SCHEDULE" = "0 0 * * *" ] || [ "$IN_CORREO" = "true" ]; then ARGS+=(--correo-diario); fi
-          node precio-ganador/src/run.mjs "${ARGS[@]}" --salida "$SALIDA"
+          # Una tanda dura 9 minutos; a los 12 se corta y el estado se guarda igual.
+          TANDA=(--estado estado/state --costos costos-proveedores); if [ "$REAL" = "si" ]; then TANDA+=(--real); fi
+          timeout -k 20 720 node precio-ganador/src/chico.mjs "${TANDA[@]}"
 
       # Auditoría independiente (sólo lee): 10 publicaciones de catálogo al azar,
       # todas las que el sistema bajó y la regla recalculada sobre las marcadas.
       - name: Auditoría
-        if: success() && inputs.accion != 'restaurar' && inputs.accion != 'diagnosticar' && inputs.accion != 'ventas' && inputs.accion != 'baratos' && inputs.accion != 'subir' && inputs.accion != 'inmediatos' && inputs.accion != 'cotizar' && inputs.accion != 'cotizar_todas' && inputs.accion != 'sombra'
+        if: success() && inputs.accion == 'auditar'
         shell: bash
         env:
           SALIDA: ${{ steps.correr.outputs.salida }}
         run: node precio-ganador/src/auditoria.mjs --cuenta "$CUENTA" --estado estado/state --salida "$SALIDA" --muestra 10
-
-      # Modo sombra (Seba, 21/11/2026): después de cada corrida real, calcula sin escribir precios
-      # qué haría la regla "queda >= 18 % sobre costo" frente a la actual, con los frenos de edición,
-      # 2 corridas seguidas y una bajada por día. Sólo lee; si falla, la corrida sigue siendo válida
-      # (no frena el guardado del estado ni dispara la alarma).
-      - name: Modo sombra (sólo lee)
-        if: success() && steps.correr.outputs.salida == 'estado/ultima'
-        continue-on-error: true
-        timeout-minutes: 30
-        run: node precio-ganador/src/sombra.mjs --filas estado/ultima/vintage-filas.json --estado estado/state --salida estado/sombra
 
       # Siempre, aunque la corrida haya fallado a mitad: lo que se alcanzó a bajar
       # ya está en state/ y tiene que quedar guardado para poder revertirlo.

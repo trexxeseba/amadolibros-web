@@ -21,12 +21,12 @@ export function motivosDelDia({ corridas, trabados, duplicados }) {
   return m;
 }
 // Días seguidos buenos terminando en `hasta`. filas: {dia, ok}.
-export function diasSeguidos(filas, hasta) {
+export function diasSeguidos(filas, hasta, desde = OBSERVACION_DESDE) {
   const ok = new Map(filas.map(f => [f.dia, Boolean(f.ok)]));
   let n = 0;
   for (let t = Date.parse(hasta + 'T00:00:00Z'); ; t -= 86400000) {
     const d = new Date(t).toISOString().slice(0, 10);
-    if (d < OBSERVACION_DESDE || !ok.get(d)) return n;
+    if (d < desde || !ok.get(d)) return n;
     n++;
   }
 }

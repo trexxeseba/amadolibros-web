@@ -90,6 +90,8 @@ node --test scripts/vintage-cloud/aviso-encabezado.test.mjs
 # Agentes diarios de Mercado Libre en la nube (agentes-ml/): cliente, guardas y jobs.
 node --test agentes-ml/test/*.test.mjs
 node --test poda/test/*.test.mjs
+# Precio Ganador: en Vintage las pruebas dejaron de correr en cada tanda (23/12/2026).
+node --experimental-sqlite --test precio-ganador/test/*.test.mjs
 # Lectores de PDF de Celesa/SBS y sellado de compras (scripts/purchases/).
 node --test scripts/purchases/__tests__/*.test.mjs
 node --test scripts/club-amado/__tests__/*.test.mjs

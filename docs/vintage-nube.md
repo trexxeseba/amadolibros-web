@@ -78,11 +78,25 @@ Lo avisado queda en D1 (`ml_vintage_cloud_alerts`).
 
 ## Convivencia con Precio Ganador
 
-Precio Ganador (`precio-ganador/`) maneja los precios de Vintage tres veces por día. El
-publicador de la nube **no toca precios**: la sincronización corre en modo `stock_only`
-(pausa y reactiva, nunca cambia un precio) y no hay pasada de corrección. El precio de
-cada alta nueva sale de la política aprobada, como en la PC; después lo maneja Precio Ganador.
-Si Precio Ganador está corriendo cuando toca publicar, esa vuelta sólo cuida el token.
+La subida va siempre primero (Seba, 23/12/2026). No mira a Precio Ganador ni lo espera. El publicador **no toca precios**:
+la sincronización corre en modo `stock_only` y el precio de cada alta sale de la política aprobada.
+
+Precio Ganador (`precio-ganador/src/turno.mjs` y `chico.mjs`) es el que cede:
+
+- **Arranca** sólo si la subida ya completó el tope del día o no le quedan pendientes, si no está corriendo y si no hay una
+  pausa por "demasiados pedidos". Mira cada hora, de 09:07 a 22:07. Si ese día la subida no llega al tope, no corre.
+- **Antes de cada libro** vuelve a mirar. Si la subida arrancó, termina ese libro, guarda por dónde iba y suelta el turno.
+- **Cupo**: 9 minutos y 1.200 consultas por tanda, 2.000 por día (la subida usa unas 37.000 para 800 libros).
+- **Un 429** corta la tanda y lo frena una hora.
+- **20 libros seguidos sin poder leer la competencia** (403) también la cortan. El libro queda en la lista: el bloqueo va y viene.
+- Cada cambio se anota en D1 (`vintage_pg_cambios`) antes de mandarlo: si la corrida se corta, el precio original no se pierde.
+- Si D1 no contesta, no corre. La subida sí.
+
+`vintage-latido.yml` mira cada 15 minutos: con 30 minutos de atraso frena Precio Ganador, relanza la subida y manda un mail.
+El parte de las 07:00 trae subidos, pendientes, precios cambiados y choques. Un choque es una tanda y una subida en marcha
+a la vez más de un minuto; la cuenta de 7 días sin choques empieza el 24/12/2026.
+
+Para apagar Precio Ganador sin tocar la subida: `precio-ganador/modo.json`, `"vintage": "apagado"`.
 
 ## Secretos en GitHub
 

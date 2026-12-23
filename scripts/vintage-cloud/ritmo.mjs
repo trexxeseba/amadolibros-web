@@ -12,7 +12,8 @@ export const GAP_MS=500,BLOQUE_SUBIDA=10,BLOQUE_RESTO=2,PRIORIDAD_MS=60000;
 export const PAUSA_BASE_MS=15000,PAUSA_MAX_MS=300000,OLVIDO_MS=600000,MIRAR_CADA_MS=10000;
 // Cuánto espera cada uno una pausa antes de devolver el 429 a quien pidió. La subida lo recibe enseguida: su motor sabe
 // esperar sin dejar un alta a medias. El vigía, pasado el minuto, pide igual: cuidar la cuenta va primero.
-export const ESPERA_MAX={subida:3000,resto:300000,seguridad:60000};
+// Precio Ganador (precio) no espera: ante una pausa corta la tanda. Y va siempre por turnos, aunque la subida no esté corriendo.
+export const ESPERA_MAX={subida:3000,resto:300000,seguridad:60000,precio:0};
 export const TIPOS=Object.keys(ESPERA_MAX);
 
 // Retry-After en segundos o en fecha; 0 si no vino.
