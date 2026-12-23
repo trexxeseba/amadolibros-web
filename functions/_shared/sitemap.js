@@ -5,6 +5,7 @@ export const SITEMAP_SEGMENTS = Object.freeze([
   `${BASE}/sitemap-categories.xml`,
   `${BASE}/sitemap-books-active.xml`,
   `${BASE}/sitemap-books-paused.xml`,
+  `${BASE}/sitemap-books-encargo.xml`,
 ]);
 
 export function escapeXml(value) {

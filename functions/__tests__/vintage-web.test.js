@@ -1,0 +1,143 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { correr, elegir, fila, motivoNo, precioWeb, ESQUEMA, CUPO } from '../../scripts/vintage-cloud/web.mjs';
+import { fetchVintageIndex, fetchVintageItem, sinRepetir, esEncargoConPrecio, VIGENCIA_MS } from '../_shared/vintage-web.js';
+import { encargoSitemapEntries } from '../sitemap-books-encargo.xml.js';
+import { renderPage } from '../libro/[[path]].js';
+
+const AHORA = 1_800_000_000_000;
+const ISBN = ['9788415140153', '9788499809991', '9788491050292'];
+const libro = (n, extra = {}) => ({
+    id: `MLU90${n}`, seller_id: 2341378249, status: 'active', available_quantity: 1, title: `Libro ${n}`, price: 1000 + n,
+    currency_id: 'UYU', condition: 'new', domain_id: 'MLU-BOOKS', catalog_product_id: `MLU70${n}`, pictures: [{ secure_url: `https://http2.mlstatic.com/D_${n}-O.jpg` }],
+    sale_terms: [{ id: 'MANUFACTURING_TIME', value_name: '18 días' }],
+    attributes: [{ id: 'GTIN', value_name: ISBN[n] }, { id: 'AUTHOR', value_name: 'Autora Real' }, { id: 'BOOK_PUBLISHER', value_name: 'Sello' }], ...extra,
+});
+const sinFiltro = { filtro: () => null };
+
+function base() {
+    const db = new DatabaseSync(':memory:');
+    const query = async (sql, p = []) => db.prepare(sql).all(...p);
+    const d1 = { prepare: sql => ({ bind: (...p) => ({ all: async () => ({ results: db.prepare(sql).all(...p) }), first: async () => db.prepare(sql).get(...p) ?? null }) }) };
+    return { db, query, d1 };
+}
+function mlFalso(items) {
+    const pedidos = [];
+    return {
+        pedidos,
+        get: async p => {
+            pedidos.push(p);
+            if (p.includes('/items/search')) return { results: items.filter(i => i.status === 'active').map(i => i.id), scroll_id: null };
+            if (p.startsWith('/items/bulk')) return items.filter(i => p.includes(i.id)).map(body => ({ status_code: 200, body }));
+            if (p.startsWith('/products/')) return { short_description: { content: 'Sinopsis del libro. '.repeat(15) } };
+            throw new Error('ruta ' + p);
+        },
+    };
+}
+
+test('el precio web es el de Vintage más 20 %, en pesos enteros', () => {
+    assert.equal(precioWeb(1000), 1200);
+    assert.equal(precioWeb(1293), 1552);
+});
+
+test('solo va a la web un libro nuevo, activo, con stock, plazo, ISBN, autor, foto y que pasa el filtro', () => {
+    assert.equal(motivoNo(libro(0), sinFiltro), null);
+    assert.equal(motivoNo(libro(0, { seller_id: 440298103 }), sinFiltro), 'otra_cuenta');
+    assert.equal(motivoNo(libro(0, { status: 'paused' }), sinFiltro), 'no_activa');
+    assert.equal(motivoNo(libro(0, { available_quantity: 0 }), sinFiltro), 'sin_stock');
+    assert.equal(motivoNo(libro(0, { sale_terms: [] }), sinFiltro), 'sin_plazo');
+    assert.equal(motivoNo(libro(0, { domain_id: 'MLU-VINYL_RECORDS' }), sinFiltro), 'no_libro');
+    assert.equal(motivoNo(libro(0, { pictures: [] }), sinFiltro), 'sin_foto');
+    assert.equal(motivoNo(libro(0), { filtro: () => 'editorial_educativa' }), 'filtro');
+    assert.equal(motivoNo(libro(0), { ...sinFiltro, isbnsBloqueados: new Set([ISBN[0]]) }), 'bloqueada');
+});
+
+test('la tanda no repite ISBN y prefiere lo que ya vendió', () => {
+    const r = elegir([libro(0), libro(1, { sold_quantity: 3 }), libro(0, { id: 'MLU999' })], CUPO);
+    assert.equal(r.length, 2);
+    assert.equal(r[0].id, 'MLU901');
+});
+
+test('corrida completa: agrega, actualiza el precio, saca lo pausado y no escribe en Mercado Libre', async () => {
+    const { query, d1 } = base();
+    const items = [libro(0), libro(1), libro(2)];
+    const op = { real: true, query, ahora: AHORA, enLaWeb: async () => new Set([ISBN[2]]), filtroListo: () => true, log() {} };
+    const ml = mlFalso(items);
+    const a = await correr({ ...op, ml });
+    assert.equal(a.res.altas, 2);
+    assert.equal(a.res.descartes.ya_en_la_web, 1);
+    assert.equal(Object.hasOwn(ml, 'put'), false);
+    items[0].price = 2000; items[1].status = 'paused';
+    const b = await correr({ ...op, ml: mlFalso(items), ahora: AHORA + 1000 });
+    assert.equal(b.res.precio_cambiado, 1);
+    assert.deepEqual(b.res.sacadas, { no_activa: 1 });
+    const ctx = { env: { ORDERS_DB: d1 } };
+    const lista = await fetchVintageIndex(ctx, { now: AHORA + 2000 });
+    assert.deepEqual(lista.map(x => [x.id, x.price, x.status, x.available_quantity]), [['MLU900', 2400, 'paused', 0]]);
+    const uno = await fetchVintageItem(ctx, 'MLU900', { now: AHORA + 2000 });
+    assert.equal(uno.plazo_dias, 18);
+    assert.equal(uno.permalink, null);
+    assert.ok(esEncargoConPrecio(uno));
+    const viejo = await fetchVintageItem(ctx, 'MLU900', { now: AHORA + 1000 + VIGENCIA_MS + 1 });
+    assert.deepEqual([viejo.price, viejo.indexable], [null, false], 'con la lista vieja no se ofrece precio');
+    assert.deepEqual(await fetchVintageIndex({ env: { ORDERS_DB: d1 } }, { now: AHORA + 1000 + VIGENCIA_MS + 1 }), []);
+    const pausado = await fetchVintageItem(ctx, 'MLU901', { now: AHORA + 2000 });
+    assert.equal(pausado.price, null, 'el que dejó de venderse queda a consultar, no da 404');
+    assert.equal(encargoSitemapEntries(lista).length, 1);
+    assert.match(encargoSitemapEntries(lista)[0].loc, /\/libro\/MLU900\/libro-0$/);
+});
+
+test('sin las listas del filtro no corre; sin --real no escribe', async () => {
+    const { query } = base();
+    const op = { query, ml: mlFalso([libro(0)]), ahora: AHORA, enLaWeb: async () => new Set(), log() {} };
+    await assert.rejects(correr({ ...op, real: true, filtroListo: () => false }), { code: 'listas_pi_no_cargadas' });
+    const r = await correr({ ...op, real: false, filtroListo: () => true });
+    assert.equal(r.res.altas, 1);
+    assert.equal((await query("SELECT name FROM sqlite_master WHERE name='vintage_web'")).length, 0);
+});
+
+test('si Mercado Libre no contesta, no saca ni agrega libros', async () => {
+    const { query } = base();
+    const op = { real: true, query, enLaWeb: async () => new Set(), filtroListo: () => true, log() {} };
+    await correr({ ...op, ml: mlFalso([libro(0)]), ahora: AHORA });
+    const r = await correr({ ...op, ml: { get: async () => { throw new Error('caido'); } }, ahora: AHORA + 1 });
+    assert.equal(r.res.sin_leer, 1);
+    assert.deepEqual([r.sacar.length, r.res.altas], [0, 0]);
+});
+
+test('sin base o con la tabla ausente el sitio sigue: lista vacía y ficha null', async () => {
+    const { d1 } = base();
+    assert.deepEqual(await fetchVintageIndex({ env: {} }), []);
+    assert.deepEqual(await fetchVintageIndex({ env: { ORDERS_DB: d1 } }), []);
+    assert.equal(await fetchVintageItem({ env: { ORDERS_DB: d1 } }, 'MLU900'), null);
+});
+
+test('una falla pasajera de la base se anota para responder 503 y no 404', async () => {
+    const ctx = { env: { ORDERS_DB: { prepare: () => { throw new Error('D1 caido'); } } } };
+    assert.equal(await fetchVintageItem(ctx, 'MLU900'), null);
+    assert.equal(ctx.data.vintageWebFalla, true);
+});
+
+test('no repite un ISBN que ya está en la web', () => {
+    assert.deepEqual(sinRepetir([{ isbn: ISBN[0] }, { isbn: ISBN[1] }], [{ isbn: '978-84-15140-15-3' }]), [{ isbn: ISBN[1] }]);
+});
+
+test('ficha: precio por encargo, plazo y WhatsApp; sin carrito ni enlace a Mercado Libre', async () => {
+    const { query, db, d1 } = base();
+    db.exec(ESQUEMA);
+    const f = fila(libro(0), 'Sinopsis del libro. '.repeat(15), { ahora: AHORA });
+    await query(`INSERT INTO vintage_web(${Object.keys(f).join(',')}) VALUES (${Object.keys(f).map(() => '?').join(',')})`, Object.values(f));
+    const item = await fetchVintageItem({ env: { ORDERS_DB: d1 } }, 'MLU900', { now: AHORA });
+    const html = renderPage(item, 'libro-0', false, 'clave');
+    assert.match(html, /Precio por encargo:<\/span>\s*<strong>\$1\.200 UYU/);
+    assert.match(html, /unos 18 días/);
+    assert.match(html, /Encargar por WhatsApp/);
+    assert.match(html, /"availability":"https:\/\/schema.org\/BackOrder"/);
+    assert.match(html, /href="\/libros-por-encargo">Libros por encargo/);
+    assert.doesNotMatch(html, /class="btn btn-cart"/);
+    assert.doesNotMatch(html, /Comprar en MercadoLibre/);
+    assert.doesNotMatch(html, /id="aviso-stock"/);
+    assert.match(html, /<meta name="robots" content="index, follow">/);
+    assert.match(renderPage({ ...item, indexable: false }, 'libro-0', false, ''), /content="noindex, follow"/);
+});

@@ -1,0 +1,41 @@
+name: Vintage en amadolibros.com
+
+# Mantiene la lista de libros de Amado Vintage (2341378249) que la web ofrece por encargo, con el precio de Vintage más 20 %
+# (Seba, 23/12/2026). En Mercado Libre solo lee; escribe en la tabla vintage_web de D1. Ver scripts/vintage-cloud/web.mjs.
+on:
+  schedule:
+    - cron: '12 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      real:
+        description: 'Guardar en la web (sin tildar solo muestra lo que haría)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vintage-web
+  cancel-in-progress: false
+
+jobs:
+  web:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Actualizar la lista
+        run: node scripts/vintage-cloud/web.mjs ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

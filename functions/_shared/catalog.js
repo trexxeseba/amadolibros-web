@@ -1,3 +1,4 @@
+import { fetchVintageItem } from './vintage-web.js';
 import { perfNow, recordPerf } from './perf.js';
 import { applyWebPromoToCatalog, applyWebPromoToItems } from './web-promo.js';
 import { applyLiquidationPrices, applyLiquidationToCatalog } from './liquidacion.js';
@@ -437,5 +438,6 @@ export async function fetchPausedItem(ctx, id) {
         const item = payload.items.find(candidate => candidate?.id === productId);
         if (item?.status === 'paused') return item;
     }
-    return null;
+    // Libros de Amado Vintage que la web ofrece por encargo (vintage-web.js).
+    return fetchVintageItem(ctx, productId);
 }

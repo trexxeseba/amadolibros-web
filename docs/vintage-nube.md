@@ -105,3 +105,17 @@ Los de Cloudflare ya estaban. Sin los de SBS, el workflow igual mantiene vivo el
 
 Para frenar: `"modo": "apagado"` (o `"prueba"`), o desactivar el workflow en Actions.
 Para volver a la PC: `"ejecutor": "pc"`.
+
+## Vintage en amadolibros.com
+
+Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con el precio de venta de Vintage más 20 %.
+
+- `scripts/vintage-cloud/web.mjs` (workflow `vintage-web.yml`, cada 4 horas) arma la tabla `vintage_web` de D1. En Mercado Libre
+  solo lee. `CUPO` fija el tamaño de la tanda (500) y `AUMENTO` el recargo.
+- `functions/_shared/vintage-web.js` la lee para el catálogo, el buscador, la ficha, la tapa y `/sitemap-books-encargo.xml`.
+- Se piden por WhatsApp: no entran al carrito ni al cobro.
+- No se cargan los que ya están en la web con el mismo ISBN ni los que frena el filtro.
+- Si un libro deja de venderse, o pasan 36 horas sin leerlo, se muestra "a consultar", sin precio y fuera del sitemap.
+- Google: se ofrecen para indexar solo las fichas con sinopsis (200 caracteres o más) y editorial. Antes de subir `CUPO`, mirar en
+  Search Console el sitemap de encargo: seguir si se indexó el 70 % o más a las 3 o 4 semanas.
+- Para sacarlos de la web: vaciar la tabla `vintage_web` y desactivar el workflow.

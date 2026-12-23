@@ -63,6 +63,7 @@ export function buildBookWhatsAppMessage({
   available = false,
   price,
   unsupportedCurrency = false,
+  encargoConPrecio = false,
 } = {}) {
   const situation = unsupportedCurrency
     ? 'Precio publicado en otra moneda'
@@ -73,12 +74,16 @@ export function buildBookWhatsAppMessage({
     ? 'Consultar precio y forma de pago'
     : available
       ? 'Consulta sobre el libro o la entrega'
-      : 'Consultar disponibilidad y precio';
+      : encargoConPrecio
+        ? 'Pedir este libro por encargo'
+        : 'Consultar disponibilidad y precio';
   const closing = unsupportedCurrency
     ? 'Quisiera confirmar el precio en pesos uruguayos y la forma de pago. Gracias.'
     : available
       ? 'Tengo una consulta sobre este libro o la entrega antes de comprar. Gracias.'
-      : 'Quisiera saber si pueden conseguirlo y cuánto demoraría. Gracias.';
+      : encargoConPrecio
+        ? 'Quisiera encargarlo. ¿Me confirman que está disponible y la fecha de entrega? Gracias.'
+        : 'Quisiera saber si pueden conseguirlo y cuánto demoraría. Gracias.';
 
   return buildWhatsAppMessage({
     greeting: 'Hola, me interesa este libro que encontré en Amado Libros',

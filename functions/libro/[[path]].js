@@ -26,6 +26,7 @@ import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_FONTS_HEAD } from '../_shared/
 // FICHAS-QUALITY-GUARD-1: fuente única sobre autoría genérica/ausente.
 import { isGenericAuthor, realAuthor, stripGenericAuthorMention } from '../_shared/generic-author.js';
 import { BASE, fetchCatalog, fetchPausedItem } from '../_shared/catalog.js';
+import { delMismoAutor, esEncargoConPrecio, fetchVintageIndex } from '../_shared/vintage-web.js';
 import { promoAwareCacheControl, promoWasHtml } from '../_shared/web-promo.js';
 import { transferDisplayPrice } from '../_shared/descuentos.js';
 // QW3A: misma validación de ISBN→GTIN que ya usa el feed de Merchant — nunca
@@ -474,8 +475,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         : null;
     const seoOverride  = PRODUCT_SEO_OVERRIDES[item.id] || null;
     const documentTitle = escapeHtml(seoOverride?.title || editorial?.seo_title || item.title);
+    // Libro que traemos por encargo con precio publicado (vintage-web.js).
+    const encargo = esEncargoConPrecio(item);
+    const plazoEncargo = encargo && Number(item.plazo_dias) > 0 ? Number(item.plazo_dias) : null;
     const indexWhenPaused = seoOverride?.indexWhenPaused === true ||
-        isPausedProductInSeoCohort(item.id);
+        isPausedProductInSeoCohort(item.id) || (encargo && item.indexable === true);
     const originalSources = normalizeImages(item);
     const catalogSources = coverSources(item);
     const sourceImages = normalizeImages(item, previewCoverSrc);
@@ -529,6 +533,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         page: canonicalUrl,
         available: inStock,
         unsupportedCurrency: inStock && !checkoutCurrencySupported,
+        ...(encargo ? { encargoConPrecio: true, price: `$${priceUY} UYU` } : {}),
     });
     const waLink = whatsappHref(waMessage);
     const relatedBooksHtml = renderRelatedBooks(relatedBooks, displayAuthor, !isPreview);
@@ -600,6 +605,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
             : `Comprá &quot;${safeTitle}&quot; en Amado Libros. Transferencia: $${transferPrice} UYU. Envíos a todo Uruguay.`)
         : inStock
           ? `Consultá precio y forma de pago de &quot;${safeTitle}&quot;, publicado en ${escapeHtml(currency)}, en Amado Libros.`
+        : encargo
+          ? `&quot;${safeTitle}&quot;${safeAuthor ? ` de ${safeAuthor}` : ''} por encargo en Uruguay: $${priceUY} UYU.${plazoEncargo ? ` Lo recibimos en unos ${plazoEncargo} días.` : ''} Pedilo por WhatsApp en Amado Libros.`
         : indexWhenPaused
           ? (safeAuthor
               ? `Buscamos &quot;${safeTitle}&quot; de ${safeAuthor} por encargo en Uruguay. Consultá disponibilidad, edición, precio y demora.`
@@ -663,6 +670,18 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
             'hasMerchantReturnPolicy': {
                 '@id': `${BASE}/devoluciones#merchant-return-policy`,
             },
+        };
+    }
+    // Por encargo con precio: BackOrder es el valor que Google define para lo que se pide hoy y se despacha cuando llega.
+    if (encargo) {
+        schemaProduct.offers = {
+            '@type': 'Offer',
+            'url': canonicalUrl,
+            'priceCurrency': 'UYU',
+            'price': String(price),
+            'availability': 'https://schema.org/BackOrder',
+            'itemCondition': 'https://schema.org/NewCondition',
+            'seller': { '@type': 'OnlineStore', '@id': `${BASE}/#bookstore`, 'name': 'Amado Libros', 'url': `${BASE}/` },
         };
     }
     // FICHAS-QUALITY-GUARD-1: sin autoría real no se declara `author` en el
@@ -747,6 +766,14 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
       <strong>Precio publicado: ${escapeHtml(currency)} ${escapeHtml(priceUY)}</strong>
       <span>Esta publicación no se convierte automáticamente a UYU. Consultanos para confirmar precio y forma de pago, o comprala directamente en MercadoLibre.</span>
     </div>`
+        : encargo
+          ? `<div class="price-box">
+      <div class="price-main">
+        <span class="price-main-label">Precio por encargo:</span>
+        <strong>$${priceUY} UYU</strong>
+      </div>
+      <div class="price-installment">${plazoEncargo ? `Lo recibimos en unos ${plazoEncargo} días y coordinamos la entrega con vos.` : 'Te confirmamos la fecha de entrega.'}</div>
+    </div>`
         : `<div class="order-box">
       <strong>¿Buscás este libro?</strong>
       <span>Podemos intentar conseguirlo por encargo. Consultanos y verificamos disponibilidad, edición y precio.</span>
@@ -808,9 +835,9 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         Comprar en MercadoLibre
       </a>`
         : `<a class="btn btn-wa" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">
-        Consultar si podemos conseguirlo
+        ${encargo ? 'Encargar por WhatsApp' : 'Consultar si podemos conseguirlo'}
       </a>
-      ${waitlistSiteKey ? `<form class="waitlist-form" id="aviso-stock" novalidate>
+      ${waitlistSiteKey && !encargo ? `<form class="waitlist-form" id="aviso-stock" novalidate>
         <label for="waitlist-email">O dejanos tu WhatsApp o correo y te avisamos</label>
         <div class="waitlist-row">
           <input id="waitlist-email" name="email" type="text" inputmode="email"
@@ -1098,7 +1125,7 @@ ${siteHeaderHtml()}
 
 <nav>
   <a href="/">Inicio</a> ›
-  <span>${safeVisibleTitle.substring(0, 70)}${item.title.length > 70 ? '…' : ''}</span>
+  ${encargo ? '<a href="/libros-por-encargo">Libros por encargo</a> ›\n  ' : ''}<span>${safeVisibleTitle.substring(0, 70)}${item.title.length > 70 ? '…' : ''}</span>
 </nav>
 
 <main>
@@ -1120,7 +1147,9 @@ ${siteHeaderHtml()}
     ${seoOpportunityHtml}
     <p class="shipping">${inStock
       ? 'Disponible en Uruguay: en stock, con entrega en el día en Montevideo según zona, horario y confirmación · Envíos a todo el país · Envío $250 · Gratis desde $1.500 · Atención personalizada.'
-      : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
+      : encargo
+        ? 'Libro nuevo que traemos por encargo. Te confirmamos la disponibilidad y la fecha de entrega antes de reservar.'
+        : 'Podemos buscarlo por encargo. Te confirmamos disponibilidad, precio y plazo antes de reservar.'
     } <a href="/politicas/#envios">Ver política de envíos</a>.</p>
     ${otherChannelFootHtml}
   </div>
@@ -1191,7 +1220,7 @@ ${sellableInCheckout ? '' : waFloatHtml(waMessage, canonicalUrl)}
     });
   });
 }());<\/script>
-${!inStock && waitlistSiteKey ? `
+${!inStock && waitlistSiteKey && !encargo ? `
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer><\/script>
 <script>(function(){
   var form=document.getElementById('aviso-stock');
@@ -1315,7 +1344,7 @@ export async function onRequest(context) {
             found: Boolean(item),
         });
     }
-    if (!item && !activeCatalogAvailable) {
+    if (!item && (!activeCatalogAvailable || context.data?.vintageWebFalla)) {
         return new Response('Error al cargar el catálogo. Intentá de nuevo en unos segundos.', {
             status: 503,
             headers: { 'content-type': 'text/plain;charset=UTF-8' },
@@ -1376,6 +1405,10 @@ export async function onRequest(context) {
     const relatedBooks = activeCatalogAvailable
         ? selectRelatedBooks(catalog.items, item)
         : [];
+    // Se completa con libros por encargo del mismo autor: enlaces entre fichas para el lector y para Google.
+    if (realAuthor(item.author) && relatedBooks.length < 4) {
+        relatedBooks.push(...delMismoAutor(await fetchVintageIndex(context), item, 4 - relatedBooks.length));
+    }
 
     const positions = originalImages.map(source => coverSources(item).indexOf(source));
     const copies = coversEnabled

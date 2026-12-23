@@ -1,4 +1,5 @@
 import { fetchActiveIndex, fetchPausedIndex } from '../_shared/catalog.js';
+import { fetchVintageIndex } from '../_shared/vintage-web.js';
 
 function normalize(value = '') {
   return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -40,10 +41,11 @@ export async function onRequest(ctx) {
   if (normalize(query).length < 2) {
     return Response.json({ suggestions: [] }, { headers: { 'cache-control': 'no-store' } });
   }
-  const [active, paused] = await Promise.all([fetchActiveIndex(ctx), fetchPausedIndex(ctx)]);
+  const [active, paused, vintage] = await Promise.all([fetchActiveIndex(ctx), fetchPausedIndex(ctx), fetchVintageIndex(ctx)]);
   const items = [
     ...(Array.isArray(active?.items) ? active.items : []),
     ...(Array.isArray(paused?.items) ? paused.items : []),
+    ...vintage,
   ];
   return Response.json({ suggestions: buildSuggestions(items, query) }, {
     headers: { 'cache-control': 'public,max-age=300', 'x-robots-tag': 'noindex' },
