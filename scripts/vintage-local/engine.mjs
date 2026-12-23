@@ -66,6 +66,19 @@ export function amendmentChain(amendments,from,to){
 }
 // Fecha en que Mercado Libre creó la ficha de catálogo de cada ISBN: da el orden de la cola (lo más nuevo primero).
 export const FICHA_FECHAS_LOCAL='CREATE TABLE IF NOT EXISTS vintage_ficha_fechas (isbn TEXT PRIMARY KEY,creada TEXT,checked_at INTEGER NOT NULL DEFAULT 0)';
+// 23/12/2026: el chequeo de stock corre antes con el mismo reloj de pedidos; si Mercado Libre le contestó "demasiados pedidos", el motor
+// arrancaba con la pausa puesta y se caía sin publicar (5 horas seguidas esa madrugada). Ahora espera a que termine la pausa, hasta maxMs.
+export async function conEsperaDePausa(pedir,{esperar=pause,maxMs=600000,onStatus=()=>{}}={}){
+ let esperado=0;
+ for(;;){
+  try{return await pedir();}
+  catch(error){
+   const ms=Math.max(5000,(error?.retryAfter||0)*1000+1000);
+   if(error?.status!==429||esperado+ms>maxMs)throw error;
+   onStatus(JSON.stringify({state:'pausa_de_mercado_libre',seconds:Math.ceil(ms/1000)}));esperado+=ms;await esperar(ms);
+  }
+ }
+}
 export async function inspectWorkbook(file){
  const bytes=await fs.readFile(file),input=readFullStock(bytes);
  return {...input,source_sha256:await sha256('vintage-bulk-positive-v1:'+await sha256(bytes))};
@@ -221,7 +234,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
    return {index:{...next,pending:next.pending.slice(consumed.length),seen:next.seen+items.length},items};
   },async skuItems(e,isbn){const ids=new Set(await api.skuItems(e,isbn)),q=new URLSearchParams({seller_sku:'AMADO-AR-'+isbn,limit:'100'}),result=await api.call(e,`/users/${SELLER}/items/search?${q}`);if(!Array.isArray(result.results)||result.results.some(x=>!/^MLU\d+$/.test(x)))throw new Error('sku_lookup_invalid');result.results.forEach(x=>ids.add(x));return [...ids];}};
   const service=createPublicationService({sellerId:SELLER,api:localApi,storeFactory:()=>s,maxJobsPerTick:1,maxIndexSlicesPerTick:1,stockMaxHours:VINTAGE_STOCK_MAX_HOURS,onRetenido});
-  const identity=await api.account(env);if(String(identity.id)!==SELLER)throw new Error('seller_mismatch');
+  const identity=await conEsperaDePausa(()=>api.account(env),{esperar:waitFor,onStatus});if(String(identity.id)!==SELLER)throw new Error('seller_mismatch');
   // Revisiones que con la configuración actual se pueden volver a intentar (p. ej. ficha 404 que
   // ahora se publica sin catálogo): vuelven a pendiente. Nunca toca altas hechas ni dudosas.
   for(const code of requeueReviewCodes)if(/^[a-z0-9_]{1,60}$/.test(code))await s.stmt("UPDATE ml_pub_jobs SET state='pending',error_code=NULL,payload_json=NULL,next_at=0 WHERE run_id=? AND state='review' AND error_code=? AND item_id IS NULL",BULK_RUN,code).run();
