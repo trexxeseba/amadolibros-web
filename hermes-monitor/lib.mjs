@@ -184,6 +184,8 @@ export const PILOTO_NOVEDADES = {topeDiario: 300, hasta: null};
 export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => !PILOTO_NOVEDADES.hasta || hoyIso <= PILOTO_NOVEDADES.hasta;
 // Fuentes que pueden publicar fuera de catálogo y su tope diario propio.
 export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 400};
+// 23/12/2026 (Seba): Arnoia sube a 400 por día, entre sus dos listas y siempre solo en catálogo.
+export const TOPE_ARNOIA = 400;
 
 // Medidas y peso del paquete que exige Mercado Libre (misma regla que el publicador de la cola: bandas por peso).
 const PACKAGE_BANDS = [[.4, 25, 18, 4], [.8, 30, 22, 6], [1.5, 35, 25, 10], [Infinity, 40, 30, 15]];
