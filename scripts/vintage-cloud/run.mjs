@@ -33,6 +33,7 @@ import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {usoPedidos,BULK_RUN} from '../../functions/_shared/meli-vintage-bulk.js';
 import {esPasajero,codigoDe} from './pasajeros.mjs';
 import {uyDate,uyDayStart} from './aviso.mjs';
+import {marcarFase,resumen as medicion} from './medicion.mjs';
 import {guardarCola,restaurarCola} from './cola.mjs';
 import {esquema as esquemaCorridas,tomarCandado,soltarCandado,anotarInicio,anotarFin,altasDesde,quienSoy,CANDADO_MS} from './corridas.mjs';
 import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
@@ -103,7 +104,7 @@ async function syncWithD1State({query,directory,connection,excel,mode,intervalMs
 export const ESPERAS_MS=[20000,60000,180000];
 const REPROGRAMABLES=['publicar','keepalive','fechas'];
 export async function cloudRun(options){
- const state={fase:'inicio',arranque:Date.now()};
+ const state={_fase:'inicio',get fase(){return this._fase;},set fase(f){this._fase=f;marcarFase(f);},arranque:Date.now()};
  const unaVez=async()=>{try{return await cloudRunInner(options,state);}catch(error){error.fase=state.fase;error.stock=state.stock??null;throw error;}};
  const settings=cloudSettings(options.campaign,options.overrides??{});
  if(!settings.robusto||!REPROGRAMABLES.includes(options.action))return unaVez();
@@ -284,6 +285,8 @@ async function main(){
   console.error(JSON.stringify({fase:report.fase,error:code,donde}));
   process.exitCode=1;
  }
+ // Qué hizo cada consulta y quién ordenó cada espera (sólo conteos), también si la corrida falló.
+ try{const x=medicion();if(x.pedidos)report.medicion=x;}catch{}
  if(out){await fs.mkdir(out,{recursive:true});await fs.writeFile(path.join(out,'reporte.json'),JSON.stringify(report,null,2));await fs.writeFile(path.join(out,'reporte.md'),markdown(report));}
  if(process.env.GITHUB_STEP_SUMMARY)await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,markdown(report)+'\n');
  // El reporte también va al registro (sólo conteos y estados, nunca claves).

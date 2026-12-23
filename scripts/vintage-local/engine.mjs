@@ -11,6 +11,7 @@ import {createSbsStock} from '../../worker-sync/sbs-supplier-stock.js';
 import {VintageBulkStore,createVintageBulkFetch,BULK_RUN} from '../../functions/_shared/meli-vintage-bulk.js';
 import {vintagePolicy,VINTAGE_COMPETITIVE_MINIMUM_UYU} from '../../worker-sync/vintage-pricing.js';
 import {openDatabase} from './db.mjs';
+import {marcarSinConfirmar,anotarEspera,anotarEsperaMotor} from '../vintage-cloud/medicion.mjs';
 import {postCreateControl} from '../../worker-sync/post-control.js';
 export const SELLER='2341378249';
 // Tope duro del objetivo total (incluye los 5 del piloto). El objetivo vigente vive en la base
@@ -75,7 +76,7 @@ export async function conEsperaDePausa(pedir,{esperar=pause,maxMs=600000,onStatu
   catch(error){
    const ms=Math.max(5000,(error?.retryAfter||0)*1000+1000);
    if(error?.status!==429||esperado+ms>maxMs)throw error;
-   onStatus(JSON.stringify({state:'pausa_de_mercado_libre',seconds:Math.ceil(ms/1000)}));esperado+=ms;await esperar(ms);
+   onStatus(JSON.stringify({state:'pausa_de_mercado_libre',seconds:Math.ceil(ms/1000)}));anotarEsperaMotor(ms);esperado+=ms;await esperar(ms);
   }
  }
 }
@@ -148,7 +149,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
   async interrupted(id,now=Date.now()){
    if(!robusto)return super.interrupted(id,now);
    await this.stmt("UPDATE ml_pub_jobs SET state='uncertain',error_code='interrupted_create' WHERE run_id=? AND state='creating'",id).run();
-   return (await this.stmt("SELECT * FROM ml_pub_jobs WHERE run_id=? AND state='uncertain' AND next_at+(CASE WHEN attempts>=8 THEN 604800000 ELSE 0 END)<=? ORDER BY next_at,isbn LIMIT 5",id,now).all()).results;
+   const dudosas=(await this.stmt("SELECT * FROM ml_pub_jobs WHERE run_id=? AND state='uncertain' AND next_at+(CASE WHEN attempts>=8 THEN 604800000 ELSE 0 END)<=? ORDER BY next_at,isbn LIMIT 5",id,now).all()).results;marcarSinConfirmar(dudosas.map(j=>j.isbn));return dudosas;
   }
   async receiptState(seller,isbn,state,itemId=null){
    if(state==='published'){
@@ -170,7 +171,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
        // Pictures still downloading after the wait: defer this book (the service retries it without a new POST
        // and reconciles it by SKU) instead of stopping the whole run. Any other mismatch still stops it.
        if(attempt>=PICTURE_WAIT_TRIES)throw new MercadoLibreError('created_item_pending_pictures',503);
-       await waitFor(PICTURE_WAIT_MS);
+       anotarEspera('fotos',PICTURE_WAIT_MS);await waitFor(PICTURE_WAIT_MS);
       }
      }
      // Control posterior (12/12/2026): lo que quedó publicado (título y atributos que puso la ficha) vuelve a pasar por el filtro de
@@ -350,7 +351,9 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
    if(validateOnly&&summary.state==='ready'||['stock_stale','auth_error','complete','complete_with_review'].includes(summary.state))break;
    const activeRun=await s.run(BULK_RUN);
    let wait=Math.max(statusEvery>1?200:1000,activeRun.backoff_until-Date.now(),result.state==='busy'?Math.min(15000,Math.max(1000,activeRun.lease_until-Date.now())):0,remote.daily_created>=dailyCap?60000:0);
-   if(published-batchStart>=25){batchStart=published;wait=Math.max(wait,20000);}
+   const descanso=published-batchStart>=25;if(descanso){batchStart=published;wait=Math.max(wait,20000);}
+   if(activeRun.backoff_until>Date.now())anotarEsperaMotor(activeRun.backoff_until-Date.now());
+   else if(wait>1000)anotarEspera(descanso?'descanso_cada_25':'otra',wait);
    if(wait>1000)onStatus(JSON.stringify({state:'waiting',seconds:Math.ceil(wait/1000)}));await waitFor(wait);
   }
   stopClassify=true;if(pool)await pool;

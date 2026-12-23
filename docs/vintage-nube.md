@@ -92,6 +92,11 @@ Precio Ganador (`precio-ganador/src/turno.mjs` y `chico.mjs`) es el que cede:
 - Cada cambio se anota en D1 (`vintage_pg_cambios`) antes de mandarlo: si la corrida se corta, el precio original no se pierde.
 - Si D1 no contesta, no corre. La subida sí.
 
+**Medición** (`scripts/vintage-cloud/medicion.mjs`): cada corrida de la subida deja en `reporte.json`, bajo `medicion`, las
+consultas por tarea y ruta (hechas, repetidas, rechazadas, negadas, fallidas), qué rechazos fueron de Mercado Libre y cuáles
+propios, cuánta espera pidió Mercado Libre y cuánta pusimos nosotros, y qué parte de las esperas del motor cubre la pausa común
+(`pausa_comun`) o agrega el motor (`agregada_por_el_motor`). Sólo conteos: el reporte es público.
+
 `vintage-latido.yml` mira cada 15 minutos: con 30 minutos de atraso frena Precio Ganador, relanza la subida y manda un mail.
 El parte de las 07:00 trae subidos, pendientes, precios cambiados y choques. Un choque es una tanda y una subida en marcha
 a la vez más de un minuto; la cuenta de 7 días sin choques empieza el 24/12/2026.
