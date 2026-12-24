@@ -335,8 +335,11 @@ export async function watchSignals({query,getNotices=async()=>[],getReputation=a
  return out;
 }
 
+export const ESPERA_PERMISO_MS=2*60*1000;
 export function mlReaders(query){
- const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1});
+ // Espera el permiso de Mercado Libre 2 minutos y no los 8 de siempre: la tarea se corta a los 8 y moría antes de anotar la falla.
+ // Del 19 al 21/12/2026 se cancelaron 254 corridas seguidas así, sin mail ni freno.
+ const ml=crearCliente(fuenteTokenD1(CUENTAS.vintage,{esperaMaxMs:ESPERA_PERMISO_MS}),{concurrencia:1});
  return {
   react:query?makeReact(ml,query):null,
   getInfractions:async offset=>{const r=await ml.get(`/moderations/infractions/${SELLER}?offset=${offset}&limit=10`);if(!Array.isArray(r?.infractions))throw problem('respuesta_invalida');return r.infractions;},
