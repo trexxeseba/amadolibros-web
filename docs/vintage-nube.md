@@ -145,7 +145,8 @@ Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con 
   Search Console el sitemap de encargo: seguir si se indexó el 70 % o más a las 3 o 4 semanas.
 - Agrícola Jerez (Seba, 23/12/2026): lo que `hermes-publicar.yml` publica con `fuente: jerez` entra a la web además del tope de 500, con la
   sinopsis de `hermes-monitor/data/jerez-2026-12-23.json` y los mismos controles. Es una tanda de prueba que se lanza a mano y no está en
-  "todo". Nadie revisa todavía si Jerez sigue teniendo el libro: antes de comprar hay que mirarlo en su ficha.
+  "todo". El stock lo controla una vez por día
+  `hermes-monitor/jerez-stock.mjs` (workflow `vintage-jerez-stock.yml`): pausa en Vintage lo que Jerez ya no tiene; no reactiva ni toca precios.
 - Para sacarlos de la web: vaciar la tabla `vintage_web` y desactivar el workflow.
 
 ## Motor robusto (23/12/2026)
