@@ -3,6 +3,8 @@ name: Vintage cambio de SKU viejos
 # Cambia por tandas el SKU de lo ya publicado en Amado Vintage (ARNOIA- y HERMES-) por los códigos neutros. Pedido de Seba, 24/12/2026.
 # Solo toca el SKU. Cuando no quedan pendientes, las corridas no hacen nada y se puede sacar. Código: scripts/vintage-cloud/sku-viejas.mjs.
 on:
+  schedule:
+    - cron: '13 * * * *'
   workflow_dispatch:
     inputs:
       real:
