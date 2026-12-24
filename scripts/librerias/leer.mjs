@@ -16,7 +16,7 @@ export const AGENTE = 'AmadoCatalogo/1.0'; // nombre propio y corto: el cortafue
 
 export async function bajar(url) {
   try {
-    const {stdout} = await execFileP('curl', ['-sS', '-L', '--max-redirs', '3', '--proto', '=https', '--compressed', '-m', '40', '-A', AGENTE, '-w', '\n%{http_code}', url], {maxBuffer: 6e7});
+    const {stdout} = await execFileP('curl', ['-sS', '-L', '--max-redirs', '3', '--proto', '=https', '--compressed', '-m', '40', '-A', AGENTE, '-w', '\n%{http_code}', url], {maxBuffer: 2e8});
     const i = stdout.lastIndexOf('\n');
     return {status: Number(stdout.slice(i + 1)), html: stdout.slice(0, i)};
   } catch { return {status: 0, html: ''}; }
@@ -58,10 +58,11 @@ export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esp
       res.descubiertas = await cat.guardarUrls(query, id, urls, ahora());
     } else res.sin_novedades = p.status;
   } else if (!fuente.serie && await cat.hayQueDescubrir(query, id, ahora())) {
+    const directo = fuente.mapa_directo ? await (async () => { await esperar(espera); return leer(base + fuente.mapa_directo); })() : null;
     const mapaUrl = robots.html.match(/^\s*sitemap:\s*(\S+)/im)?.[1] ?? `${base}/sitemap.xml`;
-    await esperar(espera);
-    const indice = await leer(mapaUrl);
-    let urls = [];
+    if (!directo) await esperar(espera);
+    const indice = directo ? {status: 0} : await leer(mapaUrl);
+    let urls = directo?.status === 200 ? cat.urlsDeMapa(directo.html, fuente.ficha) : [];
     for (const m of indice.status === 200 ? cat.mapasDeIndice(indice.html, fuente.mapa) : []) {
       await esperar(espera);
       const sub = await leer(m);

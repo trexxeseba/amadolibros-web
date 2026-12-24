@@ -66,3 +66,12 @@ los pesos reales (workflow `librerias-peso.yml`, a mano).
 - El peso que muestran ("1 KG") es el tramo de envío, no el peso del libro: no se usa. Para publicar hace falta el peso por otro lado.
 - No publica (`publica: false`). Antes hay que decidir cómo salen los usados en Mercado Libre (condición, fotos, plazo) y medir
   cuánto dura un ejemplar a la venta.
+
+## Librerías de Argentina (desde el 24/12/2026, solo lectura)
+
+- Paidós Librería, Librería PSI, Guadalquivir, Mandrágora, Galerna, Libros del Pasaje y Kier usan Tiendanube: un solo lector (`tiendanube`).
+  Se leen con `librerias-lectura-ar.yml`, de a tres por vez, tres veces por día.
+- Guardan precio en pesos argentinos, stock, ISBN, editorial y páginas. El peso que declaran no se guarda (suele ser un valor de relleno) y
+  el autor todavía no se lee.
+- No publican (`publica: false`): falta decidir por dónde vienen los libros y la cuenta del precio (hoy la regla es en euros).
+- Pendientes: CP67 (no muestra ISBN), Hernández (su mapa no lista las fichas) y Kel (otro programa de tienda).

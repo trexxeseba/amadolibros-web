@@ -88,4 +88,19 @@ export function leerDesvan(html) {
     peso_fuente: null, tapa: corto(meta(html, 'og:image'), 300),
   };
 }
-export const LECTORES = {trevenque: leerTrevenque, pons: leerPons, desvan: leerDesvan};
+// Tiendas hechas con Tiendanube (librerías de Argentina; Seba, 24/12/2026). Precio solo si está en pesos argentinos: la misma ficha con
+// prefijo de país (/us/, /co/) lo muestra en dólares y esa no se lee. El peso que declaran suele ser un valor de relleno: no se guarda.
+export function leerTiendanube(html) {
+  const h = String(html), titulo = corto(decodificar(meta(h, 'og:title')));
+  if (!titulo || !meta(h, 'tiendanube:price')) return null;
+  const plano = texto(h), paginas = plano.match(/Páginas:\s*(\d{1,4})(?![\d.,xX])/)?.[1];
+  const v = h.match(/LS\.variants\s*=\s*\[\{([\s\S]*?)\}\]/)?.[1] ?? '', campo = n => v.match(new RegExp(`"${n}":("([^"]*)"|[^,}]+)`)), sku = campo('sku')?.[2];
+  const isbn = isbn10a13(plano.match(/ISBN:\s*(?:b')?([\dXx-]{10,17})/)?.[1]) ?? isbn10a13(sku);
+  const pesos = /ARS"/.test(campo('price_long')?.[0] ?? ''), stock = Number(meta(h, 'tiendanube:stock')), hay = campo('available')?.[1] === 'true';
+  return {
+    isbn, titulo, autor: null, editorial: corto(decodificar(h.match(/LS\.product\s*=\s*\{[\s\S]*?brand:\s*'([^']*)'/)?.[1]), 120), anio: null, paginas: entero(paginas),
+    enc: null, idioma: null, materia: null, pvp: pesos ? numero(meta(h, 'tiendanube:price')) : null, disponible: pesos && hay, cantidad: stock > 0 ? stock : null,
+    peso_fuente: null, tapa: corto(meta(h, 'og:image')?.replace(/^http:/, 'https:'), 300),
+  };
+}
+export const LECTORES = {trevenque: leerTrevenque, pons: leerPons, desvan: leerDesvan, tiendanube: leerTiendanube};
