@@ -22,6 +22,7 @@ export const FICHAS={
  'Guardián':{proyecto:'Guardián de las publicaciones de Vintage',cometido:'Vigilar las publicaciones de Vintage y avisar si hay algo para mirar',desactivar:apagar('Guardián de las publicaciones de Vintage','guardian.yml')},
  'Competencia ML':{proyecto:'Competencia de catálogo en Mercado Libre',cometido:'Avisar cuando la foto de la competencia falla o trae novedades',desactivar:apagar('Competencia catálogo (foto semanal)','competencia-catalogo.yml')},
  'Stock de Jerez':{proyecto:'Control diario de stock de Agrícola Jerez',cometido:'Avisar qué libros se pausaron en Vintage porque Jerez ya no los tiene, cuáles volvieron y cuáles cambiaron de precio',desactivar:apagar('Vintage control de stock de Jerez','vintage-jerez-stock.yml')},
+ 'Librerías de España':{proyecto:'Stock de las librerías de España',cometido:'Avisar qué publicaciones no se pudieron pausar, qué libros encarecieron y si la web de una librería dejó de leerse bien',desactivar:apagar('Vintage stock de librerías','vintage-librerias-stock.yml')},
  'Amado Vintage':{proyecto:'Avisos puntuales',cometido:'Mandar un aviso pedido a mano',desactivar:apagar('Mandar un aviso por mail','avisar.yml')},
 };
 export function fichaMail(prefijo,env=process.env){

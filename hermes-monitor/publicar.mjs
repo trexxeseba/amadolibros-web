@@ -29,7 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_ARNOIA} from './lib.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -55,7 +55,9 @@ const celesa = flags.includes('--fuente=celesa'); // mismo flujo que Arnoia (cat
 const novedades = flags.includes('--fuente=novedades');
 // Agrícola Jerez (Seba, 23/12/2026): mismo flujo, con ficha si existe y si no publicación normal con su tapa. Precio y peso ya vienen verificados en la lista.
 const jerez = flags.includes('--fuente=jerez');
-const arnoia = flags.includes('--fuente=arnoia') || celesa || novedades || jerez;
+// Librerías de España (Seba, 23/12/2026): lista que arma scripts/librerias/exportar.mjs desde el catálogo leído. Solo en catálogo: sin ficha no se publica.
+const librerias = flags.includes('--fuente=librerias');
+const arnoia = flags.includes('--fuente=arnoia') || celesa || novedades || jerez || librerias;
 const neimod = flags.includes('--fuente=neimod'); // mismo flujo que GLIC, con la oferta de NEIMOD como referencia
 const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de catálogo que Hermes, pero la oferta de referencia es la de GLIC
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
@@ -123,9 +125,9 @@ console.log(`hoy: SBS ${hoySbs}, Hermes+Arnoia ${hoyHermes}, tope compartido ${T
 // El cupo solo limita publicar de verdad; validar no crea nada y se puede hacer sin cupo.
 if (real && cupo === 0) { console.log('Sin cupo diario: no se publica nada.'); process.exit(0); }
 max = real ? Math.min(maxPedido, cupo) : maxPedido;
-const fuenteConTope = fueraDeCatalogo ?? (arnoia ? 'arnoia' : null);
+const fuenteConTope = fueraDeCatalogo ?? (librerias ? 'librerias' : arnoia ? 'arnoia' : null);
 if (fuenteConTope) {
-  const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : TOPE_ARNOIA;
+  const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : librerias ? TOPE_LIBRERIAS : TOPE_ARNOIA;
   const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio).length;
   const cupoFuente = Math.max(0, tope - hoyFuente);
   console.log(`${fuenteConTope}: hoy ${hoyFuente} de ${tope}`);
@@ -283,7 +285,7 @@ const resolverArnoia = async f => {
   const prod = await ml.get(`/products/${id}`).catch(() => null);
   if (!prod || prod.status !== 'active') return {etiqueta: f.ean, saltar: 'ficha_inactiva'};
   if ((prod.children_ids ?? []).length) return {etiqueta: f.ean, saltar: 'ficha_con_variantes'};
-  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', ...(jerez ? {pesoG: f.peso_g} : {}), registro: {ean: f.ean, ...(f.compra ? {compra: f.compra} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
+  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', ...(jerez || librerias ? {pesoG: f.peso_g} : {}), registro: {ean: f.ean, ...(f.compra ? {compra: f.compra} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
 };
 
 for (const f of fichas) {
@@ -400,7 +402,7 @@ for (const f of fichas) {
       continue;
     }
     if (ctx.descripcion && r?.id) await ml.post(`/items/${r.id}/description`, {plain_text: ctx.descripcion}).catch(e => console.log(`${ctx.etiqueta}\tdescripción no cargada (${e.code})`));
-    publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
+    publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: librerias ? 'librerias' : jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
     await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
     erroresSeguidos = 0; hechas++;
     console.log(`${ctx.etiqueta}\tPUBLICADA ${r?.id} precio ${precio}`);

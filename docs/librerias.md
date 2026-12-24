@@ -9,7 +9,20 @@ Pedido de Seba (23/12/2026): poder darle una librería y que el sistema sepa qu�
    páginas, materia, precio de tapa, si tiene stock, cuántos quedan (si lo dice) y peso (si lo publica).
 2. **Vuelve a pasar** todos los días por lo ya leído, empezando por lo que tenía stock, para saber qué se agotó y qué volvió.
 
-Corre solo cada 6 horas (`librerias-lectura.yml`), una librería por carril. Solo lee: no publica ni toca Mercado Libre.
+3. **Arma la lista de altas** (`exportar.mjs`): entra el libro con stock, leído en los últimos tres días, con ISBN, precio y peso
+   creíble, que no sea derecho español de uso práctico (códigos, oposiciones, formularios).
+4. **Publica en Amado Vintage** (`hermes-publicar.yml`, fuente `librerias`), solo en catálogo y con el filtro de propiedad
+   intelectual de siempre. Tope: 100 por día (`TOPE_LIBRERIAS`). Todavía se lanza a mano; no entra en "todo".
+5. **Sube y baja el stock** (`stock.mjs`, `vintage-librerias-stock.yml`, cada 6 horas): pausa lo que la librería ya no tiene y
+   reactiva lo que volvió, siempre con dos lecturas. Solo reactiva lo que pausó él mismo y nunca con el freno del vigía puesto.
+   No cambia precios: si un libro encarece, avisa por mail.
+
+La lectura corre sola cada 6 horas (`librerias-lectura.yml`), una librería por carril, y mira primero lo que está publicado.
+
+## Precio
+
+`(libro + envío de la librería a Madrid + flete a Uruguay + envío local + $ 1.300) / (1 - 18,3 %)`, redondeado a $ 10. Está en
+`precio.mjs`, con el cambio del BROU del 23/12/2026.
 
 ## Cortesía con las librerías
 
@@ -37,6 +50,6 @@ mismo ISBN (por ejemplo la propia Marcial Pons).
 
 ## Lo que falta
 
-- Publicar desde el catálogo en Amado Vintage y la web, con el filtro de siempre.
-- Subir y bajar el stock de lo publicado según lo que diga cada librería.
+- Que las altas corran solas (hoy se lanzan a mano).
+- Que lo publicado aparezca en la web.
 - Cargar un archivo (Excel o CSV) de una librería que no tenga web legible.

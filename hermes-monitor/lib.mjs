@@ -184,6 +184,8 @@ export const PILOTO_NOVEDADES = {topeDiario: 300, hasta: null};
 export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => !PILOTO_NOVEDADES.hasta || hoyIso <= PILOTO_NOVEDADES.hasta;
 // Fuentes que pueden publicar fuera de catálogo y su tope diario propio.
 // 23/12/2026 (Seba: "publicá en Vintage y en la web nuestra"): Agrícola Jerez, tanda de prueba de 48 libros que se lanza a mano.
+// Librerías de España (scripts/librerias): altas por día, todas las librerías juntas. Arranca bajo a propósito.
+export const TOPE_LIBRERIAS = 100;
 export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 400, jerez: 50};
 // 23/12/2026 (Seba): Arnoia sube a 400 por día, entre sus dos listas y siempre solo en catálogo.
 export const TOPE_ARNOIA = 400;
