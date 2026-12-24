@@ -129,7 +129,7 @@ max = real ? Math.min(maxPedido, cupo) : maxPedido;
 const fuenteConTope = fueraDeCatalogo ?? (librerias ? 'librerias' : arnoia ? 'arnoia' : null);
 if (fuenteConTope) {
   const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : librerias ? TOPE_LIBRERIAS : TOPE_ARNOIA;
-  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio && !(librerias && ambos && !p.tradicional)).length;
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio && (!librerias || Boolean(p.tradicional) === ambos)).length;
   const cupoFuente = Math.max(0, tope - hoyFuente);
   console.log(`${fuenteConTope}: hoy ${hoyFuente} de ${tope}`);
   if (real && cupoFuente === 0) { console.log(`${fuenteConTope}: ya están las del día.`); process.exit(0); }
