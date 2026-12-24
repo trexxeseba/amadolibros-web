@@ -41,7 +41,7 @@ export const permitida = (reglas, url) => { const u = new URL(url), camino = u.p
 
 export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esperar = pausa, minutos = 300, max = Infinity, ahora = () => Date.now(), log = console.log}) {
   if (!fuente?.activa) return {motivo: 'fuente_inactiva'};
-  const fin = ahora() + minutos * 60000, base = `https://${fuente.host}`, res = {fuente: id, leidas: 0, sin_ficha: 0, ilegibles: 0, vedadas: 0, corte: null};
+  const fin = ahora() + minutos * 60000, base = `https://${fuente.host}`, res = {fuente: id, leidas: 0, sin_ficha: 0, sin_isbn: 0, ilegibles: 0, vedadas: 0, corte: null};
   await cat.preparar(query);
   const robots = await leer(`${base}/robots.txt`);
   if (![200, 404].includes(robots.status)) { res.corte = `robots_${robots.status}`; log(JSON.stringify({librerias: res})); return res; }
@@ -61,19 +61,21 @@ export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esp
     res.descubiertas = await cat.guardarUrls(query, id, urls, ahora());
   }
   let seguidas = 0;
-  bucle: while (ahora() < fin && res.leidas + res.sin_ficha + res.ilegibles < max) {
+  bucle: while (ahora() < fin && res.leidas + res.sin_ficha + res.sin_isbn + res.ilegibles < max) {
     const tanda = await cat.proximas(query, id, 40, ahora());
     if (!tanda.length) { res.corte = 'al_dia'; break; }
     for (const url of tanda) {
-      if (ahora() >= fin || res.leidas + res.sin_ficha + res.ilegibles >= max) break bucle;
+      if (ahora() >= fin || res.leidas + res.sin_ficha + res.sin_isbn + res.ilegibles >= max) break bucle;
       if (!permitida(reglas, url)) { res.vedadas++; await cat.guardarFicha(query, url, {estado: 'vedada'}, ahora()); continue; }
       await esperar(espera);
       const r = await leer(url);
       if ([403, 429].includes(r.status)) { res.corte = `la_web_dijo_${r.status}`; break bucle; }
-      const ficha = [404, 410].includes(r.status) ? {estado: 'sin_ficha'} : r.status === 200 ? LECTORES[fuente.lector](r.html) : null;
+      let ficha = [404, 410].includes(r.status) ? {estado: 'sin_ficha'} : r.status === 200 ? LECTORES[fuente.lector](r.html) : null;
+      // Se leyó bien pero no es un libro con ISBN (revistas, manuales de taller, láminas): se anota y no cuenta como falla de la web.
+      if (ficha && !ficha.estado && !ficha.isbn && ficha.titulo && ficha.pvp) ficha = {estado: 'sin_isbn'};
       const sirve = ficha?.estado || (ficha?.isbn && ficha.titulo);
       await cat.guardarFicha(query, url, sirve ? ficha : null, ahora());
-      if (ficha?.estado) res.sin_ficha++; else if (sirve) res.leidas++; else res.ilegibles++;
+      if (ficha?.estado) res[ficha.estado]++; else if (sirve) res.leidas++; else res.ilegibles++;
       seguidas = sirve ? 0 : seguidas + 1;
       if (seguidas >= 5) { res.corte = 'cinco_fallas_seguidas'; break bucle; }
     }
