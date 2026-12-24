@@ -125,4 +125,4 @@ jobs:
             artifacts/vintage/respaldo-eliminar.jsonl
             artifacts/vintage/respaldo-ebook.jsonl
           if-no-files-found: ignore
-          retention-days: 90
+          retention-days: 7

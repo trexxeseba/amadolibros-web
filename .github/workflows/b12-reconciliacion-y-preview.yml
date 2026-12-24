@@ -191,7 +191,7 @@ jobs:
           name: b12-reconciliacion-${{ github.run_id }}
           path: artifacts/reconciliacion/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
       - name: Fallar si el Preview no muestra lo prometido
         if: steps.preview.outcome != 'success'

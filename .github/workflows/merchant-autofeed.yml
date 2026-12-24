@@ -90,7 +90,7 @@ jobs:
           name: merchant-autofeed-${{ github.run_id }}
           path: artifacts/merchant-autofeed/
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 3
 
       - name: Write run summary
         if: always()

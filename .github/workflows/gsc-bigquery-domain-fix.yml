@@ -109,4 +109,4 @@ jobs:
           name: gsc-bigquery-domain-fix-${{ github.run_id }}
           path: artifacts/gsc-bigquery-domain-fix/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3

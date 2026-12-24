@@ -232,7 +232,7 @@ jobs:
             ${{ env.CACHE_FILE }}
             ${{ env.FACTS_OUTPUT }}
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
       # `if: always()` a propósito: la corrida 34032150352 gastó 53 minutos de
       # llamadas a las fuentes y perdió TODO porque la proyección falló

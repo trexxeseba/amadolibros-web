@@ -49,5 +49,5 @@ jobs:
         with:
           name: vintage-moderadas-${{ github.run_id }}
           path: ${{ runner.temp }}/moderadas/
-          retention-days: 30
+          retention-days: 3
           if-no-files-found: ignore

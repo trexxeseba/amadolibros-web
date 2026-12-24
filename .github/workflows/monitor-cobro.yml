@@ -43,4 +43,4 @@ jobs:
         with:
           name: checkly-retired
           path: artifacts/checkly-retired/
-          retention-days: 30
+          retention-days: 3

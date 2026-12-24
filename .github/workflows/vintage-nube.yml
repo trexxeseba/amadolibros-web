@@ -147,7 +147,7 @@ jobs:
             ${{ runner.temp }}/reporte/
             ${{ runner.temp }}/vintage/rate-limit-events.jsonl
             ${{ runner.temp }}/vintage/status.json
-          retention-days: 30
+          retention-days: 3
           if-no-files-found: ignore
 
       # Mail: cierre del día (la primera corrida después de la medianoche) y alarma si la corrida

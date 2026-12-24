@@ -90,7 +90,7 @@ jobs:
           name: merchant-readonly-${{ github.run_id }}
           path: artifacts/merchant/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
       - name: Write run summary
         if: always()

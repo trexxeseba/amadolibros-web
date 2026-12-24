@@ -49,7 +49,7 @@ test('la página del exterior no suma eventos de analítica nuevos y respeta el 
 });
 
 test('el nombre del cliente llega arriba en el correo y en el asunto', () => {
-  const parsed = validateBookRequest({ request_type: 'exacto', query: 'El día que Nietzsche lloró', contact_name: '  Susana  ', reply_contact: '099 259 615' });
+  const parsed = validateBookRequest({ request_type: 'exacto', query: 'El día que Nietzsche lloró', contact_name: '  Susana  ', reply_contact: '099 000 022' });
   assert.equal(parsed.ok, true);
   assert.equal(parsed.value.contact_name, 'Susana');
   const email = buildBookRequestEmail({ code: 'PL-261213-CCCC', value: { ...parsed.value } });

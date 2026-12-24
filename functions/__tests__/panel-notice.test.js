@@ -21,7 +21,7 @@ const PICKUP_VACIO = { address: '', zone: '', hours: '', holdDays: 15 };
 
 const RETIRO = {
   id: 42, public_code: 'AL-260909-K71QP2', status: 'paid', payment_status: 'approved',
-  buyer_name: 'Valentina Rodríguez', buyer_email: 'valen@example.com', buyer_phone: '099 214 887',
+  buyer_name: 'Valentina Rodríguez', buyer_email: 'valen@example.com', buyer_phone: '099 000 019',
   delivery_type: 'pickup', address: null, locality: null, department: null,
   delivery_notes: null, requested_delivery_date: null,
   requested_delivery_from: null, requested_delivery_to: null,
