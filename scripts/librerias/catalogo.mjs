@@ -36,13 +36,13 @@ export function urlsDeMapa(xml, patron) {
 export const mapasDeIndice = (xml, patron) => [...String(xml).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m => m[1]).filter(u => patron.test(u));
 
 export async function guardarUrls(query, fuente, urls, ahora = Date.now()) {
-  let n = 0;
-  for (let i = 0; i < urls.length; i += 24) {
-    const g = urls.slice(i, i + 24);
-    await query(`INSERT INTO ${TABLA}(url,fuente,lastmod,visto_at) VALUES ${g.map(() => '(?,?,?,?)').join(',')} ON CONFLICT(url) DO UPDATE SET lastmod=excluded.lastmod,visto_at=excluded.visto_at`, g.flatMap(u => [u.url, fuente, u.lastmod, ahora]));
-    n += g.length;
-  }
-  return n;
+  const grupos = [];
+  for (let i = 0; i < urls.length; i += 24) grupos.push(urls.slice(i, i + 24));
+  let sig = 0; // varias consultas a la vez: de a una, 30.000 direcciones tardaban más de diez minutos
+  await Promise.all(Array.from({length: Math.min(8, grupos.length)}, async () => {
+    for (let g; (g = grupos[sig++]);) await query(`INSERT INTO ${TABLA}(url,fuente,lastmod,visto_at) VALUES ${g.map(() => '(?,?,?,?)').join(',')} ON CONFLICT(url) DO UPDATE SET lastmod=excluded.lastmod,visto_at=excluded.visto_at`, g.flatMap(u => [u.url, fuente, u.lastmod, ahora]));
+  }));
+  return urls.length;
 }
 export async function hayQueDescubrir(query, fuente, ahora = Date.now()) {
   const [r] = await query(`SELECT MAX(visto_at) v FROM ${TABLA} WHERE fuente=?`, [fuente]);
