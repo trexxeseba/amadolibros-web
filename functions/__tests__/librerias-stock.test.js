@@ -121,3 +121,8 @@ test('SKU neutros: ninguno nombra al proveedor ni a la cuenta, y los controles d
     assert.deepEqual([normal, `ARNOIA-${e}`].map(x => eanDeSku(x, '(?:ARNOIA|NOYHA)')), [e, e]);
     assert.deepEqual([normal, ficha, `XNZTRYC-${e}`, 'ARNOIA-1', 'HERMES-1'].map(x => origenDe({ seller_custom_field: x })), ['arnoia', 'hermes', 'librerias', 'arnoia', 'hermes']);
 });
+
+test('los libros con tapa y los de ficha tienen cada uno su tope del día', async () => {
+    const { readFileSync } = await import('node:fs');
+    assert.match(readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8'), /p\.fuente === fuenteConTope && Number\(p\.ts\) >= inicio && \(!librerias \|\| Boolean\(p\.tradicional\) === ambos\)/);
+});
