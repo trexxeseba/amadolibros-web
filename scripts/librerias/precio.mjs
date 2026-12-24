@@ -14,3 +14,14 @@ export function pesoCreible(pesoG, paginas) {
   const porPagina = pesoG / paginas;
   return porPagina >= 0.6 && porPagina <= 12;
 }
+// Peso estimado por páginas y tapa, siempre para arriba (Seba, 24/12/2026: "Usar la regla de peso"). Medido contra 5.919 pesos reales de
+// Marcial Pons (medir-peso.mjs): con 150 + 1,6 por página alcanza en el 95,6 % y en 99 de cada 100 faltan $ 340 o menos.
+// Sin páginas no se estima. Cada librería dice su regla en fuentes.mjs.
+export const esDura = enc => /dura|carton|cartoné|tela|piel/i.test(String(enc ?? ''));
+export const estimar = ({paginas, enc}, {base, gPag, dura, minimo}) => (paginas > 0 ? Math.max(minimo, Math.ceil((base + paginas * gPag + (esDura(enc) ? dura : 0)) / 50) * 50) : null);
+// El peso con el que se calcula el precio: el de la librería, el de otra que tenga el mismo ISBN, o el estimado. Null = no se publica.
+export function pesoDe(f, pesoOtra, regla) {
+  if (pesoCreible(f.peso_g, f.paginas)) return f.peso_g;
+  if (pesoCreible(pesoOtra, f.paginas)) return pesoOtra;
+  return (regla && estimar(f, regla)) || null;
+}

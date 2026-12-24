@@ -5,11 +5,9 @@ import {pathToFileURL} from 'node:url';
 import {d1Client} from '../vintage-cloud/d1.mjs';
 import {FUENTES} from './fuentes.mjs';
 import {TABLA} from './catalogo.mjs';
-import {REGLA, pesoCreible} from './precio.mjs';
+import {REGLA, pesoCreible, esDura, estimar} from './precio.mjs';
 
-export const esDura = enc => /dura|carton|cartoné|tela|piel/i.test(String(enc ?? ''));
-// gramos = (base + páginas × gramos por página) y un recargo si la tapa es dura; nunca menos que el mínimo.
-export const estimar = ({paginas, enc}, {base, gPag, dura, minimo}) => (paginas > 0 ? Math.max(minimo, Math.ceil((base + paginas * gPag + (esDura(enc) ? dura : 0)) / 50) * 50) : null);
+export {esDura, estimar};
 export const REGLAS = [1.4, 1.6, 1.8, 2, 2.2, 2.5].flatMap(gPag => [50, 100, 150].map(base => ({base, gPag, dura: 200, minimo: 300})));
 const cuantil = (v, q) => (v.length ? v[Math.min(v.length - 1, Math.floor(v.length * q))] : null);
 const pesos = g => Math.round(g / 1000 * REGLA.fleteUsdKg * REGLA.usdUyu);
