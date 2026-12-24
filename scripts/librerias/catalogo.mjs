@@ -44,9 +44,9 @@ export async function guardarUrls(query, fuente, urls, ahora = Date.now()) {
   }));
   return urls.length;
 }
-export async function hayQueDescubrir(query, fuente, ahora = Date.now()) {
+export async function hayQueDescubrir(query, fuente, ahora = Date.now(), dias = 7) {
   const [r] = await query(`SELECT MAX(visto_at) v FROM ${TABLA} WHERE fuente=?`, [fuente]);
-  return !r?.v || ahora - r.v > 7 * DIA;
+  return !r?.v || ahora - r.v > dias * DIA;
 }
 // Qué leer ahora: primero lo que tenemos publicado (una vez por día, y enseguida otra vez si cambió de stock); después lo nunca leído
 // (lo más nuevo adelante); y al final lo que hace más tiempo que no se mira, empezando por lo que estaba disponible.

@@ -48,7 +48,16 @@ export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esp
   for (let i = 0; robots.status === 0 && i < 3; i++) { await esperar(120000); robots = await leer(`${base}/robots.txt`); }
   if (![200, 404].includes(robots.status)) { res.corte = `robots_${robots.status}`; log(JSON.stringify({librerias: res})); return res; }
   const reglas = reglasRobots(robots.status === 200 ? robots.html : ''), espera = Math.max(fuente.espera_s, reglas.espera_s) * 1000;
-  if (await cat.hayQueDescubrir(query, id, ahora())) {
+  if (fuente.serie && await cat.hayQueDescubrir(query, id, ahora(), 1)) {
+    // Sin mapa del sitio: las fichas están numeradas y lo último entra con el número más alto. Se anotan las últimas N referencias.
+    await esperar(espera);
+    const p = await leer(base + fuente.serie.novedades), s = fuente.serie;
+    const ultimo = p.status === 200 ? Math.max(0, ...[...p.html.matchAll(s.patron)].map(m => Number(m[1]))) : 0;
+    if (ultimo) {
+      const urls = Array.from({length: Math.min(s.cuantas, ultimo)}, (_, i) => { const n = String(ultimo - i).padStart(s.cifras, '0'); return {url: base + s.prefijo + n, lastmod: n}; });
+      res.descubiertas = await cat.guardarUrls(query, id, urls, ahora());
+    } else res.sin_novedades = p.status;
+  } else if (!fuente.serie && await cat.hayQueDescubrir(query, id, ahora())) {
     const mapaUrl = robots.html.match(/^\s*sitemap:\s*(\S+)/im)?.[1] ?? `${base}/sitemap.xml`;
     await esperar(espera);
     const indice = await leer(mapaUrl);

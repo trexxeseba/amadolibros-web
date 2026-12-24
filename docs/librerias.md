@@ -55,3 +55,12 @@ mismo ISBN (por ejemplo la propia Marcial Pons).
   publicación normal con su tapa, hasta 20 por día (`librerias_tapa`).
 - Que lo publicado aparezca en la web.
 - Cargar un archivo (Excel o CSV) de una librería que no tenga web legible.
+
+## Usados: Desván del Libro (desde el 24/12/2026, solo lectura)
+
+- Librería de usados de Madrid, unos 68.000 ejemplares. Su web no tiene mapa del sitio: las fichas están numeradas y se leen las
+  últimas 20.000 referencias, de la más nueva a la más vieja, con 10 segundos entre pedidos.
+- Cada ficha es un solo ejemplar. Cuando se vende, la ficha queda y dice "No disponible": eso es lo que mira el control de stock.
+- El peso que muestran ("1 KG") es el tramo de envío, no el peso del libro: no se usa. Para publicar hace falta el peso por otro lado.
+- No publica (`publica: false`). Antes hay que decidir cómo salen los usados en Mercado Libre (condición, fotos, plazo) y medir
+  cuánto dura un ejemplar a la venta.

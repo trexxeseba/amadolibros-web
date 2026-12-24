@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fuente: [marcialpons, sanz, gestalt, libromotor]
+        fuente: [marcialpons, sanz, gestalt, libromotor, desvan]
     concurrency:
       group: librerias-lectura-${{ matrix.fuente }}
       cancel-in-progress: false
