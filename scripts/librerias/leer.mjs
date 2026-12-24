@@ -44,7 +44,7 @@ export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esp
   const fin = ahora() + minutos * 60000, base = `https://${fuente.host}`, res = {fuente: id, leidas: 0, sin_ficha: 0, ilegibles: 0, vedadas: 0, corte: null};
   await cat.preparar(query);
   const robots = await leer(`${base}/robots.txt`);
-  if (![200, 404].includes(robots.status)) return {...res, corte: `robots_${robots.status}`};
+  if (![200, 404].includes(robots.status)) { res.corte = `robots_${robots.status}`; log(JSON.stringify({librerias: res})); return res; }
   const reglas = reglasRobots(robots.status === 200 ? robots.html : ''), espera = Math.max(fuente.espera_s, reglas.espera_s) * 1000;
   if (await cat.hayQueDescubrir(query, id, ahora())) {
     const mapaUrl = robots.html.match(/^\s*sitemap:\s*(\S+)/im)?.[1] ?? `${base}/sitemap.xml`;
