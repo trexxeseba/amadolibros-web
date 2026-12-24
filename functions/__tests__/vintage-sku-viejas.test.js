@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {correr,skuNuevo} from '../../scripts/vintage-cloud/sku-viejas.mjs';
+import {correr,skuNuevo,publicadasSbs} from '../../scripts/vintage-cloud/sku-viejas.mjs';
 const E='9788400000001',V=2341378249;
 const mundo=(items,{put}={})=>{
  const db=new DatabaseSync(':memory:'),puts=[];
@@ -34,4 +34,16 @@ test('se frena si a tres les cambia otra cosa, o si Mercado Libre niega o pide e
  assert.equal((await a.correr(p)).corte,'publicaciones_con_diferencias');assert.equal(a.puts.length,20);
  for(const s of [403,429]){const b=mundo(structuredClone(muchas),{put:()=>{throw Object.assign(new Error('x'),{code:'ml_http_'+s,status:s});}});assert.ok((await b.correr(p)).corte);assert.equal(b.puts.length,1);}
  const c=mundo(structuredClone(muchas));await c.correr(p,{max:10});assert.equal(c.puts.length,10);
+});
+
+test('SBS: AMADO-AR- pasa a VZV- solo si el ISBN es el del recibo',async()=>{
+ assert.equal(skuNuevo('AMADO-AR-'+E,{fuente:'sbs',ean:E}),'VZV-'+E);
+ for(const s of ['AMADO-AR-9780000000000','VZV-'+E,'HERMES-MLU1',null])assert.equal(skuNuevo(s,{fuente:'sbs',ean:E}),null);
+ assert.equal(skuNuevo('AMADO-AR-'+E,{fuente:'glic'}),null);
+ const pedidas=[],hoja=Array.from({length:5000},(_,i)=>({item_id:'MLU'+i,isbn:E}));
+ const r=await publicadasSbs(async(q,p)=>{pedidas.push(p[1]);return pedidas.length===1?hoja:[{item_id:'MLU9',isbn:E}];});
+ assert.equal(r.length,5001);assert.deepEqual(pedidas,['','MLU4999']);assert.deepEqual(r.at(-1),{item_id:'MLU9',ean:E,fuente:'sbs'});
+ const m=mundo({MLU1:item('MLU1','AMADO-AR-'+E,{attributes:[{id:'SELLER_SKU',value_name:'AMADO-AR-'+E}]})});
+ await m.correr([{item_id:'MLU1',fuente:'sbs',ean:E}]);
+ assert.deepEqual(m.puts[0][1],{seller_custom_field:'VZV-'+E,attributes:[{id:'SELLER_SKU',value_name:'VZV-'+E}]});
 });
