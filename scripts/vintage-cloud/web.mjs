@@ -110,13 +110,18 @@ export function fijosDe(publicadas,libros){
  return new Map(Object.values(publicadas??{}).filter(p=>p?.item_id&&p.fuente==='jerez'&&sin.has(p.ean)).map(p=>[p.item_id,sin.get(p.ean)]));
 }
 
-export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,base=BASE,tramo=TRAMO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
+// Sinopsis que guardó la lectura de librerías para lo que publicamos desde ellas (Seba, 24/12/2026: aprobado usar esos textos).
+export async function sinopsisDeLibrerias(query){
+ try{return new Map((await query("SELECT p.item_id,MAX(l.sinopsis) sinopsis FROM librerias_publicadas p JOIN librerias_libros l ON l.isbn=p.isbn WHERE p.pausada_at IS NULL AND length(l.sinopsis)>=? GROUP BY p.item_id LIMIT 5000",[SINOPSIS_MIN])).map(r=>[r.item_id,r.sinopsis]));}
+ catch{return new Map();} // sin esas tablas (o sin la columna todavía) sigue como antes
+}
+export async function correr({deLibrerias=sinopsisDeLibrerias,fijos=new Map(),real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,base=BASE,tramo=TRAMO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
  if(!filtroListo())throw Object.assign(new Error('filtro'),{code:'listas_pi_no_cargadas'}); // sin filtro no se muestra nada nuevo
  const existe=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name=?",[TABLA_WEB])).length>0;
  if(!existe&&real)await query(ESQUEMA);
  if(real)await query(`CREATE TABLE IF NOT EXISTS ${SONDEO} (item_id TEXT PRIMARY KEY,at INTEGER NOT NULL)`);
  const [bloqueados,isbnsBloqueados,propios]=[await blockedIds(query),await blockedIsbns(query),await enLaWeb()];
- const ctx={bloqueados,isbnsBloqueados},actuales=existe?await actualesDe(query):[];
+ const ctx={bloqueados,isbnsBloqueados},actuales=existe?await actualesDe(query):[],propias=await deLibrerias(query);
  const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[],cambiables=[];
  const sumar=(o,k)=>{o[k]=(o[k]??0)+1;};
  const leidos=await leer(ml,actuales.map(a=>a.item_id));
@@ -126,7 +131,7 @@ export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=cre
   if(!it){res.sin_leer++;if(lecturaBuena&&ahora-Number(a.visto_at)>7*86400000){sumar(res.sacadas,'sin_leer_7_dias');retirar.push(a.item_id);}continue;} // no se renueva visto_at: si sigue sin leerse, la web deja de mostrarlo sola
   const no=propios.has(a.isbn)?'ya_en_la_web':motivoNo(it,ctx);
   if(no){if(BORRAR.has(no)){sumar(res.sacadas,no);sacar.push(a.item_id);}else if(a.precio_web>0){sumar(res.sacadas,no);retirar.push(a.item_id);}continue;}
-  const f=fila(it,JSON.parse(a.datos||'{}').description,{ahora,creado:a.creado_at});
+  const f=fila(it,JSON.parse(a.datos||'{}').description||propias.get(a.item_id),{ahora,creado:a.creado_at});
   if(renovar&&!f.indexable&&!fijos.has(f.item_id)){cambiables.push(f);continue;}
   if(f.precio_web!==a.precio_web)res.precio_cambiado++;
   res.actualizadas++;guardar.push(f);
@@ -145,7 +150,7 @@ export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=cre
   const ya=new Set([...enTabla,...fijos.keys()]),h=id=>createHash('sha1').update(id).digest('hex');
   const todos=(await idsActivos(ml)).sort((a,b)=>h(a).localeCompare(h(b))),tramos=Math.max(1,Math.ceil(todos.length/tramo));
   res.tramo=`${Math.floor(ahora/(4*3600000))%tramos+1} de ${tramos}`;
-  const desde=(Math.floor(ahora/(4*3600000))%tramos)*tramo,ids=todos.slice(desde,desde+tramo).filter(id=>!ya.has(id));
+  const desde=(Math.floor(ahora/(4*3600000))%tramos)*tramo,enTramo=new Set(todos.slice(desde,desde+tramo)),ids=todos.filter(id=>(enTramo.has(id)||propias.has(id))&&!ya.has(id)); // los que traen sinopsis de su librería entran sin esperar su tramo
   const sinNada=new Set(renovar?[]:(await query(`SELECT item_id FROM ${SONDEO} WHERE at>?`,[ahora-OLVIDO_MS]).catch(()=>[])).map(r=>r.item_id));
   let libres=Math.max(0,base-guardar.length-cambiables.length);const soloConSinopsis=libres===0;
   const yaIsbn=new Set([...guardar,...cambiables].map(g=>g.isbn)),buenos=[];
@@ -156,12 +161,13 @@ export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=cre
   }
   res.candidatos=buenos.length;
   // Se busca la sinopsis de unos 10 candidatos por lugar, en orden de preferencia, y se eligen primero los que la tienen.
-  const sondeo=elegir(buenos.filter(it=>!sinNada.has(it.id)&&(it.catalog_product_id||!soloConSinopsis)),Math.max(200,lugar*10),{porEditorial:Infinity}),sinopsis=new Map();let n=0;
+  const sondeo=elegir(buenos.filter(it=>propias.has(it.id)||(!sinNada.has(it.id)&&(it.catalog_product_id||!soloConSinopsis))),Math.max(200,lugar*10),{porEditorial:Infinity}),sinopsis=new Map();let n=0;
   await Promise.all(Array.from({length:3},async()=>{for(;;){const it=sondeo[n++];if(!it)return;
+   if(propias.has(it.id)){sinopsis.set(it.id,propias.get(it.id));continue;}
    if(it.catalog_product_id){try{sinopsis.set(it.id,catalogProductDescription(await ml.get(`/products/${it.catalog_product_id}`)));}catch{}}
   }}));
-  const vacios=sondeo.filter(it=>it.catalog_product_id&&sinopsis.has(it.id)&&!sirveSinopsis(it,sinopsis.get(it.id))).map(it=>it.id);
-  res.sondeados=sondeo.length;res.sin_sinopsis=vacios.length;
+  const vacios=sondeo.filter(it=>!propias.has(it.id)&&it.catalog_product_id&&sinopsis.has(it.id)&&!sirveSinopsis(it,sinopsis.get(it.id))).map(it=>it.id);
+  res.sondeados=sondeo.length;res.con_sinopsis_de_libreria=sondeo.filter(it=>propias.has(it.id)).length;res.sin_sinopsis=vacios.length;
   if(real)for(let i=0;i<vacios.length;i+=40)await query(`INSERT INTO ${SONDEO}(item_id,at) VALUES ${vacios.slice(i,i+40).map(()=>'(?,?)').join(',')} ON CONFLICT(item_id) DO UPDATE SET at=excluded.at`,vacios.slice(i,i+40).flatMap(id=>[id,ahora]));
   const elegidos=elegir(sondeo,lugar,{sinopsis,porEditorial:soloConSinopsis?Infinity:POR_EDITORIAL}).map(it=>fila(it,sinopsis.get(it.id),{ahora})).filter(f=>f.indexable||libres-->0);
   if(renovar){ // primero los nuevos con sinopsis; después los que ya estaban; el que se queda sin lugar sale
