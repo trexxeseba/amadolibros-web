@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { leerTrevenque, leerDesvan, leerTiendanube, isbn10a13, leerPons, isbn13 } from '../../scripts/librerias/lectores.mjs';
 import { correr, reglasRobots, permitida } from '../../scripts/librerias/leer.mjs';
-import { TABLA } from '../../scripts/librerias/catalogo.mjs';
+import { TABLA, DATOS } from '../../scripts/librerias/catalogo.mjs';
 
 const fichaT = (isbn, extra = '') => `<h1 id="titulo">Libro de prueba &amp; m&aacute;s</h1><p id="autor"><span>Ana Autora</span></p>${extra}
  <dl><dt><i></i> Editorial:</dt><dd><span>Sello Uno</span></dd><dt>Año de edición: </dt><dd>2024</dd><dt>ISBN:</dt><dd>${isbn}</dd><dt>Páginas:</dt><dd>305</dd><dt>Materia</dt><dd>Fútbol</dd></dl>
@@ -111,6 +111,16 @@ test('una web sin mapa y con fichas numeradas: anota las últimas referencias y 
     assert.deepEqual([r.descubiertas, r.leidas, r.sin_isbn, r.sin_ficha, r.corte], [4, 2, 1, 1, 'al_dia']);
     assert.deepEqual(pedidos.slice(2), [9, 8, 7, 6].map(n => 'https://d.test/libro/DV000000' + n));
     assert.equal(db.prepare(`SELECT disponible FROM ${TABLA} WHERE url LIKE '%8'`).get().disponible, 0);
+});
+
+test('la sinopsis de la ficha se lee entera, sin etiquetas ni enlaces, y se guarda', async () => {
+    const largo = 'Un estudio completo sobre el tema, pensado para quien quiere entenderlo a fondo. '.repeat(3);
+    const t = leerTrevenque(`<h1 id="titulo">Uno</h1><div id="tabsinopsis" ><p class="bodytext">${largo}<BR><BR>Más en https://ejemplo.test/x <b>fin</b></p></div>`);
+    assert.equal(t.sinopsis, `${largo.trim()} Más en fin`);
+    assert.equal(leerTrevenque('<h1 id="titulo">Uno</h1><div id="tabsinopsis"><p class="bodytext">Corto.</p></div>').sinopsis, null);
+    const p = leerPons(`<script type="application/ld+json">{"isbn":"9788494039348","description":"cortado..."}</script><div class="tab-pane active" id="tab_resumen"><p>${largo}</p><p>Segundo párrafo.</p></div>`);
+    assert.equal(p.sinopsis, `${largo.trim()} Segundo párrafo.`);
+    assert.ok(DATOS.includes('sinopsis'));
 });
 
 const fichaN = (x = {}) => `<meta property="og:title" content="Arena movediza" /><meta property="og:image" content="http://cdn.test/a.jpg" /><meta property="tiendanube:price" content="${x.precio ?? '28500'}" /><meta property="tiendanube:stock" content="${x.stock ?? 2}" />

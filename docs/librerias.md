@@ -30,7 +30,7 @@ La lectura corre sola cada 6 horas (`librerias-lectura.yml`), una librería por 
 - No entra a lo que el `robots.txt` veda.
 - Si la web contesta 403 o 429, o falla cinco veces seguidas, corta y espera a la próxima corrida. No se insiste ni se disfraza.
 - Se presenta con nombre propio (`AmadoCatalogo/1.0`).
-- No se guardan sinopsis ni textos de la librería. El uso de tapas y textos se arregla con cada librería (lo lleva Seba).
+- La sinopsis de la ficha se guarda (columna `sinopsis`) desde el 24/12/2026: Seba aprobó usar los textos de las librerías. El uso de tapas y textos se arregla con cada librería (lo lleva Seba).
 
 ## Sumar una librería
 

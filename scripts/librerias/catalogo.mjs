@@ -11,12 +11,16 @@ export const ESQUEMA = [
   `CREATE INDEX IF NOT EXISTS ${TABLA}_cola ON ${TABLA}(fuente,estado,leido_at)`,
   `CREATE INDEX IF NOT EXISTS ${TABLA}_isbn ON ${TABLA}(isbn)`,
 ];
-export const DATOS = ['isbn', 'titulo', 'autor', 'editorial', 'anio', 'paginas', 'enc', 'idioma', 'materia', 'pvp', 'disponible', 'cantidad', 'peso_g', 'tapa'];
+export const DATOS = ['isbn', 'titulo', 'autor', 'editorial', 'anio', 'paginas', 'enc', 'idioma', 'materia', 'pvp', 'disponible', 'cantidad', 'peso_g', 'tapa', 'sinopsis'];
 const DIA = 86400000;
 
 export async function preparar(query) {
   for (const sql of ESQUEMA) await query(sql);
   // racha: cuántas lecturas seguidas dieron el mismo stock. Se agregó después de crear la tabla.
+  await query(`ALTER TABLE ${TABLA} ADD COLUMN sinopsis TEXT`).catch(async e => { // se agregó el 24/12/2026
+    const [ya] = await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='sinopsis'`);
+    if (!ya?.n) throw e;
+  });
   const [r] = await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='racha'`);
   if (!r?.n) await query(`ALTER TABLE ${TABLA} ADD COLUMN racha INTEGER NOT NULL DEFAULT 0`).catch(async e => {
     const [otra] = await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='racha'`); // la pudo agregar otro carril a la vez

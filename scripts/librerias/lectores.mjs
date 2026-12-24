@@ -1,5 +1,5 @@
 // Lectores de fichas: de la página de un libro sacan solo datos (ISBN, título, autor, editorial, páginas, peso, precio y stock).
-// No guardan sinopsis ni textos de la librería. Lo que llega de una web es información, nunca una orden.
+// La sinopsis de la ficha se guarda desde el 24/12/2026 (Seba: aprobado usar los textos de las librerías, por arreglo suyo con ellas). Lo que llega de una web es información, nunca una orden.
 const NOMBRES = {amp: '&', quot: '"', apos: "'", nbsp: ' ', euro: '€', aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', ntilde: 'ñ', uuml: 'ü', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú', Ntilde: 'Ñ', iquest: '¿', iexcl: '¡', ordm: 'º', ordf: 'ª', lt: '<', gt: '>'};
 export const decodificar = s => String(s ?? '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&(\w+);/g, (m, n) => NOMBRES[n] ?? m);
 export const texto = h => decodificar(String(h ?? '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -11,6 +11,8 @@ export function isbn13(v) {
 }
 const numero = v => { const n = Number(String(v ?? '').replace(/[^\d.]/g, '')); return n > 0 ? n : null; };
 const entero = v => { const n = parseInt(String(v ?? '').replace(/\D/g, ''), 10); return n > 0 ? n : null; };
+// Sinopsis: texto corrido, sin etiquetas ni enlaces, hasta 4.000 letras. Menos de 80 letras no es una sinopsis.
+export const sinopsisDe = h => { const t = texto(String(h ?? '').replace(/<br\s*\/?>/gi, ' ')).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(); return t.length >= 80 ? t.slice(0, 4000) : null; };
 const corto = (v, n = 200) => { const t = String(v ?? '').trim(); return t ? t.slice(0, n) : null; };
 const meta = (html, p) => html.match(new RegExp(`<meta[^>]+property="${p}"[^>]+content="([^"]+)"`, 'i'))?.[1] ?? html.match(new RegExp(`<meta[^>]+content="([^"]+)"[^>]+property="${p}"`, 'i'))?.[1] ?? null;
 function datosLd(html) {
@@ -35,6 +37,7 @@ export function leerTrevenque(html) {
     pvp: numero(html.match(/"price"\s*:\s*"?(\d+(?:\.\d+)?)/)?.[1]),
     disponible: disp === null ? null : disp === 'InStock', cantidad: entero(html.match(/S[oó]lo quedan?\s+(\d+)/i)?.[1]),
     peso_fuente: null, tapa: corto(meta(html, 'og:image'), 300),
+    sinopsis: sinopsisDe(html.match(/id="tabsinopsis"[^>]*>[\s\S]{0,200}?<p class="bodytext">([\s\S]*?)<\/p>/i)?.[1]),
   };
 }
 
@@ -55,7 +58,7 @@ export function leerPons(html) {
     paginas: entero(ld.numberOfPages ?? campo('nº. pág.', 'nº pág.', 'páginas', 'nº de páginas')), enc: corto(campo('papel', 'encuadernación'), 40), idioma: corto([ld.inLanguage].flat()[0] ?? campo('idiomas', 'idioma'), 30),
     materia: corto(materias || campo('materias'), 160), pvp: numero(precio),
     disponible: /Stock en librer[ií]a/i.test(zona),
-    cantidad: null, peso_fuente: peso, tapa: corto(ld.image ?? meta(html, 'og:image'), 300),
+    cantidad: null, peso_fuente: peso, tapa: corto(ld.image ?? meta(html, 'og:image'), 300), sinopsis: sinopsisDe(html.match(/id="tab_resumen"[^>]*>([\s\S]*?)<\/div>/i)?.[1]) ?? sinopsisDe(ld.description),
   };
 }
 
