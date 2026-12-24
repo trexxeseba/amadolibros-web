@@ -69,3 +69,10 @@ test('si la web dice que no, o falla cinco veces seguidas, corta sin insistir', 
     const c = armar(paginas, 403), rc = await correr(c.op);
     assert.deepEqual([rc.corte, c.pedidos.length], ['robots_403', 1]);
 });
+
+test('una revista o un manual sin ISBN se anota y no frena la lectura', async () => {
+    const sin = fichaT('').replace('"gtin13":"x",', '');
+    const a = armar(Object.fromEntries([...Array.from({ length: 7 }, (_, i) => [`https://l.test/libro/rev_${i}`, sin]), ['https://l.test/libro/bueno_9', fichaT('9788499285153')]]));
+    const r = await correr(a.op);
+    assert.deepEqual([r.sin_isbn, r.leidas, r.ilegibles, r.corte], [7, 1, 0, 'al_dia']);
+});
