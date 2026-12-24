@@ -19,7 +19,7 @@ import {sendMail} from '../vintage-cloud/aviso.mjs';
 import {exigirVintage, exigirItemDeVintage} from '../../hermes-monitor/guardia.mjs';
 import {FUENTES} from './fuentes.mjs';
 import {TABLA, TABLA_PUBLICADAS, preparar} from './catalogo.mjs';
-import {precioLibreria} from './precio.mjs';
+import {precioLibreria, pesoDe} from './precio.mjs';
 
 export const LECTURAS = 2, MAX_FALTAN = 0.4, MIN_RARO = 8, MAX_CAMBIOS = 200;
 const HORA = 3600000;
@@ -47,7 +47,7 @@ async function cambiar(ml, id, de, a, real) {
 export async function correr({publicadas, ml, query, real = false, fuentes = FUENTES, enviar = sendMail, freno = brakeOn, vetados = blockedIsbns, ahora = Date.now(), log = console.log}) {
   await preparar(query);
   const registradas = await registrar(query, publicadas, ahora);
-  const filas = await query(`SELECT p.item_id,p.isbn,p.fuente,p.precio,p.pausada_at,p.aviso_precio,l.titulo,l.disponible,l.racha,l.pvp,l.peso_g,l.leido_at FROM ${TABLA_PUBLICADAS} p LEFT JOIN ${TABLA} l ON l.isbn=p.isbn AND l.fuente=p.fuente AND l.estado<>'pendiente' ORDER BY p.item_id`);
+  const filas = await query(`SELECT p.item_id,p.isbn,p.fuente,p.precio,p.pausada_at,p.aviso_precio,l.titulo,l.disponible,l.racha,l.pvp,l.peso_g,l.paginas,l.enc,(SELECT MAX(o.peso_g) FROM ${TABLA} o WHERE o.isbn=p.isbn) peso_otra,l.leido_at FROM ${TABLA_PUBLICADAS} p LEFT JOIN ${TABLA} l ON l.isbn=p.isbn AND l.fuente=p.fuente AND l.estado<>'pendiente' ORDER BY p.item_id`);
   // Un libro puede tener dos fichas en la misma librería: alcanza con que una lo tenga.
   const porItem = new Map();
   for (const f of filas) { const p = porItem.get(f.item_id); if (!p || (f.disponible && !p.disponible)) porItem.set(f.item_id, f); }
@@ -83,7 +83,7 @@ export async function correr({publicadas, ml, query, real = false, fuentes = FUE
   }
   // Libros que encarecieron: el precio publicado ya no deja la ganancia. Se avisa una vez por precio nuevo.
   for (const f of items) {
-    const debe = f.disponible ? precioLibreria({pvp: f.pvp, pesoG: f.peso_g, envioEur: fuentes[f.fuente]?.envio_eur}) : null;
+    const debe = f.disponible ? precioLibreria({pvp: f.pvp, pesoG: pesoDe(f, f.peso_otra, fuentes[f.fuente]?.peso), envioEur: fuentes[f.fuente]?.envio_eur}) : null;
     if (!debe || !f.precio || debe <= f.precio * 1.03 || f.aviso_precio === debe) continue;
     res.encarecidos = (res.encarecidos ?? 0) + 1;
     avisos.push(`Encareció en ${fuentes[f.fuente]?.nombre ?? f.fuente}: ${f.titulo}, ${f.item_id}. Está a $ ${f.precio} y para dejar la misma ganancia tendría que estar a $ ${debe}. No se tocó.`);

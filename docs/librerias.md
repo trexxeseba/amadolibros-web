@@ -45,8 +45,10 @@ Si usa otro programa, hay que escribir su lector en `lectores.mjs` (una función
 
 ## Peso
 
-Sin peso verificado un libro no se publica. Hoy lo trae Marcial Pons. Para las demás, el peso sale de otra fuente que tenga el
-mismo ISBN (por ejemplo la propia Marcial Pons).
+Hoy lo trae Marcial Pons. Para las demás se usa el peso de otra librería con el mismo ISBN y, si no hay, uno estimado siempre para arriba
+(Seba, 24/12/2026): 150 g + 1,6 g por página + 200 g si es tapa dura, redondeado a 50 g, mínimo 300 g. Libro Motor usa 2,5 g por página.
+Sin peso y sin páginas un libro no se publica. La regla de cada librería está en `fuentes.mjs` (`peso`); `medir-peso.mjs` la compara con
+los pesos reales (workflow `librerias-peso.yml`, a mano).
 
 ## Lo que falta
 
