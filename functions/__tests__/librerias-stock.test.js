@@ -106,10 +106,18 @@ test('los que nadie tiene: sin ficha comprobada, con tapa permitida, y primero l
     assert.deepEqual(r.map(x => x.ean), [isbn(2), isbn(1)]);
 });
 
-test('todo lo de las librerías sale con el SKU que pidió Seba', async () => {
-    const { conSku, SKU_LIBRERIAS } = await import('../../hermes-monitor/lib.mjs');
-    const p = conSku({ seller_custom_field: 'ARNOIA-1', attributes: [{ id: 'GTIN', value_name: '1' }, { id: 'SELLER_SKU', value_name: 'x' }] }, SKU_LIBRERIAS);
-    assert.deepEqual(p, { seller_custom_field: 'xnztryc', attributes: [{ id: 'GTIN', value_name: '1' }, { id: 'SELLER_SKU', value_name: 'xnztryc' }] });
+test('SKU neutros: ninguno nombra al proveedor ni a la cuenta, y los controles de costos los reconocen', async () => {
+    const { conSku, SKU, armarPayload, armarPayloadTradicional } = await import('../../hermes-monitor/lib.mjs');
     const { readFileSync } = await import('node:fs');
-    assert.match(readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8'), /if \(librerias\) payload = conSku\(payload, SKU_LIBRERIAS\)/);
+    const { origenDe } = await import('../../vintage-promos/src/costos.mjs');
+    const { eanDeSku } = await import('../../precio-ganador/src/costos-proveedores.mjs');
+    const e = isbn(1);
+    assert.equal(conSku({ price: 1, seller_custom_field: 'x' }, SKU.librerias, e).seller_custom_field, `XNZTRYC-${e}`);
+    const ficha = armarPayload({ producto: 'MLU1', precio: 1, categoria: 'MLU1196', nombre: 'T' }).seller_custom_field;
+    const normal = armarPayloadTradicional({ ean: e, titulo: 'T', autor: 'A', editorial: 'E', precio: 1, imagenes: ['https://p.test/t.jpg'] }).seller_custom_field;
+    assert.deepEqual([ficha, normal], ['VJRO-MLU1', `NOYHA-${e}`]);
+    for (const c of Object.values(SKU)) assert.doesNotMatch(c, /arnoia|hermes|sbs|celesa|amado|vintage/i);
+    assert.match(readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8'), /if \(arnoia\) payload = conSku\(payload, librerias \? SKU\.librerias : SKU\.arnoia, isbn\)/);
+    assert.deepEqual([normal, `ARNOIA-${e}`].map(x => eanDeSku(x, '(?:ARNOIA|NOYHA)')), [e, e]);
+    assert.deepEqual([normal, ficha, `XNZTRYC-${e}`, 'ARNOIA-1', 'HERMES-1'].map(x => origenDe({ seller_custom_field: x })), ['arnoia', 'hermes', 'librerias', 'arnoia', 'hermes']);
 });

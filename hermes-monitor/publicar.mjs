@@ -29,7 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA, SKU_LIBRERIAS, conSku} from './lib.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA, SKU, conSku} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -335,7 +335,7 @@ for (const f of fichas) {
   }
   const precio = ctx.precio;
   let payload = ctx.payload ?? armarPayload({producto: ctx.producto, precio, categoria: ctx.categoria, nombre: prod.name, familyName: prod.family_name, usaFamilyName, isbn, plazoDias: PLAZO_DIAS});
-  if (librerias) payload = conSku(payload, SKU_LIBRERIAS);
+  if (arnoia) payload = conSku(payload, librerias ? SKU.librerias : SKU.arnoia, isbn);
   let valido = null, ultimo = null;
   for (const shipping of variantes) {
     await pausa(500);
