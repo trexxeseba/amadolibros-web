@@ -12,7 +12,7 @@ Pedido de Seba (23/12/2026): poder darle una librería y que el sistema sepa qu�
 3. **Arma la lista de altas** (`exportar.mjs`): entra el libro con stock, leído en los últimos tres días, con ISBN, precio y peso
    creíble, que no sea derecho español de uso práctico (códigos, oposiciones, formularios).
 4. **Publica en Amado Vintage** (`hermes-publicar.yml`, fuente `librerias`), solo en catálogo y con el filtro de propiedad
-   intelectual de siempre. Tope: 100 por día (`TOPE_LIBRERIAS`). Todavía se lanza a mano; no entra en "todo".
+   intelectual de siempre. Tope: 100 por día (`TOPE_LIBRERIAS`). Va última en la tanda automática, hasta 5 por corrida.
 5. **Sube y baja el stock** (`stock.mjs`, `vintage-librerias-stock.yml`, cada 6 horas): pausa lo que la librería ya no tiene y
    reactiva lo que volvió, siempre con dos lecturas. Solo reactiva lo que pausó él mismo y nunca con el freno del vigía puesto.
    No cambia precios: si un libro encarece, avisa por mail.
@@ -50,6 +50,7 @@ mismo ISBN (por ejemplo la propia Marcial Pons).
 
 ## Lo que falta
 
-- Que las altas corran solas (hoy se lanzan a mano).
+- La mayoría de estos libros no tiene ficha de catálogo en Mercado Libre Uruguay (76 de 81 en la primera prueba, 24/12/2026) y por la
+  regla de publicar solo en catálogo queda afuera. Publicarlos como publicación normal, con tapa, lo decide Seba.
 - Que lo publicado aparezca en la web.
 - Cargar un archivo (Excel o CSV) de una librería que no tenga web legible.
