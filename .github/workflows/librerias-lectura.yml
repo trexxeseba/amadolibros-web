@@ -1,0 +1,45 @@
+name: Librerías lectura de catálogos
+
+# Lee despacio el catálogo de las librerías de España de scripts/librerias/fuentes.mjs y lo guarda en la base (tabla librerias_libros):
+# datos del libro, precio, stock y peso. Solo lee: no publica ni toca Mercado Libre. Detalle en docs/librerias.md.
+on:
+  schedule:
+    - cron: '47 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: 'Minutos de lectura por librería'
+        default: '320'
+
+permissions:
+  contents: read
+
+jobs:
+  leer:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        fuente: [marcialpons, sanz, gestalt, libromotor]
+    concurrency:
+      group: librerias-lectura-${{ matrix.fuente }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      MINUTOS: ${{ inputs.minutos || '320' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Leer ${{ matrix.fuente }}
+        shell: bash
+        run: |
+          [[ "$MINUTOS" =~ ^[0-9]+$ ]] || { echo "minutos inválido"; exit 1; }
+          node scripts/librerias/leer.mjs "${{ matrix.fuente }}" --minutos="$MINUTOS" | tee -a "$GITHUB_STEP_SUMMARY"
