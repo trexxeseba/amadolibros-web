@@ -96,4 +96,4 @@ jobs:
           name: visibilidad-${{ steps.fechas.outputs.hasta }}
           path: artifacts/visibilidad/
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 3

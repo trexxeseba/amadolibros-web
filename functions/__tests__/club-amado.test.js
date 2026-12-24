@@ -18,8 +18,8 @@ const NOW = new Date('2026-12-15T12:00:00.000Z');
 // ── Lógica pura ──────────────────────────────────────────────────────────────
 
 test('celulares de la planilla quedan iguales aunque estén escritos distinto', () => {
-  for (const v of ['094 197 233', '094197233', '+598 94 197 233', '59894197233', '94197233', '00598 94197233']) {
-    assert.equal(normalizarTelefono(v), '094197233', v);
+  for (const v of ['099 000 015', '099000015', '+598 99 000 015', '59899000015', '99000015', '00598 99000015']) {
+    assert.equal(normalizarTelefono(v), '099000015', v);
   }
   assert.equal(normalizarTelefono('2410 1234'), '24101234');
   assert.equal(normalizarTelefono('024 1283'), null, 'un número incompleto no se adivina');
@@ -93,8 +93,8 @@ test('cumpleaños: el 29/2 se festeja el 28 en años no bisiestos', () => {
 
 test('al entrar al club se crea la ficha con 100 de bienvenida, una sola vez', async () => {
   const db = clubD1();
-  const a = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'planilla', now: NOW });
-  const b = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'planilla', now: NOW });
+  const a = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'planilla', now: NOW });
+  const b = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'planilla', now: NOW });
   assert.equal(a.nuevo, true);
   assert.equal(b.nuevo, false);
   assert.equal(a.id, b.id);
@@ -104,7 +104,7 @@ test('al entrar al club se crea la ficha con 100 de bienvenida, una sola vez', a
 
 test('una compra se acredita una sola vez aunque se repita la corrida', async () => {
   const db = clubD1();
-  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'planilla', now: NOW });
+  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'planilla', now: NOW });
   const base = { miembroId: id, baseUyu: 2000, canal: 'whatsapp', fecha: '2026-12-10T12:00:00.000Z', now: NOW };
   assert.equal(await acreditarCompra(db, { ...base, id: 'wsp:x:1' }), 60);
   assert.equal(await acreditarCompra(db, { ...base, id: 'wsp:x:1' }), 0);
@@ -141,7 +141,7 @@ test('el uso en un pedido web descuenta mientras el pedido corre y vuelve si el 
 
 test('canje por WhatsApp: tope del 25 % del precio y del saldo', async () => {
   const db = clubD1();
-  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'panel', now: NOW });
+  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'panel', now: NOW });
   const r = await usarEnWhatsapp(db, { miembroId: id, montoPedido: 100, precioUyu: 300, libro: 'Libro', creadoPor: 'Gaby', now: NOW });
   assert.deepEqual([r.ok, r.monto, r.recortado], [true, 75, true]);
   assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 25);
@@ -152,18 +152,18 @@ test('canje por WhatsApp: tope del 25 % del precio y del saldo', async () => {
 
 test('al fusionar dos fichas de la misma persona se suman los movimientos sin duplicar la bienvenida', async () => {
   const db = clubD1();
-  const tel = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'planilla', now: NOW });
+  const tel = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'planilla', now: NOW });
   const mail = await asegurarMiembro(db, { tipo: 'email', valor: 'ana@example.com', origen: 'registro', now: NOW });
   await acreditarCompra(db, { miembroId: tel.id, id: 'wsp:a:1', baseUyu: 2000, canal: 'whatsapp', fecha: '2026-12-10T12:00:00.000Z', now: NOW });
   await fusionarMiembros(db, { deId: tel.id, aId: mail.id });
-  assert.equal(await miembroPorLlave(db, 'tel', '094197233'), mail.id);
+  assert.equal(await miembroPorLlave(db, 'tel', '099000015'), mail.id);
   const { estado } = await estadoMiembro(db, mail.id, NOW);
   assert.equal(estado.saldo, 100 + 60);
 });
 
 test('regalo de cumpleaños una vez por año', async () => {
   const db = clubD1();
-  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'panel', now: NOW });
+  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'panel', now: NOW });
   db.raw.prepare("UPDATE club_miembros SET cumple = '12-15' WHERE id = ?").run(id);
   assert.deepEqual(await acreditarCumples(db, { now: NOW }), { regalados: 1 });
   assert.deepEqual(await acreditarCumples(db, { now: NOW }), { regalados: 0 });
@@ -198,42 +198,42 @@ test('panel: con la contraseña ofrece registrar el equipo; con la huella ya no'
 
 test('panel: Gaby suma a un cliente, genera el enlace y descuenta en una venta', async () => {
   const db = clubD1();
-  const buscar = await panel(db, { accion: 'buscar', quien: '094 197 233' });
+  const buscar = await panel(db, { accion: 'buscar', quien: '099 000 015' });
   assert.match(buscar.html, /todavía no está en el club/);
-  const enlace = await panel(db, { accion: 'enlace', quien: '094197233' });
+  const enlace = await panel(db, { accion: 'enlace', quien: '099000015' });
   assert.match(enlace.html, /Enlace listo/);
-  assert.match(enlace.html, /https:\/\/wa\.me\/59894197233\?text=/);
+  assert.match(enlace.html, /https:\/\/wa\.me\/59899000015\?text=/);
   assert.match(enlace.html, /\/mi-cuenta\?t=[A-Za-z0-9_-]{43}/);
-  const usar = await panel(db, { accion: 'usar', quien: '094197233', precio: '200', monto: '100', libro: 'Rayuela' });
+  const usar = await panel(db, { accion: 'usar', quien: '099000015', precio: '200', monto: '100', libro: 'Rayuela' });
   assert.match(usar.html, /se descontaron 50 amaditos/);
   assert.match(usar.html, /Mandarle el precio final por WhatsApp/);
-  assert.match(decodeURIComponent(usar.html.match(/wa\.me\/59894197233\?text=([^"]+)/)[1]), /«Rayuela» te queda en \$150\.\s+Te quedan 50 amaditos/);
+  assert.match(decodeURIComponent(usar.html.match(/wa\.me\/59899000015\?text=([^"]+)/)[1]), /«Rayuela» te queda en \$150\.\s+Te quedan 50 amaditos/);
   assert.match(usar.html, /anotá \$150 en MONTO COBRADO/);
-  const id = await miembroPorLlave(db, 'tel', '094197233');
+  const id = await miembroPorLlave(db, 'tel', '099000015');
   assert.equal((await estadoMiembro(db, id, NOW)).estado.saldo, 50);
 });
 
 test('panel: anular un descuento, restablecerlo y el mismo formulario enviado dos veces', async () => {
   const db = clubD1();
-  await panel(db, { accion: 'sumar', quien: '094197233' });
+  await panel(db, { accion: 'sumar', quien: '099000015' });
   const clave = '11111111-2222-4333-8444-555555555555';
-  const campos = { accion: 'usar', quien: '094197233', precio: '2000', monto: '40', libro: 'Rayuela', clave };
+  const campos = { accion: 'usar', quien: '099000015', precio: '2000', monto: '40', libro: 'Rayuela', clave };
   await panel(db, campos);
   assert.match((await panel(db, campos)).html, /ya estaba hecho/);
-  const id = await miembroPorLlave(db, 'tel', '094197233');
+  const id = await miembroPorLlave(db, 'tel', '099000015');
   const saldo = async () => (await estadoMiembro(db, id, NOW)).estado.saldo;
   assert.equal(await saldo(), 60);
-  const anulado = await panel(db, { accion: 'anular', quien: '094197233', mov: `uso-wsp:${clave}` });
+  const anulado = await panel(db, { accion: 'anular', quien: '099000015', mov: `uso-wsp:${clave}` });
   assert.match(anulado.html, /Anulado\./);
   assert.match(anulado.html, /Restablecer/);
   assert.equal(await saldo(), 100);
-  await panel(db, { accion: 'restablecer', quien: '094197233', mov: `uso-wsp:${clave}` });
+  await panel(db, { accion: 'restablecer', quien: '099000015', mov: `uso-wsp:${clave}` });
   assert.equal(await saldo(), 60);
 });
 
 test('panel: una venta borrada de la planilla se anula o se deja desde la revisión', async () => {
   const db = clubD1();
-  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '094197233', origen: 'planilla', now: NOW });
+  const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: '099000015', origen: 'planilla', now: NOW });
   await acreditarCompra(db, { miembroId: id, id: 'wsp:k:1', baseUyu: 2000, canal: 'whatsapp', fecha: NOW.toISOString(), now: NOW });
   db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('sinfila:wsp:k:1','Ya no está en la planilla',0,'Rayuela','2026-12-10',2000,NULL,'x','2026-12-11T00:00:00Z')").run();
   assert.match((await panel(db)).html, /Dejarla/);
@@ -243,7 +243,7 @@ test('panel: una venta borrada de la planilla se anula o se deja desde la revisi
 
 test('panel: filas de la planilla para revisar se acreditan o descartan una vez', async () => {
   const db = clubD1();
-  db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('rev:abc:2','Ventas DICIEMBRE 2026',5,'Rayuela','2026-12-10',2000,'094 197 233','Parece repetida','2026-12-11T00:00:00Z')").run();
+  db.raw.prepare("INSERT INTO club_revision (id, hoja, fila, titulo, fecha, monto_uyu, telefono, motivo, creado_at) VALUES ('rev:abc:2','Ventas DICIEMBRE 2026',5,'Rayuela','2026-12-10',2000,'099 000 015','Parece repetida','2026-12-11T00:00:00Z')").run();
   const r = await panel(db, { accion: 'rev-acreditar', id: 'rev:abc:2' });
   assert.match(r.html, /Acreditada: \+60 amaditos/);
   const otra = await panel(db, { accion: 'rev-acreditar', id: 'rev:abc:2' });

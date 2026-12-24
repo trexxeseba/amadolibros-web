@@ -82,7 +82,7 @@ jobs:
             out/biblio/biblio-amado-precios.txt
             out/biblio/biblio-precios-cambios.csv
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
       - name: Upload to Biblio FTP
         if: ${{ inputs.upload_mode != 'artifact_only' }}

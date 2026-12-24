@@ -163,7 +163,7 @@ jobs:
             out/limpieza/tc-bajas.csv
             out/limpieza/resumen-tc.json
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 3
 
       - name: Avisar por mail
         if: always()

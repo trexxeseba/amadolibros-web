@@ -253,14 +253,14 @@ test('configuración ausente o rechazo de correo no produce un aviso exitoso', a
 
 test('el aviso al equipo trae el nombre, un botón de WhatsApp con el mensaje armado y enlaces de búsqueda', () => {
     const value = validateBookRequest({ ...VALID, query: 'Del reloj a la flor de loto', author_isbn: 'Ana Llamazares',
-        contact_name: 'Marta', reply_contact: '094199685', format: '', language: '' }).value;
+        contact_name: 'Marta', reply_contact: '099000021', format: '', language: '' }).value;
     const email = buildBookRequestEmail({ value, code: 'PL-261214-9SJZ' });
     assert.match(email.subject, /Marta/);
-    assert.match(email.html, /https:\/\/wa\.me\/59894199685\?text=Hola%20Marta/);
+    assert.match(email.html, /https:\/\/wa\.me\/59899000021\?text=Hola%20Marta/);
     assert.match(email.html, /catalogo\?q=Del%20reloj/);
     assert.match(email.html, /google\.com\/search\?q=Del%20reloj%20a%20la%20flor%20de%20loto%20Ana%20Llamazares/);
     assert.doesNotMatch(email.text, /Formato:|Idioma:/, 'lo que el cliente no eligió no ensucia el aviso');
-    const chosen = validateBookRequest({ ...VALID, reply_contact: '094199685', format: 'Libro físico', language: 'Inglés' }).value;
+    const chosen = validateBookRequest({ ...VALID, reply_contact: '099000021', format: 'Libro físico', language: 'Inglés' }).value;
     assert.match(buildBookRequestEmail({ value: chosen, code: 'PL-1' }).text, /Formato: Libro físico\nIdioma: Inglés/);
 });
 

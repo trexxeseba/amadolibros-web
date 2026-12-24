@@ -63,4 +63,4 @@ jobs:
             artifacts/seo/crawl-daily.csv
             artifacts/seo/crawl-segments.csv
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3

@@ -173,7 +173,7 @@ jobs:
           name: permanent-image-variants-pr-${{ github.event.pull_request.number }}
           path: artifacts/image-variants/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload verified native cover evidence
         if: always() && github.head_ref == 'codex/catalog-image-system'
@@ -182,7 +182,7 @@ jobs:
           name: image-system-pr-${{ github.event.pull_request.number }}
           path: artifacts/image-system/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Audit protected Preview
         env:
@@ -242,7 +242,7 @@ jobs:
           name: fichas-quality-pr-${{ github.event.pull_request.number }}
           path: artifacts/fichas-quality/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload Preview report
         if: always()
@@ -251,7 +251,7 @@ jobs:
           name: commerce-preview-pr-${{ github.event.pull_request.number }}
           path: artifacts/commerce-preview/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload showcase report
         if: always()
@@ -260,7 +260,7 @@ jobs:
           name: showcase-preview-pr-${{ github.event.pull_request.number }}
           path: artifacts/showcase-preview/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload by-request SEO report
         if: always()
@@ -269,4 +269,4 @@ jobs:
           name: order-hub-seo-preview-pr-${{ github.event.pull_request.number }}
           path: artifacts/seo-order-hub-preview/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
