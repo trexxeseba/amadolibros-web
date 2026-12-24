@@ -43,7 +43,9 @@ export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esp
   if (!fuente?.activa) return {motivo: 'fuente_inactiva'};
   const fin = ahora() + minutos * 60000, base = `https://${fuente.host}`, res = {fuente: id, leidas: 0, sin_ficha: 0, sin_isbn: 0, ilegibles: 0, vedadas: 0, corte: null};
   await cat.preparar(query);
-  const robots = await leer(`${base}/robots.txt`);
+  let robots = await leer(`${base}/robots.txt`);
+  // Un corte de conexión suelto (sin respuesta) no puede dejar a la librería seis horas sin lectura. Un 403 o un 429 no se reintenta.
+  for (let i = 0; robots.status === 0 && i < 3; i++) { await esperar(120000); robots = await leer(`${base}/robots.txt`); }
   if (![200, 404].includes(robots.status)) { res.corte = `robots_${robots.status}`; log(JSON.stringify({librerias: res})); return res; }
   const reglas = reglasRobots(robots.status === 200 ? robots.html : ''), espera = Math.max(fuente.espera_s, reglas.espera_s) * 1000;
   if (await cat.hayQueDescubrir(query, id, ahora())) {

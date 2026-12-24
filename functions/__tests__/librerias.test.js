@@ -76,3 +76,13 @@ test('una revista o un manual sin ISBN se anota y no frena la lectura', async ()
     const r = await correr(a.op);
     assert.deepEqual([r.sin_isbn, r.leidas, r.ilegibles, r.corte], [7, 1, 0, 'al_dia']);
 });
+
+test('un corte de conexión suelto al empezar se reintenta; un no de la web, no', async () => {
+    const a = armar({ 'https://l.test/libro/uno_1': fichaT('9788499285153') }), leer = a.op.leer;
+    let n = 0;
+    const r = await correr({ ...a.op, leer: async u => (u.endsWith('robots.txt') && n++ < 2 ? { status: 0, html: '' } : leer(u)) });
+    assert.deepEqual([r.leidas, r.corte, n], [1, 'al_dia', 3]);
+    let m = 0;
+    const c = await correr({ ...a.op, leer: async () => { m++; return { status: 0, html: '' }; } });
+    assert.deepEqual([c.corte, m], ['robots_0', 4]);
+});
