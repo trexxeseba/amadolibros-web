@@ -265,3 +265,12 @@ test('día completo: con 797 de 800 y el motor cerrado por el tope no avisa ni p
  const manana=Date.parse('2026-12-25T08:00:00Z');
  assert.deepEqual(evaluar({...base,ahora:manana,altasHoy:0,corridas:[{inicio:Date.parse('2026-12-25T02:50:00Z'),fin:manana-H/4,estado:'tope_diario_alcanzado'}]}).problemas.map(p=>p.id),['sin_altas'],'el tope de ayer no tapa un problema de hoy');
 });
+
+test('sin candado confirmado no se publica: si la base no contesta, la corrida termina sin subir nada',async t=>{
+ let llamadas=0,esperas=0;
+ const h=await nube(t,async()=>{throw new Error('la base no contesta');},{motor:async()=>{llamadas++;return {state:'time_slice_done'};},sleep:async()=>{esperas++;}});
+ const r=await h.correr();
+ assert.deepEqual([r.estado,r.motivo,llamadas,esperas],['sin_candado','d1_no_contesta',0,2]);
+ const yml=await fs.readFile(new URL('../../.github/workflows/vintage-nube.yml',import.meta.url),'utf8');
+ assert.match(yml,/No se pudo leer lo que ya publicó Hermes\. No se publica nada en esta corrida\."; exit 1/);
+});
