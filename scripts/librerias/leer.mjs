@@ -57,7 +57,22 @@ export async function correr({id, fuente = FUENTES[id], query, leer = bajar, esp
       const urls = Array.from({length: Math.min(s.cuantas, ultimo)}, (_, i) => { const n = String(ultimo - i).padStart(s.cifras, '0'); return {url: base + s.prefijo + n, lastmod: n}; });
       res.descubiertas = await cat.guardarUrls(query, id, urls, ahora());
     } else res.sin_novedades = p.status;
-  } else if (!fuente.serie && await cat.hayQueDescubrir(query, id, ahora())) {
+  } else if (fuente.listado && await cat.hayQueDescubrir(query, id, ahora())) {
+    // Sin mapa del sitio ni fichas numeradas: se recorre el listado general hasta la primera página que no trae fichas nuevas.
+    const vistas = new Set(), l = fuente.listado;
+    for (let p = 1; p <= l.max_paginas && ahora() < fin; p++) {
+      const url = base + l.camino + p;
+      if (!permitida(reglas, url)) break;
+      await esperar(espera);
+      const r = await leer(url);
+      if (r.status !== 200) break;
+      const antes = vistas.size;
+      for (const m of r.html.matchAll(/href="([^"]+)"/g)) { let u; try { u = new URL(m[1].replace(/&amp;/g, '&'), base); } catch { continue; } if (u.host === fuente.host && fuente.ficha.test(u.pathname)) vistas.add(u.origin + u.pathname); }
+      if (vistas.size === antes) break;
+    }
+    if (vistas.size) res.descubiertas = await cat.guardarUrls(query, id, [...vistas].map(url => ({url, lastmod: null})), ahora());
+    else res.sin_listado = true;
+  } else if (!fuente.serie && !fuente.listado && await cat.hayQueDescubrir(query, id, ahora())) {
     const directo = fuente.mapa_directo ? await (async () => { await esperar(espera); return leer(base + fuente.mapa_directo); })() : null;
     const mapaUrl = robots.html.match(/^\s*sitemap:\s*(\S+)/im)?.[1] ?? `${base}/sitemap.xml`;
     if (!directo) await esperar(espera);

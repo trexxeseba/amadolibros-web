@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { leerTrevenque, leerDesvan, leerTiendanube, isbn10a13, leerPons, isbn13 } from '../../scripts/librerias/lectores.mjs';
+import { leerTrevenque, leerDesvan, leerTiendanube, isbn10a13, leerPons, leerFichaTecnica, isbn13 } from '../../scripts/librerias/lectores.mjs';
 import { correr, reglasRobots, permitida } from '../../scripts/librerias/leer.mjs';
 import { TABLA } from '../../scripts/librerias/catalogo.mjs';
 
@@ -136,4 +136,33 @@ test('un mapa del sitio sin índice: toma solo las fichas de la tienda, sin las 
     assert.deepEqual([r.descubiertas, r.leidas, r.corte], [1, 1, 'al_dia']);
     assert.deepEqual(pedidos, ['https://n.test/robots.txt', 'https://n.test/sitemap.xml', 'https://n.test/productos/uno/']);
     assert.equal(db.prepare(`SELECT pvp FROM ${TABLA} WHERE fuente='n'`).get().pvp, 28500);
+});
+
+// El Argonauta y Náutica Robinson (Seba, 24/12/2026): el stock del libro va entre las dos marcas "estado stock".
+const fichaF = (estado, x = {}) => `<h1>Mar adentro</h1><a itemprop="author" href="/a/1/">Sosa, Ana</a><a itemprop="author" href="/a/1/">Sosa, Ana</a>
+<ul class="list"><li><span class="item__title"><strong>EAN: </strong> </span><span itemprop="isbn">${x.isbn ?? '9788499285153'}</span></li><li><span class="item__title"><strong>Editorial: </strong></span><a itemprop="publisher">Sello Tres</a></li>
+<li><span class="item__title"><strong>Fecha de edición: </strong></span>2026</li><li><span class="item__title"><strong>Encuadernación: </strong></span>Rústica</li><li><span class="list-title"><strong>Nº páginas: </strong></span><span itemprop="numberOfPages">216</span></li></ul>
+<!-- estado stock --><div class="availability">${estado}</div><!-- estado stock --><h2 class="pvp"><strong><small>PVP.</small> 1.210,50€</strong></h2>
+<h3>Otros libros</h3><div class="availability"><p class="verde">Disponible</p> 7 EN STOCK - dato actualizado</div><h4><strong>[En stock. Entrega en 24 / 48 horas]</strong></h4>`;
+test('lector de El Argonauta y Robinson: stock del libro de la ficha, sin mezclarlo con los recomendados', () => {
+    const f = leerFichaTecnica(fichaF('<p class="verde">Disponible</p> SÓLO 1 EN STOCK - dato actualizado el 24/12/2026 a las 20:44'));
+    assert.deepEqual([f.isbn, f.titulo, f.autor, f.editorial, f.anio, f.paginas, f.enc, f.pvp, f.disponible, f.cantidad, f.peso_fuente], ['9788499285153', 'Mar adentro', 'Sosa, Ana', 'Sello Tres', 2026, 216, 'Rústica', 1210.5, true, 1, null]);
+    assert.deepEqual((({ disponible, cantidad }) => [disponible, cantidad])(leerFichaTecnica(fichaF('<p class="verde">Disponible</p> 5 EN STOCK - dato actualizado'))), [true, 5]);
+    assert.deepEqual((({ disponible, cantidad }) => [disponible, cantidad])(leerFichaTecnica(fichaF('<strong>[En stock. Entrega en 24 / 48 horas]</strong>'))), [true, null]);
+    for (const no of ['<strong>[Sin existencias. Plazo de entrega breve]</strong>', '<p class="verde">Disponible en breve</p> Si se pide hoy, se estima recibir en la librería el 28/12/2026', '<p>No disponible temporalmente</p>', '<p class="verde">Próxima publicación</p> A la espera', 'Sin stock. Si se pide hoy, se estima recibir'])
+        assert.equal(leerFichaTecnica(fichaF(no)).disponible, false, no);
+    assert.equal(leerFichaTecnica(fichaF('x', { isbn: '2000000646855' })).isbn, null, 'un código interno de la tienda no es un ISBN');
+    assert.equal(leerFichaTecnica('<h1>Página de espera</h1>').disponible, false);
+});
+test('una web sin mapa del sitio: recorre el listado hasta la página que no trae fichas nuevas', async () => {
+    const db = new DatabaseSync(':memory:'), pedidos = [];
+    const enlace = i => `<a href="/libros/libro-${i}/978849928515${i}/">x</a>`, ok = '<strong>[En stock. Entrega en 24 / 48 horas]</strong>';
+    const web = { 'https://r.test/libros/?page=1': enlace(3) + '<a href="/libros/materias/vela/07/">m</a><a href="https://otra.test/libros/a/9788499285153/">o</a>', 'https://r.test/libros/?page=2': enlace(3) + '<a href="/libros/libro-b/9788499285160/#c">y</a>', 'https://r.test/libros/?page=3': enlace(3),
+        'https://r.test/libros/libro-3/9788499285153/': fichaF(ok), 'https://r.test/libros/libro-b/9788499285160/': fichaF(ok, { isbn: '9788499285160' }) };
+    let t = 1e12;
+    const fuente = { nombre: 'R', host: 'r.test', lector: 'fichatecnica', espera_s: 10, activa: true, publica: false, ficha: /\/libros\/[^/]+\/\d{13}\/$/, listado: { camino: '/libros/?page=', max_paginas: 50 } };
+    const r = await correr({ id: 'r', fuente, log() {}, ahora: () => (t += 1000), query: async (s, p = []) => db.prepare(s).all(...p), esperar: async () => {}, leer: async u => { pedidos.push(u); return web[u] === undefined ? { status: 404, html: '' } : { status: 200, html: web[u] }; } });
+    assert.deepEqual([r.descubiertas, r.leidas, r.corte], [2, 2, 'al_dia']);
+    assert.deepEqual(pedidos.slice(0, 4), ['https://r.test/robots.txt', 'https://r.test/libros/?page=1', 'https://r.test/libros/?page=2', 'https://r.test/libros/?page=3'], 'corta en la primera página sin fichas nuevas');
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${TABLA} WHERE fuente='r' AND disponible=1`).get().n, 2);
 });
