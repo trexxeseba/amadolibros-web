@@ -17,3 +17,13 @@ test('alcance: solo libros en stock, y el peso puede venir de otra librería', (
     assert.deepEqual(alcance([{ ...f, isbn: '1', paginas: 200 }, { ...f, isbn: '2' }, { ...f, isbn: '3', paginas: 300 }, { ...f, isbn: '3', fuente: 'marcialpons', paginas: 300, peso_g: 450, disponible: 0 }, { ...f, isbn: '4', disponible: 0 }]),
         { sanz: { en_stock: 3, con_peso: 1, sin_peso_con_paginas: 1, sin_peso_ni_paginas: 1 } });
 });
+
+test('la lista usa el peso real si está, el de otra librería si no, y al final la regla de cada librería', async () => {
+    const { armarLista } = await import('../../scripts/librerias/exportar.mjs'), { precioLibreria } = await import('../../scripts/librerias/precio.mjs');
+    const f = { disponible: 1, leido_at: 1e12, titulo: 'T', autor: 'A', editorial: 'E', materia: 'Deportes', pvp: 20, paginas: 300, enc: 'Rústica', peso_g: null };
+    const { libros, afuera } = armarLista([{ ...f, fuente: 'gestalt', isbn: 'g1' }, { ...f, fuente: 'gestalt', isbn: 'g2', enc: 'Tapa dura' }, { ...f, fuente: 'gestalt', isbn: 'g3' }, { ...f, fuente: 'libromotor', isbn: 'l1' },
+        { ...f, fuente: 'libromotor', isbn: 'l2', paginas: null }, { ...f, fuente: 'marcialpons', isbn: 'm1', peso_g: 410 }, { ...f, fuente: 'marcialpons', isbn: 'm2' }, { ...f, fuente: 'marcialpons', isbn: 'g3', peso_g: 500, disponible: 0 }], { ahora: 1e12 });
+    assert.deepEqual(libros.map(l => [l.ean, l.peso_g]), [['g1', 650], ['l1', 900], ['m1', 410], ['g2', 850], ['g3', 500]], 'intercaladas, una de cada librería por vuelta');
+    assert.equal(afuera.sin_peso_verificado, 2, 'sin páginas, o de una librería sin regla');
+    assert.equal(libros[0].precio, precioLibreria({ pvp: 20, pesoG: 650, envioEur: 3.5 }));
+});
