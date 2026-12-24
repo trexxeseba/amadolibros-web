@@ -13,6 +13,7 @@
 //    toca un precio que se mueva más del doble o a menos de la mitad (dato sospechoso).
 // Lee el estado real en /items/bulk antes de cada PUT y registra lo aplicado en
 // la tabla vintage_stock_sync de publisher.sqlite. Mismo reloj de 2 s que el motor.
+import {esSkuSbs} from './sku.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -113,7 +114,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
    for(const row of group){
     const item=bodies.get(row.item_id);
     if(!item){await failed(row,'item_unavailable',TRANSIENT_MS);summary.errors++;continue;}
-    if(String(item.seller_id)!==SELLER||item.seller_custom_field!==`AMADO-AR-${row.isbn}`){await failed(row,'item_identity_mismatch',LONG_MS);summary.skipped++;continue;}
+    if(String(item.seller_id)!==SELLER||!esSkuSbs(item.seller_custom_field,row.isbn)){await failed(row,'item_identity_mismatch',LONG_MS);summary.skipped++;continue;}
     if(!['active','paused'].includes(item.status)){await failed(row,`item_status_${/^[a-z_]{1,30}$/.test(String(item.status))?item.status:'unknown'}`,LONG_MS);summary.skipped++;continue;}
     const quantity=Number(item.available_quantity);
     if(item.status===row.desired_status&&(row.desired_status==='paused'||quantity>0)){await applied(row,item.status);summary.unchanged++;continue;}
@@ -152,7 +153,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
     let item;
     try{item=bulkEntryItem((await api.call(env,bulkItemsPath([item_id],ITEM_FIELDS)))?.[0]);}
     catch(error){if(error.status===429){summary.state='backoff';break;}summary.errors++;await save(isbn,item_id,competitor,null);continue;}
-    if(!item||String(item.seller_id)!==SELLER||item.seller_custom_field!==`AMADO-AR-${isbn}`||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;await save(isbn,item_id,competitor,null);continue;}
+    if(!item||String(item.seller_id)!==SELLER||!esSkuSbs(item.seller_custom_field,isbn)||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;await save(isbn,item_id,competitor,null);continue;}
     if(item.price===price){summary.price_unchanged++;await save(isbn,item_id,competitor,price);continue;}
     const ratio=price/item.price;
     if(!(price>=vintageMinimumFor(policy))||!Number.isFinite(ratio)||ratio>MAX_PRICE_RATIO||ratio<1/MAX_PRICE_RATIO){summary.price_skipped++;await save(isbn,item_id,competitor,null);onStatus({isbn,item_id,price_skipped:{from:item.price,to:price}});continue;}
@@ -189,7 +190,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
     if(Array.isArray(entries))for(const entry of entries){const item=bulkEntryItem(entry);if(item&&item.id)bodies.set(item.id,item);}
     for(const r of group){
      const item=bodies.get(r.item_id);
-     if(!item||String(item.seller_id)!==SELLER||item.seller_custom_field!==`AMADO-AR-${r.isbn}`||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;continue;}
+     if(!item||String(item.seller_id)!==SELLER||!esSkuSbs(item.seller_custom_field,r.isbn)||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;continue;}
      if(item.price===r.price){await setPrice(r.isbn,r.price);summary.price_unchanged++;continue;}
      const ratio=r.price/item.price;
      if(!(r.price>=vintageMinimumFor(policy))||!Number.isFinite(ratio)||ratio>MAX_PRICE_RATIO||ratio<1/MAX_PRICE_RATIO){summary.price_skipped++;onStatus({isbn:r.isbn,item_id:r.item_id,price_skipped:{from:item.price,to:r.price}});continue;}

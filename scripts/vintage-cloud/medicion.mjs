@@ -1,3 +1,4 @@
+import {isbnDeSku} from '../vintage-local/sku.mjs';
 // Medición de la subida a Vintage (Seba, 23/12/2026): qué tarea hace cada consulta a Mercado Libre, cuáles se repiten y
 // quién ordenó cada espera. Sólo cuenta: no cambia ningún pedido ni ninguna espera, y si algo falla acá, la corrida sigue.
 // El reporte es público: van sólo conteos, tiempos y rutas sin números. Nunca ISBN, publicaciones, precios ni claves.
@@ -20,7 +21,7 @@ export function tareaDe(url,metodo,enFase=fase){
  if(enFase!=='motor')return 'otras';
  if(r==='/users/me')return 'conexion';
  const sku=u.searchParams.get('sku')??u.searchParams.get('seller_sku');
- if(sku)return sinConfirmar.has(sku.replace(/^AMADO-AR-/,''))?'sin_confirmar':'publicar_buscar_duplicado';
+ if(sku)return sinConfirmar.has(isbnDeSku(sku))?'sin_confirmar':'publicar_buscar_duplicado';
  if(r==='/products/search')return 'publicar_buscar_ficha';
  if(r==='/products/#')return 'publicar_leer_ficha';
  if(r==='/products/#/items')return 'publicar_ofertas';

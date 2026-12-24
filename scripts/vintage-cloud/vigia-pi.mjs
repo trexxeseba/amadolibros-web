@@ -8,6 +8,7 @@
 //  - manda un mail de ALARMA con la publicación y el motivo.
 // La primera vez toma como vistas las infracciones que ya existen (no salta por las viejas).
 // Sólo lee de Mercado Libre; escribe sólo en sus tablas de D1.
+import {isbnDeSku} from '../vintage-local/sku.mjs';
 import '../lib/ip-risk-auto.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
@@ -222,7 +223,7 @@ const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'
 export function makeReact(ml,query){
  return async items=>{
   const pausadas=[],eliminadas=[],errores=[];
-  const datos=it=>({id:it.id,title:it.title,isbn:String(it.seller_custom_field??'').replace(/^AMADO-AR-/,''),catalog_id:it.catalog_product_id??null});
+  const datos=it=>({id:it.id,title:it.title,isbn:isbnDeSku(it.seller_custom_field),catalog_id:it.catalog_product_id??null});
   const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push(datos(it));}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
   // 13/12/2026 (Seba): la publicación que Mercado Libre marca se ELIMINA directamente (cerrar y borrar), sin reactivarla nunca.
   // Las parecidas siguen pausadas: no las marcó Mercado Libre y borrarlas por patrón sería irreversible.

@@ -9,6 +9,7 @@
 // Sin --real sólo lee e informa. El objetivo verificable: ninguna del conjunto queda activa.
 //
 //   node scripts/vintage-cloud/pausar.mjs --lista <archivo> [--real] [--respaldo <archivo.jsonl>]
+import {isbnDeSku} from '../vintage-local/sku.mjs';
 import '../lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
@@ -24,7 +25,7 @@ export async function readList(file){
  return [...new Set(text.split('\n').map(l=>l.trim()).filter(l=>/^MLU\d+$/.test(l)))];
 }
 
-const isbnOf=item=>String(item?.seller_custom_field??'').replace(/^AMADO-AR-/,'');
+const isbnOf=item=>isbnDeSku(item?.seller_custom_field);
 
 // Una publicación: respalda, pausa (en real) y verifica. ml = {get, put}. respaldo(item) guarda el JSON completo.
 export async function processOne(ml,id,{real,respaldo=async()=>{}}){

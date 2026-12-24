@@ -51,7 +51,7 @@ async function mundo(t,{libros=3,crear=()=>null,cuenta=()=>null}={}){
   async skuItems(e,isbn){return [...items.values()].filter(x=>x.seller_custom_field==='AMADO-AR-'+isbn).map(x=>x.id);},
   async competitorPrice(){return null;},
   async prepare(e,row,p,price){return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false,seller_custom_field:'AMADO-AR-'+row.isbn};},
-  async create(e,p){const isbn=p.seller_custom_field.slice(9);intentos.push(isbn);const que=crear(isbn,intentos.filter(x=>x===isbn).length);
+  async create(e,p){const isbn=p.seller_custom_field.replace(/^VZV-/,'');intentos.push(isbn);const que=crear(isbn,intentos.filter(x=>x===isbn).length);
    if(que instanceof Error)throw que;
    const it={...p,id:'MLU'+(++n),seller_id:SELLER,title:p.title,attributes:[{id:'BOOK_PUBLISHER',value_name:'Impedimenta'}],available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}],...(que?.item??{})};
    items.set(it.id,it);if(que?.cortar)throw que.cortar;return it;},

@@ -1,3 +1,4 @@
+import {isbnDeSku,conSkuNeutro,busquedasSku} from './sku.mjs';
 import '../lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -35,7 +36,7 @@ export function makeBroker(c,{fetcher=fetch}={}){
 }
 function identifiers(item){
  const values=[item.seller_custom_field,...(item.attributes??[]).filter(a=>['ISBN','GTIN','EAN','SELLER_SKU'].includes(a.id)).flatMap(a=>[a.value_name,...(a.values??[]).map(x=>x.name)]),...(item.variations??[]).flatMap(v=>[v.seller_custom_field,...(v.attributes??[]).filter(a=>['ISBN','GTIN','SELLER_SKU'].includes(a.id)).map(a=>a.value_name)])];
- const set=new Set();for(const value of values)try{set.add(canonicalIsbn(String(value??'').replace(/^AMADO-AR-/,'')));}catch{}return [...set];
+ const set=new Set();for(const value of values)try{set.add(canonicalIsbn(isbnDeSku(value)));}catch{}return [...set];
 }
 // price null: reconciliación de un alta de otra corrida (no se sabe qué precio se envió y
 // Precio Ganador o la sincronización pueden haberlo cambiado después). Se exige lo que
@@ -108,6 +109,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
  };
  const lector=robusto?conLecturasGuardadas(watched):watched;
  api=apiFactory({sellerId:SELLER,timeouts:{request:requestTimeoutMs,create:60000},trustPreparedMs,productNotFoundAsMissing,catalogOnly,blockedCatalogIds,onRetenido,tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<Date.now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>lector(url,options)});
+ {const crear=api.create;api={...api,create:(e,payload,...a)=>crear(e,conSkuNeutro(payload),...a)};}
  // Motor robusto (23/12/2026): un "demasiados pedidos" al crear es un rechazo seguro (no se creó nada). Se espera y se
  // repite en el lugar, dentro del turno de 5 minutos; antes el libro quedaba "sin confirmar" para siempre.
  if(robusto){const crear=api.create;api={...api,create:(...a)=>conEsperaDePausa(()=>crear(...a),{esperar:waitFor,maxMs:180000,onStatus})};}
@@ -252,7 +254,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
     }
    }
    return {index:{...next,pending:next.pending.slice(consumed.length),seen:next.seen+items.length},items};
-  },async skuItems(e,isbn){const ids=new Set(await api.skuItems(e,isbn)),q=new URLSearchParams({seller_sku:'AMADO-AR-'+isbn,limit:'100'}),result=await api.call(e,`/users/${SELLER}/items/search?${q}`);if(!Array.isArray(result.results)||result.results.some(x=>!/^MLU\d+$/.test(x)))throw new Error('sku_lookup_invalid');result.results.forEach(x=>ids.add(x));return [...ids];}};
+  },async skuItems(e,isbn){const ids=new Set(await api.skuItems(e,isbn));for(const q of busquedasSku(isbn)){const result=await api.call(e,`/users/${SELLER}/items/search?${q}`);if(!Array.isArray(result.results)||result.results.some(x=>!/^MLU\d+$/.test(x)))throw new Error('sku_lookup_invalid');result.results.forEach(x=>ids.add(x));}return [...ids];}};
   const service=createPublicationService({sellerId:SELLER,api:localApi,storeFactory:()=>s,maxJobsPerTick:1,maxIndexSlicesPerTick:1,stockMaxHours:VINTAGE_STOCK_MAX_HOURS,onRetenido});
   const identity=await conEsperaDePausa(()=>api.account(env),{esperar:waitFor,onStatus});if(String(identity.id)!==SELLER)throw new Error('seller_mismatch');
   // Revisiones que con la configuración actual se pueden volver a intentar (p. ej. ficha 404 que

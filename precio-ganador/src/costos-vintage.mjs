@@ -56,7 +56,7 @@ export async function cargarPisosVintage() {
     if (parte.length < 5000) break;
   }
   const pisoDe = item => {
-    const isbn = /^AMADO-AR-(\d{10,13})$/.exec(item.seller_custom_field ?? '')?.[1];
+    const isbn = /^(?:VZV|AMADO-AR)-(\d{10,13})$/.exec(item.seller_custom_field ?? '')?.[1];
     const fila = isbn ? filas.get(isbn) : null;
     if (!fila) return null;
     try {
@@ -120,7 +120,7 @@ export async function cargarCotizadorVintage({ costosDir = null } = {}) {
     if (ean) {
       try { const c = mejorProveedor(listas, ean, politica); return c ? armar(ean, c.proveedor, c.completo, c.piso_18, c.alternativas) : null; } catch { return null; }
     }
-    const isbn = /^AMADO-AR-(\d{10,13})$/.exec(item.seller_custom_field ?? '')?.[1];
+    const isbn = /^(?:VZV|AMADO-AR)-(\d{10,13})$/.exec(item.seller_custom_field ?? '')?.[1];
     const fila = isbn ? filas.get(isbn) : null;
     if (!fila) return null;
     try {

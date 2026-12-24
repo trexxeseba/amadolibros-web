@@ -1,3 +1,4 @@
+import {isbnDeSku,busquedasSku} from '../../scripts/vintage-local/sku.mjs';
 import {VintageStore} from './meli-vintage-pilot.js';
 import {vintageTokens,VINTAGE_SELLER_ID} from './meli-vintage-token.js';
 import {createPublicationService} from '../../worker-sync/publication-engine.js';
@@ -108,7 +109,7 @@ export function createVintageBulkFetch({fetcher=(...args)=>fetch(...args),now=Da
 }
 function identifiers(item){
  const candidates=[...(item.attributes??[]).filter(a=>['ISBN','GTIN','EAN','SELLER_SKU'].includes(a.id)).flatMap(a=>[a.value_name,...(a.values??[]).map(v=>v.name)]),item.seller_custom_field,...(item.variations??[]).flatMap(v=>[v.seller_custom_field,...(v.attributes??[]).filter(a=>['ISBN','GTIN','EAN','SELLER_SKU'].includes(a.id)).map(a=>a.value_name)])];
- const out=new Set();for(const value of candidates){if(!value)continue;try{out.add(canonicalIsbn(String(value).replace(/^AMADO-AR-/,'')));}catch{}}
+ const out=new Set();for(const value of candidates){if(!value)continue;try{out.add(canonicalIsbn(isbnDeSku(value)));}catch{}}
  return [...out];
 }
 export function createVintageBulk({api:providedApi,now=Date.now,fetcher,sleep,random}={}){
@@ -142,9 +143,12 @@ export function createVintageBulk({api:providedApi,now=Date.now,fetcher,sleep,ra
   async skuItems(env,isbn){
    if(providedApi)return api.skuItems(env,isbn);
    const result=new Set(await api.skuItems(env,isbn));
-   const q=new URLSearchParams({seller_sku:'AMADO-AR-'+isbn,limit:'100'}),data=await api.call(env,`/users/${VINTAGE_SELLER_ID}/items/search?${q}`);
-   if(!Array.isArray(data.results)||data.results.some(id=>!/^MLU\d+$/.test(id)))fail('sku_lookup_invalid',502);
-   data.results.forEach(id=>result.add(id));return [...result];
+   for(const q of busquedasSku(isbn)){
+    const data=await api.call(env,`/users/${VINTAGE_SELLER_ID}/items/search?${q}`);
+    if(!Array.isArray(data.results)||data.results.some(id=>!/^MLU\d+$/.test(id)))fail('sku_lookup_invalid',502);
+    data.results.forEach(id=>result.add(id));
+   }
+   return [...result];
   },
  };
  const store=env=>new VintageBulkStore(env.ORDERS_DB,{sellerId:VINTAGE_SELLER_ID});
