@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       fuente:
-        description: 'todo (NEIMOD, GLIC, Arnoia, Arnoia ampliado, Celesa y librerías), o una sola: hermes, arnoia, arnoia2, glic, celesa, neimod, novedades, librerias o jerez (jerez va solo a mano)'
+        description: 'todo (novedades, Celesa, Arnoia, Arnoia ampliado y librerías), o una sola: hermes, arnoia, arnoia2, glic, celesa, neimod, novedades, librerias o jerez (jerez va solo a mano)'
         type: choice
         options: [todo, hermes, arnoia, arnoia2, glic, celesa, neimod, novedades, jerez, librerias, librerias_tapa]
         default: todo
@@ -124,7 +124,9 @@ jobs:
           # Reapertura del 02/12/2026: 7 por corrida para repartir las 100 del día (el techo real está en lib.mjs).
           # 23/12/2026 (Seba): Arnoia a 400 por día (TOPE_ARNOIA en lib.mjs); 14 por corrida alcanza aunque GitHub saltee alguna.
           case "$FUENTE" in
-            todo) novedades 7 18 || echo "::warning::la parte de novedades terminó con error; sigue NEIMOD"; celesa 7 15 || echo "::warning::la parte de Celesa terminó con error; sigue NEIMOD"; neimod 1 4 || echo "::warning::la parte de NEIMOD terminó con error; sigue GLIC"; glic 1 4 || echo "::warning::la parte de GLIC terminó con error; sigue Arnoia"; arnoia 1 2 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 14 5 || echo "::warning::la parte de Arnoia ampliado terminó con error; siguen las librerías"; librerias 5 6 || echo "::warning::la parte de librerías terminó con error; siguen los que nadie tiene"; librerias_tapa 2 5 ;;
+            # GLIC y NEIMOD salieron de la tanda (Seba, 24/12/2026): Mercado Libre rechazaba todas sus consultas y no publicaban nada.
+            # Siguen disponibles a mano, eligiendo la fuente.
+            todo) novedades 7 18 || echo "::warning::la parte de novedades terminó con error; sigue Celesa"; celesa 7 15 || echo "::warning::la parte de Celesa terminó con error; sigue Arnoia"; arnoia 1 2 || echo "::warning::la parte de Arnoia terminó con error; sigue Arnoia ampliado"; arnoia2 14 5 || echo "::warning::la parte de Arnoia ampliado terminó con error; siguen las librerías"; librerias 5 6 || echo "::warning::la parte de librerías terminó con error; siguen los que nadie tiene"; librerias_tapa 2 5 ;;
             neimod) neimod "${CANTIDAD:-60}" ;;
             arnoia2) arnoia2 "${CANTIDAD:-90}" ;;
             celesa) celesa "${CANTIDAD:-80}" ;;
