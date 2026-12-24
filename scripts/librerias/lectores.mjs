@@ -58,4 +58,31 @@ export function leerPons(html) {
     cantidad: null, peso_fuente: peso, tapa: corto(ld.image ?? meta(html, 'og:image'), 300),
   };
 }
-export const LECTORES = {trevenque: leerTrevenque, pons: leerPons};
+
+// ISBN de 10 cifras (libros anteriores a 2007) pasado a 13.
+export function isbn10a13(v) {
+  const d = String(v ?? '').replace(/[^0-9Xx]/g, '');
+  if (d.length === 13) return isbn13(d);
+  if (!/^\d{9}[\dXx]$/.test(d)) return null;
+  const base = '978' + d.slice(0, 9), suma = [...base].reduce((a, c, i) => a + Number(c) * (i % 2 ? 3 : 1), 0);
+  return isbn13(base + ((10 - (suma % 10)) % 10));
+}
+// Desván del Libro (Madrid, usados). Cada ficha es UN ejemplar: cuando se vende, la ficha queda y dice "No disponible".
+// El "Peso: 1 KG" de sus fichas es el tramo de envío, no el peso del libro: no se guarda. El estado del ejemplar va junto a la encuadernación.
+export function leerDesvan(html) {
+  const campos = {};
+  for (const m of String(html).matchAll(/<label>([^<]{1,40}):<\/label>\s*<span>([\s\S]*?)<\/span>/gi)) campos[texto(m[1]).toLowerCase()] ??= texto(m[2]);
+  const titulo = corto(campos['título']);
+  if (!titulo) return null;
+  const isbn = isbn10a13(campos.isbn);
+  if (!isbn) return {estado: 'sin_isbn'};
+  const desde = String(html).indexOf('Tienda:'), zona = desde < 0 ? '' : texto(String(html).slice(desde, desde + 1500).split('<script')[0]);
+  const precio = zona.match(/(\d{1,4}),(\d{2}) €/), vendido = /No disponible/i.test(zona);
+  return {
+    isbn, titulo, autor: corto(campos.autor), editorial: corto(campos['colección'] ?? campos.editorial, 120), anio: entero((campos['año'] ?? '').match(/\d{4}/)?.[0]),
+    paginas: entero(campos['páginas']), enc: corto([campos['encuadernación'], campos.estado].filter(Boolean).join(' · '), 90), idioma: corto(campos.idioma, 30), materia: corto(campos.materia, 120),
+    pvp: precio && !vendido ? Number(`${precio[1]}.${precio[2]}`) : null, disponible: Boolean(precio) && !vendido, cantidad: precio && !vendido ? 1 : null,
+    peso_fuente: null, tapa: corto(meta(html, 'og:image'), 300),
+  };
+}
+export const LECTORES = {trevenque: leerTrevenque, pons: leerPons, desvan: leerDesvan};

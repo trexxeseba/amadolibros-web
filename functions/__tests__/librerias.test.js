@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { leerTrevenque, leerPons, isbn13 } from '../../scripts/librerias/lectores.mjs';
+import { leerTrevenque, leerDesvan, isbn10a13, leerPons, isbn13 } from '../../scripts/librerias/lectores.mjs';
 import { correr, reglasRobots, permitida } from '../../scripts/librerias/leer.mjs';
 import { TABLA } from '../../scripts/librerias/catalogo.mjs';
 
@@ -85,4 +85,30 @@ test('un corte de conexión suelto al empezar se reintenta; un no de la web, no'
     let m = 0;
     const c = await correr({ ...a.op, leer: async () => { m++; return { status: 0, html: '' }; } });
     assert.deepEqual([c.corte, m], ['robots_0', 4]);
+});
+
+const fichaD = (x = {}) => `<meta property="og:image" content="https://d.test/datos/1.jpg" /><p><label>Referencia:</label><span>DV0000009</span></p><p><label>Autor:</label><span><a href="#!">PRESTON, PAUL</a></span></p>
+<p><label>Título:</label><span>ARQUITECTOS DEL TERROR</span></p>${x.isbn === null ? '' : `<p><label>ISBN:</label><span> ${x.isbn ?? '978-84-18056-31-4'} </span></p>`}<p><label>Colección:</label><span><a href="/c">DEBATE</a></span></p>
+<p><label>Año:</label><span> 2021 </span></p><p><label>Encuadernación:</label><span>TAPA DURA</span></p><p><label>Peso:</label><span>1 KG</span></p><p><label>Estado:</label><span>BUEN ESTADO</span></p>
+<p><label>Tienda:</label><span>DESVÁN DEL LIBRO. Telf: +34 915776854</span></p><div>${x.vendido ? 'No disponible' : '<span>13,50 €</span><a href="/addCarrito/x">Comprar</a>'}</div><script>var a='99,00 €'</script>`;
+test('Desván del Libro: un ejemplar usado, con su estado; vendido dice "No disponible"; su "1 KG" no es el peso', () => {
+    const f = leerDesvan(fichaD());
+    assert.deepEqual([f.isbn, f.titulo, f.autor, f.editorial, f.anio, f.enc, f.pvp, f.disponible, f.cantidad, f.peso_fuente], ['9788418056314', 'ARQUITECTOS DEL TERROR', 'PRESTON, PAUL', 'DEBATE', 2021, 'TAPA DURA · BUEN ESTADO', 13.5, true, 1, null]);
+    const v = leerDesvan(fichaD({ vendido: true }));
+    assert.deepEqual([v.isbn, v.disponible, v.pvp], ['9788418056314', false, null]);
+    assert.equal(leerDesvan(fichaD({ isbn: '84-7339-349-X' })).isbn, isbn10a13('847339349X'));
+    assert.equal(isbn10a13('84-670-1261-7'), '9788467012613');
+    assert.deepEqual(leerDesvan(fichaD({ isbn: null })), { estado: 'sin_isbn' });
+    assert.equal(leerDesvan('<h1>Ocurrió un error</h1>'), null);
+});
+test('una web sin mapa y con fichas numeradas: anota las últimas referencias y lee primero la más nueva', async () => {
+    const db = new DatabaseSync(':memory:'), pedidos = [];
+    const web = { 'https://d.test/robots.txt': 'User-agent: *\nDisallow:', 'https://d.test/ultimas': '<a href="https://d.test/libro/DV0000007">a</a><a href="https://d.test/libro/DV0000009">b</a>',
+        'https://d.test/libro/DV0000009': fichaD(), 'https://d.test/libro/DV0000008': fichaD({ vendido: true }), 'https://d.test/libro/DV0000007': fichaD({ isbn: null }) };
+    let t = 1e12;
+    const fuente = { nombre: 'D', host: 'd.test', lector: 'desvan', espera_s: 10, activa: true, publica: false, serie: { novedades: '/ultimas', patron: /\/libro\/DV(\d{7})\b/g, prefijo: '/libro/DV', cifras: 7, cuantas: 4 } };
+    const r = await correr({ id: 'd', fuente, log() {}, ahora: () => (t += 1000), query: async (s, p = []) => db.prepare(s).all(...p), esperar: async () => {}, leer: async u => { pedidos.push(u); return web[u] === undefined ? { status: 404, html: '' } : { status: 200, html: web[u] }; } });
+    assert.deepEqual([r.descubiertas, r.leidas, r.sin_isbn, r.sin_ficha, r.corte], [4, 2, 1, 1, 'al_dia']);
+    assert.deepEqual(pedidos.slice(2), [9, 8, 7, 6].map(n => 'https://d.test/libro/DV000000' + n));
+    assert.equal(db.prepare(`SELECT disponible FROM ${TABLA} WHERE url LIKE '%8'`).get().disponible, 0);
 });
