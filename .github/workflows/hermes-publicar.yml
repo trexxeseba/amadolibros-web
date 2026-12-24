@@ -140,6 +140,8 @@ jobs:
           esac
       - name: Guardar lo publicado
         if: always() && (inputs.modo || 'publicar') == 'publicar'
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
         run: |
           # Si el registro no se llegó a leer, no se guarda: se pisaría el bueno con uno vacío.
           [ -f "$RUNNER_TEMP/registro-leido" ] || { echo "El registro no se leyó en esta corrida: no se guarda nada."; exit 0; }
@@ -148,3 +150,8 @@ jobs:
           git config user.name "hermes-monitor" && git config user.email "hermes-monitor@users.noreply.github.com"
           git add historial.json publicadas-vintage.json publicadas-libros-error.json && git commit -q -m "Publicadas de Hermes $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hermes-datos
+          # Copia en el repositorio privado (24/12/2026): primer paso para sacar el registro del repositorio público.
+          # Todavía nadie lee de ahí; si falla se avisa y la corrida sigue.
+          if [ -n "$ESTADO_TOKEN" ]; then
+            git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" hermes-datos:estado/hermes-datos || echo "::warning::No se pudo copiar el registro al repositorio privado."
+          else echo "::warning::Sin ESTADO_TOKEN: el registro no se copió al repositorio privado."; fi
