@@ -75,7 +75,7 @@ export function armarPayload({producto, precio, categoria, nombre, familyName, u
   const p = {
     site_id: 'MLU', category_id: categoria, price: precio, currency_id: 'UYU', available_quantity: 1,
     buying_mode: 'buy_it_now', listing_type_id: 'gold_special', condition: 'new',
-    catalog_listing: true, catalog_product_id: producto, seller_custom_field: `HERMES-${producto}`,
+    catalog_listing: true, catalog_product_id: producto, seller_custom_field: `${SKU.hermes}-${producto}`,
   };
   if (usaFamilyName) p.family_name = String(familyName || nombre).slice(0, 60).trim(); else p.title = String(nombre).slice(0, 60).trim();
   if (isbn) p.attributes = [{id: 'GTIN', value_name: isbn}];
@@ -126,7 +126,7 @@ export function armarPayloadTradicional({ean, titulo, autor, editorial, precio, 
   const p = {
     site_id: 'MLU', category_id: 'MLU1196', price: precio, currency_id: 'UYU', available_quantity: 1,
     buying_mode: 'buy_it_now', listing_type_id: 'gold_special', condition: 'new', catalog_listing: false,
-    seller_custom_field: `ARNOIA-${ean}`,
+    seller_custom_field: `${SKU.arnoia}-${ean}`,
     pictures: imagenes.map(i => (typeof i === 'string' ? {source: i} : i)), // una URL o {id} de una foto ya subida
     attributes: [
       {id: 'GTIN', value_name: ean}, {id: 'BOOK_TITLE', value_name: t},
@@ -186,6 +186,11 @@ export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3
 // 23/12/2026 (Seba: "publicá en Vintage y en la web nuestra"): Agrícola Jerez, tanda de prueba de 48 libros que se lanza a mano.
 // Librerías de España (scripts/librerias): altas por día, todas las librerías juntas. Arranca bajo a propósito.
 export const TOPE_LIBRERIAS = 100;
+// SKU neutros (Seba, 24/12/2026): no nombran ni al proveedor ni a la cuenta. Código más ISBN, para encontrarlos en Mercado Libre.
+// XNZTRYC: librerías de España. NOYHA: Arnoia y las demás listas de papel de España (Celesa, novedades, Jerez). VJRO: las fichas de Hermes, NEIMOD y GLIC.
+// Las publicaciones viejas pueden seguir con ARNOIA- o HERMES-: quien lea el SKU tiene que reconocer los dos.
+export const SKU = {librerias: 'XNZTRYC', arnoia: 'NOYHA', hermes: 'VJRO'};
+export const conSku = (payload, codigo, id) => ({...payload, seller_custom_field: `${codigo}-${id}`});
 export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 400, jerez: 50, librerias: 20};
 // 23/12/2026 (Seba): Arnoia sube a 400 por día, entre sus dos listas y siempre solo en catálogo.
 export const TOPE_ARNOIA = 400;

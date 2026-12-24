@@ -30,8 +30,9 @@ async function d1(sql, params = []) {
 export function origenDe(item) {
   const sku = String(item?.seller_custom_field ?? '');
   if (/^AMADO-AR-\d{10,13}$/.test(sku)) return 'sbs';
-  if (/^ARNOIA-/.test(sku)) return 'arnoia';
-  if (/^HERMES-/.test(sku)) return 'hermes';
+  if (/^(?:ARNOIA|NOYHA)-/.test(sku)) return 'arnoia';
+  if (/^(?:HERMES|VJRO)-/.test(sku)) return 'hermes';
+  if (/^XNZTRYC-/.test(sku)) return 'librerias';
   return 'otro';
 }
 

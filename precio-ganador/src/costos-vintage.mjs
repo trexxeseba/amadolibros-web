@@ -113,10 +113,10 @@ export async function cargarCotizadorVintage({ costosDir = null } = {}) {
     };
   };
   const cotizar = item => {
-    // Arnoia: publicación normal (SKU ARNOIA-<ean>) o ficha de catálogo (SKU HERMES-<producto>, EAN en el GTIN).
+    // Arnoia: publicación normal (SKU ARNOIA-<ean>) o ficha de catálogo (SKU HERMES-<producto>, EAN en el GTIN). Desde el 24/12/2026: NOYHA-<ean> y VJRO-<producto>.
     // El costo es el del proveedor más barato que lo tenga disponible (Arnoia o Celesa).
     const sku = String(item.seller_custom_field ?? '');
-    const ean = eanDeSku(sku, 'ARNOIA') ?? arnoiaItems.get(String(item.id)) ?? (/^HERMES-/.test(sku) && item.gtin && Object.values(listas).some(l => l.libros?.[item.gtin]) ? item.gtin : null);
+    const ean = eanDeSku(sku, '(?:ARNOIA|NOYHA)') ?? arnoiaItems.get(String(item.id)) ?? (/^(?:HERMES|VJRO)-/.test(sku) && item.gtin && Object.values(listas).some(l => l.libros?.[item.gtin]) ? item.gtin : null);
     if (ean) {
       try { const c = mejorProveedor(listas, ean, politica); return c ? armar(ean, c.proveedor, c.completo, c.piso_18, c.alternativas) : null; } catch { return null; }
     }
