@@ -194,7 +194,7 @@ test('classify-only checks candidates in parallel and never reserves nor creates
  const slow=async v=>{inFlight++;peak=Math.max(peak,inFlight);await new Promise(r=>setTimeout(r,5));inFlight--;return v;};
  const api={
   async account(){return {id:2341378249};},
-  async call(env,p){if(p.includes('seller_sku='))return slow({results:[]});throw new Error('unexpected_call '+p);},
+  async call(env,p){if(p.includes('sku='))return slow({results:[]});throw new Error('unexpected_call '+p);},
   async skuItems(){return slow([]);},
   async competitorPrice(){return slow(null);},
   async prepare(env,row,pol,price){if(row.isbn===isbnN(103)){const {PublicationError}=await import('../../worker-sync/publication-policy.js');throw new PublicationError('missing_book_category',422);}return slow({title:row.title,price,currency_id:'UYU'});},
@@ -250,7 +250,7 @@ test('publishing next to the classifiers creates each ISBN at most once and stop
  const api={
   async account(){return {id:2341378249};},
   async call(env,p){
-   if(p.includes('seller_sku='))return {results:[]};
+   if(p.includes('sku='))return {results:[]};
    const m=p.match(/^\/items\/(MLU\d+)$/);
    if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,title:'Libro de prueba',attributes:[{id:'BOOK_PUBLISHER',value_name:'Impedimenta'}],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
    throw new Error('unexpected_call '+p);
@@ -258,7 +258,7 @@ test('publishing next to the classifiers creates each ISBN at most once and stop
   async skuItems(){return [];},
   async competitorPrice(){return null;},
   async prepare(env,row,pol,price){await new Promise(r=>setTimeout(r,3));return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false,seller_custom_field:'AMADO-AR-'+row.isbn};},
-  async create(env,payload){const isbn=payload.seller_custom_field.replace('AMADO-AR-','');if(created.has(isbn))throw new Error('duplicate_create '+isbn);const id='MLU'+(++n);created.set(isbn,{id,isbn,price:payload.price});return {id};},
+  async create(env,payload){const isbn=payload.seller_custom_field.replace('VZV-','');if(created.has(isbn))throw new Error('duplicate_create '+isbn);const id='MLU'+(++n);created.set(isbn,{id,isbn,price:payload.price});return {id};},
  };
  const reserved=new Set();
  const broker=async(action,args)=>{
@@ -346,7 +346,7 @@ test('a risky title is dropped before any Mercado Libre call and is never prepar
  const rows=[{isbn:isbnN(401),title:'Libro Digital Society For The Ib Diploma',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(402),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'}];
  const f=await freshEngine(t,{rows});
  const touched=[];
- const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('seller_sku='))return {results:[]};throw new Error('unexpected');},
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('sku='))return {results:[]};throw new Error('unexpected');},
   async skuItems(env,isbn){touched.push(isbn);return [];},async competitorPrice(env,isbn){touched.push(isbn);return null;},
   async prepare(env,row,pol,price){touched.push(row.isbn);return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
  const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:2,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))});
@@ -359,7 +359,7 @@ test('13/12/2026: un libro digital retenido por el motor SBS llega a la lista "e
  const rows=[{isbn:isbnN(411),title:'Libro Digital de cocina',publisher:'Ediciones Uno',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(412),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(413),title:'Libro de Quimerilandia',listArs:40000,weightKg:.5,stock:'2'}];
  const f=await freshEngine(t,{rows});
  const retenidos=[];
- const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('seller_sku='))return {results:[]};throw new Error('unexpected');},
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('sku='))return {results:[]};throw new Error('unexpected');},
   async skuItems(){return [];},async competitorPrice(){return null;},
   async prepare(env,row,pol,price){return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
  const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:3,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),onRetenido:async x=>{retenidos.push(x);},waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))});
@@ -434,7 +434,7 @@ test('SBS no duplica lo que Hermes ya publicó en Vintage: el ISBN queda saltead
  const rows=[{isbn:isbnN(501),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(502),title:'Rayuela',listArs:40000,weightKg:.5,stock:'2'}];
  const f=await freshEngine(t,{rows});
  const touched=[];
- const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('seller_sku='))return {results:[]};throw new Error('unexpected');},
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('sku='))return {results:[]};throw new Error('unexpected');},
   async skuItems(env,isbn){touched.push(isbn);return [];},async competitorPrice(env,isbn){touched.push(isbn);return null;},
   async prepare(env,row,pol,price){touched.push(row.isbn);return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
  const opts={excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:2,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))};
@@ -498,7 +498,7 @@ async function motorConAltaRiesgosa(t,{cierra}){
  const api={
   async account(){return {id:2341378249};},
   async call(env,p,opts={}){
-   if(p.includes('seller_sku='))return {results:[]};
+   if(p.includes('sku='))return {results:[]};
    const m=p.match(/^\/items\/(MLU\d+)$/);
    if(m&&opts.method==='PUT'){puts.push(opts.body);if(cierra)item.status=opts.body.status;return {id:m[1]};}
    if(m)return {id:m[1],seller_id:2341378249,seller_custom_field:item.sku,title:'Curso Uno - Libro + Ebook',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}],price:item.price,currency_id:'UYU',available_quantity:1,status:item.status,sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
