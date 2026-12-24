@@ -63,9 +63,10 @@ const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de cat�
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
 // Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
+// Excepción (Seba, 24/12/2026: "la gracia es crear libros que nadie tiene"): de Marcial Pons, hasta 20 por día sin ficha, con su tapa.
 // Excepción (Seba, 13/12/2026): las novedades (Arnoia y Azeta) y Celesa, que casi nunca tienen ficha en Uruguay. Solo esas dos fuentes, con --ambos y 200 por día cada una.
-const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : jerez ? 'jerez' : null;
-if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades, Celesa y Agrícola Jerez, y --tradicional está apagado.'); process.exit(1); }
+const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : jerez ? 'jerez' : librerias && ambos ? 'librerias' : null;
+if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades, Celesa, Agrícola Jerez y las librerías de España, y --tradicional está apagado.'); process.exit(1); }
 if (novedades && !ambos) { console.log('La prueba de novedades corre con --ambos.'); process.exit(1); }
 if (novedades && !pilotoNovedadesVigente()) { console.log(`La prueba de novedades terminó el ${PILOTO_NOVEDADES.hasta}: no se publica nada.`); process.exit(0); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
@@ -128,7 +129,7 @@ max = real ? Math.min(maxPedido, cupo) : maxPedido;
 const fuenteConTope = fueraDeCatalogo ?? (librerias ? 'librerias' : arnoia ? 'arnoia' : null);
 if (fuenteConTope) {
   const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : librerias ? TOPE_LIBRERIAS : TOPE_ARNOIA;
-  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio).length;
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio && !(librerias && ambos && !p.tradicional)).length;
   const cupoFuente = Math.max(0, tope - hoyFuente);
   console.log(`${fuenteConTope}: hoy ${hoyFuente} de ${tope}`);
   if (real && cupoFuente === 0) { console.log(`${fuenteConTope}: ya están las del día.`); process.exit(0); }
@@ -196,7 +197,7 @@ const buscarPortada = async (ean, urlPropia) => {
   // urlPropia puede ser una lista (novedades: tapa de Arnoia grande y chica, y la de Azeta).
   const candidatas = [...(Array.isArray(urlPropia) ? urlPropia : urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
   for (const url of candidatas) {
-    if (url.includes('agricolajerez.com')) await pausa(10000); // su robots.txt pide 10 segundos entre pedidos
+    if (/agricolajerez\.com|marcialpons\.es/.test(url)) await pausa(10000); // su robots.txt pide 10 segundos entre pedidos
     // "tapas-…/ISBN.jpg" es una tapa guardada junto a la lista; el resto son direcciones web.
     const guardada = /^tapas-[a-z]+\/\d{13}\.jpg$/.test(url);
     const r = guardada ? null : await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);

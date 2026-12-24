@@ -27,21 +27,36 @@ export function armarLista(filas, {fuentes = FUENTES, ahora = Date.now()} = {}) 
     const precio = precioLibreria({pvp: f.pvp, pesoG, envioEur: fuente.envio_eur});
     const previo = libros.get(f.isbn);
     if (previo && previo.precio <= precio) continue; // el mismo libro en dos librerías: queda la que deja mejor precio
-    libros.set(f.isbn, {ean: f.isbn, titulo: f.titulo, autor: f.autor ?? '', editorial: f.editorial ?? '', precio, peso_g: pesoG, compra: f.fuente});
+    libros.set(f.isbn, {ean: f.isbn, titulo: f.titulo, autor: f.autor ?? '', editorial: f.editorial ?? '', precio, peso_g: pesoG, compra: f.fuente, ...(f.tapa ? {url_portada: [f.tapa]} : {})});
   }
   return {libros: [...libros.values()], afuera};
+}
+
+// Los que nadie tiene (Seba, 24/12/2026): libros que el publicador ya buscó y no tienen ficha en Mercado Libre Uruguay. Van primero los
+// que tampoco están en las listas de los proveedores que cualquiera puede comprar (Arnoia, Celesa, novedades). Solo las librerías con
+// "tapa: true" en fuentes.mjs, que son las que tienen arreglado el uso de sus tapas.
+export function sinFicha(libros, publicadas, deProveedores = new Set(), fuentes = FUENTES) {
+  const van = libros.filter(l => { const p = publicadas[`arnoia:${l.ean}`]; return p?.sin_catalogo && !p.item_id && l.url_portada && l.autor && l.editorial && fuentes[l.compra]?.tapa; });
+  return [...van.filter(l => !deProveedores.has(l.ean)), ...van.filter(l => deProveedores.has(l.ean))];
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const [, , salida, ...flags] = process.argv, max = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 5000);
   const query = d1Client(), filas = [];
   for (let desde = ''; ;) { // de a tandas, para no pasar el tamaño de respuesta de la base
-    const t = await query(`SELECT url,fuente,isbn,titulo,autor,editorial,paginas,materia,pvp,disponible,peso_g,leido_at FROM ${TABLA} WHERE estado='leido' AND isbn IS NOT NULL AND url>? ORDER BY url LIMIT 2000`, [desde]);
+    const t = await query(`SELECT url,fuente,isbn,titulo,autor,editorial,paginas,materia,pvp,disponible,peso_g,leido_at,tapa FROM ${TABLA} WHERE estado='leido' AND isbn IS NOT NULL AND url>? ORDER BY url LIMIT 2000`, [desde]);
     filas.push(...t);
     if (t.length < 2000) break;
     desde = t.at(-1).url;
   }
-  const {libros, afuera} = armarLista(filas);
+  const {libros: todos, afuera} = armarLista(filas), datos = flags.find(f => f.startsWith('--sin-ficha='))?.slice(12);
+  let libros = todos;
+  if (datos) {
+    const conocidos = new Set();
+    for (const n of ['arnoia-catalogo-19-11', 'arnoia-catalogo-22-11', 'celesa-catalogo-22-11', 'novedades-2026-12-13']) for (const l of JSON.parse(await fs.readFile(new URL(`../../hermes-monitor/data/${n}.json`, import.meta.url), 'utf8')).libros) conocidos.add(l.ean);
+    libros = sinFicha(todos, JSON.parse(await fs.readFile(datos, 'utf8')), conocidos);
+    afuera.nadie_los_tiene = libros.filter(l => !conocidos.has(l.ean)).length;
+  }
   await fs.writeFile(salida, JSON.stringify({libros: libros.slice(0, max)}));
   console.log(JSON.stringify({librerias_lista: {leidas: filas.length, listas: libros.length, afuera}}));
 }

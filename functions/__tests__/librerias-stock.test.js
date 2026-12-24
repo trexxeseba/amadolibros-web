@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { armarLista } from '../../scripts/librerias/exportar.mjs';
+import { armarLista, sinFicha } from '../../scripts/librerias/exportar.mjs';
 import { precioLibreria, pesoCreible } from '../../scripts/librerias/precio.mjs';
 import { FUENTES } from '../../scripts/librerias/fuentes.mjs';
 import { guardarUrls, guardarFicha, preparar, proximas, TABLA, TABLA_PUBLICADAS } from '../../scripts/librerias/catalogo.mjs';
@@ -96,4 +96,12 @@ test('el lector mira primero lo publicado, y enseguida otra vez si cambió', asy
     assert.deepEqual((await proximas(a.query, 'marcialpons', 5, luego)).length, 5);
     assert.equal((await proximas(a.query, 'marcialpons', 5, luego)).at(-1), 'https://www.marcialpons.es/libros/nuevo/1/');
     assert.equal(a.db.prepare(`SELECT racha FROM ${TABLA} WHERE url=?`).get(a.url(0)).racha, 2);
+});
+
+test('los que nadie tiene: sin ficha comprobada, con tapa permitida, y primero los que no están en los proveedores', () => {
+    const l = (n, x = {}) => ({ ean: isbn(n), titulo: 'T', autor: 'A', editorial: 'E', compra: 'marcialpons', url_portada: ['https://p.test/t.jpg'], ...x });
+    const publicadas = Object.fromEntries([1, 2, 4, 5, 6].map(n => [`arnoia:${isbn(n)}`, { sin_catalogo: true }]));
+    publicadas[`arnoia:${isbn(7)}`] = { sin_catalogo: true, item_id: 'MLU7' };
+    const r = sinFicha([l(1), l(2), l(3), l(4, { compra: 'libromotor' }), l(5, { url_portada: undefined }), l(6, { autor: '' }), l(7)], publicadas, new Set([isbn(1)]));
+    assert.deepEqual(r.map(x => x.ean), [isbn(2), isbn(1)]);
 });
