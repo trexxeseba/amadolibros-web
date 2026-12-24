@@ -254,3 +254,14 @@ test('los workflows de Vintage que consultan a Mercado Libre cargan el ritmo, y 
  assert.match(await wf('precio-ganador-vintage.yml'),/VINTAGE_RITMO: \$\{\{ .*'precio' \|\| 'resto' \}\}\n\s+NODE_OPTIONS: --import=.*ritmo-auto\.mjs/);
  assert.doesNotMatch(await wf('precio-ganador.yml'),/VINTAGE_RITMO/);
 });
+
+test('día completo: con 797 de 800 y el motor cerrado por el tope no avisa ni pausa Precio Ganador; si falta mucho, sí',()=>{
+ const H=3600000,ahora=Date.parse('2026-12-24T20:00:00Z'),tope={inicio:ahora-H/2,fin:ahora-H/2+300000,estado:'tope_diario_alcanzado'},base={ultimaAlta:ahora-7*H,tope:800,ahora};
+ const ids=x=>evaluar({...base,...x}).problemas.map(p=>p.id);
+ assert.deepEqual(ids({corridas:[tope],altasHoy:797}),[]);
+ assert.deepEqual(ids({corridas:[{inicio:ahora-60000,fin:null,estado:null},tope],altasHoy:797}),[],'tampoco mientras corre la siguiente');
+ assert.deepEqual(ids({corridas:[tope],altasHoy:500}),['sin_altas'],'muchos intentos sin publicar: se avisa');
+ assert.deepEqual(ids({corridas:[{...tope,estado:'auth_error'}],altasHoy:797}),['sin_altas']);
+ const manana=Date.parse('2026-12-25T08:00:00Z');
+ assert.deepEqual(evaluar({...base,ahora:manana,altasHoy:0,corridas:[{inicio:Date.parse('2026-12-25T02:50:00Z'),fin:manana-H/4,estado:'tope_diario_alcanzado'}]}).problemas.map(p=>p.id),['sin_altas'],'el tope de ayer no tapa un problema de hoy');
+});
