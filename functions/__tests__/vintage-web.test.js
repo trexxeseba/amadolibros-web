@@ -179,3 +179,19 @@ test('ficha: precio por encargo, plazo y WhatsApp; sin carrito ni enlace a Merca
     assert.match(html, /<meta name="robots" content="index, follow">/);
     assert.match(renderPage({ ...item, indexable: false }, 'libro-0', false, ''), /content="noindex, follow"/);
 });
+
+test('capacidad máxima: pasada la base solo entra lo que tiene sinopsis, y lo ya consultado sin sinopsis no se vuelve a consultar', async () => {
+    const { query } = base();
+    const items = [libro(0)];
+    const soloDe = id => { const m = mlFalso(items); return { pedidos: m.pedidos, get: async p => (p.startsWith('/products/') && !p.endsWith(id) ? (m.pedidos.push(p), {}) : m.get(p)) }; };
+    const op = { real: true, query, cupo: 3, base: 1, enLaWeb: async () => new Set(), filtroListo: () => true, log() {} };
+    const a = await correr({ ...op, ahora: AHORA, ml: soloDe('ninguno') });
+    assert.deepEqual([a.res.altas, a.guardar.length], [1, 1], 'hasta la base entra uno sin sinopsis');
+    items.push(libro(1), libro(2));
+    const b = await correr({ ...op, ahora: AHORA + 1, ml: soloDe('MLU702') });
+    assert.deepEqual([b.res.altas, b.guardar.map(g => g.indexable).sort()], [1, [0, 1]], 'después, solo el que tiene sinopsis');
+    const ml = soloDe('MLU702'), c = await correr({ ...op, ahora: AHORA + 2, ml });
+    assert.deepEqual([c.res.altas, ml.pedidos.filter(p => p.startsWith('/products/')).length], [0, 0], 'el que no tenía sinopsis no se consulta otra vez');
+    const d = soloDe('MLU702'); await correr({ ...op, ahora: AHORA + 31 * 86400000, ml: d });
+    assert.equal(d.pedidos.filter(p => p.startsWith('/products/')).length, 1, 'a los 30 días se vuelve a mirar');
+});

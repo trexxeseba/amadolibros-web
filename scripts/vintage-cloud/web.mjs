@@ -26,10 +26,15 @@ import {frenadaPorFiltro} from '../vintage-local/stock-sync.mjs';
 import {d1Client} from './d1.mjs';
 import {SELLER,blockedIds,blockedIsbns} from './vigia-pi.mjs';
 
-export const CUPO=1500;           // Seba, 24/12/2026: "el límite que sea el triple para amadolibros.com" (eran 500)
+// Seba, 24/12/2026: "acá quiero subir a capacidad máxima, evaluando cómo conseguir las sinopsis". Hasta BASE entra cualquier libro bueno;
+// de ahí a CUPO solo los que tienen sinopsis y editorial, que son los que Google puede mostrar.
+export const CUPO=6000,BASE=1500;
+// Cada corrida mira un tramo distinto de la cuenta, así en unos días se recorrió toda sin cargar de consultas a Mercado Libre.
+export const TRAMO=2500,OLVIDO_MS=30*86400000;
+const SONDEO='vintage_web_sondeo'; // productos ya consultados sin sinopsis: no se vuelven a consultar por 30 días
 export const AUMENTO=1.20;        // 20 % sobre el precio de venta de Vintage
 export const MAX_FALTANTES=0.2;   // si Mercado Libre no devuelve más de este tramo, la lectura no sirve para sacar libros
-const MUESTRA=5000,SINOPSIS_MIN=200,POR_EDITORIAL=40;
+const SINOPSIS_MIN=200,POR_EDITORIAL=40;
 const CAMPOS=ML_ITEM_FIELDS+',seller_id,sale_terms,sold_quantity';
 const CATALOGO_WEB='https://www.amadolibros.com/api/catalogo-publico';
 export const ESQUEMA=`CREATE TABLE IF NOT EXISTS ${TABLA_WEB} (item_id TEXT PRIMARY KEY,isbn TEXT NOT NULL,titulo TEXT NOT NULL,autor TEXT,tapa TEXT,precio_vintage REAL NOT NULL,precio_web INTEGER NOT NULL,plazo_dias INTEGER,datos TEXT NOT NULL,indexable INTEGER NOT NULL DEFAULT 0,creado_at INTEGER NOT NULL,visto_at INTEGER NOT NULL)`;
@@ -105,10 +110,11 @@ export function fijosDe(publicadas,libros){
  return new Map(Object.values(publicadas??{}).filter(p=>p?.item_id&&p.fuente==='jerez'&&sin.has(p.ean)).map(p=>[p.item_id,sin.get(p.ean)]));
 }
 
-export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
+export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:3}),cupo=CUPO,base=BASE,tramo=TRAMO,ahora=Date.now(),enLaWeb=isbnsDeLaWeb,filtroListo=ipRiskListsLoaded,renovar=false,log=console.log}={}){
  if(!filtroListo())throw Object.assign(new Error('filtro'),{code:'listas_pi_no_cargadas'}); // sin filtro no se muestra nada nuevo
  const existe=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name=?",[TABLA_WEB])).length>0;
  if(!existe&&real)await query(ESQUEMA);
+ if(real)await query(`CREATE TABLE IF NOT EXISTS ${SONDEO} (item_id TEXT PRIMARY KEY,at INTEGER NOT NULL)`);
  const [bloqueados,isbnsBloqueados,propios]=[await blockedIds(query),await blockedIsbns(query),await enLaWeb()];
  const ctx={bloqueados,isbnsBloqueados},actuales=existe?await actualesDe(query):[];
  const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[],cambiables=[];
@@ -137,7 +143,11 @@ export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=cre
  }
  if(lugar>0){
   const ya=new Set([...enTabla,...fijos.keys()]),h=id=>createHash('sha1').update(id).digest('hex');
-  const ids=(await idsActivos(ml)).filter(id=>!ya.has(id)).sort((a,b)=>h(a).localeCompare(h(b))).slice(0,MUESTRA);
+  const todos=(await idsActivos(ml)).sort((a,b)=>h(a).localeCompare(h(b))),tramos=Math.max(1,Math.ceil(todos.length/tramo));
+  res.tramo=`${Math.floor(ahora/(4*3600000))%tramos+1} de ${tramos}`;
+  const desde=(Math.floor(ahora/(4*3600000))%tramos)*tramo,ids=todos.slice(desde,desde+tramo).filter(id=>!ya.has(id));
+  const sinNada=new Set(renovar?[]:(await query(`SELECT item_id FROM ${SONDEO} WHERE at>?`,[ahora-OLVIDO_MS]).catch(()=>[])).map(r=>r.item_id));
+  let libres=Math.max(0,base-guardar.length-cambiables.length);const soloConSinopsis=libres===0;
   const yaIsbn=new Set([...guardar,...cambiables].map(g=>g.isbn)),buenos=[];
   for(const it of (await leer(ml,ids)).values()){
    const isbn=bookIsbn((it.attributes??[]).find(a=>['GTIN','ISBN','EAN'].includes(a?.id))?.value_name);
@@ -146,11 +156,14 @@ export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=cre
   }
   res.candidatos=buenos.length;
   // Se busca la sinopsis de unos 10 candidatos por lugar, en orden de preferencia, y se eligen primero los que la tienen.
-  const sondeo=elegir(buenos,Math.max(200,lugar*10),{porEditorial:Infinity}),sinopsis=new Map();let n=0;
+  const sondeo=elegir(buenos.filter(it=>!sinNada.has(it.id)&&(it.catalog_product_id||!soloConSinopsis)),Math.max(200,lugar*10),{porEditorial:Infinity}),sinopsis=new Map();let n=0;
   await Promise.all(Array.from({length:3},async()=>{for(;;){const it=sondeo[n++];if(!it)return;
    if(it.catalog_product_id){try{sinopsis.set(it.id,catalogProductDescription(await ml.get(`/products/${it.catalog_product_id}`)));}catch{}}
   }}));
-  const elegidos=elegir(sondeo,lugar,{sinopsis}).map(it=>fila(it,sinopsis.get(it.id),{ahora}));
+  const vacios=sondeo.filter(it=>it.catalog_product_id&&sinopsis.has(it.id)&&!sirveSinopsis(it,sinopsis.get(it.id))).map(it=>it.id);
+  res.sondeados=sondeo.length;res.sin_sinopsis=vacios.length;
+  if(real)for(let i=0;i<vacios.length;i+=40)await query(`INSERT INTO ${SONDEO}(item_id,at) VALUES ${vacios.slice(i,i+40).map(()=>'(?,?)').join(',')} ON CONFLICT(item_id) DO UPDATE SET at=excluded.at`,vacios.slice(i,i+40).flatMap(id=>[id,ahora]));
+  const elegidos=elegir(sondeo,lugar,{sinopsis,porEditorial:soloConSinopsis?Infinity:POR_EDITORIAL}).map(it=>fila(it,sinopsis.get(it.id),{ahora})).filter(f=>f.indexable||libres-->0);
   if(renovar){ // primero los nuevos con sinopsis; después los que ya estaban; el que se queda sin lugar sale
    const nuevos=elegidos.filter(f=>f.indexable),quedan=cambiables.slice(0,Math.max(0,lugar-nuevos.length));
    for(const f of cambiables.slice(quedan.length)){sumar(res.sacadas,'cambiada_por_otra_con_sinopsis');sacar.push(f.item_id);}
