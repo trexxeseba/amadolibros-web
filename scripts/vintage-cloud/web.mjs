@@ -26,7 +26,7 @@ import {frenadaPorFiltro} from '../vintage-local/stock-sync.mjs';
 import {d1Client} from './d1.mjs';
 import {SELLER,blockedIds,blockedIsbns} from './vigia-pi.mjs';
 
-export const CUPO=500;            // tanda de prueba; subir cuando Search Console y las consultas den bien
+export const CUPO=1500;           // Seba, 24/12/2026: "el límite que sea el triple para amadolibros.com" (eran 500)
 export const AUMENTO=1.20;        // 20 % sobre el precio de venta de Vintage
 export const MAX_FALTANTES=0.2;   // si Mercado Libre no devuelve más de este tramo, la lectura no sirve para sacar libros
 const MUESTRA=5000,SINOPSIS_MIN=200,POR_EDITORIAL=40;
@@ -79,6 +79,10 @@ export function elegir(items,cupo,{sinopsis=new Map(),porEditorial=POR_EDITORIAL
  return r;
 }
 
+// Lo que ya está en la web, de a partes: con 1.500 fichas y sus sinopsis una sola respuesta de la base es demasiado grande.
+async function actualesDe(query,tramo=300){
+ const todas=[];for(let desde='';;){const t=await query(`SELECT item_id,isbn,precio_web,indexable,creado_at,visto_at,datos FROM ${TABLA_WEB} WHERE item_id>? ORDER BY item_id LIMIT ${tramo}`,[desde]);todas.push(...t);if(t.length<tramo)return todas;desde=t.at(-1).item_id;}
+}
 async function leer(ml,ids){
  const m=new Map(),grupos=[];for(let i=0;i<ids.length;i+=20)grupos.push(ids.slice(i,i+20));
  let n=0;await Promise.all(Array.from({length:3},async()=>{for(;;){const g=grupos[n++];if(!g)return;let r;try{r=await ml.get(bulkItemsPath(g,CAMPOS));}catch{continue;}for(const e of Array.isArray(r)?r:[]){const it=bulkEntryItem(e);if(it?.id)m.set(it.id,it);}}}));
@@ -106,7 +110,7 @@ export async function correr({fijos=new Map(),real=false,query=d1Client(),ml=cre
  const existe=(await query("SELECT name FROM sqlite_master WHERE type='table' AND name=?",[TABLA_WEB])).length>0;
  if(!existe&&real)await query(ESQUEMA);
  const [bloqueados,isbnsBloqueados,propios]=[await blockedIds(query),await blockedIsbns(query),await enLaWeb()];
- const ctx={bloqueados,isbnsBloqueados},actuales=existe?await query(`SELECT item_id,isbn,precio_web,indexable,creado_at,visto_at,datos FROM ${TABLA_WEB}`):[];
+ const ctx={bloqueados,isbnsBloqueados},actuales=existe?await actualesDe(query):[];
  const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[],cambiables=[];
  const sumar=(o,k)=>{o[k]=(o[k]??0)+1;};
  const leidos=await leer(ml,actuales.map(a=>a.item_id));
