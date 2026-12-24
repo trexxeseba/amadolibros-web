@@ -45,15 +45,15 @@ test('13/12/2026: "digital" sigue bloqueando aunque frene libros buenos',()=>{
  for(const t of ['La era digital y el futuro de la humanidad','Digitalizacion de archivos'])assert.ok(ipRisk(t),t);
 });
 
-test('Vintage publica siempre en catálogo (03/12/2026); las únicas excepciones son las novedades, Celesa (13/12/2026) y los 48 de Agrícola Jerez (Seba, 23/12/2026)',async()=>{
+test('Vintage publica siempre en catálogo (03/12/2026); las únicas excepciones son las novedades, Celesa (13/12/2026) los 48 de Agrícola Jerez (Seba, 23/12/2026) y 20 por día de las librerías de España (Seba, 24/12/2026)',async()=>{
  const fs=await import('node:fs');
  const wf=fs.readFileSync(new URL('../../.github/workflows/hermes-publicar.yml',import.meta.url),'utf8');
  assert.doesNotMatch(wf,/--tradicional/);
  const conAmbos=wf.split('\n').filter(l=>/--ambos/.test(l));
- assert.equal(conAmbos.length,3);
- for(const l of conAmbos)assert.match(l,/--fuente=(novedades|celesa|jerez)/);
+ assert.equal(conAmbos.length,4);
+ for(const l of conAmbos)assert.match(l,/--fuente=(novedades|celesa|jerez|librerias)/);
  const pub=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
- assert.match(pub,/const fueraDeCatalogo = novedades \? 'novedades' : celesa \? 'celesa' : jerez \? 'jerez' : null;/);
+ assert.match(pub,/const fueraDeCatalogo = novedades \? 'novedades' : celesa \? 'celesa' : jerez \? 'jerez' : librerias && ambos \? 'librerias' : null;/);
  assert.match(pub,/if \(tradicional \|\| \(ambos && !fueraDeCatalogo\)\) \{[^}]*process\.exit\(1\)/);
  assert.match(pub,/if \(novedades && !pilotoNovedadesVigente\(\)\)/);
 });

@@ -27,7 +27,7 @@ test('fuera de la prueba: estuches, packs, obras en varios tomos y libros de act
 });
 
 test('novedades y Celesa: 300 por día cada una, sin fecha de corte (Seba, 15/12/2026)', () => {
-  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 400, jerez: 50});
+  assert.deepEqual(TOPES_FUERA_DE_CATALOGO, {novedades: 300, celesa: 400, jerez: 50, librerias: 20});
   // 23/12/2026 (Seba): Arnoia a 400 por día, dentro de lo que queda después de la reserva de SBS.
   assert.equal(TOPE_ARNOIA, 400);
   assert.ok(TOPE_ARNOIA <= TOPE_DIARIO_COMPARTIDO - SBS_RESERVA_DIARIA);

@@ -51,6 +51,7 @@ mismo ISBN (por ejemplo la propia Marcial Pons).
 ## Lo que falta
 
 - La mayoría de estos libros no tiene ficha de catálogo en Mercado Libre Uruguay (76 de 81 en la primera prueba, 24/12/2026) y por la
-  regla de publicar solo en catálogo queda afuera. Publicarlos como publicación normal, con tapa, lo decide Seba.
+  regla de publicar solo en catálogo queda afuera. Excepción de Seba (24/12/2026): los que nadie tiene, de Marcial Pons, salen como
+  publicación normal con su tapa, hasta 20 por día (`librerias_tapa`).
 - Que lo publicado aparezca en la web.
 - Cargar un archivo (Excel o CSV) de una librería que no tenga web legible.
