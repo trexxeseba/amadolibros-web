@@ -1,6 +1,6 @@
 name: Vintage cambio de SKU viejos
 
-# Cambia por tandas el SKU de lo ya publicado en Amado Vintage (ARNOIA- y HERMES-) por los códigos neutros. Pedido de Seba, 24/12/2026.
+# Cambia por tandas el SKU de lo ya publicado en Amado Vintage (ARNOIA-, HERMES- y AMADO-AR-) por los códigos neutros. Pedido de Seba, 24/12/2026.
 # Solo toca el SKU. Cuando no quedan pendientes, las corridas no hacen nada y se puede sacar. Código: scripts/vintage-cloud/sku-viejas.mjs.
 on:
   schedule:
@@ -14,6 +14,11 @@ on:
       cantidad:
         description: 'Cuántas publicaciones como máximo'
         default: '10'
+      fuente:
+        description: 'Cuáles'
+        type: choice
+        options: [otras, sbs]
+        default: otras
 
 permissions:
   contents: read
@@ -48,6 +53,7 @@ jobs:
           VINTAGE_RITMO: resto
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
           CANTIDAD: ${{ inputs.cantidad || '700' }}
+          FUENTE: ${{ inputs.fuente == 'sbs' && '--sbs' || '' }}
           REAL: ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }}
         shell: bash
-        run: node scripts/vintage-cloud/sku-viejas.mjs "$RUNNER_TEMP/publicadas.json" $REAL --max="$CANTIDAD" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: node scripts/vintage-cloud/sku-viejas.mjs "$RUNNER_TEMP/publicadas.json" $FUENTE $REAL --max="$CANTIDAD" | tee -a "$GITHUB_STEP_SUMMARY"

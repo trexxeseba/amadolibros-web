@@ -36,7 +36,7 @@ export function veredicto(f, { piso = 1200, margenPiso = 0.18, excluidos = new S
 
 // Cuántas publicaciones de Hermes/Arnoia hay por prefijo de SKU (sólo para el registro).
 export function contarPrefijos(items) {
-  const otras = [...items.values()].filter(i => i.status === 'active' && /^(HERMES|ARNOIA)-/.test(String(i.seller_custom_field ?? '')));
+  const otras = [...items.values()].filter(i => i.status === 'active' && /^(HERMES|ARNOIA|NOYHA|VJRO|XNZTRYC)-/.test(String(i.seller_custom_field ?? '')));
   return otras.reduce((a, i) => { const p = String(i.seller_custom_field).split('-')[0] + (i.catalog_listing ? '_catalogo' : '_normal'); a[p] = (a[p] ?? 0) + 1; return a; }, {});
 }
 

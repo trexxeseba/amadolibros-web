@@ -1,9 +1,10 @@
 // Cambia el SKU de lo ya publicado en Amado Vintage por el código neutro (Seba, 24/12/2026: "Cambiar las viejas").
 //
 //   node scripts/vintage-cloud/sku-viejas.mjs <publicadas-vintage.json> [--real] [--max=700]
+//   node scripts/vintage-cloud/sku-viejas.mjs --sbs [--real] [--max=700]      (los de SBS salen de los recibos de D1)
 //
 //   ARNOIA-/HERMES- de Arnoia, Celesa, novedades y Jerez -> NOYHA-<ISBN>; de las librerías -> XNZTRYC-<ISBN>;
-//   HERMES- de Hermes, NEIMOD y GLIC -> VJRO-<ficha>.
+//   HERMES- de Hermes, NEIMOD y GLIC -> VJRO-<ficha>; AMADO-AR- de SBS -> VZV-<ISBN> (Seba, 24/12/2026: "Cambiar las de SBS").
 //
 // Solo cambia el SKU, y solo si todavía es de los viejos. Después relee: si a una publicación le cambió el precio, el stock, el
 // título o el estado, se anota, y con tres en una corrida se frena. También se frena si Mercado Libre niega el permiso o pide esperar.
@@ -16,19 +17,31 @@ import {crearCliente} from '../../precio-ganador/src/ml.mjs';
 import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 import {exigirVintage,exigirItemDeVintage} from '../../hermes-monitor/guardia.mjs';
 import {SKU} from '../../hermes-monitor/lib.mjs';
+import {SKU_SBS,SKU_SBS_VIEJO} from '../vintage-local/sku.mjs';
 import {d1Client} from './d1.mjs';
 
 export const TABLA='vintage_sku_viejas',MAX_RAROS=3,MAX_FALLOS=5;
 const CAMPOS='id,seller_id,status,title,price,available_quantity,seller_custom_field,attributes';
-const VIEJO=/^(?:ARNOIA|HERMES)-(.+)$/;
+const VIEJO=/^(?:ARNOIA|HERMES|AMADO-AR)-(.+)$/;
 
 export function skuNuevo(viejo,p){
  const id=VIEJO.exec(String(viejo??''))?.[1];if(!id)return null;
+ if(p.fuente==='sbs')return viejo===SKU_SBS_VIEJO+p.ean?SKU_SBS+p.ean:null;
+ if(viejo.startsWith(SKU_SBS_VIEJO))return null;
  if(['arnoia','celesa','novedades','jerez','librerias'].includes(p.fuente))return /^\d{13}$/.test(p.ean??'')?`${p.fuente==='librerias'?SKU.librerias:SKU.arnoia}-${p.ean}`:null;
  return /^MLU\d+$/.test(id)?`${SKU.hermes}-${id}`:null;
 }
 const foto=i=>JSON.stringify([i.status,i.title,i.price,i.available_quantity]);
 const leer=async(ml,ids)=>new Map((await ml.get(bulkItemsPath(ids,CAMPOS))).map(bulkEntryItem).filter(i=>i?.id).map(i=>[i.id,i]));
+
+// Lo que SBS publicó en Vintage, con la misma forma que publicadas-vintage.json.
+export async function publicadasSbs(query){
+ const todas=[];
+ for(let ultimo='';;){
+  const f=await query("SELECT item_id,isbn FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND item_id>? ORDER BY item_id LIMIT 5000",['2341378249',ultimo]);
+  todas.push(...f.map(x=>({item_id:x.item_id,ean:x.isbn,fuente:'sbs'})));if(f.length<5000)return todas;ultimo=f.at(-1).item_id;
+ }
+}
 
 export async function correr({publicadas,ml,query,real=false,max=700,pausa=ms=>new Promise(r=>setTimeout(r,ms)),ahora=Date.now,log=console.log}){
  await query(`CREATE TABLE IF NOT EXISTS ${TABLA} (item_id TEXT PRIMARY KEY,antes TEXT,ahora TEXT,resultado TEXT NOT NULL,at INTEGER NOT NULL)`);
@@ -77,9 +90,10 @@ export async function correr({publicadas,ml,query,real=false,max=700,pausa=ms=>n
 }
 
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
- const [,,archivo,...flags]=process.argv,max=Number(flags.find(f=>f.startsWith('--max='))?.slice(6))||700;
+ const args=process.argv.slice(2),flags=args.filter(a=>a.startsWith('--')),archivo=args.find(a=>!a.startsWith('--')),max=Number(flags.find(f=>f.startsWith('--max='))?.slice(6))||700;
  (async()=>{
-  const res=await correr({publicadas:JSON.parse(await fs.readFile(archivo,'utf8')),query:d1Client(),ml:crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1}),real:flags.includes('--real'),max:Math.min(max,1000)});
+  const query=d1Client(),publicadas=flags.includes('--sbs')?await publicadasSbs(query):JSON.parse(await fs.readFile(archivo,'utf8'));
+  const res=await correr({publicadas,query,ml:crearCliente(fuenteTokenD1(CUENTAS.vintage),{concurrencia:1}),real:flags.includes('--real'),max:Math.min(max,1000)});
   if(res.corte&&!/429/.test(res.corte))process.exitCode=1;
  })().catch(e=>{console.error('fallo',e.code??e.message);process.exit(1);});
 }
