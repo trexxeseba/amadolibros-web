@@ -110,11 +110,14 @@ export async function cloudRun(options){
  if(!settings.robusto||!REPROGRAMABLES.includes(options.action))return unaVez();
  const sleep=options.deps?.sleep??(ms=>new Promise(r=>setTimeout(r,ms))),limite=settings.minutos*60000;
  const publica=options.action==='publicar'&&settings.real,yo=options.deps?.quienSoy??quienSoy(options.env),fallas=[];
- // El registro y el candado viven en D1. Si D1 no contesta, la subida sigue: GitHub ya deja una sola corrida a la vez.
+ // El registro y el candado viven en D1. Sin candado confirmado no se publica (24/12/2026): ya no alcanza con que GitHub deje una
+ // sola corrida a la vez, porque la subida puede correr también desde otro lugar. El resto de lo que se anota en D1 no corta la subida.
  let q=null;const conD1=async(f,defecto=null)=>{try{q??=options.query??d1Client();return await f(q);}catch{return defecto;}};
  let latido=null;
  if(publica){
-  const libre=await conD1(async d=>{await esquemaCorridas(d);return tomarCandado(d,yo.id);},true);
+  let libre=null;
+  for(let k=0;k<3&&libre===null;k++){if(k)await sleep(k*10000);libre=await conD1(async d=>{await esquemaCorridas(d);return tomarCandado(d,yo.id);},null);}
+  if(libre===null)return {accion:options.action,estado:'sin_candado',motivo:'d1_no_contesta'};
   if(!libre)return {accion:options.action,estado:'otra_corrida_en_curso'};
   await conD1(d=>anotarInicio(d,{id:yo.id,inicio:state.arranque,manual:yo.manual}));
   latido=setInterval(()=>{conD1(d=>tomarCandado(d,yo.id));},CANDADO_MS/4);latido.unref?.();
