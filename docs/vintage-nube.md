@@ -138,7 +138,8 @@ Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con 
 - `scripts/vintage-cloud/web.mjs` (workflow `vintage-web.yml`, cada 4 horas) arma la tabla `vintage_web` de D1. En Mercado Libre
   solo lee. `CUPO` fija el máximo (6.000 desde el 24/12/2026, pedido de Seba: hasta 1.500 entra cualquier libro bueno y de ahí en más solo los que
   tienen sinopsis y editorial). Cada corrida recorre un tramo distinto de 2.500 publicaciones y anota en `vintage_web_sondeo` las que no
-  tienen sinopsis, para no volver a consultarlas por 30 días. `AUMENTO` fija el recargo.
+  tienen sinopsis, para no volver a consultarlas por 30 días. `AUMENTO` fija el recargo. Los libros publicados desde librerías usan la sinopsis que guardó su lectura
+  (`sinopsisDeLibrerias`), sin consultar a Mercado Libre, y entran sin esperar su tramo.
 - `functions/_shared/vintage-web.js` la lee para el catálogo, el buscador, la ficha, la tapa y `/sitemap-books-encargo.xml`.
 - Se piden por WhatsApp: no entran al carrito ni al cobro.
 - No se cargan los que ya están en la web con el mismo ISBN ni los que frena el filtro.

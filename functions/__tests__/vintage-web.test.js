@@ -195,3 +195,16 @@ test('capacidad máxima: pasada la base solo entra lo que tiene sinopsis, y lo y
     const d = soloDe('MLU702'); await correr({ ...op, ahora: AHORA + 31 * 86400000, ml: d });
     assert.equal(d.pedidos.filter(p => p.startsWith('/products/')).length, 1, 'a los 30 días se vuelve a mirar');
 });
+
+test('la sinopsis guardada de la librería se usa sin consultar a Mercado Libre, también para un libro que ya estaba', async () => {
+    const { query } = base();
+    const items = [libro(0), libro(1)], texto = 'Sinopsis propia de la librería. '.repeat(10);
+    const sinCatalogo = () => { const m = mlFalso(items); return { pedidos: m.pedidos, get: async p => (p.startsWith('/products/') ? (m.pedidos.push(p), {}) : m.get(p)) }; };
+    const op = { real: true, query, cupo: 2, base: 1, enLaWeb: async () => new Set(), filtroListo: () => true, log() {} };
+    const a = await correr({ ...op, ahora: AHORA, ml: sinCatalogo(), deLibrerias: async () => new Map() });
+    assert.deepEqual(a.guardar.map(g => [g.item_id, g.indexable]), [['MLU900', 0]]);
+    const ml = sinCatalogo(), b = await correr({ ...op, ahora: AHORA + 1, ml, tramo: 1, deLibrerias: async () => new Map([['MLU900', texto], ['MLU901', texto]]) });
+    assert.deepEqual(b.guardar.map(g => [g.item_id, g.indexable]).sort(), [['MLU900', 1], ['MLU901', 1]]);
+    assert.equal(JSON.parse(b.guardar.find(g => g.item_id === 'MLU901').datos).description, texto);
+    assert.equal(ml.pedidos.filter(p => p.startsWith('/products/')).length, 0);
+});
