@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { leerTrevenque, leerDesvan, isbn10a13, leerPons, isbn13 } from '../../scripts/librerias/lectores.mjs';
+import { leerTrevenque, leerDesvan, leerTiendanube, isbn10a13, leerPons, isbn13 } from '../../scripts/librerias/lectores.mjs';
 import { correr, reglasRobots, permitida } from '../../scripts/librerias/leer.mjs';
 import { TABLA } from '../../scripts/librerias/catalogo.mjs';
 
@@ -111,4 +111,29 @@ test('una web sin mapa y con fichas numeradas: anota las últimas referencias y 
     assert.deepEqual([r.descubiertas, r.leidas, r.sin_isbn, r.sin_ficha, r.corte], [4, 2, 1, 1, 'al_dia']);
     assert.deepEqual(pedidos.slice(2), [9, 8, 7, 6].map(n => 'https://d.test/libro/DV000000' + n));
     assert.equal(db.prepare(`SELECT disponible FROM ${TABLA} WHERE url LIKE '%8'`).get().disponible, 0);
+});
+
+const fichaN = (x = {}) => `<meta property="og:title" content="Arena movediza" /><meta property="og:image" content="http://cdn.test/a.jpg" /><meta property="tiendanube:price" content="${x.precio ?? '28500'}" /><meta property="tiendanube:stock" content="${x.stock ?? 2}" />
+<script>LS.product = { id : 1, name : 'x', brand: 'Blatt &amp; Ríos', tags : [] }; LS.variants = [{"product_id":1,"price_long":"${x.largo ?? '$28.500,00 ARS'}","stock":${x.stock ?? 2},"sku":"${x.sku ?? '134345'}","available":${x.hay ?? true}}];</script>
+<span>Páginas:</span> <span>124</span> <span>Formato:</span> 14 x 20 cm. <span>Peso:</span> 0.3 kgs. ${x.sinIsbn ? '' : `<span>ISBN:</span> ${x.isbn ?? '9789873616587'} `}<p>En Arena movediza hay</p>`;
+test('tiendas de Argentina (Tiendanube): pesos argentinos, stock e ISBN; en dólares o agotado no ofrece precio', () => {
+    const f = leerTiendanube(fichaN());
+    assert.deepEqual([f.isbn, f.titulo, f.editorial, f.paginas, f.pvp, f.disponible, f.cantidad, f.peso_fuente, f.tapa], ['9789873616587', 'Arena movediza', 'Blatt & Ríos', 124, 28500, true, 2, null, 'https://cdn.test/a.jpg']);
+    assert.equal(leerTiendanube(fichaN({ isbn: "b'9789873616587'" })).isbn, '9789873616587');
+    assert.equal(leerTiendanube(fichaN({ sinIsbn: true, sku: '9789873616587' })).isbn, '9789873616587', 'el ISBN puede estar en el código del producto');
+    assert.equal(leerTiendanube(fichaN({ sinIsbn: true, sku: '9,78987E+12' })).isbn, null);
+    assert.deepEqual((({ pvp, disponible }) => [pvp, disponible])(leerTiendanube(fichaN({ largo: '$11.67 USD', precio: '11.67' }))), [null, false]);
+    assert.equal(leerTiendanube(fichaN({ hay: false, stock: 0 })).disponible, false);
+    assert.equal(leerTiendanube(fichaN().replace('<span>124</span>', '')).paginas, null, 'sin páginas no toma el número del formato');
+    assert.equal(leerTiendanube('<h1>nada</h1>'), null);
+});
+test('un mapa del sitio sin índice: toma solo las fichas de la tienda, sin las copias por país', async () => {
+    const db = new DatabaseSync(':memory:'), pedidos = [];
+    const web = { 'https://n.test/robots.txt': 'User-agent: *\nDisallow: /admin/', 'https://n.test/sitemap.xml': ['https://n.test/', 'https://n.test/productos/uno/', 'https://n.test/us/productos/uno/', 'https://n.test/productos/'].map(u => `<url><loc>${u}</loc><lastmod>2026-10-01</lastmod></url>`).join(''), 'https://n.test/productos/uno/': fichaN() };
+    let t = 1e12;
+    const fuente = { nombre: 'N', host: 'n.test', lector: 'tiendanube', espera_s: 10, activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/ };
+    const r = await correr({ id: 'n', fuente, log() {}, ahora: () => (t += 1000), query: async (s, p = []) => db.prepare(s).all(...p), esperar: async () => {}, leer: async u => { pedidos.push(u); return web[u] === undefined ? { status: 404, html: '' } : { status: 200, html: web[u] }; } });
+    assert.deepEqual([r.descubiertas, r.leidas, r.corte], [1, 1, 'al_dia']);
+    assert.deepEqual(pedidos, ['https://n.test/robots.txt', 'https://n.test/sitemap.xml', 'https://n.test/productos/uno/']);
+    assert.equal(db.prepare(`SELECT pvp FROM ${TABLA} WHERE fuente='n'`).get().pvp, 28500);
 });
