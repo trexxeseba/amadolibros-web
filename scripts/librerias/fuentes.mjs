@@ -16,5 +16,14 @@ export const FUENTES = {
   // Usados (Seba, 24/12/2026: "Sumar Desván del Libro", primero solo leyendo). No publica: falta decidir cómo se venden los usados y de dónde sale el peso.
   desvan: {nombre: 'Desván del Libro', host: 'desvandellibro.es', lector: 'desvan', espera_s: 10, envio_eur: 4.99, activa: true, publica: false, usados: true,
     serie: {novedades: '/ultimas-adquisiciones', patron: /\/libro\/DV(\d{7})\b/g, prefijo: '/libro/DV', cifras: 7, cuantas: 20000}},
+  // Librerías de Argentina (Seba, 24/12/2026: "avancemos con las argentinas también"). Solo lectura: precio en pesos argentinos, y falta decidir
+  // por dónde vienen los libros y cómo se calcula el precio. mapa_directo: su mapa del sitio es una sola lista, sin índice.
+  paidos: {nombre: 'Paidós Librería', host: 'www.paidoslibreria.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  psi: {nombre: 'Librería PSI', host: 'www.libreriapsi.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  guadalquivir: {nombre: 'Guadalquivir', host: 'www.libreriaguadalquivir.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  mandragora: {nombre: 'Mandrágora', host: 'mandragora.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  galerna: {nombre: 'Galerna', host: 'www.galernaweb.com', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  pasaje: {nombre: 'Libros del Pasaje', host: 'www.librosdelpasaje.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  kier: {nombre: 'Kier', host: 'www.kier.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
   libromotor: {nombre: 'Libro Motor', host: 'www.libromotor.com', lector: 'trevenque', espera_s: 10, envio_eur: 7.5, activa: true, publica: true, mapa: /sitemaplibros/, ficha: /\/libro\/[^/]+_\d+$/},
 };
