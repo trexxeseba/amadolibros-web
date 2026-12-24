@@ -77,11 +77,14 @@ export function cloudSettings(campaign,{tanda,tope}={}){
 }
 // ISBN que Hermes ya publicó en Vintage (publicadas-vintage.json de la rama hermes-datos): SBS no los duplica.
 // Sin archivo o ilegible, conjunto vacío: el resto de la corrida sigue igual.
+// Con archivo ilegible corta (24/12/2026): seguir con la lista vacía repetiría libros que ya publicó Hermes.
 export async function hermesIsbns(file){
  if(!file)return new Set();
- try{const d=JSON.parse(await fs.readFile(file,'utf8'));const out=new Set();
+ let d;try{d=JSON.parse(await fs.readFile(file,'utf8'));}catch{d=null;}
+ if(!d||typeof d!=='object'||Array.isArray(d))throw Object.assign(new Error('registro_hermes_ilegible'),{code:'registro_hermes_ilegible'});
+ {const out=new Set();
   for(const [k,v] of Object.entries(d??{}))if(v&&typeof v==='object'&&v.item_id){const isbn=String(v.ean??k.split(':').pop());if(/^\d{13}$/.test(isbn))out.add(isbn);}
-  return out;}catch{return new Set();}
+  return out;}
 }
 export function batchSize(settings,dailyCreated){return Math.max(0,Math.min(settings.tanda,settings.tope_diario-Math.max(0,Number(dailyCreated)||0)));}
 
