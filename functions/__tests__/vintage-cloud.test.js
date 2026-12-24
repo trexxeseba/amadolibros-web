@@ -447,13 +447,15 @@ test('SBS no duplica lo que Hermes ya publicó en Vintage: el ISBN queda saltead
  assert.ok(!touched.includes(isbnN(501)),'no ML call for the duplicated book');
 });
 
-test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo o con archivo roto, devuelve un conjunto vacío',async t=>{
+test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo, devuelve un conjunto vacío; con archivo ilegible corta',async t=>{
  const {hermesIsbns}=await import('../../scripts/vintage-cloud/run.mjs');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'hermes-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
  const file=path.join(dir,'p.json');
  await fs.writeFile(file,JSON.stringify({'arnoia:9788467978650':{omitido:'ficha_pi'},'arnoia:9788419703910':{item_id:'MLU1',ean:'9788419703910'},'MLU9':{item_id:'MLU2',ean:'9789500000001'},'x':{item_id:'MLU3',ean:'123'}}));
  assert.deepEqual([...await hermesIsbns(file)].sort(),['9788419703910','9789500000001']);
- assert.equal((await hermesIsbns(path.join(dir,'no.json'))).size,0);
+ await assert.rejects(hermesIsbns(path.join(dir,'no.json')),{code:'registro_hermes_ilegible'});
+ const roto=path.join(dir,'roto.json');await fs.writeFile(roto,'<html>error</html>');
+ await assert.rejects(hermesIsbns(roto),{code:'registro_hermes_ilegible'});
  assert.equal((await hermesIsbns('')).size,0);
 });
 
