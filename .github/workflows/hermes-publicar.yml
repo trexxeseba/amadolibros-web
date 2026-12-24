@@ -65,12 +65,18 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/datos"
           echo '[]' > "$RUNNER_TEMP/datos/historial.json"; echo '{}' > "$RUNNER_TEMP/datos/publicadas-vintage.json"
-          if git ls-remote --exit-code --heads origin hermes-datos >/dev/null 2>&1; then
-            git fetch --depth=1 origin hermes-datos
+          # Sin el registro de lo ya publicado no se publica (24/12/2026): con el registro vacío se repetirían altas y al guardar se pisaría el bueno.
+          # ls-remote devuelve 2 solo si la rama no existe; cualquier otra falla es GitHub que no contesta.
+          rc=0; git ls-remote --exit-code --heads origin hermes-datos >/dev/null 2>&1 || rc=$?
+          if [ "$rc" = 0 ]; then
+            git fetch --depth=1 origin hermes-datos || { echo "::error::No se pudo traer el registro de lo publicado. No se publica nada en esta corrida."; exit 1; }
             git show FETCH_HEAD:historial.json > "$RUNNER_TEMP/datos/h.tmp" 2>/dev/null && mv "$RUNNER_TEMP/datos/h.tmp" "$RUNNER_TEMP/datos/historial.json" || true
-            git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/datos/p.tmp" 2>/dev/null && mv "$RUNNER_TEMP/datos/p.tmp" "$RUNNER_TEMP/datos/publicadas-vintage.json" || true
+            git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/datos/p.tmp" && node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$RUNNER_TEMP/datos/p.tmp" && mv "$RUNNER_TEMP/datos/p.tmp" "$RUNNER_TEMP/datos/publicadas-vintage.json" || { echo "::error::El registro de lo publicado no se pudo leer. No se publica nada en esta corrida."; exit 1; }
             git show FETCH_HEAD:publicadas-libros-error.json > "$RUNNER_TEMP/datos/e.tmp" 2>/dev/null && mv "$RUNNER_TEMP/datos/e.tmp" "$RUNNER_TEMP/datos/publicadas-libros-error.json" || git show FETCH_HEAD:publicadas.json > "$RUNNER_TEMP/datos/publicadas-libros-error.json" 2>/dev/null || true
+          elif [ "$rc" != 2 ]; then
+            echo "::error::GitHub no contestó al buscar el registro de lo publicado. No se publica nada en esta corrida."; exit 1
           fi
+          touch "$RUNNER_TEMP/registro-leido"
       - name: Asegurar los archivos de datos
         run: |
           [ -s "$RUNNER_TEMP/datos/historial.json" ] || echo '[]' > "$RUNNER_TEMP/datos/historial.json"
@@ -135,6 +141,8 @@ jobs:
       - name: Guardar lo publicado
         if: always() && (inputs.modo || 'publicar') == 'publicar'
         run: |
+          # Si el registro no se llegó a leer, no se guarda: se pisaría el bueno con uno vacío.
+          [ -f "$RUNNER_TEMP/registro-leido" ] || { echo "El registro no se leyó en esta corrida: no se guarda nada."; exit 0; }
           cd "$RUNNER_TEMP/datos"
           git init -q && git checkout -q -b hermes-datos
           git config user.name "hermes-monitor" && git config user.email "hermes-monitor@users.noreply.github.com"
