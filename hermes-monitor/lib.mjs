@@ -186,6 +186,9 @@ export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3
 // 23/12/2026 (Seba: "publicá en Vintage y en la web nuestra"): Agrícola Jerez, tanda de prueba de 48 libros que se lanza a mano.
 // Librerías de España (scripts/librerias): altas por día, todas las librerías juntas. Arranca bajo a propósito.
 export const TOPE_LIBRERIAS = 100;
+// SKU de todo lo que sale de las librerías de España (Seba, 24/12/2026). El mismo para todos: el libro se reconoce por su ISBN.
+export const SKU_LIBRERIAS = 'xnztryc';
+export const conSku = (payload, sku) => ({...payload, seller_custom_field: sku, attributes: [...(payload.attributes ?? []).filter(a => a.id !== 'SELLER_SKU'), {id: 'SELLER_SKU', value_name: sku}]});
 export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 400, jerez: 50, librerias: 20};
 // 23/12/2026 (Seba): Arnoia sube a 400 por día, entre sus dos listas y siempre solo en catálogo.
 export const TOPE_ARNOIA = 400;

@@ -105,3 +105,11 @@ test('los que nadie tiene: sin ficha comprobada, con tapa permitida, y primero l
     const r = sinFicha([l(1), l(2), l(3), l(4, { compra: 'libromotor' }), l(5, { url_portada: undefined }), l(6, { autor: '' }), l(7)], publicadas, new Set([isbn(1)]));
     assert.deepEqual(r.map(x => x.ean), [isbn(2), isbn(1)]);
 });
+
+test('todo lo de las librerías sale con el SKU que pidió Seba', async () => {
+    const { conSku, SKU_LIBRERIAS } = await import('../../hermes-monitor/lib.mjs');
+    const p = conSku({ seller_custom_field: 'ARNOIA-1', attributes: [{ id: 'GTIN', value_name: '1' }, { id: 'SELLER_SKU', value_name: 'x' }] }, SKU_LIBRERIAS);
+    assert.deepEqual(p, { seller_custom_field: 'xnztryc', attributes: [{ id: 'GTIN', value_name: '1' }, { id: 'SELLER_SKU', value_name: 'xnztryc' }] });
+    const { readFileSync } = await import('node:fs');
+    assert.match(readFileSync(new URL('../../hermes-monitor/publicar.mjs', import.meta.url), 'utf8'), /if \(librerias\) payload = conSku\(payload, SKU_LIBRERIAS\)/);
+});
