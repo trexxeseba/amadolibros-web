@@ -136,14 +136,14 @@ Para volver a la PC: `"ejecutor": "pc"`.
 Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con el precio de venta de Vintage más 20 %.
 
 - `scripts/vintage-cloud/web.mjs` (workflow `vintage-web.yml`, cada 4 horas) arma la tabla `vintage_web` de D1. En Mercado Libre
-  solo lee. `CUPO` fija el tamaño de la tanda (500) y `AUMENTO` el recargo.
+  solo lee. `CUPO` fija el tamaño de la tanda (1.500 desde el 24/12/2026, pedido de Seba; antes 500) y `AUMENTO` el recargo.
 - `functions/_shared/vintage-web.js` la lee para el catálogo, el buscador, la ficha, la tapa y `/sitemap-books-encargo.xml`.
 - Se piden por WhatsApp: no entran al carrito ni al cobro.
 - No se cargan los que ya están en la web con el mismo ISBN ni los que frena el filtro.
 - Si un libro deja de venderse, o pasan 36 horas sin leerlo, se muestra "a consultar", sin precio y fuera del sitemap.
-- Google: se ofrecen para indexar solo las fichas con sinopsis (200 caracteres o más) y editorial. Antes de subir `CUPO`, mirar en
+- Google: se ofrecen para indexar solo las fichas con sinopsis (200 caracteres o más) y editorial. Antes de volver a subir `CUPO`, mirar en
   Search Console el sitemap de encargo: seguir si se indexó el 70 % o más a las 3 o 4 semanas.
-- Agrícola Jerez (Seba, 23/12/2026): lo que `hermes-publicar.yml` publica con `fuente: jerez` entra a la web además del tope de 500, con la
+- Agrícola Jerez (Seba, 23/12/2026): lo que `hermes-publicar.yml` publica con `fuente: jerez` entra a la web además del tope de `CUPO`, con la
   sinopsis de `hermes-monitor/data/jerez-2026-12-23.json` y los mismos controles. Es una tanda de prueba que se lanza a mano y no está en
   "todo". El stock lo controla una vez por día
   `hermes-monitor/jerez-stock.mjs` (workflow `vintage-jerez-stock.yml`): pausa en Vintage lo que Jerez ya no tiene; no reactiva ni toca precios.
