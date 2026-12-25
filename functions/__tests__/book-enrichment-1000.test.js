@@ -16,6 +16,8 @@ import { BOOK_EDITORIAL_SEO_FICHAS_4 } from '../_shared/book-editorial-seo-ficha
 import { BOOK_EDITORIAL_SEO_FICHAS_6 } from '../_shared/book-editorial-seo-fichas-6.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_7 } from '../_shared/book-editorial-seo-fichas-7.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_8 } from '../_shared/book-editorial-seo-fichas-8.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_10 } from '../_shared/book-editorial-seo-fichas-10.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_11 } from '../_shared/book-editorial-seo-fichas-11.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_9 } from '../_shared/book-editorial-seo-fichas-9.js';
 import { SEO_FICHAS_EN_ESPERA } from '../_shared/book-editorial-seo-fichas-en-espera.js';
 
@@ -93,7 +95,9 @@ test('las 1.000 proyecciones mejoran la ficha sin datos comerciales ni sinopsis 
       assert.notEqual(enriched.description, original.description, entry.isbn);
       assert.match(enriched.description, /coloreando números y zonas según un código de color/i);
       assert.equal(enriched._amadoEnrichmentLevel, 'editorial_real');
-    } else if ((TAROT_EDITORIAL_ISBNS.has(entry.isbn) || SEO_EDITORIAL_ISBNS.has(entry.isbn))) {
+    } else if (TAROT_EDITORIAL_ISBNS.has(entry.isbn) || SEO_EDITORIAL_ISBNS.has(entry.isbn) ||
+        BOOK_EDITORIAL_SEO_FICHAS_10.some(record => record.isbn === entry.isbn) ||
+        BOOK_EDITORIAL_SEO_FICHAS_11.some(record => record.isbn === entry.isbn)) {
       assert.notEqual(enriched.description, original.description, entry.isbn);
       assert.ok(enriched.description.length > 200, entry.isbn);
     } else {

@@ -524,7 +524,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         ? rawDescription.replace('universidadá Morrieá Schwartz', 'universidad, Morrie Schwartz')
             .replace(/\bdespues\b/g, 'después').replace(/\btraves\b/g, 'través')
         : rawDescription;
-    const descriptionHtml = description && !editorial
+    const descriptionHtml = description && (!editorial || editorial.show_original_description)
         ? `<div class="book-description"><h2>Descripción</h2><p>${escapeHtml(description)}</p></div>`
         : '';
     const waMessage = buildBookWhatsAppMessage({

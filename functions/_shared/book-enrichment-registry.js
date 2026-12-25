@@ -27,6 +27,8 @@ import { BOOK_EDITORIAL_SEO_FICHAS_6 } from './book-editorial-seo-fichas-6.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_7 } from './book-editorial-seo-fichas-7.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_8 } from './book-editorial-seo-fichas-8.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_9 } from './book-editorial-seo-fichas-9.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_10 } from './book-editorial-seo-fichas-10.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_11 } from './book-editorial-seo-fichas-11.js';
 import { SEO_FICHAS_EN_ESPERA } from './book-editorial-seo-fichas-en-espera.js';
 import { isGenericAuthor, normalizeValidIsbn } from './showcase-ranking.js';
 
@@ -700,7 +702,7 @@ for (const record of BOOK_TAROT_ENRICHMENTS) {
 // conservan salvo los que la editorial confirma de nuevo) o la crea si todavía
 // no estaba en el registro. Nunca pisa un copy editorial existente.
 const seoFichasSeen = new Set();
-for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3, ...BOOK_EDITORIAL_SEO_FICHAS_5, ...BOOK_EDITORIAL_SEO_FICHAS_4, ...BOOK_EDITORIAL_SEO_FICHAS_6, ...BOOK_EDITORIAL_SEO_FICHAS_7, ...BOOK_EDITORIAL_SEO_FICHAS_8, ...BOOK_EDITORIAL_SEO_FICHAS_9].filter(record => !SEO_FICHAS_EN_ESPERA.has(record.isbn))) {
+for (const record of [...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3, ...BOOK_EDITORIAL_SEO_FICHAS_5, ...BOOK_EDITORIAL_SEO_FICHAS_4, ...BOOK_EDITORIAL_SEO_FICHAS_6, ...BOOK_EDITORIAL_SEO_FICHAS_7, ...BOOK_EDITORIAL_SEO_FICHAS_8, ...BOOK_EDITORIAL_SEO_FICHAS_9, ...BOOK_EDITORIAL_SEO_FICHAS_10, ...BOOK_EDITORIAL_SEO_FICHAS_11].filter(record => !SEO_FICHAS_EN_ESPERA.has(record.isbn))) {
   if (!validateBookEnrichment(record)) {
     throw new Error(`Ficha editorial SEO inválida para ${record?.isbn || 'ISBN desconocido'}.`);
   }
@@ -745,15 +747,27 @@ export function applyBookEnrichment(item) {
   if (!enrichment) return item;
 
   const facts = enrichment.facts || {};
+  // UW78: el catálogo atribuyó este mazo a Patrick Valenza. U.S. Games
+  // acredita el dibujo a Smith y el color a Hanson-Roberts. Corregir
+  // exclusivamente ese valor observado y respetar cambios del catálogo.
+  const misattributedWaite = item.id === 'MLU658001378' &&
+    enrichment.isbn === '9780880794961' &&
+    clean(item.author).toLowerCase() === 'patrick valenza';
   const bibliography = item.bibliographic && typeof item.bibliographic === 'object'
     ? item.bibliographic
     : {};
 
   // Lista blanca: únicamente campos editoriales. La expansión explícita
   // impide que una futura entrada del registro reemplace datos comerciales.
-  const editorialDescription = Array.isArray(enrichment?.editorial?.paragraphs)
-    ? enrichment.editorial.paragraphs.map(clean).filter(Boolean).join('\n\n')
+  const editorial = enrichment.decision === 'auto_publish' ? enrichment.editorial : null;
+  const editorialDescription = Array.isArray(editorial?.paragraphs)
+    ? [...editorial.paragraphs, ...(editorial.preserve_description ? [editorial.decision_copy] : [])]
+        .map(clean).filter(Boolean).join('\n\n')
     : '';
+  const original = clean(item.description);
+  const keepDescription = editorial?.preserve_description && original &&
+    original !== clean(item.title) && original !== clean(editorialDescription) &&
+    !editorial.paragraphs.some(paragraph => clean(paragraph) === original);
   // El catálogo trae `bibliographic` con las claves siempre presentes
   // (atributo de MercadoLibre), a menudo vacías. Un spread simple deja que
   // esa clave vacía tape el hecho verificado; sólo el ítem gana cuando su
@@ -771,8 +785,8 @@ export function applyBookEnrichment(item) {
   }
   return {
     ...item,
-    author: facts.author && isGenericAuthor(item.author) ? facts.author : item.author,
-    description: editorialDescription || item.description,
+    author: facts.author && (misattributedWaite || isGenericAuthor(item.author)) ? facts.author : item.author,
+    description: keepDescription ? item.description : editorialDescription || item.description,
     // El enriquecimiento masivo completa ausencias: nunca reemplaza un dato
     // bibliográfico que ya llegó confirmado en la publicación original.
     publisher: item.publisher || facts.publisher,
@@ -781,7 +795,7 @@ export function applyBookEnrichment(item) {
     bibliographic: mergedBibliography,
     // Metadatos internos para el render SSR. No contienen precio, stock,
     // imágenes ni URL comercial y no se escriben de vuelta al catálogo.
-    _amadoEditorial: enrichment.decision === 'auto_publish' ? enrichment.editorial : null,
+    _amadoEditorial: keepDescription ? { ...editorial, show_original_description: true } : editorial,
     _amadoSchema: enrichment.schema || null,
     _amadoEnrichmentLevel: enrichment.editorial?.quality_level === 'editorial_real_v1'
       ? 'editorial_real'
