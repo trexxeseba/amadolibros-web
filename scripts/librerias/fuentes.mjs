@@ -5,6 +5,7 @@
 //   publica: true deja que sus libros vayan a la lista de altas; excluir: temas o títulos que no sirven en Uruguay;
 //   serie: para una web sin mapa del sitio, con fichas numeradas: {novedades: página con lo último, patron, cuantas} lee las últimas N referencias;
 //   peso: regla para estimar el peso de los libros que no lo traen (precio.mjs); sin regla, esos libros no se publican;
+//   listado: para una web sin mapa del sitio ni fichas numeradas: {camino, max_paginas} recorre su listado general página por página;
 //   usados: true marca que cada ficha es un solo ejemplar usado.
 //   tapa: true deja publicar con la tapa de la librería los libros sin ficha (hace falta tener arreglado el permiso; lo lleva Seba).
 export const FUENTES = {
@@ -26,5 +27,10 @@ export const FUENTES = {
   galerna: {nombre: 'Galerna', host: 'www.galernaweb.com', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
   pasaje: {nombre: 'Libros del Pasaje', host: 'www.librosdelpasaje.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
   kier: {nombre: 'Kier', host: 'www.kier.com.ar', pais: 'AR', lector: 'tiendanube', espera_s: 10, moneda: 'ARS', activa: true, publica: false, mapa_directo: '/sitemap.xml', ficha: /^https:\/\/[^/]+\/productos\/[^/]+\/$/, max_mapa: 30000},
+  // Librerías de nicho con stock claro (Seba, 24/12/2026: "arrancar ya con las 4 mejores"; Marcial Pons y Esteban Sanz ya estaban).
+  // Solo lectura: falta saber qué cobra cada una por el envío dentro de España antes de dejarlas publicar.
+  argonauta: {nombre: 'El Argonauta', host: 'www.elargonauta.com', lector: 'fichatecnica', espera_s: 10, activa: true, publica: false, mapa: /sitemap_libros_\d+\.xml/, ficha: /\/libros\/[^/]+\/[\dXx-]{8,}\/$/, max_mapa: 30000},
+  robinson: {nombre: 'Náutica Robinson', host: 'www.nauticarobinson.com', lector: 'fichatecnica', espera_s: 10, activa: true, publica: false, ficha: /\/libros\/[^/]+\/\d{13}\/$/,
+    listado: {camino: '/libros/?page=', max_paginas: 1500}},
   libromotor: {nombre: 'Libro Motor', host: 'www.libromotor.com', lector: 'trevenque', espera_s: 10, envio_eur: 7.5, activa: true, publica: true, peso: {base: 150, gPag: 2.5, dura: 200, minimo: 300}, mapa: /sitemaplibros/, ficha: /\/libro\/[^/]+_\d+$/},
 };

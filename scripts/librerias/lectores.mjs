@@ -62,6 +62,27 @@ export function leerPons(html) {
   };
 }
 
+// Tiendas del mismo programa que Marcial Pons en su versión con "Ficha técnica" (El Argonauta, Náutica Robinson; Seba, 24/12/2026).
+// El stock del libro va entre las dos marcas "estado stock" de la ficha: los libros recomendados de la misma página traen el suyo
+// y no se miran. El Argonauta dice cuántos ejemplares le quedan; Robinson, si hay o no.
+export function leerFichaTecnica(html) {
+  const h = String(html), ld = datosLd(h).find(j => j?.isbn) ?? {}, oferta = Array.isArray(ld.offers) ? ld.offers[0] : ld.offers ?? {};
+  const campos = {};
+  for (const m of h.matchAll(/<li[^>]*>\s*<span class="(?:item__title|list-title|datasheet--list-title)">\s*<strong>([^<]*)<\/strong>\s*<\/span>([\s\S]*?)<\/li>/gi)) campos[texto(m[1]).replace(/\s*:\s*$/, '').toLowerCase()] ??= texto(m[2]);
+  const estado = texto(h.match(/<!--\s*estado stock\s*-->([\s\S]{0,1200}?)<!--\s*estado stock\s*-->/i)?.[1]);
+  const unidades = entero(estado.match(/(\d+)\s+EN STOCK/i)?.[1]);
+  const pvp = oferta.price ?? (texto(h.match(/<h2 class="pvp">([\s\S]*?)<\/h2>/i)?.[1]).match(/(\d{1,3}(?:\.\d{3})*,\d{2})\s*€/)?.[1] ?? '').replace(/\./g, '').replace(',', '.');
+  return {
+    isbn: isbn13(ld.isbn ?? campos.ean ?? campos.isbn), titulo: corto(ld.name ?? texto(h.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1])),
+    autor: corto([ld.author].flat().filter(Boolean).map(a => a.name ?? a).join('; ') || [...new Set([...h.matchAll(/itemprop="author"[^>]*>([^<]+)</gi)].map(m => texto(m[1])))].join('; ')),
+    editorial: corto(ld.publisher?.name ?? campos.editorial, 120), anio: entero((campos['fecha de edición'] ?? '').match(/\d{4}/)?.[0]),
+    paginas: entero(ld.numberOfPages ?? campos['nº páginas']), enc: corto(campos['encuadernación'], 40), idioma: corto(campos.idioma, 30),
+    materia: corto(texto(h.match(/itemprop="genre"[^>]*>([\s\S]*?)<\/(?:span|ul|div)>/i)?.[1]) || campos.materias, 160), pvp: numero(pvp),
+    disponible: unidades > 0 || /^\[?\s*En stock/i.test(estado), cantidad: unidades,
+    peso_fuente: null, tapa: corto(ld.image ?? meta(h, 'og:image'), 300),
+  };
+}
+
 // ISBN de 10 cifras (libros anteriores a 2007) pasado a 13.
 export function isbn10a13(v) {
   const d = String(v ?? '').replace(/[^0-9Xx]/g, '');
@@ -103,4 +124,4 @@ export function leerTiendanube(html) {
     peso_fuente: null, tapa: corto(meta(h, 'og:image')?.replace(/^http:/, 'https:'), 300),
   };
 }
-export const LECTORES = {trevenque: leerTrevenque, pons: leerPons, desvan: leerDesvan, tiendanube: leerTiendanube};
+export const LECTORES = {trevenque: leerTrevenque, pons: leerPons, fichatecnica: leerFichaTecnica, desvan: leerDesvan, tiendanube: leerTiendanube};
