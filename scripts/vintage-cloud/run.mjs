@@ -123,10 +123,14 @@ export async function cloudRun(options){
   if(libre===null)return {accion:options.action,estado:'sin_candado',motivo:'d1_no_contesta'};
   if(!libre)return {accion:options.action,estado:'otra_corrida_en_curso'};
   await conD1(d=>anotarInicio(d,{id:yo.id,inicio:state.arranque,manual:yo.manual}));
-  latido=setInterval(()=>{conD1(d=>tomarCandado(d,yo.id));},CANDADO_MS/4);latido.unref?.();
+  // Renovación comprobada (25/12/2026): si otra corrida tiene el candado, o no se pudo confirmar durante casi todo su plazo, esta deja de publicar.
+  let confirmado=Date.now();
+  latido=setInterval(async()=>{const mio=await conD1(d=>tomarCandado(d,yo.id),null);
+   if(mio===true)confirmado=Date.now();else if(mio===false||Date.now()-confirmado>CANDADO_MS*0.75)state.candadoPerdido=true;},options.deps?.latidoMs??CANDADO_MS/4);latido.unref?.();
  }
  const cerrar=async report=>{
   if(state.cola)report.cola=state.cola;
+  if(state.candadoPerdido)report.candado_perdido=true;
   report.intentos=fallas.length+1;if(fallas.length)report.fallas_pasajeras=fallas;
   if(publica){
    const altas=await conD1(d=>altasDesde(d,state.arranque));report.altas_confirmadas=altas;
@@ -239,7 +243,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.freno={altas_hoy:status.daily_created,tope_diario:settings.tope_diario,tanda:n};
   if(n===0)return {...report,estado:'tope_diario_alcanzado'};
   let result;
-  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,...(settings.robusto?{robusto:true,restaurarCola:db=>restaurarCola(dq,db,BULK_RUN).then(x=>{report.cola_restaurada=x;}).catch(()=>{})}:{}),target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.robusto?Math.max(60000,settings.minutos*60000-(Date.now()-state.arranque)):settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
+  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,...(settings.robusto?{robusto:true,restaurarCola:db=>restaurarCola(dq,db,BULK_RUN).then(x=>{report.cola_restaurada=x;}).catch(()=>{})}:{}),target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>state.candadoPerdido?Promise.resolve(true):brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.robusto?Math.max(60000,settings.minutos*60000-(Date.now()-state.arranque)):settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
   const after=await (deps.broker??makeBroker)(c)('status');
   // Con el total de la campaña y no con las altas del día: el contador del día vuelve a 0 a la
   // medianoche y una corrida que la cruza parecía no haber publicado nada.

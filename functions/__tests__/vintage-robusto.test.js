@@ -143,10 +143,10 @@ test('7. dos corridas a la vez: la segunda no publica; si la primera muere, el c
 });
 
 // Corrida de la nube con los pasos de afuera simulados.
-async function nube(t,query,{motor,sleep},id='c1'){
+async function nube(t,query,{motor,sleep,latidoMs},id='c1'){
  const dir=await carpeta();let renov=0;
  const conexion={version:1,endpoint:'https://www.amadolibros.com/operations/vintage-local',key:'b'.repeat(64),expires_at:Date.now()+86400000,seller_id:SELLER,app_id:'4741021817925208',run_id:BULK_RUN,policy,policy_hash:await policyHash(policy),receipts:[]};
- const deps={vigia:async()=>({nuevas_pi:0}),renewClient:()=>async()=>({}),renew:async({connection})=>{renov++;await fs.writeFile(connection,JSON.stringify(conexion));return {state:'renewed'};},inspect:async()=>({rows:[]}),sync:async()=>({state:'synced'}),cargarFechas:async()=>({}),engine:motor,broker:()=>async()=>({daily_created:0}),quienSoy:{id,manual:false},...(sleep?{sleep}:{})};
+ const deps={vigia:async()=>({nuevas_pi:0}),renewClient:()=>async()=>({}),renew:async({connection})=>{renov++;await fs.writeFile(connection,JSON.stringify(conexion));return {state:'renewed'};},inspect:async()=>({rows:[]}),sync:async()=>({state:'synced'}),cargarFechas:async()=>({}),engine:motor,broker:()=>async()=>({daily_created:0}),quienSoy:{id,manual:false},...(sleep?{sleep}:{}),...(latidoMs?{latidoMs}:{})};
  const campaign={ejecutor:'nube',nube:{modo:'real',robusto:true,tanda:5,tope_diario:800,minutos:50}};
  return {renovaciones:()=>renov,correr:()=>cloudRun({action:'publicar',directory:dir,campaign,env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps})};
 }
@@ -273,4 +273,15 @@ test('sin candado confirmado no se publica: si la base no contesta, la corrida t
  assert.deepEqual([r.estado,r.motivo,llamadas,esperas],['sin_candado','d1_no_contesta',0,2]);
  const yml=await fs.readFile(new URL('../../.github/workflows/vintage-nube.yml',import.meta.url),'utf8');
  assert.match(yml,/No se pudo leer lo que ya publicó Hermes\. No se publica nada en esta corrida\."; exit 1/);
+});
+
+test('si otra corrida se queda con el candado, la que lo perdió deja de publicar',async t=>{
+ const {query}=d1(t);await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ let frenos=[];
+ const motor=async o=>{frenos.push(await o.shouldStop());await query('UPDATE vintage_candado SET dueno=?',['otra']);
+  for(let i=0;i<200&&!(await o.shouldStop());i++)await new Promise(r=>setTimeout(r,5));
+  frenos.push(await o.shouldStop());return {state:'stopped_brake',published_total:9};};
+ const h=await nube(t,query,{motor,latidoMs:10});const r=await h.correr();
+ assert.deepEqual(frenos,[false,true]);assert.equal(r.candado_perdido,true);
+ assert.deepEqual((await query('SELECT dueno FROM vintage_candado')).map(x=>x.dueno),['otra'],'no le saca el candado a la otra corrida');
 });
