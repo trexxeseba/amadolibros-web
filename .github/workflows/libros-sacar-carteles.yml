@@ -1,0 +1,65 @@
+name: Sacar el cartel con la dirección (Amado Libros)
+
+# Pedido de Seba del 26/12/2026: sacar de las publicaciones activas el cartel propio con el punto de retiro. Cambia SÓLO las fotos.
+# Sin horario: se corre a mano. Usa la lista del control de fotos y guarda en el repositorio privado las fotos de antes y de después.
+# Ver scripts/control-fotos/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      cuantas:
+        description: 'Cuántas publicaciones como máximo en esta corrida'
+        default: '1'
+      aplicar:
+        description: 'Escribir en Mercado Libre (sin tildar: sólo muestra qué haría)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libros-control-fotos
+  cancel-in-progress: false
+
+jobs:
+  sacar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Traer la lista y el registro
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+        run: |
+          URL="https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git"
+          git clone -q --depth 1 -b estado/control-fotos "$URL" "$RUNNER_TEMP/lista"
+          mkdir -p "$RUNNER_TEMP/registro"
+          # Si la rama existe, tiene que poder leerse: sin el registro previo no se escribe nada.
+          if [ -n "$(git ls-remote --heads "$URL" estado/sacar-carteles)" ]; then
+            git clone -q --depth 1 -b estado/sacar-carteles "$URL" "$RUNNER_TEMP/previo" && cp "$RUNNER_TEMP/previo/registro.json" "$RUNNER_TEMP/registro/"
+          fi
+      - name: Sacar el cartel
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CUANTAS: ${{ inputs.cuantas }}
+          APLICAR: ${{ inputs.aplicar && '--aplicar' || '' }}
+        run: node scripts/control-fotos/sacar.mjs "$RUNNER_TEMP/lista/informe.json" "$RUNNER_TEMP/lista/vistas.json" "$RUNNER_TEMP/registro/registro.json" --cuantas "$CUANTAS" $APLICAR
+      - name: Guardar el registro en el repositorio privado
+        if: always() && inputs.aplicar
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/registro"
+          [ -f registro.json ] || { echo "Sin registro: no se guarda nada."; exit 0; }
+          git init -q && git checkout -q -b registro
+          git config user.name "control-fotos" && git config user.email "control-fotos@users.noreply.github.com"
+          git add registro.json && git commit -q -m "Carteles sacados $(date -u +%FT%H:%MZ)"
+          git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" registro:estado/sacar-carteles
