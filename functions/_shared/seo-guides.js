@@ -695,10 +695,10 @@ const GUIDES = [
             ['Precio', 'Lo sabés antes de entregar los libros.', 'Lo define la puja: puede subir mucho o quedar en la base.'],
             ['Descuentos', 'Cobrás completo el precio acordado.', 'Se descuenta lo que cobra el rematador.'],
             ['Cobro', 'Al recibir los libros.', 'Después de la venta, en el plazo que acuerdes.'],
-            ['Conviene con', 'Libros buscados, con un precio claro desde el principio.', 'Una pieza muy rara que disputen varios coleccionistas, o una casa entera para vaciar.'],
+            ['Conviene con', 'Libros buscados, con un precio claro.', 'Una pieza muy rara que disputen varios coleccionistas, o una casa entera para vaciar.'],
           ],
         },
-        after: 'Si a tu libro le conviene un remate, te lo vamos a decir. Lo nuestro es una oferta de compra, no una tasación. Nuestro precio de compra es menor que el de venta al público, porque nos ocupamos de investigarlo, conservarlo y encontrarle comprador.',
+        after: 'Si a tu libro le conviene un remate, te lo vamos a decir. Lo nuestro es una oferta de compra, no una tasación. Nuestro precio de compra es menor que el de venta al público, porque nos ocupamos de investigar, conservar y encontrarle comprador a cada libro.',
       },
       {
         title: '¿Y el resto de la biblioteca?',
