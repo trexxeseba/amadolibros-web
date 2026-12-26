@@ -243,3 +243,22 @@ test('cada libro de Vintage guarda su tema y entra a los filtros y contadores de
     assert.deepEqual(lista.find(b => b.id === 'MLU900').categorias, rutas);
     assert.deepEqual(lista.find(b => b.id === 'MLU901').categorias, []);
 });
+
+test('si el clasificador no encuentra tema, se usa el género que trae Mercado Libre', async () => {
+    const { categoriasDe, temaPorGenero } = await import('../../scripts/vintage-cloud/web.mjs');
+    const g = (gen, sub) => [{ id: 'BOOK_GENRE', value_name: gen }, ...(sub ? [{ id: 'BOOK_SUBGENRES', value_name: sub }] : [])];
+    assert.equal(temaPorGenero(g('Manga y cómic', 'Shonen')), 'comics-manga');
+    assert.equal(temaPorGenero(g('Arte y diseño')), 'arte-diseno-fotografia');
+    assert.equal(temaPorGenero(g('Académico', 'Psicología')), 'psicologia');
+    assert.equal(temaPorGenero(g('Literatura', 'Filosofía')), 'filosofia-ciencias-sociales');
+    assert.equal(temaPorGenero(g('Infantil', 'Religión')), 'infantil-juvenil');
+    assert.equal(temaPorGenero(g('Académico')), null);
+    assert.equal(temaPorGenero(g('Biografías')), null);
+    assert.equal(temaPorGenero(undefined), null);
+    const base = { id: 'MLU1', title: 'Zzqx Vvkj', author: 'Autora Real', publisher: 'Sello', isbn: ISBN[0] };
+    assert.deepEqual(categoriasDe(base), [['otros-libros']]);
+    assert.deepEqual(categoriasDe({ ...base, attributes: g('Historia') }), [['historia']]);
+    // Con tema propio del clasificador, el género no lo pisa.
+    const propio = categoriasDe({ ...base, title: 'Tarot para principiantes' });
+    assert.deepEqual(categoriasDe({ ...base, title: 'Tarot para principiantes', attributes: g('Historia') }), propio);
+});
