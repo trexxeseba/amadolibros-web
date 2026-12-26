@@ -102,6 +102,7 @@ export const FOOTER_LINKS = [
     { href: '/libros-en-ingles-importados-estados-unidos-uruguay', label: 'Libros en inglés y de Estados Unidos' },
     { href: '/libros-en-aleman-frances-catalan-italiano-uruguay', label: 'Libros en alemán, francés, catalán e italiano' },
     { href: '/primeras-ediciones-libros-raros-uruguay', label: 'Primeras ediciones y libros raros' },
+    { href: '/vender-libros-antiguos-usados-uruguay', label: 'Vendé tus libros antiguos y usados' },
     { href: '/envios/',       label: 'Envíos y retiro' },
     { href: '/devoluciones/', label: 'Devoluciones y reembolsos' },
     { href: '/terminos/',     label: 'Términos y cancelaciones' },
