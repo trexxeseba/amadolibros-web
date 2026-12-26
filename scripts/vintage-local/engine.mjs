@@ -86,7 +86,7 @@ export async function inspectWorkbook(file){
  const bytes=await fs.readFile(file),input=readFullStock(bytes);
  return {...input,source_sha256:await sha256('vintage-bulk-positive-v1:'+await sha256(bytes))};
 }
-export async function run({excel,connection,directory,target=1000,raiseTargetTo=0,intervalMs=2000,requestTimeoutMs=60000,statusEvery=1,keepIndexDays=0,classifiers=0,classifyOnly=false,maxValidated=300,trustPreparedMs=0,deferPictures=false,productNotFoundAsMissing=false,requeueReviewCodes=[],requeueSkippedOnce=[],blockedIsbns=null,blockedCatalogIds=null,duplicateIsbns=null,catalogOnly=false,shouldStop=null,stopCheckMs=15000,onCloseFailed=null,onClosed=null,onRetenido=null,validateOnly=0,limitNew=0,maxMs=0,robusto=false,restaurarCola=null,onStatus=console.log,apiFactory=createPublicationMeli,brokerFactory=makeBroker,readWorkbook=inspectWorkbook,waitFor=pause}){
+export async function run({excel,connection,directory,target=1000,raiseTargetTo=0,intervalMs=2000,requestTimeoutMs=60000,statusEvery=1,keepIndexDays=0,classifiers=0,classifyOnly=false,maxValidated=300,trustPreparedMs=0,deferPictures=false,productNotFoundAsMissing=false,requeueReviewCodes=[],requeueSkippedOnce=[],blockedIsbns=null,blockedCatalogIds=null,duplicateIsbns=null,catalogOnly=false,shouldStop=null,stopCheckMs=15000,onCloseFailed=null,onClosed=null,onRetenido=null,validateOnly=0,limitNew=0,maxMs=0,robusto=false,restaurarCola=null,registro=null,onStatus=console.log,apiFactory=createPublicationMeli,brokerFactory=makeBroker,readWorkbook=inspectWorkbook,waitFor=pause}){
  if(!Number.isInteger(target)||target<5||target>MAX_TARGET_TOTAL||!Number.isInteger(validateOnly)||validateOnly<0||validateOnly>5)throw new Error('invalid_local_limits');
  const c=JSON.parse(await fs.readFile(connection,'utf8')),policy=checkConfiguration(c);
  if(await policyHash(policy)!==c.policy_hash)throw new Error('connection_policy_changed');
@@ -120,7 +120,16 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
    if(classifyOnly)throw new Error('classify_only_cannot_reserve');
    // Con la pausa puesta no se reserva: el libro vuelve a la cola sin dejar una reserva colgada.
    if(robusto){const rate=await this.stmt('SELECT cooldown FROM ml_vintage_bulk_rate WHERE id=1').first();if(rate?.cooldown>Date.now())throw new MercadoLibreError('vintage_rate_cooldown',429,Math.ceil((rate.cooldown-Date.now())/1000));}
+   // Registro compartido con Hermes (26/12/2026, scripts/vintage-cloud/publicados.mjs). Ocupado o sin respuesta no es "cupo lleno"
+   // (eso cortaría la tanda): el libro se aparta o se reintenta más tarde, y se sigue con el próximo.
+   if(registro){
+    let r;try{r=await registro.reservar(isbn);}catch{throw new MercadoLibreError('registro_no_disponible',503);}
+    if(!r.reservado&&r.por.estado==='publicado'&&r.por.origen!=='sbs')throw new PublicationError('ya_publicado_por_hermes',409);
+    if(!r.reservado&&r.por.estado!=='publicado')throw new MercadoLibreError('reservado_por_otro',503);
+   }
    const result=await broker('reserve',{isbn,policy_hash:c.policy_hash});
+   // Cupo del día lleno: no se va a crear, se deja libre.
+   if(registro&&!result.reserved&&!result.receipt)await registro.soltar(isbn).catch(()=>{});
    // Reserva nuestra de un intento que Mercado Libre rechazó: la búsqueda por SKU ya comprobó que no existe.
    const propia=!result.reserved&&reintentables.has(isbn)&&result.receipt?.run_id===BULK_RUN&&result.receipt.state!=='published'&&!result.receipt.item_id;
    if(!result.reserved&&!propia){const r=result.receipt;if(r)await this.stmt('INSERT OR IGNORE INTO ml_pub_receipts VALUES(?,?,?,?,?,?,?)',SELLER,r.isbn,r.state,r.item_id??null,r.run_id,r.created_at,r.updated_at).run();return null;}
@@ -187,6 +196,8 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
     }catch(error){// Un alta que no quedó como se mandó se aparta con su motivo; con tres en la misma corrida el problema es general y se frena.
      if(error.code==='created_item_check_failed'){malRelecturas++;failedReadback=!robusto||malRelecturas>=3;}throw error;}
    }
+   // Si esto falla la reserva queda puesta y Hermes no lo toma: no se frena la subida por eso.
+   if(registro&&state==='published'&&itemId&&!await registro.publicado(isbn,itemId).catch(()=>false))onStatus(JSON.stringify({state:'registro_sin_anotar',isbn}));
    await broker('report',{isbn,state,...(itemId?{item_id:itemId}:{})});return super.receiptState(seller,isbn,state,itemId);
   }
  }
@@ -194,6 +205,7 @@ export async function run({excel,connection,directory,target=1000,raiseTargetTo=
  let stopPool=null;
  try{
   await new PublicationStore(db).initialize();await s.initialize();
+  if(registro&&!validateOnly)await registro.abrir();
   const supplier=createSbsStock({maxHours:VINTAGE_STOCK_MAX_HOURS});
   const feed=await supplier(env,'begin',{feed_id:c.feed_id,source_date:input.source_date,source_sha256:input.source_sha256,expected_rows:input.rows.length});
   if(feed.state!=='ready'){for(let i=0;i<input.rows.length;i+=200)await supplier(env,'import',{feed_id:c.feed_id,rows:input.rows.slice(i,i+200)});await supplier(env,'commit',{feed_id:c.feed_id});}
