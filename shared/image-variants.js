@@ -23,7 +23,7 @@ export function permanentImageUrl(source, { width, quality = 85, fit = 'scale-do
   try { url = new URL(source, 'https://www.amadolibros.com'); } catch { return String(source); }
   const trusted = url.protocol === 'https:' &&
     (url.hostname === 'www.amadolibros.com' || /(?:^|\.)amadolibros-web\.pages\.dev$/.test(url.hostname));
-  const controlled = /^\/book-cover\/MLU\d+\/cover(?:-(?:[2-9]|1[0-6]))?\.jpg$/.test(url.pathname) ||
+  const controlled = /^\/book-cover\/(?:MLU\d+|LIB97[89]\d{10})\/cover(?:-(?:[2-9]|1[0-6]))?\.jpg$/.test(url.pathname) ||
     /^\/preview-cover\/MLU\d+\/(?:[0-9]|1[0-5])\/[a-f0-9]{64}\.(?:jpg|png|webp)$/.test(url.pathname);
   if (!trusted || !controlled || url.searchParams.has('variant')) return String(source);
   const recipe = IMAGE_VARIANTS.find(r => r.width === Number(width) && r.quality === Number(quality));
