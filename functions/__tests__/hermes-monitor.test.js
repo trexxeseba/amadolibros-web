@@ -169,6 +169,13 @@ test('control de tapas: frena direcciones web, @, redes, teléfonos y etiquetas 
   assert.equal(textoNoPermitido('Isabel Allende La hora antes del alba'), null);
   assert.equal(textoNoPermitido(''), null);
 });
+test('control de tapas: frena direcciones, puntos de retiro e invitaciones a contactarse (25/12/2026); deja pasar títulos parecidos', () => {
+  assert.equal(textoNoPermitido('Nuestro pick up está en el centro, cerca de San José y Wilson Ferreira.'), 'direccion_o_punto_de_retiro');
+  assert.equal(textoNoPermitido('Si desea retirar, combinamos con usted horario y lugar de retiro'), 'direccion_o_punto_de_retiro');
+  assert.equal(textoNoPermitido('Avenida Corrientes 1234'), 'direccion_o_punto_de_retiro');
+  assert.equal(textoNoPermitido('Escribinos y te asesoramos'), 'invitacion_a_contactarse');
+  for (const t of ['Wilson Ferreira Aldunate, una biografía 1919-1988', 'La calle de las camelias', 'Cómo se comunica tu bebé', 'Comunícate con tus ángeles', 'Retiro espiritual', 'Historia de la Plaza Matriz', 'Calle 13']) assert.equal(textoNoPermitido(t), null, t);
+});
 test('la serie Arcolores queda vetada para publicación normal', async () => {
   const fs = await import('node:fs');
   const v = JSON.parse(fs.readFileSync('hermes-monitor/data/portadas-vetadas.json', 'utf8'));

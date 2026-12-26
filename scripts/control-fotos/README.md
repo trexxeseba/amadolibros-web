@@ -1,0 +1,11 @@
+# Control de fotos de Amado Libros (solo lectura)
+
+El 25/12/2026 Mercado Libre pausó una publicación porque su foto era un cartel propio con el punto de retiro. Este control mira las fotos
+de las publicaciones activas y lista las que tienen carteles o logos propios, o datos de contacto. No cambia fotos ni publicaciones.
+
+- `listar.mjs` lee las publicaciones activas (sólo GET). `revisar.py` compara cada foto nueva con las imágenes propias conocidas y pasa el
+  resto, por tandas, por el mismo lector de texto que usa el publicador (`hermes-monitor/limpiar_tapa.py`).
+- **Urgente:** dirección, teléfono, web, redes, correo o invitación a contactarse. **Sin urgencia:** cartel de embalaje o logo (la ayuda de
+  Mercado Libre pide no poner logos ni instructivos de entrega en las fotos).
+- El informe y las fotos ya vistas quedan en el repositorio privado, rama `estado/control-fotos`.
+- Se corre a mano: Actions > "Control de fotos de Amado Libros" > Run workflow. No tiene horario ni manda mails.
