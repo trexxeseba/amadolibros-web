@@ -1,0 +1,36 @@
+name: Vintage registro de publicados (carga inicial)
+
+# Copia al registro compartido de D1 (vintage_publicados) lo que ya publicaron SBS y Hermes en Amado Vintage (seller 2341378249).
+# Sólo a mano. No consulta a Mercado Libre y no pisa lo que ya esté. Código: scripts/vintage-cloud/publicados-carga.mjs.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: vintage-publicados-carga
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cargar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Traer el registro de Hermes
+        run: |
+          git fetch --depth=1 origin hermes-datos
+          git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/publicadas-vintage.json"
+      - name: Cargar
+        run: node scripts/vintage-cloud/publicados-carga.mjs "$RUNNER_TEMP/publicadas-vintage.json"

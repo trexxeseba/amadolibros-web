@@ -39,3 +39,14 @@ export async function importar(query,{isbn,origen,itemId,ahora=Date.now()}){
 export const isbnsPublicados=async query=>new Set((await query(`SELECT isbn FROM ${PUBLICADOS} WHERE seller_id=? AND estado='publicado'`,[SELLER])).map(r=>String(r.isbn)));
 // Reservas que vencieron sin publicación: para el parte, hay que mirarlas a mano o dejar que su origen las retome.
 export const enDuda=(query,ahora=Date.now())=>query(`SELECT isbn,origen,dueno,vence FROM ${PUBLICADOS} WHERE seller_id=? AND estado='reservado' AND vence<=? ORDER BY vence`,[SELLER,ahora]);
+// Carga inicial en tandas (11 filas x 9 columnas = 99 parámetros; D1 admite 100). filas: [{isbn,origen,itemId}].
+export async function importarLote(query,filas,{ahora=Date.now(),paralelo=6}={}){
+ const validas=[];let descartadas=0;
+ for(const f of filas){try{validas.push([SELLER,limpio(f.isbn),'publicado',texto(f.origen,'falta_origen'),texto(f.itemId,'falta_publicacion'),'carga-inicial',0,ahora,ahora]);}catch{descartadas++;}}
+ const grupos=[];for(let i=0;i<validas.length;i+=11)grupos.push(validas.slice(i,i+11));
+ let n=0;
+ await Promise.all(Array.from({length:Math.min(paralelo,grupos.length)},async()=>{for(;;){const g=grupos[n++];if(!g)return;
+  await query(`INSERT INTO ${PUBLICADOS}(seller_id,isbn,estado,origen,item_id,dueno,vence,creado,actualizado) VALUES ${g.map(()=>'(?,?,?,?,?,?,?,?,?)').join(',')} ON CONFLICT(seller_id,isbn) DO NOTHING`,g.flat());
+ }}));
+ return {enviadas:validas.length,descartadas};
+}

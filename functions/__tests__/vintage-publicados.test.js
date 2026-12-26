@@ -62,3 +62,28 @@ test('la carga inicial no pisa y un ISBN mal formado corta', async t=>{
  await assert.rejects(reservar(q,{isbn:A,origen:'',dueno:'s'}),{code:'falta_origen'});
  assert.equal((await reservar(q,{isbn:'978-84-0000002-8',origen:'sbs',dueno:'s',ahora:T0})).por.estado,'reservado','acepta guiones');
 });
+
+test('carga inicial: SBS primero, Hermes sin ISBN se cuenta aparte, y repetirla no cambia nada', async t=>{
+ const {cargar,filasDeHermes}=await import('../../scripts/vintage-cloud/publicados-carga.mjs');
+ const q=await base(t);
+ await q('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ for(const [isbn,state,item] of [[A,'published','MLU1'],[B,'uncertain',null]])await q('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',['2341378249',isbn,state,item,'r',T0,T0]);
+ const C='9788400000035',publicadas={[A]:{item_id:'MLU7',ean:A},MLU123:{item_id:'MLU8',ean:C},P9:{item_id:'MLU9'},[B]:{omitido:'x'},mal:null};
+ assert.deepEqual(filasDeHermes(publicadas),{filas:[{isbn:A,origen:'hermes',itemId:'MLU7'},{isbn:C,origen:'hermes',itemId:'MLU8'}],sinIsbn:1});
+ const r=await cargar({query:q,publicadas,ahora:T0});
+ assert.deepEqual([r.sbs.enviadas,r.hermes.enviadas,r.hermes.sin_isbn,r.total_en_registro],[1,2,1,2]);
+ assert.deepEqual((await q(`SELECT isbn,origen,item_id FROM ${PUBLICADOS} ORDER BY isbn`)).map(r=>[r.isbn,r.origen,r.item_id]),[[A,'sbs','MLU1'],[C,'hermes','MLU8']]);
+ assert.equal((await cargar({query:q,publicadas,ahora:T0+1})).total_en_registro,2);
+ assert.equal((await reservar(q,{isbn:B,origen:'hermes',dueno:'h',ahora:T0})).reservado,true,'un intento sin confirmar de SBS no entra en la carga');
+});
+
+test('Hermes reserva antes de crear y sólo libera ante un rechazo seguro', async()=>{
+ const fs=await import('node:fs');
+ const src=fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8');
+ const reserva=src.indexOf("reservar(query, {isbn, origen: 'hermes', dueno: DUENO})"),alta=src.indexOf("ml.post('/items',");
+ assert.ok(reserva>0&&reserva<alta,'la reserva va antes del alta');
+ assert.equal(src.split("ml.post('/items',").length,2,'un solo lugar crea publicaciones');
+ assert.match(src.slice(reserva,alta),/catch \(e\) \{[^\n]+process\.exitCode = 1; break; \}\n\s+if \(!reserva\.reservado\) \{[^\n]+continue; \}/,'sin reserva no se publica');
+ assert.match(src,/e\.status >= 400 && e\.status < 500\) await soltar\(/);
+ assert.match(src,/if \(real\) await esquemaPublicados\(query\)\.catch\(e => \{[^\n]+process\.exit\(1\); \}\);/);
+});

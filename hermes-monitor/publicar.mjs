@@ -29,6 +29,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
+import {esquema as esquemaPublicados, reservar, confirmar, soltar} from '../scripts/vintage-cloud/publicados.mjs';
 import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA, SKU, conSku} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -89,6 +90,10 @@ const query = d1Client();
 
 // Candado de cuenta: el token tiene que ser el de Vintage, verificado con Mercado Libre, antes de cualquier cosa.
 await exigirVintage(ml);
+
+// Registro compartido con SBS (26/12/2026): cada libro se reserva en D1 antes de crearlo. Sin registro no se publica.
+const DUENO = `hermes-${process.env.GITHUB_RUN_ID ?? 'local'}-${Date.now()}`;
+if (real) await esquemaPublicados(query).catch(e => { console.log('No se pudo abrir el registro compartido de publicados: no se publica nada.', e.code ?? e.message); process.exit(1); });
 
 // Cierre con relectura (12/12/2026): un PUT sin error no alcanza, se vuelve a leer el ítem y tiene que figurar cerrado.
 const cerrarVerificado = id => closeAndVerify({itemId: id, put: (i, b) => ml.put(`/items/${i}`, b), get: i => ml.get(`/items/${i}`), wait: pausa});
@@ -370,9 +375,16 @@ for (const f of fichas) {
     const f = await brakeOn(query).catch(() => ({motivo: 'freno_no_legible'}));
     if (f) { console.log('FRENO DEL VIGIA ACTIVO a mitad de tanda: se corta.', JSON.stringify(f).slice(0, 200)); break; }
   }
+  // Reserva del libro en el registro compartido: si SBS u otra corrida lo tiene, se salta. Si no se puede reservar, no se publica.
+  let reserva;
+  try { reserva = await reservar(query, {isbn, origen: 'hermes', dueno: DUENO}); }
+  catch (e) { console.log(`${ctx.etiqueta}\tCORTE: no se pudo reservar en el registro compartido (${e.code ?? 'error'}); se frena la tanda`); process.exitCode = 1; break; }
+  if (!reserva.reservado) { filas.push({n: ctx.etiqueta, resultado: 'reservado_por_otro'}); console.log(`${ctx.etiqueta}\tsalteada: ya la tiene ${reserva.por.origen} (${reserva.por.estado})`); continue; }
   await pausa(1000);
   try {
-    const r = await ml.post('/items', {...payload, shipping: valido});
+    // Un rechazo de Mercado Libre (4xx) es seguro que no creó nada: se libera la reserva. Con cualquier otra falla queda en duda y no se libera.
+    const r = await ml.post('/items', {...payload, shipping: valido}).catch(async e => { if (e.status >= 400 && e.status < 500) await soltar(query, {isbn, dueno: DUENO}).catch(() => {}); throw e; });
+    if (!await confirmar(query, {isbn, dueno: DUENO, itemId: r?.id}).catch(() => false)) console.log(`${ctx.etiqueta}\tAVISO: ${r?.id} se creó pero no quedó anotada en el registro compartido; la reserva sigue puesta`);
     // Verificación posterior: si por cualquier razón quedó en otra cuenta, se pausa en el acto y se corta todo.
     let creado = null;
     try { creado = await ml.get(`/items/${r?.id}`); exigirItemDeVintage(creado); }
