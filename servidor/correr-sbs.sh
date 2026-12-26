@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Una corrida del publicador de SBS en Amado Vintage, igual a la de .github/workflows/vintage-nube.yml.
+# Lo llama systemd (vintage-sbs.service). Uso: correr-sbs.sh [publicar|fechas|prueba|keepalive]
+set -euo pipefail
+PEDIDA=${1:-publicar}
+case "$PEDIDA" in publicar|fechas|prueba|keepalive) ;; *) echo "Acción desconocida: $PEDIDA"; exit 2;; esac
+BASE=${VINTAGE_BASE:-/var/lib/vintage/sbs}
+REPO=$BASE/repo
+umask 077
+mkdir -p "$BASE/motor"
+
+# Una sola a la vez en esta máquina. Entre máquinas decide el candado de D1 (scripts/vintage-cloud/corridas.mjs).
+exec 9>"$BASE/corrida.lock"
+flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 0; }
+
+faltan=()
+for v in VINTAGE_REPO_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN IP_RISK_LISTS_TOKEN SBS_EMAIL SBS_PASSWORD; do
+  [ -n "${!v:-}" ] || faltan+=("$v")
+done
+[ ${#faltan[@]} = 0 ] || { echo "Faltan variables: ${faltan[*]}"; exit 1; }
+
+TMP=$(mktemp -d "$BASE/tmp.XXXXXX")
+al_salir() {
+  if [ -n "${VINTAGE_RENEW_SECRET:-}" ]; then (cd "$REPO" && node scripts/vintage-cloud/key.mjs borrar >/dev/null 2>&1) || true; fi
+  rm -rf "$TMP"
+}
+trap al_salir EXIT
+
+# Siempre el código de main. Si GitHub no contesta se corta: no se publica con código de fecha desconocida.
+[ -d "$REPO/.git" ] || git clone -q --depth=1 --branch main "$VINTAGE_REPO_URL" "$REPO"
+cd "$REPO"
+if ! { git fetch -q --depth=1 origin main && git checkout -q --force --detach FETCH_HEAD; }; then
+  echo "No se pudo traer el código de main."; exit 1
+fi
+echo "Código: $(git rev-parse --short HEAD)"
+
+ACCION=$PEDIDA
+if [ "$PEDIDA" = publicar ]; then
+  REAL=$(node -e "const c=require('./scripts/vintage-local/campaign.json');console.log(c.ejecutor==='nube'&&c.nube?.modo==='real'?'si':'no')")
+  [ "$REAL" = si ] || ACCION=keepalive
+fi
+
+# Lo que ya publicó Hermes: sin esa lista no se publica.
+if git fetch -q --depth=1 origin hermes-datos && git show FETCH_HEAD:publicadas-vintage.json > "$TMP/hermes-publicadas.json"; then
+  export VINTAGE_HERMES_PUBLICADAS=$TMP/hermes-publicadas.json
+elif [ "$ACCION" = publicar ]; then
+  echo "No se pudo leer lo publicado por Hermes: no se publica nada en esta corrida."; exit 1
+fi
+
+# Clave de un solo uso para renovar el token. key.mjs la muestra en su salida (GitHub la enmascara, systemd no): se descarta.
+: > "$TMP/clave"
+GITHUB_ENV=$TMP/clave node scripts/vintage-cloud/key.mjs crear >/dev/null
+VINTAGE_RENEW_SECRET=$(sed -n 's/^VINTAGE_RENEW_SECRET=//p' "$TMP/clave")
+export VINTAGE_RENEW_SECRET
+rm -f "$TMP/clave"
+[ -n "$VINTAGE_RENEW_SECRET" ] || { echo "No se pudo crear la clave de corrida."; exit 1; }
+
+rc=0
+VINTAGE_RITMO=subida NODE_OPTIONS="--import=$REPO/scripts/vintage-cloud/ritmo-auto.mjs" \
+  node --experimental-sqlite scripts/vintage-cloud/run.mjs --accion "$ACCION" --dir "$BASE/motor" --salida "$TMP/reporte" || rc=$?
+AVISO=(--reporte "$TMP/reporte/reporte.json")
+[ "$rc" = 0 ] || AVISO+=(--fallo)
+node scripts/vintage-cloud/aviso.mjs "${AVISO[@]}" || true
+# La conexión y la planilla del proveedor no quedan en el disco. La base del motor sí, para no rehacer el recorrido.
+find "$BASE/motor" -maxdepth 1 -type f ! -name '*.sqlite' ! -name '*.sqlite-wal' ! -name '*.sqlite-shm' ! -name 'rate-limit-events.jsonl' -delete
+exit "$rc"
