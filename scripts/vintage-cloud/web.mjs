@@ -133,10 +133,12 @@ export async function correr({deLibrerias=sinopsisDeLibrerias,fijos=new Map(),re
  const ctx={bloqueados,isbnsBloqueados},actuales=existe?await actualesDe(query):[],propias=await deLibrerias(query);
  const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[],cambiables=[];
  const sumar=(o,k)=>{o[k]=(o[k]??0)+1;};
+ const generos=new Map(); // medición: qué género trae cargado Mercado Libre, para afinar el tema en la web
  const leidos=await leer(ml,actuales.map(a=>a.item_id));
  const lecturaBuena=actuales.length-leidos.size<=actuales.length*MAX_FALTANTES;
  for(const a of actuales){
   const it=leidos.get(a.item_id);
+  if(it){const gs=(it.attributes??[]).filter(x=>/GENRE|SUBGENRE|TOPIC|SUBJECT|THEME|CATEGORY/.test(String(x?.id))&&x?.value_name);if(gs.length)res.con_genero=(res.con_genero??0)+1;for(const x of gs)generos.set(`${x.id}|${x.value_name}`,(generos.get(`${x.id}|${x.value_name}`)??0)+1);}
   if(!it){res.sin_leer++;if(lecturaBuena&&ahora-Number(a.visto_at)>7*86400000){sumar(res.sacadas,'sin_leer_7_dias');retirar.push(a.item_id);}continue;} // no se renueva visto_at: si sigue sin leerse, la web deja de mostrarlo sola
   const no=propios.has(a.isbn)?'ya_en_la_web':motivoNo(it,ctx);
   if(no){if(BORRAR.has(no)){sumar(res.sacadas,no);sacar.push(a.item_id);}else if(a.precio_web>0){sumar(res.sacadas,no);retirar.push(a.item_id);}continue;}
@@ -187,6 +189,7 @@ export async function correr({deLibrerias=sinopsisDeLibrerias,fijos=new Map(),re
  }
  if(!(lugar>0))guardar.push(...cambiables);
  res.indexables=guardar.filter(g=>g.indexable).length;
+ res.generos_ml=Object.fromEntries([...generos].sort((x,y)=>y[1]-x[1]).slice(0,70));
  res.por_tema={};for(const g of guardar){const c=JSON.parse(g.datos).categorias?.[0]?.[0]??'sin_tema';res.por_tema[c]=(res.por_tema[c]??0)+1;}
  res.ejemplos=guardar.slice(-5).map(g=>({id:g.item_id,titulo:g.titulo,precio_web:g.precio_web,plazo:g.plazo_dias,indexable:g.indexable}));
  if(real){
