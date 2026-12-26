@@ -1,0 +1,86 @@
+name: Poner la tapa en una publicación (Amado Libros)
+
+# Pedido de Seba del 26/12/2026 para una publicación pausada por sus fotos. Cambia UNA publicación por corrida, a mano, sin horario.
+# La tapa pasa por el mismo lector de texto que usa el publicador. Ver scripts/control-fotos/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      publicacion:
+        description: 'Publicación (MLU…)'
+        required: true
+      isbn:
+        description: 'ISBN de 13 cifras; tiene que ser el de la publicación'
+        required: true
+      tapa:
+        description: 'Dirección https de la tapa (JPG)'
+        required: true
+      sacar:
+        description: 'Id de la foto con el cartel que hay que sacar'
+        required: true
+      aplicar:
+        description: 'Escribir en Mercado Libre (sin tildar: sólo muestra qué haría)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libros-control-fotos
+  cancel-in-progress: false
+
+jobs:
+  poner:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Traer el registro
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+        run: |
+          URL="https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git"
+          git clone -q --depth 1 -b estado/sacar-carteles "$URL" "$RUNNER_TEMP/previo"
+          mkdir -p "$RUNNER_TEMP/registro" && cp "$RUNNER_TEMP/previo/registro.json" "$RUNNER_TEMP/registro/"
+      - name: Bajar la tapa y revisar su texto
+        env:
+          TAPA: ${{ inputs.tapa }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-spa
+          pip install -q opencv-python-headless numpy pillow
+          case "$TAPA" in https://*) ;; *) echo "La tapa tiene que ser https"; exit 1;; esac
+          curl -fsS --max-time 60 --max-filesize 10000000 -o "$RUNNER_TEMP/bajada.jpg" -- "$TAPA"
+          python3 -c 'import sys
+          from PIL import Image
+          i=Image.open(sys.argv[1]).convert("RGB"); m=max(i.size); print("tapa", i.size)
+          i=i.resize((round(i.size[0]*1200/m),round(i.size[1]*1200/m)),Image.LANCZOS) if m<1200 else i
+          i.save(sys.argv[2],"JPEG",quality=92)' "$RUNNER_TEMP/bajada.jpg" "$RUNNER_TEMP/tapa.jpg"
+          R=$(python3 hermes-monitor/limpiar_tapa.py "$RUNNER_TEMP/tapa.jpg" "$RUNNER_TEMP/limpia.jpg"); echo "$R"
+          echo "$R" | grep -q '"estado": "limpia"'
+      - name: Poner la tapa
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PUBLICACION: ${{ inputs.publicacion }}
+          ISBN: ${{ inputs.isbn }}
+          SACAR: ${{ inputs.sacar }}
+          APLICAR: ${{ inputs.aplicar && '--aplicar' || '' }}
+        run: node scripts/control-fotos/poner-tapa.mjs "$PUBLICACION" "$ISBN" "$RUNNER_TEMP/tapa.jpg" "$SACAR" "$RUNNER_TEMP/registro/registro.json" $APLICAR
+      - name: Guardar el registro en el repositorio privado
+        if: always() && inputs.aplicar
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/registro"
+          [ -s registro.json ] || exit 0
+          git init -q && git checkout -q -b registro
+          git config user.name "control-fotos" && git config user.email "control-fotos@users.noreply.github.com"
+          git add registro.json && git commit -q -m "Tapa puesta $(date -u +%FT%H:%MZ)"
+          git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" registro:estado/sacar-carteles

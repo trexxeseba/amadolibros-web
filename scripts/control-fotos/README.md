@@ -17,3 +17,9 @@ retiro. Antes de tocarla la vuelve a leer: si ya no está activa, si el cartel y
 anota. Después la lee otra vez y comprueba. Se frena si una publicación deja de estar activa o con tres fallas. No toca logos, precio ni stock.
 Las fotos de antes y de después quedan en el repositorio privado, rama `estado/sacar-carteles`.
 Actions > "Sacar el cartel con la dirección (Amado Libros)": sin tildar "aplicar" sólo muestra qué haría.
+
+## Poner la tapa en una publicación pausada por sus fotos
+
+Actions > "Poner la tapa en una publicación (Amado Libros)": pide la publicación, el ISBN, la dirección de la tapa y la foto a sacar. La tapa pasa por el lector
+de texto del publicador; el ISBN tiene que coincidir. Pone la tapa adelante, saca el cartel con el punto de retiro y, si sigue pausada y hay
+stock, la reactiva. No toca logos, precio ni stock.
