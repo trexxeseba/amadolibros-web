@@ -120,7 +120,7 @@ async function idsActivos(ml){
  for(let p=0;p<800;p++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);const r=await ml.get(`/users/${SELLER}/items/search?${q}`);if(!r?.results?.length)break;ids.push(...r.results);scroll=r.scroll_id;if(!scroll)break;}
  return ids;
 }
-async function isbnsDeLaWeb(){
+export async function isbnsDeLaWeb(){
  const r=await fetch(CATALOGO_WEB,{signal:AbortSignal.timeout(60000)}),d=r.ok?await r.json():null;
  if(d?.complete!==true||!Array.isArray(d.items))throw Object.assign(new Error('catalogo_web'),{code:'catalogo_web_no_disponible'});
  return new Set(d.items.map(i=>bookIsbn(i.isbn)).filter(Boolean));

@@ -1,0 +1,38 @@
+name: SBS directo a la web (medición)
+
+# Mide cuántos libros de la lista de SBS podrían ir directo a amadolibros.com sin pasar por Mercado Libre, a qué precio y con qué tapa
+# (Seba, 26/12/2026). Solo lee: no escribe en la base ni en Mercado Libre. Código: scripts/vintage-cloud/web-directo.mjs.
+on:
+  workflow_dispatch:
+    inputs:
+      muestra:
+        description: 'Cuántas fichas de SBS mirar para saber si tienen tapa'
+        default: '300'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-directo
+  cancel-in-progress: false
+
+jobs:
+  medir:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      IN_MUESTRA: ${{ inputs.muestra }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/vintage-cloud/web-directo.mjs --muestra="$IN_MUESTRA" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
