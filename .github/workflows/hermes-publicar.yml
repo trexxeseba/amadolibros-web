@@ -73,7 +73,11 @@ jobs:
             git show FETCH_HEAD:historial.json > "$RUNNER_TEMP/datos/h.tmp" 2>/dev/null && mv "$RUNNER_TEMP/datos/h.tmp" "$RUNNER_TEMP/datos/historial.json" || true
             git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/datos/p.tmp" && node -e 'JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"))' "$RUNNER_TEMP/datos/p.tmp" && mv "$RUNNER_TEMP/datos/p.tmp" "$RUNNER_TEMP/datos/publicadas-vintage.json" || { echo "::error::El registro de lo publicado no se pudo leer. No se publica nada en esta corrida."; exit 1; }
             git show FETCH_HEAD:publicadas-libros-error.json > "$RUNNER_TEMP/datos/e.tmp" 2>/dev/null && mv "$RUNNER_TEMP/datos/e.tmp" "$RUNNER_TEMP/datos/publicadas-libros-error.json" || git show FETCH_HEAD:publicadas.json > "$RUNNER_TEMP/datos/publicadas-libros-error.json" 2>/dev/null || true
-          elif [ "$rc" != 2 ]; then
+          elif [ "$rc" = 2 ]; then
+            # 26/12/2026: antes seguía con el registro vacío y al guardar creaba la rama de cero. Si la rama falta, alguien la borró:
+            # la copia está en el repositorio privado (estado/hermes-datos) y hay que restaurarla antes de volver a publicar.
+            echo "::error::La rama hermes-datos no existe. No se publica nada hasta restaurar el registro de lo publicado."; exit 1
+          else
             echo "::error::GitHub no contestó al buscar el registro de lo publicado. No se publica nada en esta corrida."; exit 1
           fi
           touch "$RUNNER_TEMP/registro-leido"
