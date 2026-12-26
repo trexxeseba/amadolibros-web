@@ -3,6 +3,7 @@ import { perfNow, recordPerf } from './perf.js';
 import { applyWebPromoToCatalog, applyWebPromoToItems } from './web-promo.js';
 import { applyLiquidationPrices, applyLiquidationToCatalog } from './liquidacion.js';
 import { normalizeStoreCatalog, normalizeStorePrices } from './store-price.js';
+import { applyMlWebPrices, applyMlWebPricesToCatalog, mlWebPricingEnabled } from './precio-web-ml.js';
 
 export const R2_BASE = 'https://pub-b2b408811ae24e3da04cda79c6ff084d.r2.dev';
 export const CATALOG_URL = `${R2_BASE}/catalog.json`;
@@ -10,6 +11,8 @@ export const CATALOG_URL = `${R2_BASE}/catalog.json`;
 // de R2, publicado por su propio workflow — nunca comparten claves.
 export const PAUSED_MANIFEST_URL = `${R2_BASE}/stock1-preview/manifest.json`;
 export const PRODUCTION_MANIFEST_URL = `${R2_BASE}/catalog/manifest.json`;
+// Precio visible de cada publicación en Mercado Libre (worker-sync/ml-visible-prices.js).
+export const ML_VISIBLE_PRICES_URL = `${R2_BASE}/precios-ml/visibles.json`;
 export const BASE = 'https://www.amadolibros.com';
 
 export function catalogUrlFor() {
@@ -201,17 +204,42 @@ export async function fetchCatalogRaw(ctx, { lastGood = false } = {}) {
     return fetchJsonCached(ctx, CATALOG_URL, 60, 'catalog', { lastGood });
 }
 
-// Catálogo de cara al cliente: aplica la promo web vigente (si hay una) y,
-// desde el 10/11/2026, el precio de liquidación (tope de 25 %, descuentos.js).
+// Precio visible en Mercado Libre de cada publicación, para la regla de
+// precio-web-ml.js. Cinco minutos de caché y última copia buena; si no se
+// puede leer devuelve null y la web queda con el precio de lista.
+export function fetchMlVisiblePrices(ctx) {
+    if (!mlWebPricingEnabled(ctx?.env)) return Promise.resolve(null);
+    const data = ctx?.data && typeof ctx.data === 'object' ? ctx.data : null;
+    if (data?.__mlVisiblePricesPromise) return data.__mlVisiblePricesPromise;
+    const promise = fetchJsonCached(ctx, ML_VISIBLE_PRICES_URL, 300, 'ml_prices', { lastGood: true })
+        .catch(() => null);
+    if (data) data.__mlVisiblePricesPromise = promise;
+    return promise;
+}
+
+// Catálogo de cara al cliente: aplica la promo web vigente (si hay una), el
+// precio atado al descuento de Mercado Libre (precio-web-ml.js) y el precio de
+// liquidación (descuentos.js). Entre los tres queda siempre el mejor precio.
 // Si R2 falla, la vitrina sigue con la última copia buena (hasta un día).
 export async function fetchCatalog(ctx, { lastGood = true } = {}) {
-    const catalog = await fetchCatalogRaw(ctx, { lastGood });
-    return normalizeStoreCatalog(applyLiquidationToCatalog(applyWebPromoToCatalog(catalog, { env: ctx?.env }), { env: ctx?.env }));
+    const [catalog, mlPrices] = await Promise.all([
+        fetchCatalogRaw(ctx, { lastGood }),
+        fetchMlVisiblePrices(ctx),
+    ]);
+    const options = { env: ctx?.env };
+    return normalizeStoreCatalog(applyLiquidationToCatalog(
+        applyMlWebPricesToCatalog(applyWebPromoToCatalog(catalog, options), { ...options, prices: mlPrices }),
+        options,
+    ));
 }
 
 // Mismos precios de cara al cliente para el índice activo (carrito y cobro).
-function storeItems(items, ctx) {
-    return normalizeStorePrices(applyLiquidationPrices(applyWebPromoToItems(items, { env: ctx?.env }), { env: ctx?.env }));
+function storeItems(items, ctx, mlPrices = null) {
+    const options = { env: ctx?.env };
+    return normalizeStorePrices(applyLiquidationPrices(
+        applyMlWebPrices(applyWebPromoToItems(items, options), { ...options, prices: mlPrices }),
+        options,
+    ));
 }
 
 // CF-R2-2-BRIDGE: única fuente de verdad de "qué manifest le corresponde a
@@ -388,7 +416,7 @@ export async function fetchActiveIndex(ctx) {
             if (gzipItems) {
                 return {
                     version: descriptor.version,
-                    items: storeItems(gzipItems, ctx),
+                    items: storeItems(gzipItems, ctx, await fetchMlVisiblePrices(ctx)),
                 };
             }
         }
@@ -398,7 +426,7 @@ export async function fetchActiveIndex(ctx) {
         if (items) {
             return {
                 version: descriptor.version,
-                items: storeItems(items, ctx),
+                items: storeItems(items, ctx, await fetchMlVisiblePrices(ctx)),
             };
         }
     }

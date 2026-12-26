@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 import {
-    MAX_TOTAL_DISCOUNT, PRICE_FLOOR_UYU, LIQUIDACION_PRECIO,
+    MAX_TOTAL_DISCOUNT, TRANSFER_MAX_TOTAL_DISCOUNT, PRICE_FLOOR_UYU, LIQUIDACION_PRECIO,
     discountRulesActive, liquidationPrice, transferUnitDiscount,
     transferDisplayPrice, transferProductsTotal,
 } from '../_shared/descuentos.js';
@@ -93,27 +93,30 @@ test('transferencia: antes del 10/11 el 12 % de siempre, también sobre Amado We
     assert.equal(transferDisplayPrice({ price: 1700, original_price: 2000 }, BEFORE), 1496);
 });
 
-test('transferencia: desde el 10/11 suma solo hasta el 25 % total', () => {
+test('transferencia: desde el 10/11 suma solo hasta el 35 % total', () => {
     // Sin descuento previo: 12 % entero.
     assert.equal(transferUnitDiscount(2000, 2000, AFTER), 240);
     assert.equal(transferDisplayPrice({ price: 2000 }, AFTER), 1760);
     // Liquidación base (10 %): la transferencia suma su 12 % sobre el precio de liquidación (≈ 20,8 % total).
     assert.equal(transferUnitDiscount(1800, 2000, AFTER), 216);
     assert.equal(transferDisplayPrice({ price: 1800, original_price: 2000, liquidation: true }, AFTER), 1584);
-    // Un libro que ya está en el tope (25 %) no suma nada: único precio final.
-    assert.equal(transferUnitDiscount(1500, 2000, AFTER), 0);
-    assert.equal(transferDisplayPrice({ price: 1500, original_price: 2000, liquidation: true }, AFTER), null);
-    // Descuento previo de 15 %: la transferencia completa hasta 25 % y no más.
-    assert.equal(transferUnitDiscount(1700, 2000, AFTER), 200);
-    assert.equal(transferDisplayPrice({ price: 1700, original_price: 2000 }, AFTER), 1500);
+    // Un libro que ya está en el tope (35 %, Seba 22/12/2026) no suma nada: único precio final.
+    assert.equal(transferUnitDiscount(1300, 2000, AFTER), 0);
+    assert.equal(transferDisplayPrice({ price: 1300, original_price: 2000, liquidation: true }, AFTER), null);
+    // Descuento previo de 30 %: la transferencia completa hasta 35 % y no más.
+    assert.equal(transferUnitDiscount(1400, 2000, AFTER), 100);
+    assert.equal(transferDisplayPrice({ price: 1400, original_price: 2000 }, AFTER), 1300);
+    // Descuento previo de 15 %: el 12 % entra entero (25,2 % total).
+    assert.equal(transferUnitDiscount(1700, 2000, AFTER), 204);
+    assert.equal(transferDisplayPrice({ price: 1700, original_price: 2000 }, AFTER), 1496);
 });
 
-test('tope: ninguna combinación pasa el 25 % desde el 10/11', () => {
+test('tope: ninguna combinación con transferencia pasa el 35 % desde el 10/11', () => {
     for (let h = 1000; h <= 6000; h += 7) {
-        for (const prior of [0, 0.05, 0.1, 0.15, 0.2, 0.25]) {
+        for (const prior of [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35]) {
             const price = Math.ceil(h * (1 - prior)); // precio previo dentro del tope
             const transfer = price - transferUnitDiscount(price, h, AFTER);
-            assert.ok(h - transfer <= h * MAX_TOTAL_DISCOUNT + 1e-9, `h=${h} prior=${prior}`);
+            assert.ok(h - transfer <= h * TRANSFER_MAX_TOTAL_DISCOUNT + 1e-9, `h=${h} prior=${prior}`);
         }
     }
 });
@@ -127,14 +130,14 @@ test('total por transferencia: sin descuentos previos es idéntico al cálculo a
     }
 });
 
-test('total por transferencia: carrito mixto, el libro en liquidación no suma el 12 %', () => {
+test('total por transferencia: carrito mixto, el libro que ya está en el tope no suma el 12 %', () => {
     const lines = [
-        { unit_price_uyu: 1500, habitual_unit_uyu: 2000, quantity: 1, line_total_uyu: 1500 },
+        { unit_price_uyu: 1300, habitual_unit_uyu: 2000, quantity: 1, line_total_uyu: 1300 },
         { unit_price_uyu: 1000, habitual_unit_uyu: 1000, quantity: 2, line_total_uyu: 2000 },
     ];
     // El libro que ya está en el tope no suma el 12 %; el otro sí.
-    assert.equal(transferProductsTotal(lines, AFTER), 3500 - 240);
-    assert.equal(transferProductsTotal(lines, BEFORE), Math.round(3500 * 0.88));
+    assert.equal(transferProductsTotal(lines, AFTER), 3300 - 240);
+    assert.equal(transferProductsTotal(lines, BEFORE), Math.round(3300 * 0.88));
 });
 
 // ── Catálogo: precio de liquidación ──────────────────────────────────────
@@ -199,14 +202,14 @@ test('etiqueta de precio: liquidación muestra el habitual tachado, sin la leyen
 
 test('pedido: el snapshot guarda el habitual y el total por transferencia respeta el tope', () => {
     const catalog = [
-        { id: 'MLU1', title: 'A', price: 1500, original_price: 2000, status: 'active', available_quantity: 3, currency: 'UYU' },
+        { id: 'MLU1', title: 'A', price: 1300, original_price: 2000, status: 'active', available_quantity: 3, currency: 'UYU' },
         { id: 'MLU2', title: 'B', price: 1000, status: 'active', available_quantity: 3, currency: 'UYU' },
     ];
     const { errors, snapshot } = buildSnapshot([{ product_id: 'MLU1', quantity: 1 }, { product_id: 'MLU2', quantity: 2 }], catalog);
     assert.deepEqual(errors, []);
     assert.deepEqual(snapshot.map(s => s.habitual_unit_uyu), [2000, 1000]);
-    assert.equal(transferProductsTotalForSnapshot(snapshot, AFTER), 3260);
-    assert.equal(transferProductsTotalForSnapshot(snapshot, BEFORE), Math.round(3500 * 0.88));
+    assert.equal(transferProductsTotalForSnapshot(snapshot, AFTER), 3060);
+    assert.equal(transferProductsTotalForSnapshot(snapshot, BEFORE), Math.round(3300 * 0.88));
 });
 
 test('transferencia: usa el total guardado; pedidos viejos (NULL) siguen como antes', () => {
@@ -232,7 +235,7 @@ test('cobro: la orden guarda y la transferencia lee transfer_products_total_uyu 
 
 test('carrito y cobro leen el mismo catálogo con precio de liquidación', () => {
     const catalog = readFileSync('functions/_shared/catalog.js', 'utf8');
-    assert.match(catalog, /applyLiquidationToCatalog\(applyWebPromoToCatalog\(/);
+    assert.match(catalog, /applyLiquidationToCatalog\(\s*applyMlWebPricesToCatalog\(applyWebPromoToCatalog\(/);
     assert.equal((catalog.match(/items: storeItems\(/g) || []).length, 2);
 });
 
@@ -244,6 +247,7 @@ test('el carrito calcula el mismo total por transferencia que el servidor', () =
     const fnStart = src.indexOf('function transferProductsTotalFor(subtotal)');
     const fnEnd = src.indexOf('\n    }\n', fnStart) + 7;
     assert.match(consts, /MAX_TOTAL_DISCOUNT\s*= 0\.25/);
+    assert.match(consts, /TRANSFER_MAX_TOTAL_DISCOUNT\s*= 0\.35/);
     const carts = [
         [{ price: 1500, original_price: 2000, quantity: 1 }, { price: 1000, quantity: 2 }],
         [{ price: 2000, quantity: 1 }, { price: 1234, quantity: 3 }],

@@ -20,7 +20,7 @@ function setup() {
     async put(key, response) { writes.push([key.url, response.headers.get('cache-control')]); cache.set(key.url, response.clone()); },
   } };
   const pending = [];
-  const ctx = { env: { APP_ENV: 'production', WEB_PROMO_OFF: '1' }, waitUntil(p) { pending.push(p); } };
+  const ctx = { env: { APP_ENV: 'production', WEB_PROMO_OFF: '1', PRECIO_WEB_ML_OFF: '1' }, waitUntil(p) { pending.push(p); } };
   return {
     cache, writes, ctx,
     settle: () => Promise.all(pending),

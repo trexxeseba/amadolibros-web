@@ -245,7 +245,7 @@ test('el mismo catálogo cacheado cambia de precio al cruzar el fin de la ventan
   } };
   globalThis.fetch = async () => { descargas++; return Response.json(crudo); };
   const pending = [];
-  const ctx = { env: { APP_ENV: 'production' }, waitUntil(p) { pending.push(p); } };
+  const ctx = { env: { APP_ENV: 'production', PRECIO_WEB_ML_OFF: '1' }, waitUntil(p) { pending.push(p); } };
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-10T02:59:59Z').getTime() });
   try {
     const dentro = await fetchCatalog(ctx);

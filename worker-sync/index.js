@@ -47,6 +47,7 @@ import { IMAGE_SOURCE_POLICY_VERSION } from '../functions/_shared/image-source-p
  */
 
 import { getAccessToken } from './meli-auth.js';
+import { syncMlVisiblePrices, CRON_ML_VISIBLE_PRICES } from './ml-visible-prices.js';
 import { handleOperationsRead, OPERATIONS_PATH } from './operations-read.js';
 import { handleAttributeAudit } from './attribute-audit-read.js';
 import { handlePublicationRoute } from './publication-routes.js';
@@ -190,6 +191,14 @@ export default {
       }));
       return;
     }
+    // Precio visible en Mercado Libre de cada publicación, cada media hora: la web ata su
+    // precio a ese descuento (functions/_shared/precio-web-ml.js). Sólo conteos en el log.
+    if (event?.cron === CRON_ML_VISIBLE_PRICES) {
+      ctx.waitUntil(syncMlVisiblePrices(env, { getAccessTokenFn: getAccessToken }).then(result => {
+        console.log('[ml precios]', JSON.stringify(result));
+      }));
+      return;
+    }
     // Prepara el correo a las 19:55 de Montevideo; Resend lo entrega a las 20:00.
     // Reintenta a las 19:58 solo si la primera preparación no fue aceptada.
     if (event?.cron === '55 22 * * *' || event?.cron === '58 22 * * *') {
@@ -255,6 +264,12 @@ export default {
     if (request.method === 'POST' && url.pathname === '/panel-digest-test') {
       const result = await sendDailyPanelDigest(env, { test: true });
       return json(result, result.status === 'sent' ? 200 : 502);
+    }
+
+    // Corrida manual del precio visible en Mercado Libre (la misma del cron de cada media hora).
+    if (request.method === 'POST' && url.pathname === '/ml-visible-prices') {
+      const result = await syncMlVisiblePrices(env, { getAccessTokenFn: getAccessToken });
+      return json(result, result.state === 'done' ? 200 : 502);
     }
 
     if (request.method === 'POST' && url.pathname === '/measure') {
