@@ -1,0 +1,26 @@
+# worker-vintage-vigia/wrangler.toml
+# Vigía de propiedad intelectual de Amado Vintage en Cloudflare. MODO COMPARACIÓN: mira y anota, no actúa.
+# Es un Worker propio de Vintage, separado de worker-sync/. No necesita ningún secreto: lee el token vigente
+# de D1 y no manda mails.
+#
+# OJO: no cargar acá un secreto llamado IP_RISK_LISTS_TOKEN, ESTADO_TOKEN ni IP_RISK_LISTS_FILE.
+# scripts/lib/ip-risk-auto.mjs los busca al importarse y saldría a la red antes de tiempo: el Worker no arrancaría.
+
+name = "amado-vintage-vigia"
+main = "index.js"
+compatibility_date = "2025-10-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[observability]
+enabled = true
+
+# La misma base de scripts/vintage-cloud/d1.mjs.
+[[d1_databases]]
+binding = "DB"
+database_name = "amadolibros-orders-production"
+database_id = "6dc8dc3a-2d4f-4045-b428-14323c7b0bcd"
