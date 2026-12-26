@@ -208,3 +208,38 @@ test('la sinopsis guardada de la librería se usa sin consultar a Mercado Libre,
     assert.equal(JSON.parse(b.guardar.find(g => g.item_id === 'MLU901').datos).description, texto);
     assert.equal(ml.pedidos.filter(p => p.startsWith('/products/')).length, 0);
 });
+
+test('cada libro de Vintage guarda su tema y entra a los filtros y contadores del catálogo', async () => {
+    const { categoriasDe } = await import('../../scripts/vintage-cloud/web.mjs');
+    const { conTemasDeVintage } = await import('../_shared/vintage-web.js');
+    const f = fila(libro(0, { title: 'Tarot para principiantes' }), null, { ahora: AHORA });
+    const rutas = JSON.parse(f.datos).categorias;
+    assert.ok(Array.isArray(rutas) && rutas.length >= 1 && typeof rutas[0][0] === 'string');
+    assert.deepEqual(rutas, categoriasDe({ id: 'MLU900', title: 'Tarot para principiantes', author: 'Autora Real', publisher: 'Sello', isbn: ISBN[0] }));
+    // Un dato imposible de clasificar no frena el alta.
+    assert.deepEqual(categoriasDe({}).length >= 0, true);
+
+    const categories = [{ id: 'historia', name: 'Historia', count: 10, subcategories: [{ id: 'uruguay', name: 'Uruguay', count: 4 }] }, { id: 'arte', name: 'Arte', count: 3, subcategories: [] }];
+    const propios = { MLU1: [['arte']] };
+    const r = conTemasDeVintage(categories, propios, [
+        { id: 'MLU900', categorias: [['historia', 'uruguay'], ['arte']] },
+        { id: 'MLU901', categorias: [['historia']] },
+        { id: 'MLU902', categorias: [['tema-que-no-existe']] },
+        { id: 'MLU903', categorias: [] },
+        { id: 'MLU1', categorias: [['historia']] }, // el mapa propio gana
+    ]);
+    assert.equal(r.categories[0].count, 12); assert.equal(r.categories[0].subcategories[0].count, 5); assert.equal(r.categories[1].count, 4);
+    assert.deepEqual(r.categoryItems.MLU1, [['arte']]); assert.deepEqual(r.categoryItems.MLU901, [['historia']]);
+    assert.equal(r.categories.length, 2); assert.equal(categories[0].count, 10);
+
+    // La web lee el tema guardado; una fila vieja sin tema sigue apareciendo.
+    const { db, d1 } = base();
+    db.exec(ESQUEMA);
+    const poner = (g) => db.prepare('INSERT INTO vintage_web (item_id,isbn,titulo,autor,tapa,precio_vintage,precio_web,plazo_dias,datos,indexable,creado_at,visto_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(g.item_id, g.isbn, g.titulo, g.autor, g.tapa, g.precio_vintage, g.precio_web, g.plazo_dias, g.datos, g.indexable, g.creado_at, g.visto_at);
+    poner(f); poner({ ...fila(libro(1), null, { ahora: AHORA }), datos: '{}' });
+    const lista = await fetchVintageIndex({ env: { ORDERS_DB: d1 }, data: {} }, { now: AHORA });
+    assert.equal(lista.length, 2);
+    assert.deepEqual(lista.find(b => b.id === 'MLU900').categorias, rutas);
+    assert.deepEqual(lista.find(b => b.id === 'MLU901').categorias, []);
+});

@@ -21,6 +21,37 @@ export function esEncargoConPrecio(item) {
     return item?.origen_web === ORIGEN && item.status === 'paused' && Number(item.price) > 0;
 }
 
+// Temas del libro ([[categoría, subcategoría?], ...]) guardados por web.mjs. Un dato roto o ausente es "sin tema", nunca un error.
+function rutasDe(texto) {
+    try {
+        const v = typeof texto === 'string' ? JSON.parse(texto) : texto;
+        return Array.isArray(v) ? v.filter(r => Array.isArray(r) && typeof r[0] === 'string') : [];
+    } catch { return []; }
+}
+
+/**
+ * Suma los libros de Vintage a los temas del catálogo: devuelve el mapa id -> rutas y los contadores con ellos incluidos.
+ * Solo cuenta temas que el catálogo ya muestra; no crea temas nuevos.
+ */
+export function conTemasDeVintage(categories, categoryItems, vintage) {
+    const propios = vintage.filter(b => b.categorias?.length && !categoryItems[b.id]);
+    if (!propios.length) return { categories, categoryItems };
+    const items = { ...categoryItems }, cuenta = new Map(), sub = new Map();
+    for (const b of propios) {
+        items[b.id] = b.categorias;
+        for (const c of new Set(b.categorias.map(r => r[0]))) cuenta.set(c, (cuenta.get(c) || 0) + 1);
+        for (const k of new Set(b.categorias.filter(r => r[1]).map(r => `${r[0]}/${r[1]}`))) sub.set(k, (sub.get(k) || 0) + 1);
+    }
+    return {
+        categoryItems: items,
+        categories: categories.map(c => ({
+            ...c,
+            count: Number(c.count) + (cuenta.get(c.id) || 0),
+            subcategories: (c.subcategories || []).map(s => ({ ...s, count: Number(s.count) + (sub.get(`${c.id}/${s.id}`) || 0) })),
+        })),
+    };
+}
+
 function filaAItem(fila, vigente = true) {
     let datos;
     try { datos = JSON.parse(fila.datos || '{}'); } catch { return null; }
@@ -52,15 +83,15 @@ export async function fetchVintageIndex(ctx, { now = Date.now() } = {}) {
     ctx.data.__vintageWeb ??= (async () => {
         try {
             const cache = globalThis.caches?.default;
-            const key = new Request(`https://www.amadolibros.com/__interno/vintage-web-v1-${ctx.env.APP_ENV || 'dev'}.json`);
+            const key = new Request(`https://www.amadolibros.com/__interno/vintage-web-v2-${ctx.env.APP_ENV || 'dev'}.json`);
             const guardada = await cache?.match(key);
             if (guardada) return await guardada.json();
             const r = await db.prepare(
-                `SELECT item_id,isbn,titulo,autor,tapa,precio_web,plazo_dias,indexable,creado_at FROM ${TABLA_WEB} WHERE visto_at>? AND precio_web>0 ORDER BY item_id`,
+                `SELECT item_id,isbn,titulo,autor,tapa,precio_web,plazo_dias,indexable,creado_at,json_extract(datos,'$.categorias') AS categorias FROM ${TABLA_WEB} WHERE visto_at>? AND precio_web>0 ORDER BY item_id`,
             ).bind(now - VIGENCIA_MS).all();
             const items = (r?.results || []).map(f => {
                 const item = filaAItem({ ...f, datos: '{}' });
-                return item && { ...item, author: f.autor || null, thumbnail: f.tapa || null, slug: slugify(f.titulo), creado_at: Number(f.creado_at) || null };
+                return item && { ...item, author: f.autor || null, thumbnail: f.tapa || null, slug: slugify(f.titulo), creado_at: Number(f.creado_at) || null, categorias: rutasDe(f.categorias) };
             }).filter(Boolean);
             // Una lista vacía no se guarda: puede ser la tabla a medio cargar.
             if (items.length && cache && typeof ctx.waitUntil === 'function') {
