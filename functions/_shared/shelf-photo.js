@@ -8,7 +8,7 @@ const SPINES = [
   [20, 150, '#6b2f28'], [34, 126, '#c98a4b'], [28, 156, '#2f4256'], [24, 144, '#b9583f'],
   [38, 150, '#7d6a4f'], [22, 134, '#efe3cd'], [30, 158, '#4d6b5a'], [26, 142, '#8f493b'],
   [34, 152, '#d9b26a'], [20, 128, '#2f4256'], [32, 156, '#a34a36'], [26, 138, '#5b4a3a'],
-  [36, 150, '#c9b48c'], [24, 146, '#3f5a4c'],
+  [36, 150, '#a58d62'], [24, 146, '#3f5a4c'],
 ];
 const FLOOR = 196;
 
@@ -16,7 +16,7 @@ function spinesSvg() {
   let x = 24;
   return SPINES.map(([width, height, fill]) => {
     const y = FLOOR - height;
-    const band = fill === '#efe3cd' || fill === '#c9b48c' || fill === '#d9b26a' ? '#6b2f28' : '#f1dfb8';
+    const band = fill === '#efe3cd' || fill === '#d9b26a' ? '#6b2f28' : '#f1dfb8';
     const spine = `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="2" fill="${fill}"/>`
       + `<path d="M${x + 4} ${y + 16}h${width - 8}M${x + 4} ${y + 22}h${width - 8}M${x + 4} ${FLOOR - 18}h${width - 8}" stroke="${band}" stroke-width="2"/>`
       + `<path d="M${x + width / 2} ${y + 36}v${Math.round(height * 0.34)}" stroke="${band}" stroke-width="4" stroke-linecap="round"/>`;
@@ -27,7 +27,7 @@ function spinesSvg() {
 
 export const SHELF_PHOTO_HTML = `<figure class="shelf-photo">
         <svg viewBox="0 0 600 230" role="img" aria-label="Un estante con libros antiguos encuadrado de frente con el celular, con todos los lomos a la vista">
-          <rect width="600" height="230" fill="#e9dcc8"/>
+          <rect width="600" height="230" fill="#d9c7aa"/>
           ${spinesSvg()}
           <rect y="${FLOOR}" width="600" height="14" fill="#7a5236"/><rect y="${FLOOR + 14}" width="600" height="20" fill="#5c3c27"/>
           <rect x="128" y="10" width="344" height="206" rx="20" fill="none" stroke="#18120e" stroke-width="10"/>

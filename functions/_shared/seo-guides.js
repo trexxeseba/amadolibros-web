@@ -655,7 +655,7 @@ const GUIDES = [
         ordered: true,
         items: [
           ['Apartá los que querés guardar', 'el libro con la dedicatoria de tu abuela vale más en tu casa que en cualquier librería.'],
-          ['Sacá la foto', 'un estante por foto, de frente y con buena luz, sin personas ni papeles personales. No hace falta limpiarlos ni repararlos.'],
+          ['Sacá la foto', 'un estante por foto, de frente y con buena luz, sin personas ni papeles personales. No hace falta limpiar ni reparar los libros.'],
           ['Recibí la respuesta', 'en 2 días hábiles te decimos qué libros nos interesan y qué hacer con los demás.'],
           ['Mostranos los elegidos', 'te pedimos fotos de la tapa, la página del título y el estado.'],
           ['Decidí con calma', 'te pasamos un precio por cada elegido y te contamos cómo lo pensamos. Si te sirve, coordinamos la entrega y te pagamos al recibirlos.'],
