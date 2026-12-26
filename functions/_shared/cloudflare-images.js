@@ -1,7 +1,7 @@
 import { BASE } from './catalog.js';
 import { permanentImageUrl } from '../../shared/image-variants.js';
 
-const PRODUCT_ID_RE = /^MLU\d+$/;
+const PRODUCT_ID_RE = /^(?:MLU\d+|LIB97[89]\d{10})$/;
 const MAX_GALLERY_IMAGES = 16;
 const DEFAULT_WIDTHS = [240, 360, 480];
 

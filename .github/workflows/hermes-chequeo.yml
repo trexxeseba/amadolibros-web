@@ -65,12 +65,19 @@ jobs:
           if [ "${{ inputs.real }}" = "true" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "${{ vars.HERMES_REAL }}" != "false" ]; }; then REAL="--real"; fi
           node hermes-monitor/chequeo.mjs "$RUNNER_TEMP/fichas.json" "$RUNNER_TEMP/datos/historial.json" $REAL
       - name: Guardar el historial
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
         run: |
           cd "$RUNNER_TEMP/datos"
           git init -q && git checkout -q -b hermes-datos
           git config user.name "hermes-monitor" && git config user.email "hermes-monitor@users.noreply.github.com"
           git add historial.json publicadas-vintage.json publicadas-libros-error.json && git commit -q -m "Historial de Hermes $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hermes-datos
+          # Copia en el repositorio privado (24/12/2026): primer paso para sacar el registro del repositorio público.
+          # Todavía nadie lee de ahí; si falla se avisa y la corrida sigue.
+          if [ -n "$ESTADO_TOKEN" ]; then
+            git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" hermes-datos:estado/hermes-datos || echo "::warning::No se pudo copiar el registro al repositorio privado."
+          else echo "::warning::Sin ESTADO_TOKEN: el registro no se copió al repositorio privado."; fi
       - name: Mandar el resumen
         if: always()
         run: node hermes-monitor/mail.mjs "$RUNNER_TEMP/datos/resumen.txt"

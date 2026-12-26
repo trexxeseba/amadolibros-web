@@ -11,7 +11,7 @@ const read = (rel) => readFileSync(root(rel), 'utf8');
 
 test('la portada V2 identifica a Amado Libros y conecta sus páginas de autoridad', () => {
   const home = read('astro-front/src/pages/index.astro');
-  const header = read('astro-front/src/components/HomeV2Header.astro');
+  const header = read('astro-front/src/components/HomeBuscador.astro');
   const ideas = read('astro-front/src/components/HomeV2Ideas.astro');
   const request = read('astro-front/src/pages/pedir-libro.astro');
 

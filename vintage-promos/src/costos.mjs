@@ -29,16 +29,17 @@ async function d1(sql, params = []) {
 // Origen de una publicación según su SKU (de dónde viene el costo).
 export function origenDe(item) {
   const sku = String(item?.seller_custom_field ?? '');
-  if (/^AMADO-AR-\d{10,13}$/.test(sku)) return 'sbs';
-  if (/^ARNOIA-/.test(sku)) return 'arnoia';
-  if (/^HERMES-/.test(sku)) return 'hermes';
+  if (/^(?:VZV|AMADO-AR)-\d{10,13}$/.test(sku)) return 'sbs';
+  if (/^(?:ARNOIA|NOYHA)-/.test(sku)) return 'arnoia';
+  if (/^(?:HERMES|VJRO)-/.test(sku)) return 'hermes';
+  if (/^XNZTRYC-/.test(sku)) return 'librerias';
   return 'otro';
 }
 
 // Puro: arma pisoDe(item) desde las filas de la lista (Map isbn -> fila) y la política.
 export function crearPisoDe(filas, politica, ahora = Date.now()) {
   return item => {
-    const isbn = /^AMADO-AR-(\d{10,13})$/.exec(item?.seller_custom_field ?? '')?.[1];
+    const isbn = /^(?:VZV|AMADO-AR)-(\d{10,13})$/.exec(item?.seller_custom_field ?? '')?.[1];
     const fila = isbn ? filas.get(isbn) : null;
     if (!fila) return null;
     try {

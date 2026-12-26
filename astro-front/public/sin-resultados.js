@@ -86,6 +86,130 @@
       .catch(function () { finish([]); });
   })();
 
+
+  // Búsqueda en vivo: con el pedido ya registrado, Claude busca ejemplares a
+  // la venta afuera y acá se muestran con foto. Tarda uno o dos minutos; si
+  // falla o el cliente se va, el pedido queda y le escribimos igual.
+  function searchLive(code) {
+    // Las sugerencias del catálogo abierto ceden el lugar a la búsqueda real.
+    var suggestions = document.querySelector('.abroad');
+    if (suggestions) suggestions.hidden = true;
+    var box = document.createElement('div');
+    box.className = 'live';
+    box.setAttribute('aria-live', 'polite');
+    form.parentNode.insertBefore(box, form.nextSibling);
+    var steps = [
+      'Listo, ya lo estamos buscando en librerías del exterior. Quedate un momento: en uno o dos minutos te mostramos lo que encontramos.',
+      'Estamos revisando ejemplares nuevos y usados, con fotos.',
+      'Ya casi: estamos eligiendo las mejores opciones para vos.',
+    ];
+    var step = 0;
+    var wait = document.createElement('p');
+    wait.className = 'live-wait';
+    var spinner = document.createElement('span');
+    spinner.className = 'live-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    var waitText = document.createElement('span');
+    waitText.textContent = steps[0];
+    wait.appendChild(spinner);
+    wait.appendChild(waitText);
+    box.appendChild(wait);
+    show('Tu código es ' + code + '.', false);
+    var ticker = setInterval(function () {
+      step = Math.min(step + 1, steps.length - 1);
+      waitText.textContent = steps[step];
+    }, 25000);
+    var done = false;
+
+    function finish(body) {
+      if (done) return;
+      done = true;
+      clearInterval(ticker);
+      box.removeChild(wait);
+      var status = body && body.status;
+      if (status === 'found' && body.options && body.options.length) {
+        renderLive(box, body);
+      } else if (status === 'not_found') {
+        box.appendChild(text('p', 'live-note', 'Por ahora no aparecen ejemplares a la venta. Lo seguimos buscando y te escribimos apenas aparezca uno.'));
+      } else {
+        box.appendChild(text('p', 'live-note', 'Seguimos buscando y te escribimos con las opciones apenas las tengamos.'));
+      }
+    }
+
+    function poll(tries) {
+      if (done) return;
+      if (tries <= 0) { finish({ status: 'later' }); return; }
+      setTimeout(function () {
+        fetch('/api/buscar-ahora?code=' + encodeURIComponent(code), { headers: { Accept: 'application/json' } })
+          .then(function (r) { return r.json(); })
+          .then(function (b) { if (b && b.status && b.status !== 'searching' && b.status !== 'none') finish(b); else poll(tries - 1); })
+          .catch(function () { poll(tries - 1); });
+      }, 15000);
+    }
+
+    fetch('/api/buscar-ahora', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ code: code }),
+    }).then(function (r) { return r.text(); })
+      .then(function (raw) {
+        var b = null;
+        try { b = JSON.parse(String(raw || '').trim()); } catch (e) { b = null; }
+        if (b && b.status === 'searching') { poll(16); return; }
+        finish(b);
+      })
+      .catch(function () { poll(16); });
+  }
+
+  function text(tag, className, value) {
+    var node = document.createElement(tag);
+    node.className = className;
+    node.textContent = value;
+    return node;
+  }
+
+  function renderLive(box, body) {
+    box.appendChild(text('h3', 'live-title', 'Estos te los podemos conseguir en unos días'));
+    var list = document.createElement('ul');
+    list.className = 'live-list';
+    body.options.forEach(function (option) {
+      var item = document.createElement('li');
+      item.className = 'live-card';
+      if (option.image) {
+        var img = document.createElement('img');
+        img.src = option.image;
+        img.alt = option.title || '';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
+        item.appendChild(img);
+      }
+      var info = document.createElement('div');
+      info.className = 'live-info';
+      info.appendChild(text('strong', 'live-name', option.title || ''));
+      if (option.details) info.appendChild(text('span', 'live-meta', option.details));
+      if (option.condition) info.appendChild(text('span', 'live-meta', option.condition));
+      var want = document.createElement('a');
+      want.className = 'live-want';
+      want.href = option.whatsapp;
+      want.target = '_blank';
+      want.rel = 'noopener';
+      want.textContent = 'Quiero este';
+      info.appendChild(want);
+      item.appendChild(info);
+      list.appendChild(item);
+    });
+    box.appendChild(list);
+    box.appendChild(text('p', 'live-note', 'Vienen del exterior. Te confirmamos el precio y el plazo por WhatsApp, sin compromiso.'));
+    if (body.page) {
+      var keep = document.createElement('a');
+      keep.className = 'live-keep';
+      keep.href = body.page;
+      keep.textContent = 'Ver y guardar estas opciones';
+      box.appendChild(keep);
+    }
+  }
+
   function validContact(value) {
     var v = String(value || '').trim();
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return true;
@@ -133,8 +257,11 @@
       var body = result.body || {};
       if (body.received) {
         form.classList.add('is-done');
-        var code = body.request_code ? ' Tu código es ' + body.request_code + '.' : '';
-        show('Listo, ya lo estamos buscando. Te escribimos con las opciones.' + code, false);
+        if (body.request_code) {
+          searchLive(body.request_code);
+        } else {
+          show('Listo, ya lo estamos buscando. Te escribimos con las opciones.', false);
+        }
         return;
       }
       throw new Error(body.error || '');

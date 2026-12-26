@@ -2,8 +2,8 @@ import { nextInternalEmailAt } from '../../functions/_shared/internal-email-sche
 // Avisos por mail del publicador de Vintage en la nube (los manda el workflow después de cada corrida).
 //  - Cierre del día: la primera corrida después de la medianoche de Montevideo manda cuántas altas
 //    hubo el día anterior y el total publicado. Una sola vez por día.
-//  - Trancado: la corrida falló, o publicó 0 sin llegar al tope diario. Como mucho uno cada 3 h
-//    por motivo, para no llenar la casilla.
+//  - Falla de verdad: un error que no se pasa solo. Uno por día como mucho. Lo pasajero queda "reprogramado" y no manda
+//    mail; si la subida no arranca, no termina o no publica, avisa la vigilancia (vigilancia.mjs).
 // Lo ya avisado queda en D1 (ml_vintage_cloud_alerts). Nunca manda claves ni tokens.
 //
 //   node scripts/vintage-cloud/aviso.mjs --reporte <reporte.json> --run-url <url> [--fallo]
@@ -21,6 +21,8 @@ export const FICHAS={
  'Vintage parte':{proyecto:'Parte diario de Amado Vintage (mail único)',cometido:'Resumir a las 07:00 todo Vintage: publicador, riesgo, altas de ayer de todas las fuentes, libros retenidos y Hermes',desactivar:apagar('Vintage parte corto','vintage-parte.yml')},
  'Guardián':{proyecto:'Guardián de las publicaciones de Vintage',cometido:'Vigilar las publicaciones de Vintage y avisar si hay algo para mirar',desactivar:apagar('Guardián de las publicaciones de Vintage','guardian.yml')},
  'Competencia ML':{proyecto:'Competencia de catálogo en Mercado Libre',cometido:'Avisar cuando la foto de la competencia falla o trae novedades',desactivar:apagar('Competencia catálogo (foto semanal)','competencia-catalogo.yml')},
+ 'Stock de Jerez':{proyecto:'Control diario de stock de Agrícola Jerez',cometido:'Avisar qué libros se pausaron en Vintage porque Jerez ya no los tiene, cuáles volvieron y cuáles cambiaron de precio',desactivar:apagar('Vintage control de stock de Jerez','vintage-jerez-stock.yml')},
+ 'Librerías de España':{proyecto:'Stock de las librerías de España',cometido:'Avisar qué publicaciones no se pudieron pausar, qué libros encarecieron y si la web de una librería dejó de leerse bien',desactivar:apagar('Vintage stock de librerías','vintage-librerias-stock.yml')},
  'Amado Vintage':{proyecto:'Avisos puntuales',cometido:'Mandar un aviso pedido a mano',desactivar:apagar('Mandar un aviso por mail','avisar.yml')},
 };
 export function fichaMail(prefijo,env=process.env){
@@ -31,7 +33,7 @@ export function fichaMail(prefijo,env=process.env){
 export const yaTieneEncabezado=texto=>/^\**\s*APP:/i.test(String(texto??'').trimStart());
 
 export const SELLER='2341378249';
-export const THROTTLE_MS=3*3600000;
+export const THROTTLE_MS=24*3600000;
 const UY_OFFSET_MS=3*3600000;
 export const uyDate=ms=>new Date(ms-UY_OFFSET_MS).toISOString().slice(0,10);
 export const uyDayStart=date=>Date.parse(date+'T03:00:00Z');
@@ -39,12 +41,7 @@ export const uyDayStart=date=>Date.parse(date+'T03:00:00Z');
 // Qué avisar con lo que pasó en esta corrida. Pura: sin red ni D1.
 export function decide({report,failed,now=Date.now()}){
  const out=[];
- const publicacion=report?.publicacion,freno=report?.freno;
- if(failed||report?.estado==='fallo'){
-  out.push({id:'fallo',asunto:'el publicador falló',texto:`La corrida terminó con error${report?.error?` (${report.error}${report?.fase?`, fase ${report.fase}`:''})`:''}. No se publicó nada en esta vuelta. Se reintenta sola la próxima hora.`});
- }else if(report?.accion==='publicar'&&publicacion&&publicacion.altas_de_esta_corrida===0&&report?.estado!=='tope_diario_alcanzado'&&!(freno&&freno.altas_hoy>=freno.tope_diario)){
-  out.push({id:'sin_altas',asunto:'la corrida no publicó nada',texto:`La corrida terminó (${publicacion.estado}) sin altas nuevas y sin haber llegado al tope del día (${freno?.altas_hoy??'?'} de ${freno?.tope_diario??'?'}). Total publicado: ${publicacion.publicados_total??'?'}.`});
- }
+ if(failed&&report?.error)out.push({id:'fallo',asunto:'el publicador falló',texto:`La corrida terminó con un error que no se pasa solo (${report.error}${report.fase?`, fase ${report.fase}`:''}). Hay que mirarlo: pasale este mail a Claude.`});
  // Cierre del día: entre las 00:00 y las 06:00 de Montevideo, el día anterior.
  const hourUy=new Date(now-UY_OFFSET_MS).getUTCHours();
  if(hourUy<6)out.push({id:'cierre-'+uyDate(now-86400000),daily:true,day:uyDate(now-86400000)});

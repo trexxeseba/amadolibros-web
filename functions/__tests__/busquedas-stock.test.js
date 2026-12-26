@@ -114,3 +114,35 @@ test('pestaña Para comprar y su CSV', async () => {
   assert.match(csv.headers.get('Content-Type'), /text\/csv/);
   assert.match(await csv.text(), /notre dame de paris,8,1,0/);
 });
+
+test('con correo: Gaby revisa y el panel le manda las opciones por mail, una sola vez', async () => {
+  const db = database();
+  db.raw.prepare("UPDATE book_request_contacts SET contact_type='email', contact_value='ana@example.com' WHERE request_id='r1'").run();
+  db.raw.prepare(`INSERT INTO book_request_scouts (request_id, token, status, identified_json, options_json, model, created_at)
+    VALUES ('r1', 'tok123', 'found', '{}', ?, 'm', '2026-12-15T00:00:00.000Z')`).run(
+    JSON.stringify([{ source: 'IberLibro', source_price: '12' }, { source: 'Todocolección', source_price: '9' }]));
+  const html = await (await call(db)).text();
+  assert.match(html, /Revisé las opciones: mandárselas por correo/);
+
+  const original = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return Response.json({ id: 'em1' }); };
+  try {
+    const headers = new Headers({ cookie: `amado_panel_session=${await createSessionToken(await deriveSessionSecret(PASSWORD))}` });
+    const post = () => onRequest({
+      request: new Request('https://www.amadolibros.com/panel/busquedas', { method: 'POST', headers, body: new URLSearchParams({ id: 'r1', accion: 'mandar-correo' }) }),
+      env: { ORDERS_DB: db.d1, PANEL_PASSWORD: PASSWORD, RESEND_API_KEY: 'k', SALES_NOTIFICATION_FROM: 'Amado <hola@amadolibros.com>' },
+    });
+    const res = await post();
+    assert.match(res.headers.get('Location'), /correo=enviado/);
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].body.to, ['ana@example.com']);
+    assert.match(sent[0].body.text, /encontramos 2 opciones/);
+    assert.match(sent[0].body.text, /https:\/\/www\.amadolibros\.com\/opciones\/tok123/);
+    assert.doesNotMatch(sent[0].body.html + sent[0].body.text, /IberLibro|Todocolección|EUR/);
+    assert.ok(db.raw.prepare("SELECT sent_at FROM book_request_scouts WHERE request_id='r1'").get().sent_at);
+    assert.equal(db.raw.prepare("SELECT status FROM book_requests WHERE id='r1'").get().status, 'in_progress');
+    await post();
+    assert.equal(sent.length, 1);
+  } finally { globalThis.fetch = original; }
+});

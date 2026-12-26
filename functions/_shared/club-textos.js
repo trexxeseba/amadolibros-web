@@ -5,6 +5,11 @@ import { WHATSAPP_NUMBER } from '../../shared/whatsapp-messages.js';
 export const WHATSAPP_DISPLAY = `0${WHATSAPP_NUMBER.slice(3, 5)} ${WHATSAPP_NUMBER.slice(5, 8)} ${WHATSAPP_NUMBER.slice(8)}`;
 
 /** Mensaje que Gaby copia y manda por WhatsApp con el enlace personal. */
+export function mensajeWhatsappDescuento({ libro, monto, paga, saldo }) {
+  const titulo = libro ? `«${libro}»` : 'Tu libro';
+  return `¡Listo! Usamos ${monto} de tus amaditos. ${titulo} te queda en $${paga.toLocaleString('es-UY')}.\n\n${saldo > 0 ? `Te quedan ${saldo} amaditos para tu próxima compra. ` : ''}¡Gracias!`;
+}
+
 export function mensajeWhatsappEnlace({ nombre, url, saldo }) {
   const saludo = nombre ? `Hola ${nombre.split(' ')[0]}, ¿cómo estás?` : 'Hola, ¿cómo estás?';
   return [

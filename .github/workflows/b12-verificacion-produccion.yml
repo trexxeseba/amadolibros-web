@@ -213,7 +213,7 @@ jobs:
           name: b12-produccion-${{ github.run_id }}
           path: artifacts/produccion/
           if-no-files-found: warn
-          retention-days: 90
+          retention-days: 3
 
       # La decisión vive en scripts/seo/verificacion-produccion-gate.mjs y es
       # la MISMA que ejercitan las pruebas. Reescribirla acá en un `node -e`

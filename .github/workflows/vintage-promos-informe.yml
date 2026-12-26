@@ -49,5 +49,5 @@ jobs:
         with:
           name: informe-vintage-promos
           path: ${{ runner.temp }}/informe-vintage-promos.json
-          retention-days: 7
+          retention-days: 3
           if-no-files-found: ignore

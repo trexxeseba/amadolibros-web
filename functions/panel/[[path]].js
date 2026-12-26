@@ -104,7 +104,7 @@ const sendTrackedEmail = createTrackedEmailSender();
 const PAGES_PREVIEW_HOSTNAME_RE = /^[^.]+\.amadolibros-web\.pages\.dev$/;
 const TURNSTILE_ACTION = 'panel_login';
 // Script del navegador para Windows Hello (entrada y registro de equipos).
-const PANEL_HELLO_SCRIPT = '/assets/panel-hello.js?v=1';
+const PANEL_HELLO_SCRIPT = '/assets/panel-hello.js?v=2';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -132,11 +132,20 @@ function htmlResponse(body, { status = 200, extraHeaders = {} } = {}) {
   });
 }
 
-function redirectToPanel(extraHeaders = {}) {
+// Pantallas a las que se vuelve después de entrar (/panel?ir=club). Lista fija:
+// nunca se redirige a una dirección que venga en el enlace.
+const DESTINOS = { club: '/panel/club' };
+
+function destinoDe(value) {
+  const ir = cleanString(value);
+  return Object.hasOwn(DESTINOS, ir) ? ir : '';
+}
+
+function redirectToPanel(extraHeaders = {}, ir = '') {
   return new Response(null, {
     status: 303,
     headers: {
-      Location: '/panel',
+      Location: DESTINOS[ir] || '/panel',
       'X-Robots-Tag': 'noindex, nofollow',
       'Cache-Control': 'no-store',
       ...extraHeaders,
@@ -596,7 +605,7 @@ function layout(title, body, { nav = '' } = {}) {
 </html>`;
 }
 
-function loginPage({ siteKey, error = '' }) {
+function loginPage({ siteKey, error = '', ir = '' }) {
   const widget = siteKey
     ? `<div class="cf-turnstile" data-sitekey="${escapeHtml(siteKey)}" data-action="${TURNSTILE_ACTION}" data-theme="light"></div>
        <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`
@@ -607,14 +616,15 @@ function loginPage({ siteKey, error = '' }) {
   // este equipo ya entró alguna vez con Windows Hello.
   return layout('Panel — Amado Libros', `
 <div class="login card">
-  <h1>Panel interno</h1>
+  <h1>${ir === 'club' ? 'Club Amado' : 'Panel interno'}</h1>
   <p class="muted">Amado Libros</p>
   ${error ? `<p class="err">${escapeHtml(error)}</p>` : ''}
-  <button type="button" id="entrar-hello">Entrar con Windows Hello</button>
-  <p class="muted" id="aviso-hello" role="status">Con el PIN o la huella de este equipo.</p>
+  <button type="button" id="entrar-hello">Entrar con la huella o el PIN</button>
+  <p class="muted" id="aviso-hello" role="status">Los mismos con los que desbloqueás este equipo.</p>
   <details>
-    <summary>Entrar con la contraseña</summary>
+    <summary>Es la primera vez en este equipo: entrar con la contraseña</summary>
     <form method="POST" action="/panel/login">
+      ${ir ? `<input type="hidden" name="ir" value="${escapeHtml(ir)}">` : ''}
       <label for="panel-password">Contraseña</label>
       <input id="panel-password" name="password" type="password" autocomplete="current-password"
              required maxlength="200">
@@ -1587,17 +1597,18 @@ async function handleLogin(context, config) {
     );
   }
 
+  const ir = destinoDe(form.get('ir'));
   const siteKey = cleanString(env?.STOCK_WAITLIST_TURNSTILE_SITE_KEY);
   const fail = async (message, status = 401) => {
     await recordFailedLogin(env?.AMADO_KV, ip);
-    return htmlResponse(loginPage({ siteKey, error: message }), { status });
+    return htmlResponse(loginPage({ siteKey, error: message, ir }), { status });
   };
 
   const turnstileEnv = resolveTurnstileEnvironment(env);
   const turnstileSecret = cleanString(env?.TURNSTILE_SECRET_KEY);
   if (!turnstileEnv.ok || !turnstileSecret) {
     return htmlResponse(
-      loginPage({ siteKey, error: 'El panel no está configurado para validar Turnstile.' }),
+      loginPage({ siteKey, error: 'El panel no está configurado para validar Turnstile.', ir }),
       { status: 503 },
     );
   }
@@ -1620,7 +1631,7 @@ async function handleLogin(context, config) {
 
   await clearFailedLogins(env?.AMADO_KV, ip);
   const token = await createSessionToken(await deriveSessionSecret(config.password));
-  return redirectToPanel({ 'Set-Cookie': sessionCookieHeader(token) });
+  return redirectToPanel({ 'Set-Cookie': sessionCookieHeader(token) }, ir);
 }
 
 export async function onRequest(context) {
@@ -1789,8 +1800,11 @@ export async function onRequest(context) {
   if (!(await hasValidSession(request, await deriveSessionSecret(config.password)))) {
     return htmlResponse(loginPage({
       siteKey: cleanString(context.env?.STOCK_WAITLIST_TURNSTILE_SITE_KEY),
+      ir: destinoDe(url.searchParams.get('ir')),
     }));
   }
+  const ir = destinoDe(url.searchParams.get('ir'));
+  if (ir) return redirectToPanel({}, ir);
 
   const data = await loadPanelData(context);
   return htmlResponse(dashboardPage(data));

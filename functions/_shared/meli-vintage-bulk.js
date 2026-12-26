@@ -1,3 +1,4 @@
+import {isbnDeSku,busquedasSku} from '../../scripts/vintage-local/sku.mjs';
 import {VintageStore} from './meli-vintage-pilot.js';
 import {vintageTokens,VINTAGE_SELLER_ID} from './meli-vintage-token.js';
 import {createPublicationService} from '../../worker-sync/publication-engine.js';
@@ -64,6 +65,10 @@ export class VintageBulkStore extends VintageStore {
 // que empiece el siguiente. parallel=true (la nube con clasificadores): se espacia el comienzo de
 // cada pedido igual, pero puede haber varios en vuelo. cacheTtlMs: vigencia de la caché de
 // categorías y atributos (30 min por defecto).
+// 22/12/2026 (Seba: medir cuántos pedidos hace SBS a Mercado Libre): contadores en memoria de este proceso, sin escribir en la base.
+// n = pedidos enviados, n429 = respuestas "demasiados pedidos", cache = respuestas servidas sin pedir. La corrida los suma al reporte.
+const USO={n:0,n429:0,cache:0,desde:Date.now()};
+export const usoPedidos=()=>({n:USO.n,n429:USO.n429,cache:USO.cache,minutos:Math.max(1,Math.round((Date.now()-USO.desde)/60000))});
 export function createVintageBulkFetch({fetcher=(...args)=>fetch(...args),now=Date.now,sleep=ms=>new Promise(r=>setTimeout(r,ms)),random=Math.random,intervalMs=2000,cooldownFloorMs=120000,parallel=false,cacheTtlMs=1800000}={}){
  const gap=Math.max(250,Math.min(10000,Number(intervalMs)||2000));
  let tail=Promise.resolve();
@@ -85,8 +90,9 @@ export function createVintageBulkFetch({fetcher=(...args)=>fetch(...args),now=Da
    return {strikes:rate.strikes};
   });
   const request=async({cached,strikes})=>{
-   if(cached)return cached;
+   if(cached){USO.cache++;return cached;}
    const response=await fetcher(url,options);
+   USO.n++;if(response.status===429)USO.n429++;
    if(response.ok&&strikes>0)await db.prepare('UPDATE ml_vintage_bulk_rate SET strikes=0 WHERE id=1 AND cooldown<=?').bind(now()).run();
    if(cacheable&&response.ok){try{const text=await response.clone().text();if(text.length<=524288){JSON.parse(text);await db.prepare('INSERT INTO ml_vintage_bulk_cache(url,expires_at,response_json) VALUES(?,?,?) ON CONFLICT(url) DO UPDATE SET expires_at=excluded.expires_at,response_json=excluded.response_json').bind(url,now()+cacheTtlMs,text).run();}}catch{}}
    if(response.status===429){
@@ -103,7 +109,7 @@ export function createVintageBulkFetch({fetcher=(...args)=>fetch(...args),now=Da
 }
 function identifiers(item){
  const candidates=[...(item.attributes??[]).filter(a=>['ISBN','GTIN','EAN','SELLER_SKU'].includes(a.id)).flatMap(a=>[a.value_name,...(a.values??[]).map(v=>v.name)]),item.seller_custom_field,...(item.variations??[]).flatMap(v=>[v.seller_custom_field,...(v.attributes??[]).filter(a=>['ISBN','GTIN','EAN','SELLER_SKU'].includes(a.id)).map(a=>a.value_name)])];
- const out=new Set();for(const value of candidates){if(!value)continue;try{out.add(canonicalIsbn(String(value).replace(/^AMADO-AR-/,'')));}catch{}}
+ const out=new Set();for(const value of candidates){if(!value)continue;try{out.add(canonicalIsbn(isbnDeSku(value)));}catch{}}
  return [...out];
 }
 export function createVintageBulk({api:providedApi,now=Date.now,fetcher,sleep,random}={}){
@@ -137,9 +143,12 @@ export function createVintageBulk({api:providedApi,now=Date.now,fetcher,sleep,ra
   async skuItems(env,isbn){
    if(providedApi)return api.skuItems(env,isbn);
    const result=new Set(await api.skuItems(env,isbn));
-   const q=new URLSearchParams({seller_sku:'AMADO-AR-'+isbn,limit:'100'}),data=await api.call(env,`/users/${VINTAGE_SELLER_ID}/items/search?${q}`);
-   if(!Array.isArray(data.results)||data.results.some(id=>!/^MLU\d+$/.test(id)))fail('sku_lookup_invalid',502);
-   data.results.forEach(id=>result.add(id));return [...result];
+   for(const q of busquedasSku(isbn)){
+    const data=await api.call(env,`/users/${VINTAGE_SELLER_ID}/items/search?${q}`);
+    if(!Array.isArray(data.results)||data.results.some(id=>!/^MLU\d+$/.test(id)))fail('sku_lookup_invalid',502);
+    data.results.forEach(id=>result.add(id));
+   }
+   return [...result];
   },
  };
  const store=env=>new VintageBulkStore(env.ORDERS_DB,{sellerId:VINTAGE_SELLER_ID});

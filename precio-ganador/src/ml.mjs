@@ -13,7 +13,9 @@ export function crearCliente(fuente, { fetcher = (...a) => globalThis.fetch(...a
   const tomar = () => new Promise(r => { if (activos < concurrencia) { activos++; r(); } else cola.push(r); });
   const soltar = () => { activos--; const n = cola.shift(); if (n) { activos++; n(); } };
 
-  async function pedir(path, { method = 'GET', body } = {}) {
+  // unaVez: para altas. Si se corta la conexión o hay un 5xx no se repite, porque la primera pudo haber entrado (saldría duplicada).
+  // El 429 y el 401 sí se repiten: ahí Mercado Libre no llegó a crear nada.
+  async function pedir(path, { method = 'GET', body, unaVez = false } = {}) {
     await tomar();
     try {
       let reintento401 = false;
@@ -29,13 +31,13 @@ export function crearCliente(fuente, { fetcher = (...a) => globalThis.fetch(...a
           });
         } catch {
           stats.llamadas++;
-          if (intento >= intentos) throw new MlError('transporte', 0, path);
+          if (unaVez || intento >= intentos) throw new MlError('transporte', 0, path);
           stats.reintentos++; await sleep(600 * 2 ** intento); continue;
         }
         stats.llamadas++; stats.porStatus[res.status] = (stats.porStatus[res.status] ?? 0) + 1;
         if (res.ok) { try { return await res.json(); } catch { return null; } }
         if (res.status === 401 && !reintento401) { reintento401 = true; fuente.invalidate(); continue; }
-        if ((res.status === 429 || res.status >= 500) && intento < intentos) {
+        if ((res.status === 429 || (res.status >= 500 && !unaVez)) && intento < intentos) {
           const ra = Number(res.headers.get('retry-after')) || 0;
           const ms = Math.min(60_000, ra ? ra * 1000 : 1000 * 2 ** intento);
           if (res.status === 429) pausaHasta = Math.max(pausaHasta, Date.now() + ms);
@@ -48,5 +50,5 @@ export function crearCliente(fuente, { fetcher = (...a) => globalThis.fetch(...a
       }
     } finally { soltar(); }
   }
-  return { get: p => pedir(p), put: (p, body) => pedir(p, { method: 'PUT', body }), post: (p, body) => pedir(p, { method: 'POST', body }), delete: p => pedir(p, { method: 'DELETE' }), stats };
+  return { get: p => pedir(p), put: (p, body) => pedir(p, { method: 'PUT', body }), post: (p, body, { unaVez = false } = {}) => pedir(p, { method: 'POST', body, unaVez }), delete: p => pedir(p, { method: 'DELETE' }), stats };
 }

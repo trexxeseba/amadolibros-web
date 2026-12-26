@@ -36,6 +36,8 @@
  * garantizado.
  */
 
+import { buscarDirectos, conTemasDirectos, cuantosDirectos, paginaConDirectos, resumenDirectos } from './_shared/libros-directos.js';
+import { conTemasDeVintage, esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
 import { slugify } from './_shared/slug.js';
@@ -407,7 +409,9 @@ const CAT_SELECT_STYLES = `
 // URL de la ficha cuando existe. Nunca se muestra "pausado"/"paused" en el
 // texto visible.
 function buildOrderWaMessage(book, href) {
+    const encargoConPrecio = esEncargoConPrecio(book);
     return buildBookWhatsAppMessage({
+        ...(encargoConPrecio ? { encargoConPrecio, price: `$${Number(book.price).toLocaleString('es-UY')} UYU` } : {}),
         title: book.title,
         author: book.author,
         page: href,
@@ -747,12 +751,12 @@ async function renderCatalogo(ctx) {
     // deshabilitados, catálogo sin cambios.
     const categoryFeaturesEnabled = ['preview', 'production'].includes(ctx.env?.APP_ENV);
     const categoryData = categoryFeaturesEnabled ? await fetchActiveCategories(ctx) : null;
-    const categories = categoryData?.categories || [];
-    const categoryItems = categoryData?.items || {}; // v1 [cat,sub?] o v2 [[cat,sub?],...]
+    let categories = categoryData?.categories || [];
+    let categoryItems = categoryData?.items || {}; // v1 [cat,sub?] o v2 [[cat,sub?],...]
     const validCategoryIds = new Set(categories.map(c => c.id));
     // Categoría inválida vuelve a "Todos" — nunca 404, nunca error.
     const categoria = rawCategoria && validCategoryIds.has(rawCategoria) ? rawCategoria : '';
-    const selectedCategory = categoria ? categories.find(c => c.id === categoria) : null;
+    let selectedCategory = categoria ? categories.find(c => c.id === categoria) : null;
     const validSubcategoryIds = new Set((selectedCategory?.subcategories || []).map(s => s.id));
     // Subcategoría inválida (o sin categoría elegida) vuelve a "Todas".
     const subcategoria = categoria && rawSubcategoria && validSubcategoryIds.has(rawSubcategoria) ? rawSubcategoria : '';
@@ -771,10 +775,15 @@ async function renderCatalogo(ctx) {
     // búsqueda, en Preview y en producción — se piden siempre que la
     // funcionalidad de categorías esté habilitada, no solo cuando hay ?q=.
     const needPausedIndex = categoryFeaturesEnabled || useCompactSearch;
-    const [activeIndex, pausedIndex] = await Promise.all([
+    const [activeIndex, pausedIndex, vintageBase, directosHallados, directosResumen] = await Promise.all([
         useCompactSearch ? fetchActiveIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchPausedIndex(ctx) : Promise.resolve(null),
+        needPausedIndex ? fetchVintageIndex(ctx) : Promise.resolve([]),
+        // Directos de proveedor: con búsqueda entran los que coinciden; sin búsqueda se piden por página, más abajo.
+        needPausedIndex && rawQ ? buscarDirectos(ctx, rawQ) : Promise.resolve([]),
+        needPausedIndex ? resumenDirectos(ctx) : Promise.resolve({ total: 0, temas: {}, subtemas: {} }),
     ]);
+    const vintageItems = directosHallados.length ? [...vintageBase, ...sinRepetir(directosHallados, vintageBase)] : vintageBase;
     // El catálogo completo sólo se necesita para el índice sin compactar,
     // producción o fallback de una versión compacta ausente/corrupta. Una
     // búsqueda que ya resolvió por completo con el índice activo compacto
@@ -798,7 +807,7 @@ async function renderCatalogo(ctx) {
         return catalogUnavailableResponse();
     }
     const items = (catalog && Array.isArray(catalog.items)) ? catalog.items : [];
-    const pausedItems = Array.isArray(pausedIndex?.items) ? pausedIndex.items : [];
+    const ownPausedItems = Array.isArray(pausedIndex?.items) ? pausedIndex.items : [];
     const previewBase = ctx.env?.APP_ENV === 'preview'
         ? new URL(ctx.request.url).origin
         : BASE;
@@ -806,6 +815,15 @@ async function renderCatalogo(ctx) {
     const activeItems = Array.isArray(activeIndex?.items)
         ? activeIndex.items
         : items.filter(b => b.status === 'active' && Number(b.available_quantity) > 0);
+    // Los de Amado Vintage se suman a los de encargo, sin repetir ISBN.
+    const vintageVisibles = vintageItems.length ? sinRepetir(vintageItems, [...activeItems, ...ownPausedItems]) : [];
+    const pausedItems = vintageVisibles.length ? [...ownPausedItems, ...vintageVisibles] : ownPausedItems;
+    // Los de Vintage traen su tema guardado: entran a los filtros por tema y a sus contadores.
+    if (vintageVisibles.length && categories.length) {
+        ({ categories, categoryItems } = conTemasDeVintage(categories, categoryItems, vintageVisibles));
+    }
+    categories = conTemasDirectos(categories, directosResumen);
+    if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
     // "Todos" (CF-CATEGORÍAS-2C/2D) = activas visibles + pausadas visibles,
     // exactamente — ninguna exclusión por confianza, ninguna cerrada o
     // eliminada (esas nunca llegan a activeIndex/pausedIndex).
@@ -840,7 +858,8 @@ async function renderCatalogo(ctx) {
     const availableCount = dedupedScopedMatches.filter(b =>
         b.status === 'active' && Number(b.available_quantity) > 0
     ).length;
-    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length;
+    const directosNav = rawQ ? 0 : cuantosDirectos(directosResumen, { tema: categoria, subtema: subcategoria });
+    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length + directosNav;
     const availabilityMatches = dedupedScopedMatches.filter(b => {
         if (disponibilidad === 'disponibles') {
             return b.status === 'active' && Number(b.available_quantity) > 0;
@@ -879,7 +898,8 @@ async function renderCatalogo(ctx) {
     const filtered = dedupeCatalogResults(ranked);
     recordPerf(ctx, 'search', searchStartedAt);
 
-    const totalResults = filtered.length;
+    const directosEnLista = disponibilidad === 'disponibles' ? 0 : directosNav;
+    const totalResults = filtered.length + directosEnLista;
     const totalPages   = Math.max(1, Math.ceil(totalResults / MAX_RESULTS));
     // Página inexistente: 404 real. No redirigimos a la última página porque
     // el tamaño del catálogo cambia y esa normalización convertiría una URL
@@ -905,7 +925,9 @@ async function renderCatalogo(ctx) {
         ctx.waitUntil(recordSearchMiss({ db: ctx.env.ORDERS_DB, query: rawQ }));
     }
     const offset    = (page - 1) * MAX_RESULTS;
-    const limited   = filtered.slice(offset, offset + MAX_RESULTS);
+    const limited   = directosEnLista
+        ? await paginaConDirectos(ctx, filtered, { tema: categoria, subtema: subcategoria, orden, desde: offset, limite: MAX_RESULTS, precioDe: numericPrice })
+        : filtered.slice(offset, offset + MAX_RESULTS);
     const rangeFrom = totalResults === 0 ? 0 : offset + 1;
     const rangeTo   = offset + limited.length;
 
@@ -982,8 +1004,11 @@ async function renderCatalogo(ctx) {
     <a href="${href}" class="rc-cta">Ver ficha →</a>`
             : isPaused
                 ? `<div class="rc-order-info">
-      <strong>Disponible por encargo</strong>
-      <span>Precio y disponibilidad a confirmar.</span>
+      ${esEncargoConPrecio(b)
+          ? `<strong>$${escapeHtml(priceStr)} UYU</strong>
+      <span>${b.plazo_dias ? `Lo recibimos en unos ${b.plazo_dias} días.` : 'Te confirmamos la fecha de entrega.'}</span>`
+          : `<strong>Disponible por encargo</strong>
+      <span>Precio y disponibilidad a confirmar.</span>`}
     </div>
     <a href="${escapeHtml(orderWaHref)}" class="rc-cta rc-wa" target="_blank" rel="noopener noreferrer">Pedir este libro</a>`
                 : `<div class="rc-order-info">
@@ -1087,12 +1112,14 @@ async function renderCatalogo(ctx) {
     const metaDescription = isIndex
         ? page > 1
             ? `Página ${page} de ${totalPages} del catálogo de Amado Libros: títulos disponibles y por encargo, con envíos a todo Uruguay.`
-            : `${activeItems.length} libros disponibles y ${pausedItems.length} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
+            : `${activeItems.length} libros disponibles y ${pausedItems.length + directosEnLista} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
         : 'Resultados en Amado Libros.';
     // Las búsquedas internas no se indexan, pero sí se siguen: `follow` deja
     // que el crawler descubra las fichas enlazadas desde los resultados.
+    // Las páginas que solo tienen directos de proveedor se navegan pero no se ofrecen a Google.
+    const soloDirectos = directosEnLista > 0 && page > Math.max(1, Math.ceil(filtered.length / MAX_RESULTS));
     const robotsMeta = isIndex
-        ? 'index, follow'
+        ? (soloDirectos ? 'noindex, follow' : 'index, follow')
         : (rawQ || disponibilidad || orden) ? 'noindex, follow' : 'noindex';
     // La secuencia limpia /catalogo?page=N tiene canonical propio. Las vistas
     // con búsqueda/categoría/subcategoría siguen noindex y canonicalizan al
@@ -1251,6 +1278,20 @@ async function renderCatalogo(ctx) {
     .rescue-near a{color:#1e293b;font-weight:700}
     .rescue-near span{color:#64748b}
     @media (max-width:640px){.rescue-form{grid-template-columns:1fr}}
+    .live{margin-top:1rem}
+    .live-wait{display:flex;align-items:flex-start;gap:.6rem;font-weight:700;color:#2b2622;margin:0}
+    .live-spinner{width:18px;height:18px;margin-top:.15rem;border:3px solid #e6ddd3;border-top-color:#9c3d24;border-radius:50%;animation:abroad-spin .8s linear infinite;flex:none}
+    .live-title{margin:.4rem 0 .7rem;font-size:1.15rem;font-weight:800;color:#1f1b18}
+    .live-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:.6rem}
+    .live-card{display:flex;flex-direction:column;border:1px solid #e6ddd3;border-radius:.7rem;background:#fff;overflow:hidden}
+    .live-card img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#f3ede6}
+    .live-info{display:flex;flex-direction:column;gap:.3rem;padding:.65rem;flex:1}
+    .live-name{font-size:.95rem;color:#1f1b18;line-height:1.25}
+    .live-meta{font-size:.85rem;color:#4a413a}
+    .live-want{margin-top:auto;display:block;text-align:center;padding:.55rem .6rem;border-radius:.5rem;background:#1a7a48;color:#fff;font-weight:700;text-decoration:none}
+    .live-want:hover{background:#14603a}
+    .live-note{margin:.8rem 0 .3rem;color:#2b2622}
+    .live-keep{color:#9c3d24;font-weight:700}
     .abroad{margin-top:1rem}
     .abroad [hidden],.abroad-picked[hidden]{display:none}
     .abroad-wait{display:flex;align-items:center;gap:.6rem;font-weight:700;color:#4a3d30}

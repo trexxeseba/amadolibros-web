@@ -24,22 +24,22 @@ test('acredita totales, junta seña con saldo, saltea la web y manda lo dudoso a
     filas: [
       ['diciembre 2026'],
       ENC,
-      fila('Biblia de las Américas', '4/12/2026', '$1.950', '094 197 233'),
-      fila('El libro de la química (WEB)', '5/12/2026', '$1.850', '091048934'),
-      fila('Sanación pránica', '6/12/2026', '$804', '092563611', 'SEÑA - pagó una parte, falta saldo'),
-      fila('Sanación pránica', '9/12/2026', '$900', '092 563 611', 'SALDO - pagó lo que faltaba'),
+      fila('Biblia de las Américas', '4/12/2026', '$1.950', '099 000 015'),
+      fila('El libro de la química (WEB)', '5/12/2026', '$1.850', '099000016'),
+      fila('Sanación pránica', '6/12/2026', '$804', '099000012', 'SEÑA - pagó una parte, falta saldo'),
+      fila('Sanación pránica', '9/12/2026', '$900', '099 000 012', 'SALDO - pagó lo que faltaba'),
       fila('Confesiones de un chef', '10/12/2026', '$2.250', '024 1283'),
-      fila('La mia storia', '10/12/2026', '$750', '099 664 611', 'SEÑA - pagó una parte, falta saldo'),
+      fila('La mia storia', '10/12/2026', '$750', '099 000 017', 'SEÑA - pagó una parte, falta saldo'),
       fila('Rayuela', '11/12/2026', '$1.500', '099 111 222'),
       fila('Rayuela', '11/12/2026', '$1.500', '099111222'),
       fila('Viejo', '30/11/2026', '$999', '099 333 444'),
-      ['VENTAS DICIEMBRE WSP', '', '$194.508'],
+      ['VENTAS DICIEMBRE WSP', '', '$100.000'],
     ],
   }];
   const r = analizarPlanilla(hojas, { desde: '2026-12-03' });
   assert.deepEqual(r.creditos.map(c => [c.titulo, c.tel, c.base]), [
-    ['Biblia de las Américas', '094197233', 1950],
-    ['Sanación pránica', '092563611', 1704],
+    ['Biblia de las Américas', '099000015', 1950],
+    ['Sanación pránica', '099000012', 1704],
     ['Rayuela', '099111222', 1500],
   ]);
   assert.deepEqual(r.revision.map(x => [x.titulo, x.fila]), [
@@ -59,14 +59,14 @@ test('la clave de una venta no cambia si Gaby inserta filas arriba', () => {
 });
 
 test('celulares de una hoja vieja para la bienvenida', () => {
-  const filas = [['octubre 2026'], ['TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['A', '1/10/2026', '$1', '099 106 377'], ['B', '1/10/2026', '$1', '024 1283'], ['C', '2/10/2026', '$1', '099106377']];
-  assert.deepEqual(celularesDeHoja(filas), ['099106377']);
+  const filas = [['octubre 2026'], ['TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['A', '1/10/2026', '$1', '099 000 011'], ['B', '1/10/2026', '$1', '024 1283'], ['C', '2/10/2026', '$1', '099000011']];
+  assert.deepEqual(celularesDeHoja(filas), ['099000011']);
 });
 
 test('un saldo de diciembre encuentra su seña de noviembre, aunque la seña sea de antes del club', () => {
   const hojas = [
-    { titulo: 'Ventas NOVIEMBRE 2026', filas: [ENC, fila('Susto', '20/11/2026', '$732', '094 453 900', 'SEÑA - pagó una parte, falta saldo')] },
-    { titulo: 'Ventas DICIEMBRE 2026', filas: [ENC, fila('Susto', '5/12/2026', '$732', '094453900', 'SALDO - pagó lo que faltaba')] },
+    { titulo: 'Ventas NOVIEMBRE 2026', filas: [ENC, fila('Susto', '20/11/2026', '$732', '099 000 014', 'SEÑA - pagó una parte, falta saldo')] },
+    { titulo: 'Ventas DICIEMBRE 2026', filas: [ENC, fila('Susto', '5/12/2026', '$732', '099000014', 'SALDO - pagó lo que faltaba')] },
   ];
   const r = analizarPlanilla(hojas, { desde: '2026-12-03' });
   assert.deepEqual(r.creditos.map(c => [c.titulo, c.base]), [['Susto', 1464]]);
@@ -76,11 +76,11 @@ test('un saldo de diciembre encuentra su seña de noviembre, aunque la seña sea
 test('historial para el nivel: 12 meses antes del club, sin la web ni lo de después', async () => {
   const { historialDePlanilla } = await import('../planilla.mjs');
   const hojas = [
-    { titulo: 'VENTAS ENERO 2026', filas: [['ISBN', 'TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['978', 'A', '5/1/2026', '$2.750', '095895926'], ['978', 'B', '6/1/2026', '$2.400', 'Instagram']] },
-    { titulo: 'Ventas NOVIEMBRE 2026', filas: [ENC, fila('C (WEB)', '5/11/2026', '$1.850', '091048934'), fila('D', '6/11/2026', '$1.000', '099 111 222')] },
+    { titulo: 'VENTAS ENERO 2026', filas: [['ISBN', 'TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['978', 'A', '5/1/2026', '$2.750', '099000013'], ['978', 'B', '6/1/2026', '$2.400', 'Instagram']] },
+    { titulo: 'Ventas NOVIEMBRE 2026', filas: [ENC, fila('C (WEB)', '5/11/2026', '$1.850', '099000016'), fila('D', '6/11/2026', '$1.000', '099 111 222')] },
     { titulo: 'Ventas DICIEMBRE 2026', filas: [ENC, fila('E', '5/12/2026', '$1.000', '099 111 222')] },
-    { titulo: 'VENTAS DICIEMBRE', filas: [['ISBN', 'TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['978', 'F', '1/12/2025', '$2.700', '091 891 851']] },
+    { titulo: 'VENTAS DICIEMBRE', filas: [['ISBN', 'TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['978', 'F', '1/12/2025', '$2.700', '099 000 018']] },
   ];
   const h = historialDePlanilla(hojas, { desde: '2026-12-03', hace12m: '2025-12-03' });
-  assert.deepEqual(h.map(x => [x.tel, x.monto]), [['095895926', 2750], ['099111222', 1000]]);
+  assert.deepEqual(h.map(x => [x.tel, x.monto]), [['099000013', 2750], ['099111222', 1000]]);
 });

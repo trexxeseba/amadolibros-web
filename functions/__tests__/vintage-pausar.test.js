@@ -165,3 +165,14 @@ test('16/12/2026: ningún script de la nube usa /items?ids= (Mercado Libre lo di
   const uso=s.split('\n').filter(l=>/items\?ids=/.test(l)&&!/dado_de_baja|\/\/ /.test(l)&&!/ml\.get\(`\/items\?ids=\$\{ids\.join/.test(l));
   assert.deepEqual(uso,[],f+' usa el multiget dado de baja');}
 });
+
+test('la sincronización de stock no reactiva una pausada que el filtro de hoy frena (22/12/2026)',async()=>{
+ const {frenadaPorFiltro,ITEM_FIELDS}=await import('../../scripts/vintage-local/stock-sync.mjs');
+ assert.ok(/title/.test(ITEM_FIELDS)&&/attributes/.test(ITEM_FIELDS));
+ const ev=(t,...eds)=>eds.some(e=>/^macmillan/i.test(e))?'editorial_educativa':null;
+ assert.equal(frenadaPorFiltro({title:"Mimi's Wheel 1 Sb Pk",attributes:[{id:'BOOK_PUBLISHER',value_name:'Macmillan Castellano'}]},ev),'editorial_educativa');
+ assert.equal(frenadaPorFiltro({title:'La casa',attributes:[{id:'BOOK_PUBLISHER',value_name:'Sudamericana'}]},ev),null);
+ assert.equal(frenadaPorFiltro({title:'La casa'},()=> 'lista_no_cargada'),null);
+ const src=await (await import('node:fs/promises')).readFile(new URL('../../scripts/vintage-local/stock-sync.mjs',import.meta.url),'utf8');
+ assert.ok(src.indexOf("frenada_por_filtro")<src.indexOf("const body=row.desired_status==='paused'"));
+});

@@ -9,6 +9,11 @@ on:
         description: Fecha UTC opcional para fijar el bloque (YYYY-MM-DD). Vacío = hoy.
         required: false
         type: string
+      enviar_correo:
+        description: Mandar también el resumen por correo (los lunes sale solo).
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
   inspect:
     name: Inspect rotating active/by-request cohorts
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
@@ -60,8 +65,10 @@ jobs:
           GSC_SITE_URL: sc-domain:amadolibros.com
           GSC_ACTIVE_SITEMAP_URL: https://www.amadolibros.com/sitemap-books-active.xml
           GSC_BY_REQUEST_SITEMAP_URL: https://www.amadolibros.com/sitemap-books-paused.xml
-          GSC_ACTIVE_DAILY: '200'
+          GSC_ENCARGO_SITEMAP_URL: https://www.amadolibros.com/sitemap-books-encargo.xml
+          GSC_ACTIVE_DAILY: '600'
           GSC_BY_REQUEST_DAILY: '600'
+          GSC_ENCARGO_DAILY: '200'
           GSC_INSPECTION_CONCURRENCY: '8'
           GSC_INSPECTION_OUTPUT_DIR: artifacts/gsc-inspection-rotation
         run: node scripts/seo/gsc-inspection-rotation.mjs
@@ -75,7 +82,7 @@ jobs:
           node - <<'NODE'
           const report = require('./artifacts/gsc-inspection-rotation/report.json');
           if (report.schemaVersion !== 1) throw new Error('schemaVersion inválido');
-          if (!(report.quotaBudget.plannedRequests > 0 && report.quotaBudget.plannedRequests <= 800)) {
+          if (!(report.quotaBudget.plannedRequests > 0 && report.quotaBudget.plannedRequests <= 1400)) {
             throw new Error(`Presupuesto de consultas inesperado: ${report.quotaBudget.plannedRequests}`);
           }
           if (report.quotaBudget.documentedPerSiteDailyLimit !== 2000) {
@@ -91,6 +98,22 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           bash scripts/ops/upload-report-r2.sh artifacts/gsc-inspection-rotation gsc-inspection-rotation
+
+      - name: Mandar el resumen por correo
+        if: success() && (inputs.enviar_correo || github.event_name == 'schedule')
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_EMAIL_FROM: Amado Libros <web@notificaciones.amadolibros.com>
+          REPORT_EMAIL_TO: undiaes@gmail.com
+          REPORT_EMAIL_SUBJECT: Amado Libros — cuántas fichas muestra Google
+          REPORT_EMAIL_FILES: artifacts/gsc-inspection-rotation/correo.md
+          REPORT_EMAIL_AHORA: '1'
+          MAIL_PROYECTO: Amado Libros en Google
+          MAIL_COMETIDO: Medir cada semana cuántas fichas muestra Google
+          POR_MANO: ${{ inputs.enviar_correo }}
+        run: |
+          if [ "$POR_MANO" != "true" ] && [ "$(date -u +%u)" != "1" ]; then echo "El correo sale los lunes."; exit 0; fi
+          node scripts/ops/send-report-email.mjs
 
       - name: Write summary
         if: always()

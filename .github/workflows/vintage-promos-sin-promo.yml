@@ -60,5 +60,5 @@ jobs:
         with:
           name: vintage-sin-promo-${{ inputs.modo }}
           path: ${{ runner.temp }}/vintage-sin-promo.json
-          retention-days: 14
+          retention-days: 3
           if-no-files-found: ignore

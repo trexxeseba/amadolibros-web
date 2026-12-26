@@ -15,6 +15,7 @@ test('acepta el sitemap index segmentado de producción', () => {
     <sitemap>${loc(`${BASE}/sitemap-categories.xml`)}</sitemap>
     <sitemap>${loc(`${BASE}/sitemap-books-active.xml`)}</sitemap>
     <sitemap>${loc(`${BASE}/sitemap-books-paused.xml`)}</sitemap>
+    <sitemap>${loc(`${BASE}/sitemap-books-encargo.xml`)}</sitemap>
   </sitemapindex>`);
   assert.deepEqual(analyzeSitemapBody(body, 'sitemap-index'), { ok: true });
 });
@@ -32,6 +33,7 @@ test('el índice admite la cohorte pausada pero rechaza segmentos inesperados', 
     <sitemap>${loc(`${BASE}/sitemap-categories.xml`)}</sitemap>
     <sitemap>${loc(`${BASE}/sitemap-books-active.xml`)}</sitemap>
     <sitemap>${loc(`${BASE}/sitemap-books-paused.xml`)}</sitemap>
+    <sitemap>${loc(`${BASE}/sitemap-books-encargo.xml`)}</sitemap>
     <sitemap>${loc(`${BASE}/sitemap-inventado.xml`)}</sitemap>
   </sitemapindex>`);
   const result = analyzeSitemapBody(body, 'sitemap-index');

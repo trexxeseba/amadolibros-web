@@ -1,3 +1,5 @@
+import { fetchVintageItem } from './vintage-web.js';
+import { fetchDirecto, ID_DIRECTO } from './libros-directos.js';
 import { perfNow, recordPerf } from './perf.js';
 import { applyWebPromoToCatalog, applyWebPromoToItems } from './web-promo.js';
 import { applyLiquidationPrices, applyLiquidationToCatalog } from './liquidacion.js';
@@ -427,6 +429,8 @@ function blockFilename(block) {
 
 export async function fetchPausedItem(ctx, id) {
     const productId = String(id || '').toUpperCase();
+    // Libros directos de proveedor (libros-directos.js): no están en ningún índice de Mercado Libre.
+    if (ID_DIRECTO.test(productId)) return fetchDirecto(ctx, productId);
     if (!manifestUrlFor(ctx) || !/^MLU\d+$/.test(productId)) return null;
     const manifest = await fetchPausedManifest(ctx);
     for (const descriptor of descriptorCandidates(manifest)) {
@@ -437,5 +441,6 @@ export async function fetchPausedItem(ctx, id) {
         const item = payload.items.find(candidate => candidate?.id === productId);
         if (item?.status === 'paused') return item;
     }
-    return null;
+    // Libros de Amado Vintage que la web ofrece por encargo (vintage-web.js).
+    return fetchVintageItem(ctx, productId);
 }

@@ -276,14 +276,14 @@ test('textos de la página en positivo y sin emojis', () => {
 
 // ── Menú y home ──────────────────────────────────────────────────────────
 
-test('la home tiene Liquidación en el menú (escritorio y celular), en el pie y una franja', () => {
-    const header = readFileSync('astro-front/src/components/HomeV2Header.astro', 'utf8');
-    assert.equal((header.match(/href="\/liquidacion">Liquidación</g) || []).length, 2);
+test('la home tiene Liquidación en el menú «Más», en el pie y una franja', () => {
+    const menu = readFileSync('astro-front/src/components/HomeBuscador.astro', 'utf8');
+    assert.equal((menu.match(/href="\/liquidacion">Liquidación</g) || []).length, 1);
     const footer = readFileSync('astro-front/src/components/Footer.astro', 'utf8');
     assert.match(footer, /href="\/liquidacion"/);
     assert.ok(FOOTER_LINKS.some(l => l.href === '/liquidacion'));
     const home = readFileSync('astro-front/src/pages/index.astro', 'utf8');
-    assert.match(home, /<HomeV2Hero \/>[\s\S]*<HomeV2Shelf \/>[\s\S]*<HomeV2Liquidacion \/>/);
+    assert.match(home, /<HomeBuscador \/>[\s\S]*<HomeV2Shelf \/>[\s\S]*<HomeV2Liquidacion \/>/);
     const band = readFileSync('astro-front/src/components/HomeV2Liquidacion.astro', 'utf8');
     assert.match(band, /href="\/liquidacion"/);
     assert.doesNotMatch(band, /\d+ ?%/, 'la franja no promete porcentajes');

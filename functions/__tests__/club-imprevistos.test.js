@@ -80,14 +80,14 @@ test('anular y restablecer; lo de la web y lo de otra persona no se anula a mano
 });
 
 for (const [que, fila, tel] of [
-  ['el monto', venta('Rayuela', '10/12/2026', '2.100', '099 106 377'), '099106377'],
-  ['el título', venta('Rayuela (edición nueva) Cortázar', '10/12/2026', '2.100', '099 106 377'), '099106377'],
-  ['la fecha', venta('Rayuela', '11/12/2026', '2.100', '099 106 377'), '099106377'],
-  ['el celular', venta('Rayuela', '10/12/2026', '2.100', '099 106 378'), '099106378'],
+  ['el monto', venta('Rayuela', '10/12/2026', '2.100', '099 000 011'), '099000011'],
+  ['el título', venta('Rayuela (edición nueva) Cortázar', '10/12/2026', '2.100', '099 000 011'), '099000011'],
+  ['la fecha', venta('Rayuela', '11/12/2026', '2.100', '099 000 011'), '099000011'],
+  ['el celular', venta('Rayuela', '10/12/2026', '2.100', '099 000 020'), '099000020'],
 ]) {
   test(`si Gaby corrige ${que} en la planilla, la venta suma una sola vez`, async () => {
     const db = clubD1();
-    await noche(db, hojas(venta('Rayuela', '10/12/2026', '2.000', '099 106 377')));
+    await noche(db, hojas(venta('Rayuela', '10/12/2026', '2.000', '099 000 011')));
     const r = await noche(db, hojas(fila));
     assert.deepEqual([r.corregidas, r.ventas_acreditadas, r.sin_fila], [1, 1, 0]);
     const e = await estado(db, await miembroPorLlave(db, 'tel', tel));
@@ -99,22 +99,22 @@ for (const [que, fila, tel] of [
 
 test('una venta nueva del mismo cliente no se confunde con una corrección', async () => {
   const db = clubD1();
-  const rayuela = venta('Rayuela', '10/12/2026', '2.000', '099 106 377');
+  const rayuela = venta('Rayuela', '10/12/2026', '2.000', '099 000 011');
   await noche(db, hojas(rayuela));
-  const r = await noche(db, hojas(rayuela, venta('Ficciones', '10/12/2026', '1.000', '099 106 377')));
+  const r = await noche(db, hojas(rayuela, venta('Ficciones', '10/12/2026', '1.000', '099 000 011')));
   assert.deepEqual([r.corregidas, r.ventas_acreditadas], [0, 1]);
-  assert.equal((await estado(db, await miembroPorLlave(db, 'tel', '099106377'))).saldo, 100 + 60 + 50);
+  assert.equal((await estado(db, await miembroPorLlave(db, 'tel', '099000011'))).saldo, 100 + 60 + 50);
 });
 
 test('una fila borrada va a revisión: no se quita nada sin que lo decida el equipo', async () => {
   const db = clubD1();
   const queda = venta('Ficciones', '10/12/2026', '1.000', '099 222 333');
-  await noche(db, hojas(venta('Rayuela', '10/12/2026', '2.000', '099 106 377'), queda));
+  await noche(db, hojas(venta('Rayuela', '10/12/2026', '2.000', '099 000 011'), queda));
   const r = await noche(db, hojas(queda));
   assert.equal(r.sin_fila, 1);
   const fila = db.raw.prepare("SELECT * FROM club_revision WHERE id LIKE 'sinfila:%'").get();
   assert.equal(fila.titulo, 'Rayuela');
-  assert.equal((await estado(db, await miembroPorLlave(db, 'tel', '099106377'))).saldo, 160);
+  assert.equal((await estado(db, await miembroPorLlave(db, 'tel', '099000011'))).saldo, 160);
 });
 
 test('si la planilla se lee vacía o le faltan muchas filas, no se corrige nada', async () => {

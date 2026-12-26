@@ -112,3 +112,15 @@ export function transferProductsTotal(lines, now = new Date()) {
     if (!discountRulesActive(now)) return Math.round(total * (1 - TRANSFER_DISCOUNT));
     return total - Math.round(discount);
 }
+
+/**
+ * Total de libros por transferencia cuando el pedido usa amaditos (Seba,
+ * 22/12/2026): transferencia y amaditos juntos llegan hasta el 25 % del precio
+ * de los libros. Los amaditos valen siempre completos; lo que se recorta es el
+ * descuento por transferencia. Sin amaditos no cambia nada.
+ * `transferTotal` es el total por transferencia antes de restar los amaditos.
+ */
+export function transferTotalWithAmaditos(itemsTotal, transferTotal, amaditos) {
+    if (!(amaditos > 0)) return transferTotal;
+    return Math.max(transferTotal - amaditos, capFloorPrice(itemsTotal));
+}

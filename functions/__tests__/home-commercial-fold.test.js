@@ -8,42 +8,121 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const read = relative => readFileSync(path.join(ROOT, relative), 'utf8');
 
 const homeAstro = read('astro-front/src/pages/index.astro');
-const headerAstro = read('astro-front/src/components/HomeV2Header.astro');
-const heroAstro = read('astro-front/src/components/HomeV2Hero.astro');
+const avisoAstro = read('astro-front/src/components/HomeAviso.astro');
+const headerAstro = read('astro-front/src/components/HomeHeader.astro');
+const buscadorAstro = read('astro-front/src/components/HomeBuscador.astro');
 const topicsAstro = read('astro-front/src/components/HomeV2Topics.astro');
 const shelfAstro = read('astro-front/src/components/HomeV2Shelf.astro');
 const ideasAstro = read('astro-front/src/components/HomeV2Ideas.astro');
 const catalogSearchOverlayAstro = read('astro-front/src/components/CatalogSearchOverlay.astro');
 
-test('la portada productiva usa la dirección cultural V2 completa', () => {
-  assert.match(homeAstro, /<HomeV2Header \/>/);
-  assert.match(homeAstro, /<HomeV2Hero \/>/);
-  assert.match(homeAstro, /<HomeV2Topics \/>/);
-  assert.match(homeAstro, /<HomeV2Shelf \/>/);
-  assert.match(homeAstro, /<HomeV2Ideas \/>/);
+// Marcado sin el frontmatter, el bloque <style> ni los <script>: lo que se ve.
+const markup = source => source
+  .replace(/^---[\s\S]*?\n---/, '')
+  .replace(/<style[\s\S]*?<\/style>/g, '')
+  .replace(/<script[\s\S]*?<\/script>/g, '');
+
+test('la portada va en este orden: aviso, encabezado, buscador y recién después el resto', () => {
+  const order = [
+    '<HomeAviso />', '<HomeHeader />', '<HomeBuscador />', '<HomeV2Shelf />',
+    '<GoogleReviews />', '<HomeV2Liquidacion />', '<HomeV2Authors />',
+    '<HomeV2Topics />', '<HomeV2Ideas />', '<Footer />',
+  ].map(tag => homeAstro.indexOf(tag));
+  assert.ok(order.every(position => position >= 0), 'falta algún bloque de la portada');
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.match(homeAstro, /canonical="https:\/\/www\.amadolibros\.com\/"/);
   assert.match(homeAstro, /jsonLd=\{jsonLd\}/);
   assert.doesNotMatch(homeAstro, /indexable=\{false\}|analytics=\{false\}/);
 });
 
-test('el primer pantallazo comunica búsqueda por encargo y revisión humana', () => {
-  assert.match(heroAstro, /Librería online uruguaya · búsqueda por encargo/);
-  assert.match(heroAstro, /Libros difíciles de encontrar\./);
-  assert.match(heroAstro, /Los conseguimos\./);
-  assert.match(heroAstro, /una persona revisa opciones y lo busca por encargo/);
-  assert.match(heroAstro, /Título, autor o ISBN/);
-  assert.match(heroAstro, /Pedir un libro/);
-  assert.match(heroAstro, /href="\/pedir-libro\/\?tipo=exacto"/);
-  assert.doesNotMatch(heroAstro, /búsqueda humana/i);
+test('arriba de todo hay un solo aviso, sin las tres franjas de antes', () => {
+  for (const viejo of ['HomeV2Header', 'HomeV2Hero', 'HomeNavidad', 'amadoFamilyHtml', 'v2-topline']) {
+    assert.doesNotMatch(homeAstro, new RegExp(viejo), viejo);
+  }
+  const aviso = markup(avisoAstro);
+  assert.equal((aviso.match(/<aside/g) || []).length, 1);
+  assert.match(aviso, /STORE_COPY\.freeShipping/);
+  assert.match(aviso, /entrega en el día/);
+  // Amado Vintage queda como enlace de texto, no como botón de marca.
+  assert.match(aviso, /href=\{vintage\.href\}>Visitá Amado Vintage</);
+  assert.doesNotMatch(avisoAstro, /amado-family-cats|AMADO_FAMILY_CATS/);
 });
 
-test('el header editorial ofrece navegación comercial y cultural', () => {
-  for (const label of ['Libros', 'Temas', 'Recomendados', 'Ideas', 'Pedir un libro', 'Nosotros']) {
-    assert.match(headerAstro, new RegExp(`>${label}<`));
+test('el encabezado tiene el logo, WhatsApp y el carrito, y nada más', () => {
+  const header = markup(headerAstro);
+  assert.match(header, /<a class="hs-brand" href="\/"/);
+  assert.match(header, /<span>WhatsApp<\/span>/);
+  assert.match(header, /<CartIcon label="Carrito" \/>/);
+  assert.doesNotMatch(header, /<nav|<button|<form|amado:openCatalogSearch/);
+  assert.equal((header.match(/<a\s/g) || []).length, 2, 'dos enlaces: la marca y WhatsApp (el carrito es CartIcon)');
+});
+
+test('el buscador es el protagonista: campo grande, rótulo visible y botón con la palabra Buscar', () => {
+  const hero = markup(buscadorAstro);
+  assert.match(hero, /<form class="hs-search" action="\/catalogo" method="get" role="search">/);
+  assert.match(hero, /<label for="hs-search-input">¿Qué libro estás buscando\?<\/label>/);
+  assert.match(hero, /id="hs-search-input"\s+name="q"\s+type="search"\s+placeholder="Escribí el título, autor o tema"/);
+  assert.match(hero, /<button type="submit">[\s\S]*?Buscar\s*<\/button>/);
+  assert.doesNotMatch(buscadorAstro, /sr-only/, 'el rótulo del buscador se ve, no queda oculto');
+  // Medidas mínimas: 56 px de alto y 20 px de letra, también en el celular.
+  const input = buscadorAstro.match(/\.hs-search input \{[^}]+\}/)[0];
+  assert.ok(Number(input.match(/height: (\d+)px/)[1]) >= 56);
+  assert.match(input, /font: 500 1\.25rem/);
+  const button = buscadorAstro.match(/\.hs-search button \{[^}]+\}/)[0];
+  assert.ok(Number(button.match(/height: (\d+)px/)[1]) >= 56);
+  assert.match(button, /background: var\(--action\)/);
+  // Mismo formulario de siempre: el autocompletado engancha por action y name.
+  assert.match(read('astro-front/public/search-autocomplete.js'), /form\[action="\/catalogo"\] input\[name="q"\]/);
+});
+
+test('debajo del buscador hay una sola ayuda, con WhatsApp para pedirlo por encargo', () => {
+  const hero = markup(buscadorAstro);
+  assert.match(hero, /¿No lo encontrás\? Te lo conseguimos por encargo\./);
+  assert.match(hero, /<a href=\{WA_ENCARGO\} target="_blank" rel="noopener noreferrer">[\s\S]*?Pedirlo por WhatsApp/);
+  assert.match(buscadorAstro, /whatsappHref\(buildWhatsAppMessage\(/);
+  assert.match(hero, /Libros difíciles de encontrar\./);
+  assert.match(hero, /Los conseguimos\./);
+  assert.doesNotMatch(hero, /únicamente|sólo|búsqueda humana/i);
+});
+
+test('el menú tiene seis accesos en un solo estilo y el resto queda en «Más»', () => {
+  const hero = markup(buscadorAstro);
+  const start = hero.indexOf('<nav class="hs-menu"');
+  const nav = hero.slice(start, hero.indexOf('</nav>', start));
+  const main = nav.slice(0, nav.indexOf('<details'));
+  assert.deepEqual(
+    [...main.matchAll(/<a href="[^"]+">([^<]+)<\/a>/g)].map(match => match[1]),
+    ['Libros', 'Temas', 'Autores', 'Regalos', 'Pedir un libro', 'Nosotros'],
+  );
+  for (const label of ['Oráculos', 'Liquidación', 'Club Amado', 'Recomendados', 'Ideas', 'Amado Vintage']) {
+    assert.match(nav.slice(nav.indexOf('<details')), new RegExp(`>${label}<`), label);
   }
-  assert.match(headerAstro, /Envío gratis desde \$1\.500/);
-  assert.match(headerAstro, /Montevideo: entrega en el día a coordinar/);
-  assert.match(headerAstro, /Libros difíciles y búsquedas por encargo/);
+  // Un solo estilo: ningún enlace del menú lleva una clase que lo destaque.
+  assert.doesNotMatch(nav, /<a class=/);
+  assert.doesNotMatch(buscadorAstro, /text-transform: uppercase/);
+});
+
+test('la primera pantalla no tiene animaciones, carruseles ni ventanas emergentes', () => {
+  for (const source of [avisoAstro, headerAstro, buscadorAstro]) {
+    assert.doesNotMatch(source, /@keyframes|animation:|autoplay|<dialog|showModal|setInterval/);
+  }
+  // Lo que queda a la vista del estante tampoco se mueve en la portada.
+  assert.match(homeAstro, /#inicio \.v2-book \{ animation: none; \}/);
+  assert.match(homeAstro, /<main id="inicio"/);
+});
+
+test('paleta sobria: un solo acento y zonas táctiles de 48 px o más', () => {
+  const styles = [avisoAstro, headerAstro, buscadorAstro].join('\n');
+  // Ni el naranja saturado, ni el verde de la franja de Navidad, ni los resplandores del hero.
+  assert.doesNotMatch(styles, /#ef6844|#ff7651|#1f3a2c|#8959c7|#171310|#ffe1cd/i);
+  for (const rule of [
+    headerAstro.match(/\.hs-wa,\s*\.hs-header :global\(\.cart-icon-btn\) \{[^}]+\}/)[0],
+    buscadorAstro.match(/\.hs-help a \{[^}]+\}/)[0],
+    buscadorAstro.match(/\.hs-menu a,\s*\.hs-menu summary \{[^}]+\}/)[0],
+  ]) {
+    assert.ok(Number(rule.match(/min-height: (\d+)px/)[1]) >= 48, rule.slice(0, 40));
+  }
+  for (const source of [avisoAstro, headerAstro, buscadorAstro]) assert.match(source, /:focus-visible/);
 });
 
 test('el recorrido posterior combina temas, tapas grandes, contenido y confianza', () => {
@@ -59,19 +138,13 @@ test('el recorrido posterior combina temas, tapas grandes, contenido y confianza
   assert.match(ideasAstro, /No es una respuesta automática/);
 });
 
-test('la búsqueda de portada usa un formulario directo y el buscador global es modal', () => {
-  assert.match(heroAstro, /action="\/catalogo" method="get"/);
-  assert.doesNotMatch(heroAstro, /amado:openCatalogSearch/);
-  assert.match(catalogSearchOverlayAstro, /overlay\.showModal\(\)/);
-  assert.match(catalogSearchOverlayAstro, /returnFocus\.focus\(\)/);
-  assert.match(heroAstro, /@media \(max-width: 520px\)/);
-  assert.match(heroAstro, /\.v2-search button \{ grid-column: 1 \/ -1; width: 100%; \}/);
-  assert.match(catalogSearchOverlayAstro, /¿Qué libro estás buscando\?/);
-  assert.match(catalogSearchOverlayAstro, /max-width: 820px/);
+test('la portada no lleva buscadores en ventana: el suyo está a la vista', () => {
+  assert.doesNotMatch(homeAstro, /SearchOverlay/);
 });
 
-test('las animaciones respetan reducción de movimiento', () => {
-  assert.match(heroAstro, /@keyframes v2-cover-float/);
-  assert.match(heroAstro, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(ideasAstro, /@media \(prefers-reduced-motion: reduce\)/);
+test('el buscador global del resto del sitio sigue siendo modal', () => {
+  assert.match(catalogSearchOverlayAstro, /overlay\.showModal\(\)/);
+  assert.match(catalogSearchOverlayAstro, /returnFocus\.focus\(\)/);
+  assert.match(catalogSearchOverlayAstro, /¿Qué libro estás buscando\?/);
+  assert.match(catalogSearchOverlayAstro, /max-width: 820px/);
 });

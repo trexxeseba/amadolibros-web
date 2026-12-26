@@ -7,7 +7,7 @@ import path from 'node:path';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = relativePath => readFileSync(path.join(ROOT, relativePath), 'utf8');
 const home = read('astro-front/src/pages/index.astro');
-const hero = read('astro-front/src/components/HomeV2Hero.astro');
+const hero = read('astro-front/src/components/HomeBuscador.astro');
 const topics = read('astro-front/src/components/HomeV2Topics.astro');
 const shelf = read('astro-front/src/components/HomeV2Shelf.astro');
 const ideas = read('astro-front/src/components/HomeV2Ideas.astro');
@@ -25,7 +25,7 @@ test('la portada V2 incorpora descubrimiento editorial mobile-first', () => {
 });
 
 test('la portada ordena búsqueda, temas, libros e ideas en un recorrido coherente', () => {
-  const heroPosition = home.indexOf('<HomeV2Hero />');
+  const heroPosition = home.indexOf('<HomeBuscador />');
   const topicsPosition = home.indexOf('<HomeV2Topics />');
   const booksPosition = home.indexOf('<HomeV2Shelf />');
   const ideasPosition = home.indexOf('<HomeV2Ideas />');
@@ -34,7 +34,7 @@ test('la portada ordena búsqueda, temas, libros e ideas en un recorrido coheren
   assert.ok(booksPosition > heroPosition, 'los libros deben seguir al buscador');
   assert.ok(topicsPosition > booksPosition, 'los temas complementan los libros');
   assert.ok(ideasPosition > booksPosition, 'Amado Lee debe seguir a los libros');
-  assert.match(hero, /una persona revisa opciones y lo busca por encargo/);
+  assert.match(hero, /Te lo conseguimos por encargo/);
   assert.match(shelf, /Libros disponibles para comprar\./);
   assert.match(ideas, /Ideas, guías y caminos entre libros\./);
 });

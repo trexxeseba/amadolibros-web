@@ -29,7 +29,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
-import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO} from './lib.mjs';
+import {esquema as esquemaPublicados, reservar, confirmar, soltar} from '../scripts/vintage-cloud/publicados.mjs';
+import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA, SKU, conSku} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 
@@ -53,15 +54,20 @@ const real = flags.includes('--real');
 const celesa = flags.includes('--fuente=celesa'); // mismo flujo que Arnoia (catálogo por EAN, tapa propia), con la tapa que trae el archivo de Celesa
 // Prueba de novedades (Seba, 13/12/2026): mismo flujo que Arnoia, con la lista de novedades de Arnoia y Azeta.
 const novedades = flags.includes('--fuente=novedades');
-const arnoia = flags.includes('--fuente=arnoia') || celesa || novedades;
+// Agrícola Jerez (Seba, 23/12/2026): mismo flujo, con ficha si existe y si no publicación normal con su tapa. Precio y peso ya vienen verificados en la lista.
+const jerez = flags.includes('--fuente=jerez');
+// Librerías de España (Seba, 23/12/2026): lista que arma scripts/librerias/exportar.mjs desde el catálogo leído. Solo en catálogo: sin ficha no se publica.
+const librerias = flags.includes('--fuente=librerias');
+const arnoia = flags.includes('--fuente=arnoia') || celesa || novedades || jerez || librerias;
 const neimod = flags.includes('--fuente=neimod'); // mismo flujo que GLIC, con la oferta de NEIMOD como referencia
 const glic = flags.includes('--fuente=glic') || neimod; // mismas fichas de catálogo que Hermes, pero la oferta de referencia es la de GLIC
 const ambos = flags.includes('--ambos'); // catálogo si la ficha existe; si no, publicación normal con portada
 const tradicional = flags.includes('--tradicional'); // solo libros SIN ficha de catálogo (publicación normal con portada)
 // Regla de Seba (03/12/2026): en Vintage se publica siempre en catálogo. Sin ficha no se publica; la publicación normal con portada queda apagada.
+// Excepción (Seba, 24/12/2026: "la gracia es crear libros que nadie tiene"): de Marcial Pons, hasta 20 por día sin ficha, con su tapa.
 // Excepción (Seba, 13/12/2026): las novedades (Arnoia y Azeta) y Celesa, que casi nunca tienen ficha en Uruguay. Solo esas dos fuentes, con --ambos y 200 por día cada una.
-const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : null;
-if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades y Celesa, y --tradicional está apagado.'); process.exit(1); }
+const fueraDeCatalogo = novedades ? 'novedades' : celesa ? 'celesa' : jerez ? 'jerez' : librerias && ambos ? 'librerias' : null;
+if (tradicional || (ambos && !fueraDeCatalogo)) { console.log('Vintage publica solo en catálogo (03/12/2026): --ambos es solo para novedades, Celesa, Agrícola Jerez y las librerías de España, y --tradicional está apagado.'); process.exit(1); }
 if (novedades && !ambos) { console.log('La prueba de novedades corre con --ambos.'); process.exit(1); }
 if (novedades && !pilotoNovedadesVigente()) { console.log(`La prueba de novedades terminó el ${PILOTO_NOVEDADES.hasta}: no se publica nada.`); process.exit(0); }
 const maxPedido = Number(flags.find(f => f.startsWith('--max='))?.slice(6) || 1e9);
@@ -84,6 +90,10 @@ const query = d1Client();
 
 // Candado de cuenta: el token tiene que ser el de Vintage, verificado con Mercado Libre, antes de cualquier cosa.
 await exigirVintage(ml);
+
+// Registro compartido con SBS (26/12/2026): cada libro se reserva en D1 antes de crearlo. Sin registro no se publica.
+const DUENO = `hermes-${process.env.GITHUB_RUN_ID ?? 'local'}-${Date.now()}`;
+if (real) await esquemaPublicados(query).catch(e => { console.log('No se pudo abrir el registro compartido de publicados: no se publica nada.', e.code ?? e.message); process.exit(1); });
 
 // Cierre con relectura (12/12/2026): un PUT sin error no alcanza, se vuelve a leer el ítem y tiene que figurar cerrado.
 const cerrarVerificado = id => closeAndVerify({itemId: id, put: (i, b) => ml.put(`/items/${i}`, b), get: i => ml.get(`/items/${i}`), wait: pausa});
@@ -121,12 +131,13 @@ console.log(`hoy: SBS ${hoySbs}, Hermes+Arnoia ${hoyHermes}, tope compartido ${T
 // El cupo solo limita publicar de verdad; validar no crea nada y se puede hacer sin cupo.
 if (real && cupo === 0) { console.log('Sin cupo diario: no se publica nada.'); process.exit(0); }
 max = real ? Math.min(maxPedido, cupo) : maxPedido;
-if (fueraDeCatalogo && ambos) {
-  const tope = TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo];
-  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fueraDeCatalogo && Number(p.ts) >= inicio).length;
+const fuenteConTope = fueraDeCatalogo ?? (librerias ? 'librerias' : arnoia ? 'arnoia' : null);
+if (fuenteConTope) {
+  const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : librerias ? TOPE_LIBRERIAS : TOPE_ARNOIA;
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio && (!librerias || Boolean(p.tradicional) === ambos)).length;
   const cupoFuente = Math.max(0, tope - hoyFuente);
-  console.log(`${fueraDeCatalogo}: hoy ${hoyFuente} de ${tope}`);
-  if (real && cupoFuente === 0) { console.log(`${fueraDeCatalogo}: ya están las del día.`); process.exit(0); }
+  console.log(`${fuenteConTope}: hoy ${hoyFuente} de ${tope}`);
+  if (real && cupoFuente === 0) { console.log(`${fuenteConTope}: ya están las del día.`); process.exit(0); }
   if (real) max = Math.min(max, cupoFuente);
 }
 
@@ -191,9 +202,12 @@ const buscarPortada = async (ean, urlPropia) => {
   // urlPropia puede ser una lista (novedades: tapa de Arnoia grande y chica, y la de Azeta).
   const candidatas = [...(Array.isArray(urlPropia) ? urlPropia : urlPropia ? [urlPropia] : []), `https://imagessl3.casadellibro.com/a/l/t0/${ean.slice(-2)}/${ean}.jpg`, `https://covers.openlibrary.org/b/isbn/${ean}-L.jpg`];
   for (const url of candidatas) {
-    const r = await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
-    if (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? '')) continue;
-    const bytes = await r.arrayBuffer().catch(() => new ArrayBuffer(0));
+    if (/agricolajerez\.com|marcialpons\.es/.test(url)) await pausa(10000); // su robots.txt pide 10 segundos entre pedidos
+    // "tapas-…/ISBN.jpg" es una tapa guardada junto a la lista; el resto son direcciones web.
+    const guardada = /^tapas-[a-z]+\/\d{13}\.jpg$/.test(url);
+    const r = guardada ? null : await fetch(url + (url.includes('openlibrary') ? '?default=false' : ''), {method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(20000)}).catch(() => null);
+    if (!guardada && (!r?.ok || !/image\/jpeg/.test(r.headers.get('content-type') ?? ''))) continue;
+    const bytes = guardada ? await fs.readFile(new URL(`./data/${url}`, import.meta.url)).catch(() => new ArrayBuffer(0)) : await r.arrayBuffer().catch(() => new ArrayBuffer(0));
     if (bytes.byteLength < MIN_BYTES_PORTADA) continue;
     if (!real && process.env.HERMES_PORTADA_PRUEBA) return {url};
     let rev;
@@ -201,6 +215,7 @@ const buscarPortada = async (ean, urlPropia) => {
     if (rev.estado === 'limpia') {
       const nueva = await recodificarTapa(bytes);
       const idNueva = nueva ? await subirFoto(nueva).catch(() => null) : null;
+      if (!idNueva && guardada) return {rechazada: 'no_se_pudo_subir_la_tapa', sinMarca: true};
       return idNueva ? {pictureId: idNueva} : {url};
     }
     // Una @ en la tapa: el libro se salta, sin limpiar ni subir nada (regla de Seba, 20/11/2026).
@@ -276,7 +291,7 @@ const resolverArnoia = async f => {
   const prod = await ml.get(`/products/${id}`).catch(() => null);
   if (!prod || prod.status !== 'active') return {etiqueta: f.ean, saltar: 'ficha_inactiva'};
   if ((prod.children_ids ?? []).length) return {etiqueta: f.ean, saltar: 'ficha_con_variantes'};
-  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', registro: {ean: f.ean, ...(f.compra ? {compra: f.compra} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
+  return {etiqueta: f.ean, clave, producto: id, prod, busqueda: busq.results[0], isbnPropio: f.ean, precio: f.precio, categoria: 'MLU1196', ...(jerez || librerias ? {pesoG: f.peso_g} : {}), registro: {ean: f.ean, ...(f.compra ? {compra: f.compra} : {})}, nota: f.titulo.slice(0, 30), titulo: f.titulo, autor: f.autor, editorial: f.editorial, aprobado: f.aprobado_por_seba === true};
 };
 
 for (const f of fichas) {
@@ -325,13 +340,14 @@ for (const f of fichas) {
   }
   const precio = ctx.precio;
   let payload = ctx.payload ?? armarPayload({producto: ctx.producto, precio, categoria: ctx.categoria, nombre: prod.name, familyName: prod.family_name, usaFamilyName, isbn, plazoDias: PLAZO_DIAS});
+  if (arnoia) payload = conSku(payload, librerias ? SKU.librerias : SKU.arnoia, isbn);
   let valido = null, ultimo = null;
   for (const shipping of variantes) {
     await pausa(500);
     let v = await validar({...payload, shipping});
     // Fichas de catálogo sin medidas de paquete (pasa con muchos libros importados): se agregan las de la banda de un libro de 500 g y se valida de nuevo.
     if (!v.ok && v.causas.some(c => /package\.dimensions/.test(String(c.code))) && !payload.attributes?.some(a => /SELLER_PACKAGE/.test(a.id))) {
-      payload = {...payload, attributes: [...(payload.attributes ?? []), ...paqueteDeVendedor(500)]};
+      payload = {...payload, attributes: [...(payload.attributes ?? []), ...paqueteDeVendedor(ctx.pesoG ?? 500)]};
       await pausa(500);
       v = await validar({...payload, shipping});
     }
@@ -359,9 +375,17 @@ for (const f of fichas) {
     const f = await brakeOn(query).catch(() => ({motivo: 'freno_no_legible'}));
     if (f) { console.log('FRENO DEL VIGIA ACTIVO a mitad de tanda: se corta.', JSON.stringify(f).slice(0, 200)); break; }
   }
+  // Reserva del libro en el registro compartido: si SBS u otra corrida lo tiene, se salta. Si no se puede reservar, no se publica.
+  let reserva;
+  try { reserva = await reservar(query, {isbn, origen: 'hermes', dueno: DUENO}); }
+  catch (e) { console.log(`${ctx.etiqueta}\tCORTE: no se pudo reservar en el registro compartido (${e.code ?? 'error'}); se frena la tanda`); process.exitCode = 1; break; }
+  if (!reserva.reservado) { filas.push({n: ctx.etiqueta, resultado: 'reservado_por_otro'}); console.log(`${ctx.etiqueta}\tsalteada: ya la tiene ${reserva.por.origen} (${reserva.por.estado})`); continue; }
   await pausa(1000);
   try {
-    const r = await ml.post('/items', {...payload, shipping: valido});
+    // Un rechazo de Mercado Libre (4xx) es seguro que no creó nada: se libera la reserva. Con cualquier otra falla
+    // (conexión cortada, 5xx) pudo haberse creado: no se repite el alta ni se libera la reserva, y el libro queda en duda.
+    const r = await ml.post('/items', {...payload, shipping: valido}, {unaVez: true}).catch(async e => { if (e.status >= 400 && e.status < 500) await soltar(query, {isbn, dueno: DUENO}).catch(() => {}); throw e; });
+    if (!await confirmar(query, {isbn, dueno: DUENO, itemId: r?.id}).catch(() => false)) console.log(`${ctx.etiqueta}\tAVISO: ${r?.id} se creó pero no quedó anotada en el registro compartido; la reserva sigue puesta`);
     // Verificación posterior: si por cualquier razón quedó en otra cuenta, se pausa en el acto y se corta todo.
     let creado = null;
     try { creado = await ml.get(`/items/${r?.id}`); exigirItemDeVintage(creado); }
@@ -393,7 +417,7 @@ for (const f of fichas) {
       continue;
     }
     if (ctx.descripcion && r?.id) await ml.post(`/items/${r.id}/description`, {plain_text: ctx.descripcion}).catch(e => console.log(`${ctx.etiqueta}\tdescripción no cargada (${e.code})`));
-    publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: celesa ? 'celesa' : novedades ? 'novedades' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
+    publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : librerias ? 'librerias' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
     await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
     erroresSeguidos = 0; hechas++;
     console.log(`${ctx.etiqueta}\tPUBLICADA ${r?.id} precio ${precio}`);

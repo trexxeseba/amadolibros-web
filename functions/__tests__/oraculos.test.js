@@ -14,6 +14,7 @@ test('Oráculos tiene una ruta canónica y accesos en los menús', () => {
   assert.ok(STATIC_SITEMAP_PAGES.includes(url));
   assert.ok(SITE_HEADER_NAV.some(link => link.href === '/oraculos/' && link.label === 'Oráculos'));
   assert.equal(read('components/HomeV2Header.astro').split('href="/oraculos/">Oráculos').length, 3);
+  assert.equal(read('components/HomeBuscador.astro').split('href="/oraculos/">Oráculos').length, 2);
   assert.ok(read('components/Header.astro').includes("href: '/oraculos/'"));
   const page = read('pages/oraculos.astro');
   assert.ok(page.includes('canonical="' + url + '"'));

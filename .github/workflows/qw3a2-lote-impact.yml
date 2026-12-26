@@ -48,4 +48,4 @@ jobs:
           name: qw3a2-lote-impact-${{ github.run_id }}
           path: artifacts/qw3a2/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3

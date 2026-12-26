@@ -78,11 +78,36 @@ Lo avisado queda en D1 (`ml_vintage_cloud_alerts`).
 
 ## Convivencia con Precio Ganador
 
-Precio Ganador (`precio-ganador/`) maneja los precios de Vintage tres veces por día. El
-publicador de la nube **no toca precios**: la sincronización corre en modo `stock_only`
-(pausa y reactiva, nunca cambia un precio) y no hay pasada de corrección. El precio de
-cada alta nueva sale de la política aprobada, como en la PC; después lo maneja Precio Ganador.
-Si Precio Ganador está corriendo cuando toca publicar, esa vuelta sólo cuida el token.
+La subida va siempre primero (Seba, 23/12/2026). No mira a Precio Ganador ni lo espera. El publicador **no toca precios**:
+la sincronización corre en modo `stock_only` y el precio de cada alta sale de la política aprobada.
+
+Precio Ganador (`precio-ganador/src/turno.mjs` y `chico.mjs`) es el que cede:
+
+- **Arranca** sólo si la subida ya completó el tope del día o no le quedan pendientes, si no está corriendo y si no hay una
+  pausa por "demasiados pedidos". Mira cada hora, de 09:07 a 22:07. Si ese día la subida no llega al tope, no corre.
+- **Antes de cada libro** vuelve a mirar. Si la subida arrancó, termina ese libro, guarda por dónde iba y suelta el turno.
+- **Cupo**: 9 minutos y 1.200 consultas por tanda, 2.000 por día (la subida usa unas 37.000 para 800 libros).
+- **Un 429** corta la tanda y lo frena una hora.
+- **20 libros seguidos sin poder leer la competencia** (403) también la cortan. El libro queda en la lista: el bloqueo va y viene.
+- Cada cambio se anota en D1 (`vintage_pg_cambios`) antes de mandarlo: si la corrida se corta, el precio original no se pierde.
+- Si D1 no contesta, no corre. La subida sí.
+
+**Medición** (`scripts/vintage-cloud/medicion.mjs`): cada corrida de la subida deja en `reporte.json`, bajo `medicion`, las
+consultas por tarea y ruta (hechas, repetidas, rechazadas, negadas, fallidas), qué rechazos fueron de Mercado Libre y cuáles
+propios, cuánta espera pidió Mercado Libre y cuánta pusimos nosotros, y qué parte de las esperas del motor cubre la pausa común
+(`pausa_comun`) o agrega el motor (`agregada_por_el_motor`). Sólo conteos: el reporte es público.
+
+**Lecturas guardadas** (`scripts/vintage-local/lecturas.mjs`, sólo con `robusto: true`): dentro de una corrida, la búsqueda y la
+lectura de una ficha se reutilizan 10 minutos y las comisiones una hora. Las ofertas de otros vendedores se dejan de pedir tras
+tres negativas seguidas. Duplicados, identidad de la cuenta y publicaciones se consultan siempre. `medicion.evitadas` dice cuántas
+consultas se ahorraron.
+
+`vintage-latido.yml` mira cada 15 minutos: con 30 minutos de atraso frena Precio Ganador, relanza la subida y manda un mail.
+El parte de las 07:00 trae subidos, pendientes, precios cambiados y choques. Un choque es una tanda y una subida en marcha
+a la vez más de un minuto; la cuenta de 7 días sin choques empieza el 24/12/2026.
+
+**Apagado desde el 23/12/2026** (Seba) mientras se estabiliza la subida: no baja, sube ni reajusta precios, y los ya cambiados
+quedan como están. Interruptor: `precio-ganador/modo.json`, `"vintage": "apagado"`; para prenderlo, `"real"`. No toca la subida.
 
 ## Secretos en GitHub
 
@@ -105,3 +130,43 @@ Los de Cloudflare ya estaban. Sin los de SBS, el workflow igual mantiene vivo el
 
 Para frenar: `"modo": "apagado"` (o `"prueba"`), o desactivar el workflow en Actions.
 Para volver a la PC: `"ejecutor": "pc"`.
+
+## Vintage en amadolibros.com
+
+Desde el 23/12/2026 (Seba) la web ofrece libros de Vintage **por encargo**, con el precio de venta de Vintage más 20 %.
+
+- `scripts/vintage-cloud/web.mjs` (workflow `vintage-web.yml`, cada 4 horas) arma la tabla `vintage_web` de D1. En Mercado Libre
+  solo lee. `CUPO` fija el máximo (6.000 desde el 24/12/2026, pedido de Seba: hasta 1.500 entra cualquier libro bueno y de ahí en más solo los que
+  tienen sinopsis y editorial). Cada corrida recorre un tramo distinto de 2.500 publicaciones y anota en `vintage_web_sondeo` las que no
+  tienen sinopsis, para no volver a consultarlas por 30 días. `AUMENTO` fija el recargo. Los libros publicados desde librerías usan la sinopsis que guardó su lectura
+  (`sinopsisDeLibrerias`), sin consultar a Mercado Libre, y entran sin esperar su tramo.
+- `functions/_shared/vintage-web.js` la lee para el catálogo, el buscador, la ficha, la tapa y `/sitemap-books-encargo.xml`.
+- Se piden por WhatsApp: no entran al carrito ni al cobro.
+- No se cargan los que ya están en la web con el mismo ISBN ni los que frena el filtro.
+- Si un libro deja de venderse, o pasan 36 horas sin leerlo, se muestra "a consultar", sin precio y fuera del sitemap.
+- Google: se ofrecen para indexar solo las fichas con sinopsis (200 caracteres o más) y editorial. Antes de volver a subir `CUPO`, mirar en
+  Search Console el sitemap de encargo: seguir si se indexó el 70 % o más a las 3 o 4 semanas.
+- Agrícola Jerez (Seba, 23/12/2026): lo que `hermes-publicar.yml` publica con `fuente: jerez` entra a la web además del tope de `CUPO`, con la
+  sinopsis de `hermes-monitor/data/jerez-2026-12-23.json` y los mismos controles. Es una tanda de prueba que se lanza a mano y no está en
+  "todo". El stock lo controla una vez por día
+  `hermes-monitor/jerez-stock.mjs` (workflow `vintage-jerez-stock.yml`): pausa en Vintage lo que Jerez ya no tiene; no reactiva ni toca precios.
+- Para sacarlos de la web: vaciar la tabla `vintage_web` y desactivar el workflow.
+
+## Motor robusto (23/12/2026)
+
+Un límite de pedidos, un corte o un error pasajero no tira abajo la subida: espera, repite y, si sigue, queda
+`reprogramado` y continúa en la próxima hora.
+
+- **Interruptor:** `campaign.json` → `nube.robusto`. En `false` vuelve el motor anterior y se apaga el ritmo compartido.
+- **Ritmo compartido** (`ritmo.mjs`, tabla `vintage_ritmo`): los workflows de Vintage lo cargan con `NODE_OPTIONS` y
+  `VINTAGE_RITMO` (`subida`, `resto`, `seguridad`). Un "demasiados pedidos" pausa a todos el tiempo que pide Mercado Libre.
+  Con la subida activa, el resto usa lo que sobra. No toca el código que comparte Amado Libros.
+- **Fallas pasajeras** (`pasajeros.mjs`): hasta 4 intentos por corrida (20 s, 1 min y 3 min de espera).
+- **Cola** (`cola.mjs`, tabla `vintage_cola`): qué libros están en proceso, publicados o apartados, con su motivo.
+- **Altas sin confirmar:** las que Mercado Libre rechazó por exceso de pedidos vuelven a la cola; antes de crear se busca
+  el libro por SKU. Las demás, tras 8 búsquedas, se apartan y se revisan una vez por semana.
+- **Una corrida a la vez** (`corridas.mjs`, tablas `vintage_candado` y `vintage_corridas`).
+- **Vigilancia** (`vigilancia.mjs`, `vintage-latido.yml`): si no arrancó o no terminó, la relanza; avisa por mail sólo
+  cuando hay que mirarlo.
+- **Resumen:** en el parte de las 07:00, con la cuenta "en observación, día X de 7" (`scripts/partes/vintage-subida.mjs`).
+- **Pruebas:** corren en el PR (`functions/__tests__/vintage-robusto.test.js`), ya no antes de cada subida.

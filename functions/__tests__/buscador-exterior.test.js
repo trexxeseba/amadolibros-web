@@ -12,7 +12,7 @@ import { onRequest as opciones, deliveryText } from '../opciones/[[path]].js';
 
 function database() {
   const db = new DatabaseSync(':memory:');
-  for (const file of ['0016_book_requests', '0023_book_request_contacts', '0027_book_request_contact_name', '0028_busquedas_aviso_y_opciones']) {
+  for (const file of ['0016_book_requests', '0023_book_request_contacts', '0027_book_request_contact_name', '0028_busquedas_aviso_y_opciones', '0030_busqueda_en_vivo']) {
     db.exec(readFileSync(`migrations/${file}.sql`, 'utf8'));
   }
   return db;

@@ -1,0 +1,362 @@
+---
+// Primera pantalla de la portada: el buscador es lo primero que se ve.
+// Pensada para quien entra a buscar un libro concreto y no quiere aprender a
+// usar el sitio: un campo grande, un botón con la palabra «Buscar» y, si el
+// libro no aparece, una sola salida por WhatsApp.
+//
+// El formulario es el mismo de siempre (GET a /catalogo con «q»), así que
+// /search-autocomplete.js y el catálogo siguen funcionando igual.
+//
+// El menú va debajo y con seis accesos. Los demás destinos del menú general
+// (SITE_HEADER_NAV) y las secciones de esta página quedan en «Más».
+import {
+  buildWhatsAppMessage,
+  whatsappHref,
+} from '../../../shared/whatsapp-messages.js';
+import { AMADO_FAMILY } from '../../../shared/amado-family.js';
+
+const WA_ENCARGO = whatsappHref(buildWhatsAppMessage({
+  motive: 'Pedir un libro por encargo',
+  page: Astro.url.pathname,
+  closing: 'Busco un libro que no encontré en la web. ¿Me ayudan a conseguirlo? Gracias.',
+}));
+const vintage = AMADO_FAMILY.find(brand => brand.id === 'vintage');
+---
+
+<section class="hs-hero" aria-labelledby="hs-title">
+  <div class="hs-hero-inner">
+    <h1 id="hs-title">
+      Libros difíciles de encontrar.
+      <span>Los conseguimos.</span>
+    </h1>
+
+    <form class="hs-search" action="/catalogo" method="get" role="search">
+      <label for="hs-search-input">¿Qué libro estás buscando?</label>
+      <div class="hs-search-row">
+        <input
+          id="hs-search-input"
+          name="q"
+          type="search"
+          placeholder="Escribí el título, autor o tema"
+          autocomplete="off"
+          enterkeyhint="search"
+        />
+        <button type="submit">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" stroke="currentColor" stroke-width="2.2"/>
+            <path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          Buscar
+        </button>
+      </div>
+    </form>
+
+    <div class="hs-help">
+      <p>¿No lo encontrás? Te lo conseguimos por encargo.</p>
+      <a href={WA_ENCARGO} target="_blank" rel="noopener noreferrer">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347zM12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.663 1.437 5.17L2.057 22.5l5.373-1.408A9.953 9.953 0 0 0 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2z"/>
+        </svg>
+        Pedirlo por WhatsApp
+      </a>
+    </div>
+  </div>
+
+  <nav class="hs-menu" aria-label="Navegación principal">
+    <ul class="hs-menu-list" role="list">
+      <li><a href="/catalogo">Libros</a></li>
+      <li><a href="/temas">Temas</a></li>
+      <li><a href="/te-lo-traemos">Autores</a></li>
+      <li><a href="/regalos">Regalos</a></li>
+      <li><a href="/pedir-libro/?tipo=exacto">Pedir un libro</a></li>
+      <li><a href="/quienes-somos/">Nosotros</a></li>
+      <li class="hs-more-item">
+        <details class="hs-more">
+          <summary>Más</summary>
+          <ul class="hs-more-list" role="list">
+            <li><a href="/oraculos/">Oráculos</a></li>
+            <li><a href="/liquidacion">Liquidación</a></li>
+            <li><a href="/mi-cuenta/">Club Amado</a></li>
+            <li><a href="#v2-recomendados">Recomendados</a></li>
+            <li><a href="#v2-ideas">Ideas</a></li>
+            {vintage && <li><a href={vintage.href}>Amado Vintage</a></li>}
+          </ul>
+        </details>
+      </li>
+    </ul>
+  </nav>
+</section>
+
+<script is:inline>
+  // «Más» se cierra al tocar afuera, al elegir una opción o con Escape.
+  (function () {
+    var more = document.querySelector('.hs-more');
+    if (!more) return;
+    document.addEventListener('click', function (event) {
+      if (!more.open) return;
+      var inside = more.contains(event.target);
+      if (!inside || (event.target.closest && event.target.closest('.hs-more-list a'))) more.open = false;
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape' || !more.open) return;
+      more.open = false;
+      more.querySelector('summary').focus();
+    });
+  })();
+</script>
+
+<style>
+  .hs-hero {
+    background: var(--paper);
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .hs-hero-inner {
+    width: min(100% - 2rem, 760px);
+    margin: 0 auto;
+    padding: 1.5rem 0 1.25rem;
+    text-align: center;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 6.6vw, 2.75rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+
+  h1 span { display: block; color: var(--action); }
+
+  .hs-search { margin-top: 1.25rem; }
+
+  .hs-search label {
+    display: block;
+    margin-bottom: 0.6rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .hs-search-row {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .hs-search input {
+    width: 100%;
+    min-width: 0;
+    height: 60px;
+    padding: 0 1rem;
+    border: 2px solid var(--ink);
+    border-radius: 0.6rem;
+    background: #fff;
+    color: var(--ink);
+    font: 500 1.25rem/1.2 var(--font-ui);
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .hs-search input::placeholder { color: var(--ink-2); opacity: 1; }
+
+  .hs-search input:focus-visible {
+    outline: 3px solid var(--action);
+    outline-offset: 2px;
+  }
+
+  .hs-search button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    height: 60px;
+    padding: 0 2rem;
+    border: 0;
+    border-radius: 0.6rem;
+    background: var(--action);
+    color: #fff;
+    font: 700 1.25rem/1 var(--font-ui);
+    cursor: pointer;
+  }
+
+  .hs-search button:hover { background: #963621; }
+
+  .hs-search button:focus-visible,
+  .hs-help a:focus-visible,
+  .hs-menu a:focus-visible,
+  .hs-menu summary:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
+  }
+
+  .hs-help {
+    margin-top: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .hs-help p {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  .hs-help a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 52px;
+    padding: 0 1.25rem;
+    border: 1px solid #8a7d70;
+    border-radius: 0.6rem;
+    background: #fff;
+    color: var(--ink);
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .hs-help a svg { color: #0b7a4b; flex: 0 0 auto; }
+  .hs-help a:hover { border-color: var(--ink); background: #f6f0e6; }
+
+  /* ── Menú: seis accesos y «Más», todos con el mismo estilo ─────────── */
+  .hs-menu {
+    border-top: 1px solid var(--border);
+    background: #fffdf9;
+  }
+
+  .hs-menu-list {
+    width: min(100% - 2rem, 1200px);
+    margin: 0 auto;
+    padding: 0.75rem 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    list-style: none;
+  }
+
+  .hs-more-item { grid-column: 1 / -1; }
+
+  .hs-menu a,
+  .hs-menu summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background: #fff;
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+  }
+
+  .hs-menu a:hover,
+  .hs-menu summary:hover {
+    border-color: var(--action);
+    color: var(--action);
+  }
+
+  .hs-more summary {
+    gap: 0.5rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .hs-more summary::-webkit-details-marker { display: none; }
+
+  .hs-more summary::after {
+    content: '';
+    width: 0.55rem;
+    height: 0.55rem;
+    margin-top: -0.3rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+
+  .hs-more[open] summary::after {
+    margin-top: 0.25rem;
+    transform: rotate(-135deg);
+  }
+
+  .hs-more-list {
+    margin-top: 0.5rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    list-style: none;
+  }
+
+  /* Celulares muy angostos: el texto de ejemplo se achica para entrar entero;
+     lo que la persona escribe sigue en 20 px. */
+  @media (max-width: 349px) {
+    .hs-search input { padding: 0 0.75rem; }
+    .hs-search input::placeholder { font-size: 1rem; }
+  }
+
+  @media (min-width: 600px) {
+    .hs-hero-inner { padding: 2.25rem 0 1.75rem; }
+    .hs-search label { font-size: 1.35rem; }
+    .hs-search-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .hs-search input,
+    .hs-search button { height: 64px; }
+    .hs-help { flex-direction: row; justify-content: center; gap: 0.75rem 1.25rem; flex-wrap: wrap; }
+  }
+
+  @media (min-width: 900px) {
+    .hs-hero-inner { padding: 3rem 0 2.25rem; }
+
+    .hs-menu-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem 0.5rem;
+      padding: 0.5rem 0;
+    }
+
+    .hs-menu a,
+    .hs-menu summary {
+      min-height: 48px;
+      padding: 0.5rem 1.1rem;
+      border-color: transparent;
+      background: transparent;
+    }
+
+    .hs-menu a:hover,
+    .hs-menu summary:hover {
+      border-color: transparent;
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 0.3em;
+    }
+
+    .hs-more { position: relative; }
+
+    .hs-more-list {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      z-index: 20;
+      min-width: 230px;
+      margin-top: 0.25rem;
+      padding: 0.5rem;
+      grid-template-columns: 1fr;
+      gap: 0;
+      border: 1px solid var(--border);
+      border-radius: 0.6rem;
+      background: #fff;
+      box-shadow: 0 12px 30px rgba(31, 27, 24, 0.14);
+    }
+
+    .hs-more-list a { justify-content: flex-start; text-align: left; }
+  }
+</style>

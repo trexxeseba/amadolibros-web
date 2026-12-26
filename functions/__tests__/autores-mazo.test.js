@@ -49,6 +49,8 @@ test('mazo de autores: está en la portada y el menú lleva a los autores', () =
   assert.match(home, /<HomeV2Authors \/>/);
   const header = readFileSync(new URL('astro-front/src/components/HomeV2Header.astro', root), 'utf8');
   assert.equal((header.match(/href="\/te-lo-traemos">Autores/g) || []).length, 2);
+  const menu = readFileSync(new URL('astro-front/src/components/HomeBuscador.astro', root), 'utf8');
+  assert.equal((menu.match(/href="\/te-lo-traemos">Autores/g) || []).length, 1);
   assert.ok(SITE_HEADER_NAV.some(item => item.href === '/te-lo-traemos' && item.label === 'Autores'));
   const component = autoresMazoHtml({ eyebrow: 'Autores', title: 'Mazo', lead: 'Cartas' });
   assert.match(component, /id="v2-autores"/);

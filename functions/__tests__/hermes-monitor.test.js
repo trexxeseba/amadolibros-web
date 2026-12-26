@@ -169,6 +169,13 @@ test('control de tapas: frena direcciones web, @, redes, teléfonos y etiquetas 
   assert.equal(textoNoPermitido('Isabel Allende La hora antes del alba'), null);
   assert.equal(textoNoPermitido(''), null);
 });
+test('control de tapas: frena direcciones, puntos de retiro e invitaciones a contactarse (25/12/2026); deja pasar títulos parecidos', () => {
+  assert.equal(textoNoPermitido('Nuestro pick up está en el centro, cerca de San José y Wilson Ferreira.'), 'direccion_o_punto_de_retiro');
+  assert.equal(textoNoPermitido('Si desea retirar, combinamos con usted horario y lugar de retiro'), 'direccion_o_punto_de_retiro');
+  assert.equal(textoNoPermitido('Avenida Corrientes 1234'), 'direccion_o_punto_de_retiro');
+  assert.equal(textoNoPermitido('Escribinos y te asesoramos'), 'invitacion_a_contactarse');
+  for (const t of ['Wilson Ferreira Aldunate, una biografía 1919-1988', 'La calle de las camelias', 'Cómo se comunica tu bebé', 'Comunícate con tus ángeles', 'Retiro espiritual', 'Historia de la Plaza Matriz', 'Calle 13']) assert.equal(textoNoPermitido(t), null, t);
+});
 test('la serie Arcolores queda vetada para publicación normal', async () => {
   const fs = await import('node:fs');
   const v = JSON.parse(fs.readFileSync('hermes-monitor/data/portadas-vetadas.json', 'utf8'));
@@ -252,16 +259,16 @@ test('lo saltado por propiedad intelectual, fuente que no ofrece o precio bajo e
   assert.match(src, /anotadoVigente\(publicadas\[f\.producto\]\)/);
 });
 
-test('SBS tiene prioridad: su reserva diaria no se la quitan las demás fuentes (22/11/2026); 1.400 por día con SBS 600 (21/12/2026)', () => {
-  assert.equal(TOPE_DIARIO_COMPARTIDO, 1400);
-  assert.equal(SBS_RESERVA_DIARIA, 600);
-  // con SBS en 30 se le sigue guardando su reserva de 600: los demás tienen 1.400 - 600 - lo ya publicado
+test('SBS tiene prioridad: su reserva diaria no se la quitan las demás fuentes (22/11/2026); 1.600 por día con SBS 800 (22/12/2026)', () => {
+  assert.equal(TOPE_DIARIO_COMPARTIDO, 1600);
+  assert.equal(SBS_RESERVA_DIARIA, 800);
+  // con SBS en 30 se le sigue guardando su reserva de 800: los demás tienen 1.600 - 800 - lo ya publicado
   assert.equal(cupoParaOtros(30, 0), 800);
   assert.equal(cupoParaOtros(30, 760), 40);
   assert.equal(cupoParaOtros(30, 800), 0);
   assert.equal(cupoParaOtros(380, 853), 0);
   // si SBS ya pasó su reserva, cuenta lo real
-  assert.equal(cupoParaOtros(720, 450), 230);
+  assert.equal(cupoParaOtros(920, 450), 230);
   assert.equal(cupoParaOtros(0, 9999), 0);
 });
 
@@ -280,7 +287,7 @@ test('Celesa: precio estimado con 15 % de descuento, flete de USD 15 por kilo y 
   assert.ok(d.libros.length > 3000 && d.libros.every(l => !eans.has(l.ean) && !/@/.test(l.titulo + l.autor + l.editorial) && l.url_portada && l.precio >= 1200));
   const src = fs.readFileSync('hermes-monitor/publicar.mjs', 'utf8');
   assert.match(src, /publicadas\[id\]\?\.item_id\) return \{omitir: true\}/);
-  assert.match(src, /fuente: celesa \? 'celesa'/);
+  assert.match(src, /fuente: jerez \? 'jerez' : celesa \? 'celesa'/);
 });
 
 test('Hermes no duplica lo que SBS ya publicó en Vintage (09/12/2026)', async () => {

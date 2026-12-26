@@ -8,9 +8,9 @@ import { clubD1, insertarPedido } from './helpers/club-d1.js';
 const NOW = new Date('2026-12-15T09:30:00.000Z');
 const ENC = ['TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE', 'Método de pago', 'Banco/cuenta', 'TIPO DE COBRO', 'FECHA DE COBRO', 'MONTO COBRADO $'];
 const HOJAS = [
-  { titulo: 'Ventas OCTUBRE 2026', filas: [['octubre 2026'], ['TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['Viejo', '1/10/2026', '$1.330', '099 106 377']] },
+  { titulo: 'Ventas OCTUBRE 2026', filas: [['octubre 2026'], ['TITULO', 'FECHA DE VENTA', '$', 'CEL CLIENTE'], ['Viejo', '1/10/2026', '$1.330', '099 000 011']] },
   { titulo: 'Ventas DICIEMBRE 2026', filas: [['diciembre 2026'], ENC,
-    ['Rayuela', '10/12/2026', '$2.000', '099 106 377', 'Transferencia', 'BROU', 'TOTAL - pagó todo junto', '10/12/2026', '2.000'],
+    ['Rayuela', '10/12/2026', '$2.000', '099 000 011', 'Transferencia', 'BROU', 'TOTAL - pagó todo junto', '10/12/2026', '2.000'],
     ['Sin cel', '11/12/2026', '$1.000', '024 1283', 'Transferencia', 'BROU', 'TOTAL - pagó todo junto', '11/12/2026', '1.000'],
   ] },
 ];
@@ -29,7 +29,7 @@ test('la corrida nocturna acredita, deja lo dudoso para revisar y da la bienveni
   assert.deepEqual([r2.ventas_acreditadas, r2.para_revisar, r2.bienvenidas], [0, 0, 0]);
   assert.deepEqual(r2.web, { acreditados: 0, amaditos: 0 });
 
-  const tel = await miembroPorLlave(db, 'tel', '099106377');
+  const tel = await miembroPorLlave(db, 'tel', '099000011');
   assert.equal((await estadoMiembro(db, tel, NOW)).estado.saldo, 100 + 60);
   const vieja = await miembroPorLlave(db, 'email', 'vieja@example.com');
   assert.equal((await estadoMiembro(db, vieja, NOW)).estado.saldo, 100);

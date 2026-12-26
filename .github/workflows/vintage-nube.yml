@@ -62,8 +62,8 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Tests
-        run: node --experimental-sqlite --test functions/__tests__/vintage-cloud.test.js functions/__tests__/vintage-fichas-fecha.test.js functions/__tests__/vintage-stock-sync-local.test.js functions/__tests__/vintage-cloud-aviso.test.js
+      # 23/12/2026 (Seba): las pruebas ya no corren acá. Una que falló el 18/12 dejó dos días sin subir. Corren en el PR,
+      # con estas mismas variables (scripts/validate-ci.sh), y un cambio no llega a main si no pasan.
 
       - name: Decidir qué hacer
         id: decidir
@@ -90,11 +90,7 @@ jobs:
             if [ "$EVENTO" != "schedule" ]; then exit 1; fi
             ACCION=keepalive
           fi
-          # Precio Ganador de Vintage y el publicador no se cruzan: si está corriendo, esta vuelta sólo cuida el token.
-          if [ "$ACCION" = "publicar" ]; then
-            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/precio-ganador-vintage.yml/runs?status=in_progress&per_page=5" --jq '.total_count' 2>/dev/null || echo 0)
-            if [ "${n:-0}" -gt 0 ]; then echo "Precio Ganador está corriendo: esta vuelta no publica"; ACCION=keepalive; fi
-          fi
+          # 23/12/2026 (Seba): la subida va siempre primero. No mira a Precio Ganador: él le cede el turno (precio-ganador/src/turno.mjs).
           echo "Acción: $ACCION (publicación real habilitada: $REAL)"
           echo "accion=$ACCION" >> "$GITHUB_OUTPUT"
 
@@ -122,13 +118,16 @@ jobs:
           IN_TANDA: ${{ inputs.tanda }}
           IN_TOPE: ${{ inputs.tope }}
           GH_TOKEN: ${{ github.token }}
+          # Ritmo compartido de pedidos a Mercado Libre: la subida tiene prioridad (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: subida
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
         shell: bash
         run: |
           ARGS=(--accion "$ACCION" --dir "$RUNNER_TEMP/vintage" --salida "$RUNNER_TEMP/reporte")
           if [[ "$IN_TANDA" =~ ^[0-9]+$ ]]; then ARGS+=(--tanda "$IN_TANDA"); fi
           if [[ "$IN_TOPE" =~ ^[0-9]+$ ]]; then ARGS+=(--tope "$IN_TOPE"); fi
-          # Lo que ya publicó Hermes en Vintage: SBS no lo duplica (09/12/2026). Si no se puede leer, sigue sin la lista.
-          if curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/publicadas-vintage.json?ref=hermes-datos" -o "$RUNNER_TEMP/hermes-publicadas.json"; then export VINTAGE_HERMES_PUBLICADAS="$RUNNER_TEMP/hermes-publicadas.json"; else echo "Sin la lista de Hermes: esta vuelta no filtra duplicados"; fi
+          # Lo que ya publicó Hermes en Vintage: SBS no lo duplica (09/12/2026). Sin esa lista no se publica (24/12/2026): se repetirían libros.
+          if curl -fsSL --retry 3 --retry-delay 10 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" "https://api.github.com/repos/${{ github.repository }}/contents/publicadas-vintage.json?ref=hermes-datos" -o "$RUNNER_TEMP/hermes-publicadas.json"; then export VINTAGE_HERMES_PUBLICADAS="$RUNNER_TEMP/hermes-publicadas.json"; elif [ "$ACCION" = "publicar" ]; then echo "::error::No se pudo leer lo que ya publicó Hermes. No se publica nada en esta corrida."; exit 1; else echo "Sin la lista de Hermes"; fi
           node --experimental-sqlite scripts/vintage-cloud/run.mjs "${ARGS[@]}"
 
       - name: Guardar la base del motor
@@ -148,7 +147,7 @@ jobs:
             ${{ runner.temp }}/reporte/
             ${{ runner.temp }}/vintage/rate-limit-events.jsonl
             ${{ runner.temp }}/vintage/status.json
-          retention-days: 30
+          retention-days: 3
           if-no-files-found: ignore
 
       # Mail: cierre del día (la primera corrida después de la medianoche) y alarma si la corrida

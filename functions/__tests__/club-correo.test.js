@@ -10,7 +10,7 @@ import { clubD1, insertarPedido } from './helpers/club-d1.js';
 const NOW = new Date('2026-12-17T12:00:00.000Z');
 const EMAIL = 'ana@example.com';
 
-async function armar({ tel = '094197233', db = clubD1() } = {}) {
+async function armar({ tel = '099000015', db = clubD1() } = {}) {
   const { id } = await asegurarMiembro(db, { tipo: 'tel', valor: tel, origen: 'planilla', now: NOW });
   const cookie = (await abrirSesionClub(db, { miembroId: id, via: 'whatsapp', now: NOW })).split(';')[0];
   const mails = [];
