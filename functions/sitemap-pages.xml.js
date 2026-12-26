@@ -43,7 +43,7 @@ const SIGNIFICANT_PAGE_UPDATES = Object.freeze({
   [`${BASE}/libros-por-encargo`]: '2026-08-17',
   [`${BASE}/liquidacion`]: '2026-11-04',
   [`${BASE}/regalos`]: '2026-11-21',
-  [`${BASE}/quienes-somos/`]: '2026-12-08',
+  [`${BASE}/quienes-somos/`]: '2026-12-26',
   ...Object.fromEntries(SEO_GUIDES.map(guide => [`${BASE}${guide.path}`, guide.updated])),
   ...Object.fromEntries(TRAEMOS_PAGES.map(loc => [loc, TRAEMOS_UPDATED])),
   ...Object.fromEntries(SEO_AUTHORS.map(author => [`${BASE}${author.path}`, '2026-08-14'])),

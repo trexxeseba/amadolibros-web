@@ -35,12 +35,11 @@ test('empieza por el momento de la persona y cuida lo que es de la familia', () 
   assert.match(main, /<li><strong>Apartá los que querés guardar:<\/strong>/);
   assert.match(main, /te avisamos y te lo devolvemos/);
   assert.match(main, /oferta de compra, no una tasación/);
-  assert.match(main, /¿El tuyo no aparece acá\?/);
   assert.doesNotMatch(guidePlainText(guide), /US\$|€|\d+ pesos/, 'los precios del estudio son de uso interno');
 });
 
 test('los rótulos salen en negrita y el texto escapado', () => {
-  assert.match(main, /<li><strong>Historia de acá:<\/strong> /);
+  assert.match(main, /<li><strong>Sacá la foto:<\/strong> /);
   assert.doesNotMatch(main, /undefined|\[object/);
 });
 
@@ -48,4 +47,8 @@ test('las demás guías conservan sus enlaces de compra', () => {
   const other = renderGuidePage(guideById('primeras-ediciones-raros'), [], false);
   assert.match(other, /<a href="\/catalogo">Ver el catálogo<\/a> · <a href="\/pedir-libro\/">Pedir un libro<\/a>/);
   assert.doesNotMatch(other, /shelf-photo/);
+});
+
+test('no publica qué temas interesan ni por qué vale un libro', () => {
+  assert.doesNotMatch(html, /Qué libros buscamos|señales|hallazgo|primera edición|Torres García|Onetti|masoner|charrúa|gaucho|1924|pergamino/i);
 });
