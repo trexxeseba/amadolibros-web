@@ -92,6 +92,23 @@ export const SEO_SPECIALTIES = Object.freeze([
     keywords: ['aceptacion y compromiso', 'act terapia', 'terapia act', 'act clinica', 'guia act', 'act en la', 'dialectico comportamental', 'dbt', 'mbsr', 'mindfulness integrado', 'cognitivo conductual con mindfulness', 'analitico funcional', 'terapia contextual', 'terapias contextuales'],
     excludeKeywords: ['homestuck'],
   },
+  {
+    id: 'trauma-y-apego',
+    name: 'Trauma, disociación y apego',
+    title: 'Libros de Trauma, Disociación y Apego | Amado',
+    h1: 'Libros de trauma, disociación y apego: EMDR y teoría polivagal',
+    description: 'Libros de trauma psicológico, disociación, EMDR, teoría polivagal y teoría del apego para profesionales. Títulos en stock en Uruguay y búsqueda por encargo.',
+    audience: 'psicólogos clínicos, psiquiatras, psicoterapeutas, residentes, docentes y estudiantes de posgrado',
+    intro: 'Reunimos bibliografía sobre trauma psicológico, disociación, EMDR, teoría polivagal y teoría del apego. Los títulos en stock están debajo de esta presentación y, si necesitás otro, lo buscamos por encargo con el autor, el ISBN o una foto de la tapa.',
+    presentation: [
+      'Las experiencias traumáticas y los vínculos de los primeros años dejan huellas que la clínica estudia desde hace décadas. Esta página reúne libros sobre trauma psicológico y trauma complejo, disociación, EMDR, teoría polivagal y teoría del apego, con textos fundacionales como los de John Bowlby y obras actuales de aplicación en el consultorio.',
+      'La selección está pensada para psicólogas y psicólogos clínicos, psiquiatras, psicoterapeutas, residentes, docentes y estudiantes de posgrado. Vas a encontrar manuales de intervención, guías para evaluar el apego y el trauma en la infancia, textos sobre el abordaje de la disociación y del trastorno límite de la personalidad, y libros que explican la regulación del sistema nervioso para llevar al trabajo con pacientes.',
+      'Antes de elegir, conviene mirar el nivel de cada libro: un tratado teórico cumple una función distinta a la de un manual de técnicas o una guía de divulgación bien fundamentada. Cada título enlaza con su ficha en Amado Libros, donde podés revisar la edición. Si el libro que necesitás no figura en la lista, escribinos por WhatsApp y lo buscamos por encargo.',
+    ],
+    topics: ['trauma complejo y trauma infantil', 'disociación y trastorno límite de la personalidad', 'EMDR y procesamiento del trauma', 'teoría polivagal y regulación del sistema nervioso', 'teoría del apego y evaluación del vínculo', 'intervención con niños, adolescentes y familias'],
+    keywords: ['emdr', 'trauma complejo', 'trauma infantil', 'trauma precoz', 'trauma psicologico', 'evaluacion del trauma', 'curar el trauma', 'lo traumatico', 'disociacion', 'polivagal', 'bowlby', 'entender apego', 'entender el apego', 'evaluar el apego', 'vinculos del apego', 'neurobiologia del apego'],
+    excludeKeywords: ['monstruo', 'mama lastima', 'criar con apego', 'crianza respetuosa'],
+  },
 ]);
 
 export const SEO_SPECIALTY_IDS = new Set(SEO_SPECIALTIES.map(item => item.id));
