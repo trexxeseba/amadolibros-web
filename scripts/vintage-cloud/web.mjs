@@ -23,6 +23,7 @@ import {ipRiskListsLoaded} from '../../worker-sync/ip-risk-lists.js';
 import {isGenericAuthor} from '../../functions/_shared/generic-author.js';
 import {TABLA_WEB} from '../../functions/_shared/vintage-web.js';
 import {frenadaPorFiltro} from '../vintage-local/stock-sync.mjs';
+import {classify} from '../categorize/classify.js';
 import {d1Client} from './d1.mjs';
 import {SELLER,blockedIds,blockedIsbns} from './vigia-pi.mjs';
 
@@ -63,8 +64,16 @@ export function motivoNo(it,{bloqueados=new Set(),isbnsBloqueados=new Set(),filt
  try{slimItem(it);}catch{return 'datos_rotos';} // un título con caracteres rotos descarta ese libro, no la tanda
  return null;
 }
+// Tema del libro para los filtros de la web: el mismo clasificador que usan los libros de Amado Libros. Nunca frena una alta.
+export function categoriasDe({id,title,author,publisher,isbn}){
+ try{const c=classify({mlu:id,title,author,publisher,isbn,status:'paused'});
+  const rutas=[[c.primaryCategoryId,c.subcategoryId],...(c.secondaryCategoryPaths??[]).map(x=>[x.categoryId,x.subcategoryId])];
+  return rutas.filter(r=>r[0]).map(r=>r[1]?[r[0],r[1]]:[r[0]]);
+ }catch{return [];}
+}
 export function fila(it,sinopsis,{ahora,creado=ahora}){
  const s=slimItem(it),datos={author:s.author,thumbnail:s.thumbnail,pictures:s.pictures,publisher:editorial(it)??s.publisher,pages:s.pages,bibliographic:s.bibliographic,dimensions:s.dimensions,domain_id:s.domain_id,description:sinopsis||null};
+ datos.categorias=categoriasDe({id:it.id,title:s.title,author:s.author,publisher:datos.publisher,isbn:s.isbn});
  // Google: solo se ofrece para indexar la ficha que tiene algo propio que decir (sinopsis, editorial). El resto queda visible en la web.
  const indexable=String(sinopsis??'').length>=SINOPSIS_MIN&&!!datos.publisher?1:0;
  return {item_id:it.id,isbn:bookIsbn(s.isbn),titulo:s.title,autor:s.author,tapa:(s.pictures?.[0]??s.thumbnail)||null,precio_vintage:Number(it.price),precio_web:precioWeb(it.price),plazo_dias:plazoDias(it),datos:JSON.stringify(datos),indexable,creado_at:creado,visto_at:ahora};
@@ -178,6 +187,7 @@ export async function correr({deLibrerias=sinopsisDeLibrerias,fijos=new Map(),re
  }
  if(!(lugar>0))guardar.push(...cambiables);
  res.indexables=guardar.filter(g=>g.indexable).length;
+ res.por_tema={};for(const g of guardar){const c=JSON.parse(g.datos).categorias?.[0]?.[0]??'sin_tema';res.por_tema[c]=(res.por_tema[c]??0)+1;}
  res.ejemplos=guardar.slice(-5).map(g=>({id:g.item_id,titulo:g.titulo,precio_web:g.precio_web,plazo:g.plazo_dias,indexable:g.indexable}));
  if(real){
   for(let i=0;i<retirar.length;i+=50)await query(`UPDATE ${TABLA_WEB} SET precio_web=0,indexable=0 WHERE item_id IN (${retirar.slice(i,i+50).map(()=>'?').join(',')})`,retirar.slice(i,i+50));

@@ -36,7 +36,7 @@
  * garantizado.
  */
 
-import { esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
+import { conTemasDeVintage, esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
 import { slugify } from './_shared/slug.js';
@@ -750,12 +750,12 @@ async function renderCatalogo(ctx) {
     // deshabilitados, catálogo sin cambios.
     const categoryFeaturesEnabled = ['preview', 'production'].includes(ctx.env?.APP_ENV);
     const categoryData = categoryFeaturesEnabled ? await fetchActiveCategories(ctx) : null;
-    const categories = categoryData?.categories || [];
-    const categoryItems = categoryData?.items || {}; // v1 [cat,sub?] o v2 [[cat,sub?],...]
+    let categories = categoryData?.categories || [];
+    let categoryItems = categoryData?.items || {}; // v1 [cat,sub?] o v2 [[cat,sub?],...]
     const validCategoryIds = new Set(categories.map(c => c.id));
     // Categoría inválida vuelve a "Todos" — nunca 404, nunca error.
     const categoria = rawCategoria && validCategoryIds.has(rawCategoria) ? rawCategoria : '';
-    const selectedCategory = categoria ? categories.find(c => c.id === categoria) : null;
+    let selectedCategory = categoria ? categories.find(c => c.id === categoria) : null;
     const validSubcategoryIds = new Set((selectedCategory?.subcategories || []).map(s => s.id));
     // Subcategoría inválida (o sin categoría elegida) vuelve a "Todas".
     const subcategoria = categoria && rawSubcategoria && validSubcategoryIds.has(rawSubcategoria) ? rawSubcategoria : '';
@@ -811,9 +811,13 @@ async function renderCatalogo(ctx) {
         ? activeIndex.items
         : items.filter(b => b.status === 'active' && Number(b.available_quantity) > 0);
     // Los de Amado Vintage se suman a los de encargo, sin repetir ISBN.
-    const pausedItems = vintageItems.length
-        ? [...ownPausedItems, ...sinRepetir(vintageItems, [...activeItems, ...ownPausedItems])]
-        : ownPausedItems;
+    const vintageVisibles = vintageItems.length ? sinRepetir(vintageItems, [...activeItems, ...ownPausedItems]) : [];
+    const pausedItems = vintageVisibles.length ? [...ownPausedItems, ...vintageVisibles] : ownPausedItems;
+    // Los de Vintage traen su tema guardado: entran a los filtros por tema y a sus contadores.
+    if (vintageVisibles.length && categories.length) {
+        ({ categories, categoryItems } = conTemasDeVintage(categories, categoryItems, vintageVisibles));
+        if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
+    }
     // "Todos" (CF-CATEGORÍAS-2C/2D) = activas visibles + pausadas visibles,
     // exactamente — ninguna exclusión por confianza, ninguna cerrada o
     // eliminada (esas nunca llegan a activeIndex/pausedIndex).
