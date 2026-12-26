@@ -8,7 +8,8 @@ const paso = n => yml.slice(yml.indexOf(`- name: ${n}`), yml.indexOf('- name:', 
 test('sin registro no se publica, y un registro no leído no pisa el bueno', () => {
     const traer = paso('Traer lo guardado'), guardar = paso('Guardar lo publicado');
     assert.match(traer, /publicadas-vintage\.json > "\$RUNNER_TEMP\/datos\/p\.tmp" && node -e 'JSON\.parse[^\n]+\|\| \{ echo "::error::[^\n]+exit 1; \}/, 'registro ilegible: corta');
-    assert.match(traer, /elif \[ "\$rc" != 2 \]; then\n\s+echo "::error::[^\n]+exit 1/, 'GitHub sin respuesta: corta');
+    assert.match(traer, /elif \[ "\$rc" = 2 \]; then\n(\s+#[^\n]+\n)*\s+echo "::error::La rama hermes-datos no existe[^\n]+exit 1/, 'rama borrada: corta, no arranca con registro vacío');
+    assert.match(traer, /\n\s+else\n\s+echo "::error::GitHub no contestó[^\n]+exit 1\n\s+fi/, 'GitHub sin respuesta: corta');
     assert.ok(traer.trimEnd().endsWith('touch "$RUNNER_TEMP/registro-leido"'));
     assert.ok(guardar.indexOf('[ -f "$RUNNER_TEMP/registro-leido" ] || {') < guardar.indexOf('git push') && guardar.includes('exit 0; }'));
 });
