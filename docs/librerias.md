@@ -40,6 +40,11 @@ Si su web usa uno de los programas de tienda ya conocidos, es una línea en `fue
 |---|---|---|
 | `pons` | Marcial Pons, Naos | Marcial Pons sí |
 | `trevenque` | Esteban Sanz, Gestalt, Libro Motor, Fragua | No |
+| `fichatecnica` | El Argonauta, Náutica Robinson | No |
+
+El Argonauta dice cuántos ejemplares le quedan; Robinson, si hay o no. Robinson no publica mapa del sitio: sus fichas se descubren
+recorriendo su listado general (`listado` en `fuentes.mjs`). Las dos entraron el 24/12/2026 en solo lectura (`publica: false`) hasta saber
+qué cobran por el envío dentro de España.
 
 Si usa otro programa, hay que escribir su lector en `lectores.mjs` (una función que recibe la página y devuelve los datos).
 
