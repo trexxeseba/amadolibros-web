@@ -26,12 +26,13 @@ test('dos corridas a la vez: pasa una sola', async t=>{
  assert.equal(r.filter(x=>x.reservado).length,1);
 });
 
-test('una reserva vencida la retoma sólo su mismo origen', async t=>{
+test('una reserva vencida queda en duda: sólo la retoma su origen y si lo pide', async t=>{
  const q=await base(t),tarde=T0+RESERVA_MS+1;
  await reservar(q,{isbn:A,origen:'sbs',dueno:'sbs-1',ahora:T0});
  assert.deepEqual((await enDuda(q,tarde)).map(r=>r.isbn),[A]);
- assert.equal((await reservar(q,{isbn:A,origen:'hermes',dueno:'hermes-9',ahora:tarde})).reservado,false,'el otro publicador no la toma: pudo haberse creado');
- assert.equal((await reservar(q,{isbn:A,origen:'sbs',dueno:'sbs-2',ahora:tarde})).reservado,true);
+ assert.equal((await reservar(q,{isbn:A,origen:'hermes',dueno:'hermes-9',ahora:tarde,retomar:true})).reservado,false,'el otro publicador no la toma: pudo haberse creado');
+ assert.equal((await reservar(q,{isbn:A,origen:'sbs',dueno:'sbs-2',ahora:tarde})).reservado,false,'sin pedirlo no se retoma');
+ assert.equal((await reservar(q,{isbn:A,origen:'sbs',dueno:'sbs-2',ahora:tarde,retomar:true})).reservado,true);
 });
 
 test('lo publicado no se vuelve a reservar ni se pisa', async t=>{
@@ -86,4 +87,18 @@ test('Hermes reserva antes de crear y sólo libera ante un rechazo seguro', asyn
  assert.match(src.slice(reserva,alta),/catch \(e\) \{[^\n]+process\.exitCode = 1; break; \}\n\s+if \(!reserva\.reservado\) \{[^\n]+continue; \}/,'sin reserva no se publica');
  assert.match(src,/e\.status >= 400 && e\.status < 500\) await soltar\(/);
  assert.match(src,/if \(real\) await esquemaPublicados\(query\)\.catch\(e => \{[^\n]+process\.exit\(1\); \}\);/);
+});
+
+test('un alta con la conexión cortada o un 5xx no se repite; el resto de los pedidos sí', async()=>{
+ const {crearCliente}=await import('../../precio-ganador/src/ml.mjs');
+ const fs=await import('node:fs');
+ const correr=async(respuestas,op)=>{let n=0;const ml=crearCliente({getToken:async()=>'t',invalidate(){}},{sleep:async()=>{},fetcher:async()=>{const r=respuestas[Math.min(n++,respuestas.length-1)];if(r===0)throw new Error('corte');return new Response('{"id":"MLU1"}',{status:r});}});
+  const res=await op(ml).catch(e=>e.code);return [n,res?.id??res];};
+ const alta=ml=>ml.post('/items',{},{unaVez:true});
+ assert.deepEqual(await correr([0,201],alta),[1,'transporte']);
+ assert.deepEqual(await correr([503,201],alta),[1,'http_503']);
+ assert.deepEqual(await correr([429,201],alta),[2,'MLU1'],'demasiados pedidos: no se creó, se repite');
+ assert.deepEqual(await correr([503,200],ml=>ml.get('/x')),[2,'MLU1'],'las lecturas siguen igual');
+ assert.deepEqual(await correr([0,200],ml=>ml.post('/x',{})),[2,'MLU1'],'los demás POST siguen igual');
+ assert.match(fs.readFileSync(new URL('../../hermes-monitor/publicar.mjs',import.meta.url),'utf8'),/ml\.post\('\/items', [^\n]+\{unaVez: true\}\)/);
 });

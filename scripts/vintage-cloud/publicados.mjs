@@ -4,7 +4,8 @@
 //
 // Estados: 'reservado' (alguien está por crearlo) y 'publicado' (tiene publicación).
 // Una reserva vencida sin publicación queda en duda: pudo haberse creado justo antes de que la corrida muriera. Por eso
-// sólo la retoma el mismo origen, que tiene cómo comprobarlo (SBS busca por SKU, Hermes mira su propio registro).
+// nadie la retoma salvo que lo pida con retomar:true, y sólo su mismo origen. Es para quien antes comprueba en Mercado Libre
+// que el libro no existe (SBS busca por SKU). Hermes no lo comprueba: sus reservas en duda quedan para revisar (enDuda).
 export const PUBLICADOS='vintage_publicados',RESERVA_MS=30*60000;
 const SELLER='2341378249';
 const E=`CREATE TABLE IF NOT EXISTS ${PUBLICADOS} (seller_id TEXT NOT NULL,isbn TEXT NOT NULL,estado TEXT NOT NULL,origen TEXT NOT NULL,item_id TEXT,dueno TEXT NOT NULL,vence INTEGER NOT NULL DEFAULT 0,creado INTEGER NOT NULL,actualizado INTEGER NOT NULL,PRIMARY KEY(seller_id,isbn))`;
@@ -16,9 +17,9 @@ const fila=async(query,isbn)=>(await query(`SELECT estado,origen,item_id,dueno,v
 
 // {reservado:true} = este dueño puede crear el libro. Con false, `por` dice quién lo tiene.
 // Una sola escritura decide: si dos corridas llegan juntas, D1 deja pasar a una.
-export async function reservar(query,{isbn,origen,dueno,ahora=Date.now(),plazoMs=RESERVA_MS}){
+export async function reservar(query,{isbn,origen,dueno,ahora=Date.now(),plazoMs=RESERVA_MS,retomar=false}){
  const i=limpio(isbn),o=texto(origen,'falta_origen'),d=texto(dueno,'falta_dueno');
- await query(`INSERT INTO ${PUBLICADOS}(seller_id,isbn,estado,origen,dueno,vence,creado,actualizado) VALUES(?,?,'reservado',?,?,?,?,?) ON CONFLICT(seller_id,isbn) DO UPDATE SET dueno=excluded.dueno,vence=excluded.vence,actualizado=excluded.actualizado WHERE ${PUBLICADOS}.estado='reservado' AND ${PUBLICADOS}.item_id IS NULL AND ${PUBLICADOS}.origen=excluded.origen AND (${PUBLICADOS}.dueno=excluded.dueno OR ${PUBLICADOS}.vence<=?)`,[SELLER,i,o,d,ahora+plazoMs,ahora,ahora,ahora]);
+ await query(`INSERT INTO ${PUBLICADOS}(seller_id,isbn,estado,origen,dueno,vence,creado,actualizado) VALUES(?,?,'reservado',?,?,?,?,?) ON CONFLICT(seller_id,isbn) DO UPDATE SET dueno=excluded.dueno,vence=excluded.vence,actualizado=excluded.actualizado WHERE ${PUBLICADOS}.estado='reservado' AND ${PUBLICADOS}.item_id IS NULL AND ${PUBLICADOS}.origen=excluded.origen AND (${PUBLICADOS}.dueno=excluded.dueno OR ${PUBLICADOS}.vence<=?)`,[SELLER,i,o,d,ahora+plazoMs,ahora,ahora,retomar?ahora:-1]);
  const r=await fila(query,i);
  if(!r)throw problema('reserva_sin_confirmar');
  return {reservado:r.estado==='reservado'&&r.dueno===d&&r.origen===o,por:r};
@@ -37,7 +38,7 @@ export async function importar(query,{isbn,origen,itemId,ahora=Date.now()}){
  await query(`INSERT INTO ${PUBLICADOS}(seller_id,isbn,estado,origen,item_id,dueno,vence,creado,actualizado) VALUES(?,?,'publicado',?,?,'carga-inicial',0,?,?) ON CONFLICT(seller_id,isbn) DO NOTHING`,[SELLER,limpio(isbn),texto(origen,'falta_origen'),texto(itemId,'falta_publicacion'),ahora,ahora]);
 }
 export const isbnsPublicados=async query=>new Set((await query(`SELECT isbn FROM ${PUBLICADOS} WHERE seller_id=? AND estado='publicado'`,[SELLER])).map(r=>String(r.isbn)));
-// Reservas que vencieron sin publicación: para el parte, hay que mirarlas a mano o dejar que su origen las retome.
+// Reservas que vencieron sin publicación: para el parte, hay que comprobar en Mercado Libre si el libro se creó.
 export const enDuda=(query,ahora=Date.now())=>query(`SELECT isbn,origen,dueno,vence FROM ${PUBLICADOS} WHERE seller_id=? AND estado='reservado' AND vence<=? ORDER BY vence`,[SELLER,ahora]);
 // Carga inicial en tandas (11 filas x 9 columnas = 99 parámetros; D1 admite 100). filas: [{isbn,origen,itemId}].
 export async function importarLote(query,filas,{ahora=Date.now(),paralelo=6}={}){

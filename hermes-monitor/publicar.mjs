@@ -382,8 +382,9 @@ for (const f of fichas) {
   if (!reserva.reservado) { filas.push({n: ctx.etiqueta, resultado: 'reservado_por_otro'}); console.log(`${ctx.etiqueta}\tsalteada: ya la tiene ${reserva.por.origen} (${reserva.por.estado})`); continue; }
   await pausa(1000);
   try {
-    // Un rechazo de Mercado Libre (4xx) es seguro que no creó nada: se libera la reserva. Con cualquier otra falla queda en duda y no se libera.
-    const r = await ml.post('/items', {...payload, shipping: valido}).catch(async e => { if (e.status >= 400 && e.status < 500) await soltar(query, {isbn, dueno: DUENO}).catch(() => {}); throw e; });
+    // Un rechazo de Mercado Libre (4xx) es seguro que no creó nada: se libera la reserva. Con cualquier otra falla
+    // (conexión cortada, 5xx) pudo haberse creado: no se repite el alta ni se libera la reserva, y el libro queda en duda.
+    const r = await ml.post('/items', {...payload, shipping: valido}, {unaVez: true}).catch(async e => { if (e.status >= 400 && e.status < 500) await soltar(query, {isbn, dueno: DUENO}).catch(() => {}); throw e; });
     if (!await confirmar(query, {isbn, dueno: DUENO, itemId: r?.id}).catch(() => false)) console.log(`${ctx.etiqueta}\tAVISO: ${r?.id} se creó pero no quedó anotada en el registro compartido; la reserva sigue puesta`);
     // Verificación posterior: si por cualquier razón quedó en otra cuenta, se pausa en el acto y se corta todo.
     let creado = null;
