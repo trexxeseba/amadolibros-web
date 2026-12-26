@@ -214,11 +214,14 @@ export function textoNoPermitido(texto) {
   if (/instagram|facebook|twitter|tiktok|youtube|whatsapp|telegram|pinterest/.test(t)) return 'red_social';
   if (/mercado ?libre|mercadolibre|mercado ?pago|mercado ?envios|envio gratis|\bfull\b/.test(t)) return 'etiqueta_mercado_libre';
   if (/\bdomicilio\b|\bimportador\b|\bcuit\b|\bcuil\b/.test(t)) return 'domicilio_o_datos_fiscales';
+  // 25/12/2026 (Seba: "agregar eso al filtro"): Mercado Libre pausó Amado Libros por un cartel propio con el punto de retiro.
+  if (/san jose y wilson|\brincon 608\b|\blugar de retiro\b|\bsi desea retirar\b|\bnuestro pick|\bpick ?-?up esta\b|\b(avenida|av\.|calle|esquina|esq\.) [a-z][a-z .]{2,25},? (n[.ro°]* ?)?\d{3,5}\b/.test(t)) return 'direccion_o_punto_de_retiro';
   // teléfono: una racha de 9 o más dígitos que no sea un ISBN (978/979)
   for (const m of t.matchAll(/\+?\d[\d\s().-]{6,}\d/g)) {
     const digitos = m[0].replace(/\D/g, '');
     if (digitos.length >= 9 && !/^97[89]/.test(digitos)) return 'telefono';
   }
+  if (/\b(llamanos|escribinos|contactanos)\b|\bcomuni(quese|cate) (con nosotros|al)\b|\bse comunica luego de la compra\b/.test(t)) return 'invitacion_a_contactarse';
   return null;
 }
 

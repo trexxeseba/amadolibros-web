@@ -22,7 +22,12 @@ REGLAS = [
     ('red_social', r'instagram|facebook|twitter|tiktok|youtube|whatsapp|telegram|pinterest'),
     ('etiqueta_mercado_libre', r'mercado ?libre|mercadolibre|mercado ?pago|mercado ?envios|envio gratis|\bfull\b'),
     ('domicilio_o_datos_fiscales', r'\bdomicilio\b|\bimportador\b|\bcuit\b|\bcuil\b'),
+    # 25/12/2026: Mercado Libre pausó Amado Libros por un cartel propio con el punto de retiro.
+    ('direccion_o_punto_de_retiro', r'san jose y wilson|\brincon 608\b|\blugar de retiro\b|\bsi desea retirar\b|\bnuestro pick|\bpick ?-?up esta\b|\b(avenida|av\.|calle|esquina|esq\.) [a-z][a-z .]{2,25},? (n[.ro°]* ?)?\d{3,5}\b'),
 ]
+
+INVITACION = r'\b(llamanos|escribinos|contactanos)\b|\bcomuni(quese|cate) (con nosotros|al)\b|\bse comunica luego de la compra\b'
+NO_SE_LIMPIA = ('direccion_o_punto_de_retiro', 'invitacion_a_contactarse')
 
 def motivo(texto):
     t = norm(texto)
@@ -33,6 +38,8 @@ def motivo(texto):
         d = re.sub(r'\D', '', m.group(0))
         if len(d) >= 9 and not re.match(r'97[89]', d):
             return 'telefono'
+    if re.search(INVITACION, t):
+        return 'invitacion_a_contactarse'
     return None
 
 def leer(ruta):
@@ -143,6 +150,9 @@ def main(entrada, salida):
     # Regla de Seba (20/11/2026): con una @ de usuario en la tapa el libro no se publica. No se limpia ni se sube nada.
     if motivo(texto) == 'arroba_o_correo' or any(motivo(p['t']) == 'arroba_o_correo' for p in palabras):
         print(json.dumps({'estado': 'no_se_pudo', 'motivo': 'arroba_en_tapa'})); return
+    # Una dirección, un punto de retiro o una invitación a contactarse es un cartel, no una tapa: no se limpia, se descarta.
+    if motivo(texto) in NO_SE_LIMPIA:
+        print(json.dumps({'estado': 'no_se_pudo', 'motivo': motivo(texto)})); return
     if not motivo(texto) and not cajas_a_borrar(palabras):
         print(json.dumps({'estado': 'limpia'})); return
     h, w = img.shape[:2]
