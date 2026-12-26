@@ -4,6 +4,7 @@
 // lista está vieja, estos libros dejan de mostrarse y el resto del sitio sigue igual. No entran al carrito ni al cobro, que leen
 // solo el catálogo de Amado Libros (fetchCheckoutCatalog).
 import { slugify } from './slug.js';
+import { ORIGEN_DIRECTO } from './libros-directos.js';
 
 export const TABLA_WEB = 'vintage_web';
 // Sin una lectura buena de Mercado Libre en este plazo no se ofrece precio: sale del buscador y del sitemap, y su ficha queda como
@@ -18,7 +19,7 @@ function dbDe(ctx) {
 }
 
 export function esEncargoConPrecio(item) {
-    return item?.origen_web === ORIGEN && item.status === 'paused' && Number(item.price) > 0;
+    return [ORIGEN, ORIGEN_DIRECTO].includes(item?.origen_web) && item.status === 'paused' && Number(item.price) > 0;
 }
 
 // Temas del libro ([[categoría, subcategoría?], ...]) guardados por web.mjs. Un dato roto o ausente es "sin tema", nunca un error.
@@ -39,6 +40,7 @@ export function conTemasDeVintage(categories, categoryItems, vintage) {
     const items = { ...categoryItems }, cuenta = new Map(), sub = new Map();
     for (const b of propios) {
         items[b.id] = b.categorias;
+        if (b.origen_web === ORIGEN_DIRECTO) continue; // los directos se cuentan todos juntos en conTemasDirectos
         for (const c of new Set(b.categorias.map(r => r[0]))) cuenta.set(c, (cuenta.get(c) || 0) + 1);
         for (const k of new Set(b.categorias.filter(r => r[1]).map(r => `${r[0]}/${r[1]}`))) sub.set(k, (sub.get(k) || 0) + 1);
     }

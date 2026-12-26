@@ -27,6 +27,7 @@ import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_FONTS_HEAD } from '../_shared/
 import { isGenericAuthor, realAuthor, stripGenericAuthorMention } from '../_shared/generic-author.js';
 import { BASE, fetchCatalog, fetchPausedItem } from '../_shared/catalog.js';
 import { delMismoAutor, esEncargoConPrecio, fetchVintageIndex } from '../_shared/vintage-web.js';
+import { directosDelAutor, ID_DIRECTO } from '../_shared/libros-directos.js';
 import { promoAwareCacheControl, promoWasHtml } from '../_shared/web-promo.js';
 import { transferDisplayPrice } from '../_shared/descuentos.js';
 // QW3A: misma validación de ISBN→GTIN que ya usa el feed de Merchant — nunca
@@ -1309,7 +1310,7 @@ export async function onRequest(context) {
     const providedSlug = pathParts[1] || null;
 
     // Validar formato ID
-    if (!id || !/^MLU\d+$/.test(id)) {
+    if (!id || !(/^MLU\d+$/.test(id) || ID_DIRECTO.test(id))) {
         return notFound();
     }
 
@@ -1408,6 +1409,7 @@ export async function onRequest(context) {
     // Se completa con libros por encargo del mismo autor: enlaces entre fichas para el lector y para Google.
     if (realAuthor(item.author) && relatedBooks.length < 4) {
         relatedBooks.push(...delMismoAutor(await fetchVintageIndex(context), item, 4 - relatedBooks.length));
+        if (relatedBooks.length < 4) relatedBooks.push(...await directosDelAutor(context, item, 4 - relatedBooks.length));
     }
 
     const positions = originalImages.map(source => coverSources(item).indexOf(source));

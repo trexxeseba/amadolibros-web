@@ -36,6 +36,7 @@
  * garantizado.
  */
 
+import { buscarDirectos, conTemasDirectos, cuantosDirectos, paginaConDirectos, resumenDirectos } from './_shared/libros-directos.js';
 import { conTemasDeVintage, esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
@@ -774,11 +775,15 @@ async function renderCatalogo(ctx) {
     // búsqueda, en Preview y en producción — se piden siempre que la
     // funcionalidad de categorías esté habilitada, no solo cuando hay ?q=.
     const needPausedIndex = categoryFeaturesEnabled || useCompactSearch;
-    const [activeIndex, pausedIndex, vintageItems] = await Promise.all([
+    const [activeIndex, pausedIndex, vintageBase, directosHallados, directosResumen] = await Promise.all([
         useCompactSearch ? fetchActiveIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchPausedIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchVintageIndex(ctx) : Promise.resolve([]),
+        // Directos de proveedor: con búsqueda entran los que coinciden; sin búsqueda se piden por página, más abajo.
+        needPausedIndex && rawQ ? buscarDirectos(ctx, rawQ) : Promise.resolve([]),
+        needPausedIndex ? resumenDirectos(ctx) : Promise.resolve({ total: 0, temas: {}, subtemas: {} }),
     ]);
+    const vintageItems = directosHallados.length ? [...vintageBase, ...sinRepetir(directosHallados, vintageBase)] : vintageBase;
     // El catálogo completo sólo se necesita para el índice sin compactar,
     // producción o fallback de una versión compacta ausente/corrupta. Una
     // búsqueda que ya resolvió por completo con el índice activo compacto
@@ -816,8 +821,9 @@ async function renderCatalogo(ctx) {
     // Los de Vintage traen su tema guardado: entran a los filtros por tema y a sus contadores.
     if (vintageVisibles.length && categories.length) {
         ({ categories, categoryItems } = conTemasDeVintage(categories, categoryItems, vintageVisibles));
-        if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
     }
+    categories = conTemasDirectos(categories, directosResumen);
+    if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
     // "Todos" (CF-CATEGORÍAS-2C/2D) = activas visibles + pausadas visibles,
     // exactamente — ninguna exclusión por confianza, ninguna cerrada o
     // eliminada (esas nunca llegan a activeIndex/pausedIndex).
@@ -852,7 +858,8 @@ async function renderCatalogo(ctx) {
     const availableCount = dedupedScopedMatches.filter(b =>
         b.status === 'active' && Number(b.available_quantity) > 0
     ).length;
-    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length;
+    const directosNav = rawQ ? 0 : cuantosDirectos(directosResumen, { tema: categoria, subtema: subcategoria });
+    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length + directosNav;
     const availabilityMatches = dedupedScopedMatches.filter(b => {
         if (disponibilidad === 'disponibles') {
             return b.status === 'active' && Number(b.available_quantity) > 0;
@@ -891,7 +898,8 @@ async function renderCatalogo(ctx) {
     const filtered = dedupeCatalogResults(ranked);
     recordPerf(ctx, 'search', searchStartedAt);
 
-    const totalResults = filtered.length;
+    const directosEnLista = disponibilidad === 'disponibles' ? 0 : directosNav;
+    const totalResults = filtered.length + directosEnLista;
     const totalPages   = Math.max(1, Math.ceil(totalResults / MAX_RESULTS));
     // Página inexistente: 404 real. No redirigimos a la última página porque
     // el tamaño del catálogo cambia y esa normalización convertiría una URL
@@ -917,7 +925,9 @@ async function renderCatalogo(ctx) {
         ctx.waitUntil(recordSearchMiss({ db: ctx.env.ORDERS_DB, query: rawQ }));
     }
     const offset    = (page - 1) * MAX_RESULTS;
-    const limited   = filtered.slice(offset, offset + MAX_RESULTS);
+    const limited   = directosEnLista
+        ? await paginaConDirectos(ctx, filtered, { tema: categoria, subtema: subcategoria, orden, desde: offset, limite: MAX_RESULTS, precioDe: numericPrice })
+        : filtered.slice(offset, offset + MAX_RESULTS);
     const rangeFrom = totalResults === 0 ? 0 : offset + 1;
     const rangeTo   = offset + limited.length;
 
@@ -1102,12 +1112,14 @@ async function renderCatalogo(ctx) {
     const metaDescription = isIndex
         ? page > 1
             ? `Página ${page} de ${totalPages} del catálogo de Amado Libros: títulos disponibles y por encargo, con envíos a todo Uruguay.`
-            : `${activeItems.length} libros disponibles y ${pausedItems.length} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
+            : `${activeItems.length} libros disponibles y ${pausedItems.length + directosEnLista} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
         : 'Resultados en Amado Libros.';
     // Las búsquedas internas no se indexan, pero sí se siguen: `follow` deja
     // que el crawler descubra las fichas enlazadas desde los resultados.
+    // Las páginas que solo tienen directos de proveedor se navegan pero no se ofrecen a Google.
+    const soloDirectos = directosEnLista > 0 && page > Math.max(1, Math.ceil(filtered.length / MAX_RESULTS));
     const robotsMeta = isIndex
-        ? 'index, follow'
+        ? (soloDirectos ? 'noindex, follow' : 'index, follow')
         : (rawQ || disponibilidad || orden) ? 'noindex, follow' : 'noindex';
     // La secuencia limpia /catalogo?page=N tiene canonical propio. Las vistas
     // con búsqueda/categoría/subcategoría siguen noindex y canonicalizan al
