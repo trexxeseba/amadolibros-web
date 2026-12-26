@@ -11,6 +11,7 @@
 // de financiación son internos y no se publican.
 import { STORE_COPY } from '../../shared/store-facts.js';
 import { isStephenKingBook, kingPacksHtml, kingTraemosHtml, KING_PACK_STYLES, KING_TRAEMOS_STYLES } from './stephen-king.js';
+import { SHELF_PHOTO_HTML, SHELF_PHOTO_STYLES } from './shelf-photo.js';
 
 const digits = value => String(value ?? '').replace(/\D/g, '');
 
@@ -626,6 +627,105 @@ const GUIDES = [
     },
     cta: 'Pedir una búsqueda de colección',
   },
+  {
+    id: 'vender-libros',
+    path: '/vender-libros-antiguos-usados-uruguay',
+    updated: '2026-12-26',
+    label: 'Vendé tus libros antiguos y usados',
+    h1: 'Dónde vender libros antiguos y usados en Uruguay',
+    title: 'Dónde vender libros antiguos y usados en Uruguay',
+    description: 'Mandanos una foto de tu biblioteca por WhatsApp. Identificamos los libros, te decimos cuáles compramos y qué conviene hacer con el resto.',
+    answer: 'Empezá por una foto. Sacale una al estante, con los lomos a la vista, y mandala por WhatsApp al 099 841 325. En Amado Libros identificamos los títulos y te decimos cuáles queremos comprarte, a qué precio y qué conviene hacer con los demás.',
+    stockLine: () => '',
+    introHtml: SHELF_PHOTO_HTML,
+    introNote: 'Se abre el chat con el mensaje escrito: adjuntá las fotos y listo. La consulta es gratis y no te compromete a nada.',
+    introLinks: [{ href: '/quienes-somos/', label: 'Conocé quiénes somos' }],
+    moreTitle: 'Más de Amado Libros',
+    extraStyles: SHELF_PHOTO_STYLES,
+    sections: [
+      {
+        title: 'Hay libros que esperan años a su próximo lector',
+        paragraphs: [
+          'Aparecen en una mudanza, en una casa que se vacía, en la biblioteca de un abuelo. Un informe oficial de 1890, un álbum con vistas de Montevideo o un folleto político pueden parecer papeles viejos. Para quien los busca hace años, son un hallazgo.',
+          'Buscar libros difíciles es parte de nuestro oficio. Por eso miramos tu biblioteca título por título.',
+        ],
+      },
+      {
+        title: 'Cómo funciona',
+        ordered: true,
+        items: [
+          ['Sacá la foto', 'un estante por foto, de frente y con buena luz. Que se vean los libros, sin personas ni papeles personales.'],
+          ['Recibí la respuesta', 'en 2 días hábiles te decimos qué libros nos interesan y cuáles conviene llevar por otro camino.'],
+          ['Mostranos los elegidos', 'te pedimos fotos de la tapa, de la página con el título y el año, y del estado.'],
+          ['Decidí con calma', 'te pasamos un precio por cada elegido. Si te sirve, coordinamos la entrega y te pagamos al recibirlos.'],
+        ],
+      },
+      {
+        title: 'Qué libros buscamos',
+        items: [
+          ['Historia', 'Uruguay y el Río de la Plata, sobre todo del siglo XIX y principios del XX.'],
+          ['Álbumes e informes oficiales', 'ferrocarriles, policía, ejército, escuelas, centenarios.'],
+          ['Política', 'partidos, constituciones, Artigas, folletos y discursos.'],
+          ['Literatura uruguaya', 'primeras ediciones, ejemplares firmados o dedicados, libros gauchescos.'],
+          ['Fútbol y vida cotidiana', 'clubes, álbumes de figuritas, cocina, inmigración.'],
+          ['Papeles con historia', 'mapas, planos, fotografías, postales y documentos.'],
+        ],
+        after: 'Las enciclopedias, los textos escolares, las novelas de gran tirada y los libros con humedad u hongos hoy tienen poca reventa. Si tu biblioteca es de ese estilo, te orientamos para donarla o venderla por otro camino.',
+      },
+      {
+        title: '¿Tu libro antiguo puede valer? Cinco señales',
+        ordered: true,
+        items: [
+          ['Tema buscado', 'la historia de un lugar, un oficio o un club suele importar más que la edad.'],
+          ['Primera edición', 'mirá el año y la editorial en las primeras páginas.'],
+          ['Firma o dedicatoria', 'del autor o de alguien conocido.'],
+          ['Láminas, mapas o fotos', 'cuanto más completos, mejor.'],
+          ['Buen estado', 'con tapas originales, sin hojas faltantes ni hongos.'],
+        ],
+        after: 'La edad por sí sola no define el valor: hay libros de 1900 muy comunes y otros de 1960 muy buscados.',
+        cta: true,
+      },
+      {
+        title: '¿Vendernos o ir a remate?',
+        compare: {
+          columns: ['Vendernos', 'Ir a remate'],
+          rows: [
+            ['Precio', 'Lo sabés antes de entregar los libros.', 'Lo define la puja: puede subir mucho o quedar en la base.'],
+            ['Descuentos', 'Cobrás completo el precio acordado.', 'Se descuenta lo que cobra el rematador.'],
+            ['Cobro', 'Al recibir los libros.', 'Después de la venta, en el plazo que acuerdes.'],
+            ['Conviene con', 'Libros buscados que querés resolver con un precio claro.', 'Una pieza muy rara que disputen varios coleccionistas, o una casa entera para vaciar.'],
+          ],
+        },
+        after: 'Si a tu libro le conviene un remate, te lo vamos a decir. Nuestro precio de compra es menor que el de venta al público, porque nos ocupamos de investigarlo, conservarlo y encontrarle comprador.',
+      },
+      {
+        title: '¿Y el resto de la biblioteca?',
+        paragraphs: ['Te devolvemos la lista con una orientación para lo que no compramos, así cada libro encuentra su camino.'],
+        items: [
+          ['Libros comunes en buen estado', 'una librería de usados, una feria o un aviso.'],
+          ['Muchos libros y también muebles', 'un rematador habilitado puede ver todo junto.'],
+          ['Libros con poca reventa', 'donarlos a una biblioteca o una escuela, preguntando antes qué reciben.'],
+        ],
+      },
+    ],
+    booksTitle: 'Libros en stock ahora',
+    selectBooks: () => false,
+    faqs: [
+      ['¿Dónde puedo vender libros usados en Uruguay?', 'En librerías que compran usados, avisos clasificados, ferias o remates. Con nosotros empezás por una foto y te decimos qué camino le conviene a cada libro.'],
+      ['¿Cuánto vale mi libro antiguo?', 'Depende del tema, la edición, el estado y cuánta gente lo busca. Con fotos de la tapa, de la página del título y del estado te decimos si nos interesa y cuánto te pagaríamos.'],
+      ['¿Compran bibliotecas enteras?', 'Miramos la biblioteca entera y compramos los libros que buscamos. Para los demás te orientamos.'],
+      ['¿Y si los libros son de una herencia?', 'Contanos quiénes son los dueños. Para comprarlos necesitamos que todos estén de acuerdo.'],
+      ['Vivo en el interior, ¿puedo venderles?', 'Sí. La foto llega de cualquier lado y coordinamos el envío de los elegidos.'],
+      ['¿Dónde entrego los libros?', 'En Ciudad Vieja, Montevideo, de lunes a viernes de 8 a 17 h, coordinado previamente por WhatsApp. Si son muchos, vemos el retiro a domicilio.'],
+      ['¿Qué hacen con mis fotos?', 'Las usamos para identificar los libros. Si no hay acuerdo, las borramos a los 90 días.'],
+    ],
+    whatsapp: {
+      greeting: 'Hola, Amado Libros. Quiero vender libros y les mando fotos de los estantes',
+      motive: 'Vender libros',
+      closing: 'Estoy en (barrio o ciudad) y son unos (cantidad) libros. Gracias.',
+    },
+    cta: 'Mandar la foto por WhatsApp',
+  },
 ];
 
 export const SEO_GUIDES = Object.freeze(GUIDES.map(guide => Object.freeze({ ...guide })));
@@ -636,9 +736,12 @@ export function guideById(id) {
 
 /** Texto visible de una guía, para contar palabras y revisar el copy. */
 export function guidePlainText(guide) {
-  const parts = [guide.h1, guide.answer];
+  const parts = [guide.h1, guide.answer, guide.introNote || ''];
   for (const section of guide.sections) {
     parts.push(section.title, ...(section.paragraphs || []), ...(section.list || []), ...(section.steps || []));
+    parts.push(...(section.items || []).flat());
+    if (section.compare) parts.push(...section.compare.columns, ...section.compare.rows.flat());
+    if (section.after) parts.push(section.after);
   }
   for (const [question, reply] of guide.faqs) parts.push(question, reply);
   return parts.join(' ');

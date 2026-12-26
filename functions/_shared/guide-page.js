@@ -93,11 +93,31 @@ export function featuredGuideBooks(books, limit = GUIDE_BOOK_LIMIT) {
   return [...books].sort((a, b) => rank(a) - rank(b)).slice(0, limit);
 }
 
-function sectionHtml(section) {
+/**
+ * Puntos con rótulo en negrita: [['Precio', 'texto'], …].
+ */
+function itemsHtml(section) {
+  if (!section.items) return '';
+  const tag = section.ordered ? 'ol' : 'ul';
+  return `<${tag}>${section.items.map(([label, text]) => `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(text)}</li>`).join('')}</${tag}>`;
+}
+
+/** Comparación de dos opciones. En el celular cada fila se apila con su rótulo. */
+function compareHtml(section) {
+  if (!section.compare) return '';
+  const { columns, rows } = section.compare;
+  return `<table class="guide-compare">
+      <thead><tr><td></td>${columns.map(name => `<th scope="col">${escapeHtml(name)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([label, ...cells]) => `<tr><th scope="row">${escapeHtml(label)}</th>${cells.map((text, index) => `<td data-label="${escapeHtml(columns[index])}">${escapeHtml(text)}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function sectionHtml(section, ctaHtml = '') {
   const paragraphs = (section.paragraphs || []).map(text => `<p>${escapeHtml(text)}</p>`).join('');
   const list = section.list ? `<ul>${section.list.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ul>` : '';
   const steps = section.steps ? `<ol>${section.steps.map(text => `<li>${escapeHtml(text)}</li>`).join('')}</ol>` : '';
-  return `<section class="guide-section"><h2>${escapeHtml(section.title)}</h2>${paragraphs}${list}${steps}</section>`;
+  const after = section.after ? `<p class="guide-after">${escapeHtml(section.after)}</p>` : '';
+  return `<section class="guide-section"><h2>${escapeHtml(section.title)}</h2>${paragraphs}${list}${steps}${itemsHtml(section)}${compareHtml(section)}${after}${section.cta ? ctaHtml : ''}</section>`;
 }
 
 function bookCardHtml(item, useCloudflareImages, texts = TEXTS.es) {
@@ -123,6 +143,7 @@ function bookCardHtml(item, useCloudflareImages, texts = TEXTS.es) {
 
 export function guideWhatsAppMessage(guide) {
   return buildWhatsAppMessage({
+    ...(guide.whatsapp.greeting ? { greeting: guide.whatsapp.greeting } : {}),
     motive: guide.whatsapp.motive,
     page: `${BASE}${guide.path}`,
     closing: guide.whatsapp.closing,
@@ -190,6 +211,8 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
   const catalogLink = guide.catalogLink || texts.catalogLink;
   const waMessage = guideWhatsAppMessage(guide);
   const waLink = whatsappHref(waMessage);
+  const ctaHtml = `<a class="guide-cta" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(guide.cta)}</a>`;
+  const introLinks = guide.introLinks || [catalogLink, { href: '/pedir-libro/', label: texts.orderBook }];
   const pageTitle = `${guide.title} | ${BRAND.name}`;
   const updatedLabel = new Intl.DateTimeFormat(texts.dateLocale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
     .format(new Date(guide.updated));
@@ -232,6 +255,12 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
     .guide-phone{display:block;margin-top:.6rem;color:#50463e;font-size:.92rem}
     .guide-section p+p{margin-top:.7rem}
     .guide-section ul,.guide-section ol{padding-left:1.25rem;display:grid;gap:.4rem}
+    .guide-section p+ul,.guide-section p+ol,.guide-after{margin-top:.8rem}
+    .guide-note{margin-top:.6rem;color:#50463e;font-size:.95rem}
+    .guide-compare{width:100%;border-collapse:collapse;font-size:.97rem}
+    .guide-compare th,.guide-compare td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid #e2dbd0}
+    .guide-compare thead th{background:#f5f0ea}
+    @media(max-width:639px){.guide-compare,.guide-compare tbody,.guide-compare tr,.guide-compare tbody th,.guide-compare tbody td{display:block}.guide-compare thead{display:none}.guide-compare tbody th{padding:.8rem 0 .2rem;border:0;font-size:1.05rem}.guide-compare tbody td{padding:.2rem 0;border:0}.guide-compare tbody td::before{content:attr(data-label) ": ";font-weight:700}.guide-compare tr{padding-bottom:.8rem;border-bottom:1px solid #e2dbd0}.guide-compare tr:last-child{border-bottom:0;padding-bottom:0}}
     .guide-faq dt{font-weight:800;margin-top:.9rem}
     .guide-faq dd{color:#3f362f;margin-top:.2rem}
     .guide-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem;margin-top:.9rem}
@@ -261,10 +290,12 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
       <h1>${escapeHtml(guide.h1)}</h1>
       <p class="guide-answer">${escapeHtml(guide.answer)}</p>
       ${stockLine ? `<p class="guide-stock">${escapeHtml(stockLine)}</p>` : ''}
-      <a class="guide-cta" href="${escapeHtml(waLink)}" target="_blank" rel="noopener noreferrer">${escapeHtml(guide.cta)}</a>
-      <span class="guide-phone">WhatsApp 099 841 325 · <a href="${escapeHtml(catalogLink.href)}">${escapeHtml(catalogLink.label)}</a> · <a href="/pedir-libro/">${texts.orderBook}</a></span>
+      ${guide.introHtml || ''}
+      ${ctaHtml}
+      ${guide.introNote ? `<p class="guide-note">${escapeHtml(guide.introNote)}</p>` : ''}
+      <span class="guide-phone">WhatsApp 099 841 325 · ${introLinks.map(link => `<a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a>`).join(' · ')}</span>
     </section>
-    ${guide.sections.map(sectionHtml).join('\n    ')}
+    ${guide.sections.map(section => sectionHtml(section, ctaHtml)).join('\n    ')}
     ${typeof guide.extraHtml === 'function' ? guide.extraHtml(books) : ''}
     ${featured.length ? `<section class="guide-books" aria-labelledby="guide-books-title">
       <h2 id="guide-books-title">${escapeHtml(guide.booksTitle)}</h2>
@@ -278,7 +309,7 @@ export function renderGuidePage(guide, items, useCloudflareImages = true) {
       <dl>${guide.faqs.map(([question, reply]) => `<dt>${escapeHtml(question)}</dt><dd>${escapeHtml(reply)}</dd>`).join('')}</dl>
     </section>
     <section class="guide-more" aria-labelledby="guide-more-title">
-      <h2 id="guide-more-title">${texts.more}</h2>
+      <h2 id="guide-more-title">${escapeHtml(guide.moreTitle || texts.more)}</h2>
       <div class="guide-links">
         ${others.map(other => `<a href="${escapeHtml(other.path)}">${escapeHtml(other.label)}</a>`).join('')}
         <a href="/libros-agotados-importados-uruguay">${texts.outOfPrint}</a>
