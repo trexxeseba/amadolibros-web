@@ -26,7 +26,7 @@ test('el mensaje de WhatsApp dice que quiere vender y pide zona y cantidad', () 
 test('compara con el remate de los dos lados y no ofrece llevar libros a remate', () => {
   assert.match(main, /<table class="guide-compare">/);
   assert.match(main, /puede subir mucho o quedar en la base/);
-  assert.match(main, /Nuestro precio de compra es menor que el de venta al público/);
+  assert.match(main, /es menor que el precio de venta al público/);
   assert.doesNotMatch(guidePlainText(guide), /nos ocupamos de toda|coordinamos el traslado|rematamos/i);
 });
 
@@ -35,10 +35,12 @@ test('empieza por el momento de la persona y cuida lo que es de la familia', () 
   assert.match(main, /<li><strong>Apartá los que querés guardar:<\/strong>/);
   assert.match(main, /te avisamos y te lo devolvemos/);
   assert.match(main, /oferta de compra, no una tasación/);
+  assert.match(main, /¿El tuyo no aparece acá\?/);
+  assert.doesNotMatch(guidePlainText(guide), /US\$|€|\d+ pesos/, 'los precios del estudio son de uso interno');
 });
 
 test('los rótulos salen en negrita y el texto escapado', () => {
-  assert.match(main, /<li><strong>Historia:<\/strong> /);
+  assert.match(main, /<li><strong>Historia de acá:<\/strong> /);
   assert.doesNotMatch(main, /undefined|\[object/);
 });
 
