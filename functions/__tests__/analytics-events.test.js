@@ -604,3 +604,12 @@ test('fuera de los dominios productivos el arranque no crea colas ni gtag()', as
   assert.equal(page.window.gtag, undefined);
   assert.equal(typeof page.window.AmadoGtag.load, 'function');
 });
+
+test('el clic a nuestra publicación de Mercado Libre se mide sin enviar la URL de destino', () => {
+  assert.match(analytics, /'mercadolibre_click'/);
+  assert.match(analytics, /host\.endsWith\('\.mercadolibre\.com\.uy'\)/);
+  const start = analytics.indexOf('function trackMercadoLibre');
+  const body = analytics.slice(start, analytics.indexOf("window.gtag('event', 'mercadolibre_click'", start));
+  assert.doesNotMatch(body, /link_url|href|searchParams|location\.search/);
+  assert.match(body, /transport_type: 'beacon'/);
+});

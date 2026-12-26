@@ -75,7 +75,7 @@ export function armarPayload({producto, precio, categoria, nombre, familyName, u
   const p = {
     site_id: 'MLU', category_id: categoria, price: precio, currency_id: 'UYU', available_quantity: 1,
     buying_mode: 'buy_it_now', listing_type_id: 'gold_special', condition: 'new',
-    catalog_listing: true, catalog_product_id: producto, seller_custom_field: `HERMES-${producto}`,
+    catalog_listing: true, catalog_product_id: producto, seller_custom_field: `${SKU.hermes}-${producto}`,
   };
   if (usaFamilyName) p.family_name = String(familyName || nombre).slice(0, 60).trim(); else p.title = String(nombre).slice(0, 60).trim();
   if (isbn) p.attributes = [{id: 'GTIN', value_name: isbn}];
@@ -89,10 +89,17 @@ export const CUENTA_HERMES = 'vintage';
 // (70 por hora las 24 horas) y Hermes hasta 300; la suma nunca pasa de 4.000.
 // 02/12/2026 (Seba): reapertura después de la suspensión preventiva. 200 por día en total (SBS 100 + el resto 100); se duplica
 // después de cada semana sin infracciones y vuelve un escalón atrás ante cualquier infracción.
-export const TOPE_DIARIO_COMPARTIDO = 200;
+// 09/12/2026: primera semana limpia (0 infracciones de propiedad intelectual desde el 02/12), sube a 400 (SBS 200 + el resto 200).
+// 13/12/2026 (Seba): 600 por día. SBS 200, novedades de Arnoia y Azeta 200 y Celesa 200. Las demás fuentes (NEIMOD, GLIC, Arnoia de catálogo) usan lo que sobre.
+// 15/12/2026 (Seba: "subamos el tope de sbs a 400 por día"): SBS 400. Novedades y Celesa siguen con 200 cada una, así que el total pasa a 800.
+// 15/12/2026 (Seba: "subí celesa y novedades a 300 cada una"): total 1.000 (SBS 400, novedades 300, Celesa 300).
+// 21/12/2026 (Seba: "subí el tope de SBS a 600 y Celesa y Arnoia"): SBS 600, novedades 300, Celesa 400 y el resto (Arnoia, NEIMOD, GLIC) hasta completar 1.400.
+// 22/12/2026 (Seba: "subí el tope de SBS a 800"): SBS 800; el resto no cambia (novedades 300, Celesa 400, otras hasta completar) y el total pasa a 1.600.
+export const TOPE_DIARIO_COMPARTIDO = 1600;
 // SBS tiene prioridad (Seba, 22/11/2026): sube hasta 2.000 por día (campaign.json) y esa parte queda RESERVADA: Arnoia y GLIC solo pueden usar lo que
 // sobra del techo después de la reserva de SBS, así nunca le quitan lugar.
-export const SBS_RESERVA_DIARIA = 100;
+// 10/12/2026 (Seba: "quiero seguir subiendo de SBS"): dentro del mismo tope de 400, SBS 300 y el resto 100.
+export const SBS_RESERVA_DIARIA = 800;
 export const cupoParaOtros = (sbsHoy, otrosHoy) => Math.max(0, TOPE_DIARIO_COMPARTIDO - Math.max(Number(sbsHoy) || 0, SBS_RESERVA_DIARIA) - (Number(otrosHoy) || 0));
 export const POR_CORRIDA = 25;
 export const inicioDiaUy = (now = Date.now()) => { const d = new Date(now - 3 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 3 * 3600e3; };
@@ -119,7 +126,7 @@ export function armarPayloadTradicional({ean, titulo, autor, editorial, precio, 
   const p = {
     site_id: 'MLU', category_id: 'MLU1196', price: precio, currency_id: 'UYU', available_quantity: 1,
     buying_mode: 'buy_it_now', listing_type_id: 'gold_special', condition: 'new', catalog_listing: false,
-    seller_custom_field: `ARNOIA-${ean}`,
+    seller_custom_field: `${SKU.arnoia}-${ean}`,
     pictures: imagenes.map(i => (typeof i === 'string' ? {source: i} : i)), // una URL o {id} de una foto ya subida
     attributes: [
       {id: 'GTIN', value_name: ean}, {id: 'BOOK_TITLE', value_name: t},
@@ -149,6 +156,45 @@ export function precioCelesa(eur, pesoG, c = CELESA) {
   return Math.max(c.minimo, Math.round(precio / 10) * 10);
 }
 
+// Prueba de novedades (Seba, 13/12/2026): libros salidos en España en los últimos meses, que casi nunca tienen ficha de catálogo en Uruguay.
+// Precio = (costo del libro + flete + envío local + ganancia) / (1 - comisión), redondeo a 10, mínimo $1.200.
+// Costo: Arnoia, el precio neto de su lista (ya con su descuento); Azeta, el precio sin IVA menos 10 %. El costo no se guarda en el repo.
+// Cotización BROU venta del 13/12/2026: euro 47,28 y dólar 42,80. Flete USD 16 por kilo con 100 g de embalaje. Ganancia 25 % del costo, piso $500.
+export const NOVEDADES = {eurUyu: 47.28, usdUyu: 42.8, fleteUsdKg: 16, embalajeG: 100, envioLocal: 230, ganancia: 0.25, gananciaMinima: 500, comision: 0.17, minimo: 1200, descuentoAzeta: 0.10};
+// Peso: el real si se conoce; si no, por páginas (1,3 g por página, 150 g más en tapa dura); si no, por franja de precio de tapa.
+export function pesoNovedad({pesoReal, paginas, tapaDura, pvpEur}) {
+  if (Number(pesoReal) > 0) return Math.round(Number(pesoReal));
+  if (Number(paginas) > 0) return Math.round(Number(paginas) * 1.3 + (tapaDura ? 150 : 0));
+  const eur = Number(pvpEur);
+  return eur < 12 ? 320 : eur < 20 ? 450 : eur < 30 ? 650 : 900;
+}
+export function precioNovedad(costoEur, pesoG, c = NOVEDADES) {
+  const libro = Number(costoEur) * c.eurUyu;
+  const flete = (Number(pesoG) + c.embalajeG) / 1000 * c.fleteUsdKg * c.usdUyu;
+  const ganancia = Math.max(libro * c.ganancia, c.gananciaMinima);
+  const precio = (libro + flete + c.envioLocal + ganancia) / (1 - c.comision);
+  return Math.max(c.minimo, Math.round(precio / 10) * 10);
+}
+// Fuera de la prueba: estuches, packs, colecciones y obras en varios tomos (peso y armado imprevisibles), y libros de actividades.
+// Un tomo suelto de una serie ("volumen 3", "Trilogía Africanus 2") es un libro solo y entra (13/12/2026).
+export const noEsNovedadSimple = titulo => /\b(estuches?|packs?|box ?set|colecci[oó]n completa|obra completa|saga completa|serie completa|en una lata|\d+\s*(tomos|vol(s|[uú]menes)?\.?)|pegatinas|stickers|colorear|recortables)\b|\(\s*\d+\s*vol/i.test(String(titulo ?? ''));
+// Empezó como prueba de 30 por día por una semana. El mismo 13/12/2026 Seba pidió seguir sin fecha de corte y con 200 por día,
+// y sumar Celesa con la misma regla (ficha si existe; si no, publicación normal con portada). hasta: null = sin fecha de corte.
+export const PILOTO_NOVEDADES = {topeDiario: 300, hasta: null};
+export const pilotoNovedadesVigente = (hoyIso = new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10)) => !PILOTO_NOVEDADES.hasta || hoyIso <= PILOTO_NOVEDADES.hasta;
+// Fuentes que pueden publicar fuera de catálogo y su tope diario propio.
+// 23/12/2026 (Seba: "publicá en Vintage y en la web nuestra"): Agrícola Jerez, tanda de prueba de 48 libros que se lanza a mano.
+// Librerías de España (scripts/librerias): altas por día, todas las librerías juntas. Arranca bajo a propósito.
+export const TOPE_LIBRERIAS = 100;
+// SKU neutros (Seba, 24/12/2026): no nombran ni al proveedor ni a la cuenta. Código más ISBN, para encontrarlos en Mercado Libre.
+// XNZTRYC: librerías de España. NOYHA: Arnoia y las demás listas de papel de España (Celesa, novedades, Jerez). VJRO: las fichas de Hermes, NEIMOD y GLIC.
+// Las publicaciones viejas pueden seguir con ARNOIA- o HERMES-: quien lea el SKU tiene que reconocer los dos.
+export const SKU = {librerias: 'XNZTRYC', arnoia: 'NOYHA', hermes: 'VJRO'};
+export const conSku = (payload, codigo, id) => ({...payload, seller_custom_field: `${codigo}-${id}`});
+export const TOPES_FUERA_DE_CATALOGO = {novedades: PILOTO_NOVEDADES.topeDiario, celesa: 400, jerez: 50, librerias: 20};
+// 23/12/2026 (Seba): Arnoia sube a 400 por día, entre sus dos listas y siempre solo en catálogo.
+export const TOPE_ARNOIA = 400;
+
 // Medidas y peso del paquete que exige Mercado Libre (misma regla que el publicador de la cola: bandas por peso).
 const PACKAGE_BANDS = [[.4, 25, 18, 4], [.8, 30, 22, 6], [1.5, 35, 25, 10], [Infinity, 40, 30, 15]];
 export function paqueteDeVendedor(pesoLibroGramos) {
@@ -168,10 +214,33 @@ export function textoNoPermitido(texto) {
   if (/instagram|facebook|twitter|tiktok|youtube|whatsapp|telegram|pinterest/.test(t)) return 'red_social';
   if (/mercado ?libre|mercadolibre|mercado ?pago|mercado ?envios|envio gratis|\bfull\b/.test(t)) return 'etiqueta_mercado_libre';
   if (/\bdomicilio\b|\bimportador\b|\bcuit\b|\bcuil\b/.test(t)) return 'domicilio_o_datos_fiscales';
+  // 25/12/2026 (Seba: "agregar eso al filtro"): Mercado Libre pausó Amado Libros por un cartel propio con el punto de retiro.
+  if (/san jose y wilson|\brincon 608\b|\blugar de retiro\b|\bsi desea retirar\b|\bnuestro pick|\bpick ?-?up esta\b|\b(avenida|av\.|calle|esquina|esq\.) [a-z][a-z .]{2,25},? (n[.ro°]* ?)?\d{3,5}\b/.test(t)) return 'direccion_o_punto_de_retiro';
   // teléfono: una racha de 9 o más dígitos que no sea un ISBN (978/979)
   for (const m of t.matchAll(/\+?\d[\d\s().-]{6,}\d/g)) {
     const digitos = m[0].replace(/\D/g, '');
     if (digitos.length >= 9 && !/^97[89]/.test(digitos)) return 'telefono';
   }
+  if (/\b(llamanos|escribinos|contactanos)\b|\bcomuni(quese|cate) (con nosotros|al)\b|\bse comunica luego de la compra\b/.test(t)) return 'invitacion_a_contactarse';
   return null;
+}
+
+// ISBN que SBS ya publicó en Vintage (recibos del publicador y estado del control de stock). Hermes los saltea
+// para no duplicar (09/12/2026). Falla si D1 no responde: quien llama decide no publicar.
+export async function isbnsDeSbs(query, seller) {
+  const out = new Set();
+  for (const r of await query("SELECT isbn FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published'", [String(seller)])) out.add(String(r.isbn));
+  for (const r of await query('SELECT isbn FROM ml_vintage_cloud_stock_sync')) out.add(String(r.isbn));
+  return out;
+}
+
+// Solo un cero explícito habilita evaluar la vía sin catálogo. Un error se reintenta
+// en otra tanda, sin guardar la ficha como ausente ni elegir el primer resultado.
+export function clasificarBusqueda(busqueda) {
+  const resultados = busqueda?.results, total = busqueda?.paging?.total;
+  if (busqueda?.error || !Array.isArray(resultados)) return 'ilegible';
+  if (resultados.length === 0) return total === 0 ? 'vacia' : 'ilegible';
+  if (resultados.length > 1 || total > 1) return 'ambigua';
+  if (total !== undefined && total !== 1) return 'ilegible';
+  return /^MLU\d+$/.test(resultados[0]?.id ?? '') ? 'unica' : 'ilegible';
 }

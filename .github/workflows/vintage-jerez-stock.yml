@@ -1,0 +1,50 @@
+name: Vintage control de stock de Jerez
+
+# Una vez por día (08:20 de Uruguay) mira en la web de Agrícola Jerez los libros publicados en Amado Vintage con esa fuente y pausa los
+# que ya no tienen (Seba, 23/12/2026). No publica, no reactiva y no cambia precios. Código: hermes-monitor/jerez-stock.mjs.
+on:
+  schedule:
+    - cron: '20 11 * * *'
+  workflow_dispatch:
+    inputs:
+      real:
+        description: 'Pausar de verdad (sin tildar solo muestra lo que haría)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vintage-jerez-stock
+  cancel-in-progress: false
+
+jobs:
+  control:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      VINTAGE_EMAIL_TO: adm@amadolibros.com
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Traer lo publicado (rama hermes-datos)
+        run: |
+          git fetch -q --depth=1 origin hermes-datos
+          git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/publicadas.json"
+      - name: Controlar el stock
+        env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: resto
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
+        shell: bash
+        run: node hermes-monitor/jerez-stock.mjs "$RUNNER_TEMP/publicadas.json" ${{ (github.event_name == 'schedule' || inputs.real) && '--real' || '' }} | tee -a "$GITHUB_STEP_SUMMARY"

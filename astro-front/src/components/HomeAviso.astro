@@ -1,0 +1,111 @@
+---
+// Aviso único de la portada. Reemplaza tres franjas que competían arriba de
+// todo: Familia Amado, la barra de beneficios y la franja de Navidad.
+//
+// Muestra un mensaje por vez:
+//  - Del 1 al 24 de diciembre, Navidad, con el acceso a /regalos. Se apaga
+//    sola: no se arma después del 24 y, si la página quedó publicada, el
+//    script la cambia por el aviso habitual desde el 25 a las 00:00 de
+//    Montevideo (UTC-3). El año siguiente vuelve el 1 de diciembre.
+//  - El resto del año, envío y entrega (shared/store-facts.js).
+//
+// Amado Vintage queda como enlace de texto a la derecha, en pantallas anchas;
+// en el celular vive en el menú «Más».
+import { STORE_COPY } from '../../../shared/store-facts.js';
+import { AMADO_FAMILY } from '../../../shared/amado-family.js';
+
+const now = new Date();
+const year = now.getUTCFullYear();
+// Inicio: 1 de diciembre 00:00 en Montevideo. Fin: 25 de diciembre 00:00.
+const startsAt = Date.UTC(year, 11, 1, 3);
+const endsAt = Date.UTC(year, 11, 25, 3);
+const navidad = now.getTime() >= startsAt && now.getTime() < endsAt;
+const vintage = AMADO_FAMILY.find(brand => brand.id === 'vintage');
+---
+
+<aside class="home-aviso" aria-label="Avisos de la librería">
+  <div class="home-aviso-inner">
+    <p class="home-aviso-text">
+      {navidad && (
+        <span data-navidad-hasta={String(endsAt)}>
+          Regalos de Navidad con entrega en el día en Montevideo.
+          <a href="/regalos">Ver regalos</a>
+        </span>
+      )}
+      <span data-aviso-habitual hidden={navidad}>
+        {STORE_COPY.freeShipping}. En Montevideo, entrega en el día a coordinar.
+      </span>
+    </p>
+    {vintage && (
+      <a class="home-aviso-vintage" href={vintage.href}>Visitá Amado Vintage</a>
+    )}
+  </div>
+</aside>
+
+<script is:inline>
+  (function () {
+    var navidad = document.querySelector('[data-navidad-hasta]');
+    if (!navidad || Date.now() < Number(navidad.getAttribute('data-navidad-hasta'))) return;
+    var habitual = document.querySelector('[data-aviso-habitual]');
+    if (habitual) habitual.hidden = false;
+    navidad.remove();
+  })();
+</script>
+
+<style>
+  .home-aviso {
+    background: #f3ece1;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+  }
+
+  .home-aviso-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0.5rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 2rem;
+  }
+
+  .home-aviso-text {
+    font-size: 1rem;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .home-aviso a {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-color: var(--action);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+    /* Zona táctil de 48 px sin agrandar la franja. */
+    display: inline-block;
+    padding: 0.85rem 0.25rem;
+    margin: -0.85rem 0;
+  }
+
+  .home-aviso a:hover { color: var(--action); }
+
+  .home-aviso a:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
+
+  .home-aviso-vintage {
+    display: none !important;
+    flex: 0 0 auto;
+    font-size: 1rem;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 900px) {
+    .home-aviso-inner { justify-content: space-between; padding: 0.5rem 2rem; }
+    .home-aviso-text { text-align: left; }
+    .home-aviso-vintage { display: inline-block !important; }
+  }
+</style>

@@ -36,7 +36,10 @@
  * garantizado.
  */
 
+import { buscarDirectos, conTemasDirectos, cuantosDirectos, paginaConDirectos, resumenDirectos } from './_shared/libros-directos.js';
+import { conTemasDeVintage, esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
+import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
 import { slugify } from './_shared/slug.js';
 import { promoAwareCacheControl, promoWasHtml } from './_shared/web-promo.js';
 import { transferDisplayPrice } from './_shared/descuentos.js';
@@ -75,11 +78,13 @@ import { deriveBookDisplayTitle } from './_shared/book-display-title.js';
 import {
     RANK,
     matchCatalogQuery,
-    normalizeText,
-    onlyDigits,
     relevanceRank,
 } from './_shared/catalog-search.js';
 import { displayBookTitle, displayBookAuthor } from '../shared/book-editorial-identity.js';
+import { dedupeCatalogResults } from './_shared/catalog-dedupe.js';
+
+// Se re-exporta para temas.js y los tests que ya la importan desde acá.
+export { dedupeCatalogResults };
 
 const MAX_RESULTS = 48;
 const FREE_SHIPPING_THRESHOLD_UYU = 1500;
@@ -94,19 +99,6 @@ function escapeHtml(str) {
         .replace(/'/g,  '&#39;');
 }
 
-function validIsbnKey(value = '') {
-    const digits = onlyDigits(value);
-    return digits.length === 10 || digits.length === 13 ? digits : '';
-}
-
-/**
- * Evita repetir la misma obra/edición en la grilla pública sin confundir
- * variantes reales. ISBN identifica edición y formato; el estado comercial
- * mantiene separadas una oferta disponible y otra que solo puede encargarse.
- * Cuando falta ISBN, solo agrupamos coincidencias exactas de título+autor.
- * El array ya llega ordenado por relevancia/criterio comercial, por eso se
- * conserva siempre el primer representante.
- */
 // Selector de categorías: orden alfabético para encontrar un tema de un
 // vistazo; «Otros productos» va al final y las categorías sin libros no se
 // ofrecen. «Otros libros» no es un tema: no se ofrece salvo que ya venga
@@ -123,27 +115,6 @@ export function sortCategoriesForSelect(categories, selectedId = '') {
             if (catchAll !== 0) return catchAll;
             return String(a.name).localeCompare(String(b.name), 'es');
         });
-}
-
-export function dedupeCatalogResults(items) {
-    const seen = new Set();
-    return items.filter(item => {
-        const isbn = validIsbnKey(item.isbn);
-        const status = item.status === 'paused' ? 'paused' : 'active';
-        const condition = normalizeText(item.condition || 'unknown');
-        let key = '';
-        if (isbn) {
-            key = `isbn:${isbn}|${status}|${condition}`;
-        } else {
-            const title = normalizeText(item.title).replace(/[^a-z0-9]+/g, ' ').trim();
-            const author = normalizeText(item.author).replace(/[^a-z0-9]+/g, ' ').trim();
-            if (title && author) key = `title-author:${title}|${author}|${status}|${condition}`;
-        }
-        if (!key) return true;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-    });
 }
 
 // CF-CATEGORÍAS-2D punto 3.4: el estado comercial solo desempata — a
@@ -232,6 +203,34 @@ function httpsImg(url) {
 // separado: este archivo es propio de este lote (no pertenece al catálogo
 // de MELI) y no debe volverse una dependencia de _shared/catalog.js sin
 // necesidad real.
+// Página sin resultados: secciones del tema y libros parecidos que sí
+// tenemos (reglas en _shared/search-rescue.js).
+function rescueHtml({ rawQ, categories, items, previewBase }) {
+    const topics = topicSuggestions(rawQ, categories);
+    const near = nearMatches(items, rawQ, { limit: 6 });
+    const parts = [];
+    if (topics.length) {
+        parts.push(`<div class="rescue"><h2>Mirá estas secciones</h2><nav class="rescue-topics" aria-label="Secciones relacionadas">${
+            topics.map(t => `<a href="${escapeHtml(t.href)}">${escapeHtml(t.name)}</a>`).join('')}</nav></div>`);
+    }
+    if (near.length) {
+        parts.push(`<div class="rescue"><h2>Parecidos que tenemos</h2><ul class="rescue-near">${near.map(b => {
+            const display = deriveBookDisplayTitle(b);
+            const title = displayBookTitle(b, display.removedParts.length ? display.title : b.title);
+            const href = `${previewBase}/libro/${b.id}/${slugify(b.title)}`;
+            const author = b.author ? ` <span>· ${escapeHtml(displayBookAuthor(b))}</span>` : '';
+            return `<li><a href="${escapeHtml(href)}">${escapeHtml(title)}</a>${author}</li>`;
+        }).join('')}</ul></div>`);
+    }
+    return parts.join('\n');
+}
+
+function rescueIsbnLine(rawQ) {
+    const info = isbnInfo(rawQ);
+    if (!info) return '';
+    return 'Con el ISBN ubicamos la edición exacta. ';
+}
+
 async function fetchActiveCategories(ctx) {
     // Nunca debe romper /catalogo: si el artefacto no existe todavía (por
     // ejemplo en tests, o antes del primer deploy que lo incluya), el
@@ -410,7 +409,9 @@ const CAT_SELECT_STYLES = `
 // URL de la ficha cuando existe. Nunca se muestra "pausado"/"paused" en el
 // texto visible.
 function buildOrderWaMessage(book, href) {
+    const encargoConPrecio = esEncargoConPrecio(book);
     return buildBookWhatsAppMessage({
+        ...(encargoConPrecio ? { encargoConPrecio, price: `$${Number(book.price).toLocaleString('es-UY')} UYU` } : {}),
         title: book.title,
         author: book.author,
         page: href,
@@ -632,7 +633,82 @@ function catalogUnavailableResponse() {
     });
 }
 
+// CATALOGO-EDGE-HTML-1: la página armada se guarda en la caché de Cloudflare.
+// Antes cada visita a /catalogo volvía a leer el catálogo y a armar el HTML
+// (0,5 a 0,7 s de servidor, medido con Server-Timing): Cloudflare lo servía
+// como DYNAMIC. Ahora una copia de la página vive como máximo 60 segundos,
+// la misma regla que ya tienen las cachés mutables del catálogo (ver
+// ESTADO-ACTUAL: copias de una hora mostraban ofertas retiradas y precios
+// viejos). Las lecturas internas ya vencen a los 60 s, así que lo más viejo que
+// puede verse es una página armada con datos de hace 60 s, guardada otros 60 s.
+//
+// Sólo se guarda lo que es seguro compartir entre visitantes:
+//   - GET en el dominio de producción (Preview nunca);
+//   - sólo los parámetros de navegación conocidos: cualquier otro (búsqueda
+//     ?q=, utm_*, fbclid, el canary ?_card_variants) arma la página normal;
+//   - sólo respuestas 200 con max-age. El max-age ya viene recortado al
+//     próximo cambio de promo (promoAwareCacheControl), y nunca se pasa de 60 s;
+//   - sin Set-Cookie ni no-store.
+// Apagado de emergencia: CATALOGO_PAGE_CACHE_OFF=1.
+export const EDGE_HTML_MAX_TTL_SECONDS = 60;
+const EDGE_HTML_HOSTS = new Set(['amadolibros.com', 'www.amadolibros.com']);
+const EDGE_HTML_PARAMS = new Set(['categoria', 'subcategoria', 'disponibilidad', 'orden', 'page']);
+
+export function edgeHtmlCacheKey(request, env = {}) {
+    if (!request || request.method !== 'GET') return null;
+    if (String(env?.CATALOGO_PAGE_CACHE_OFF || '') === '1') return null;
+    const url = new URL(request.url);
+    if (!EDGE_HTML_HOSTS.has(url.hostname)) return null;
+    const pairs = [];
+    for (const [name, value] of url.searchParams) {
+        if (!EDGE_HTML_PARAMS.has(name)) return null;
+        pairs.push([name, value]);
+    }
+    pairs.sort((a, b) => (a[0] + '=' + a[1]).localeCompare(b[0] + '=' + b[1]));
+    const qs = pairs.map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join('&');
+    return new Request(`https://${url.hostname}/__edge-html/catalogo${qs ? `?${qs}` : ''}`);
+}
+
+export function edgeHtmlTtlSeconds(response) {
+    if (!response || response.status !== 200) return 0;
+    if (response.headers.get('set-cookie')) return 0;
+    const cc = response.headers.get('cache-control') || '';
+    if (/no-store|no-cache|private/i.test(cc)) return 0;
+    const max = Number(cc.match(/(?:^|[,\s])max-age=(\d+)/i)?.[1] || 0);
+    return Math.max(0, Math.min(max, EDGE_HTML_MAX_TTL_SECONDS));
+}
+
 export async function onRequest(ctx) {
+    const key = edgeHtmlCacheKey(ctx.request, ctx.env);
+    const cache = key && typeof caches !== 'undefined' ? caches.default : null;
+    if (cache) {
+        try {
+            const hit = await cache.match(key);
+            if (hit) {
+                const response = new Response(hit.body, hit);
+                response.headers.set('x-edge-html-cache', 'HIT');
+                return response;
+            }
+        } catch { /* si la caché falla, se arma la página como siempre */ }
+    }
+    const response = await renderCatalogo(ctx);
+    if (!cache) return response;
+    const ttl = edgeHtmlTtlSeconds(response);
+    if (!ttl) {
+        response.headers.set('x-edge-html-cache', 'BYPASS');
+        return response;
+    }
+    try {
+        const stored = new Response(response.clone().body, response);
+        // La copia vence a los ttl segundos aunque el navegador reciba otro max-age.
+        stored.headers.set('cache-control', `public, max-age=${ttl}`);
+        if (typeof ctx.waitUntil === 'function') ctx.waitUntil(cache.put(key, stored));
+    } catch { /* guardar es opcional */ }
+    response.headers.set('x-edge-html-cache', 'MISS');
+    return response;
+}
+
+async function renderCatalogo(ctx) {
     const requestStartedAt = perfNow();
     ensurePerf(ctx);
     const url  = new URL(ctx.request.url);
@@ -675,12 +751,12 @@ export async function onRequest(ctx) {
     // deshabilitados, catálogo sin cambios.
     const categoryFeaturesEnabled = ['preview', 'production'].includes(ctx.env?.APP_ENV);
     const categoryData = categoryFeaturesEnabled ? await fetchActiveCategories(ctx) : null;
-    const categories = categoryData?.categories || [];
-    const categoryItems = categoryData?.items || {}; // v1 [cat,sub?] o v2 [[cat,sub?],...]
+    let categories = categoryData?.categories || [];
+    let categoryItems = categoryData?.items || {}; // v1 [cat,sub?] o v2 [[cat,sub?],...]
     const validCategoryIds = new Set(categories.map(c => c.id));
     // Categoría inválida vuelve a "Todos" — nunca 404, nunca error.
     const categoria = rawCategoria && validCategoryIds.has(rawCategoria) ? rawCategoria : '';
-    const selectedCategory = categoria ? categories.find(c => c.id === categoria) : null;
+    let selectedCategory = categoria ? categories.find(c => c.id === categoria) : null;
     const validSubcategoryIds = new Set((selectedCategory?.subcategories || []).map(s => s.id));
     // Subcategoría inválida (o sin categoría elegida) vuelve a "Todas".
     const subcategoria = categoria && rawSubcategoria && validSubcategoryIds.has(rawSubcategoria) ? rawSubcategoria : '';
@@ -699,10 +775,15 @@ export async function onRequest(ctx) {
     // búsqueda, en Preview y en producción — se piden siempre que la
     // funcionalidad de categorías esté habilitada, no solo cuando hay ?q=.
     const needPausedIndex = categoryFeaturesEnabled || useCompactSearch;
-    const [activeIndex, pausedIndex] = await Promise.all([
+    const [activeIndex, pausedIndex, vintageBase, directosHallados, directosResumen] = await Promise.all([
         useCompactSearch ? fetchActiveIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchPausedIndex(ctx) : Promise.resolve(null),
+        needPausedIndex ? fetchVintageIndex(ctx) : Promise.resolve([]),
+        // Directos de proveedor: con búsqueda entran los que coinciden; sin búsqueda se piden por página, más abajo.
+        needPausedIndex && rawQ ? buscarDirectos(ctx, rawQ) : Promise.resolve([]),
+        needPausedIndex ? resumenDirectos(ctx) : Promise.resolve({ total: 0, temas: {}, subtemas: {} }),
     ]);
+    const vintageItems = directosHallados.length ? [...vintageBase, ...sinRepetir(directosHallados, vintageBase)] : vintageBase;
     // El catálogo completo sólo se necesita para el índice sin compactar,
     // producción o fallback de una versión compacta ausente/corrupta. Una
     // búsqueda que ya resolvió por completo con el índice activo compacto
@@ -726,7 +807,7 @@ export async function onRequest(ctx) {
         return catalogUnavailableResponse();
     }
     const items = (catalog && Array.isArray(catalog.items)) ? catalog.items : [];
-    const pausedItems = Array.isArray(pausedIndex?.items) ? pausedIndex.items : [];
+    const ownPausedItems = Array.isArray(pausedIndex?.items) ? pausedIndex.items : [];
     const previewBase = ctx.env?.APP_ENV === 'preview'
         ? new URL(ctx.request.url).origin
         : BASE;
@@ -734,6 +815,15 @@ export async function onRequest(ctx) {
     const activeItems = Array.isArray(activeIndex?.items)
         ? activeIndex.items
         : items.filter(b => b.status === 'active' && Number(b.available_quantity) > 0);
+    // Los de Amado Vintage se suman a los de encargo, sin repetir ISBN.
+    const vintageVisibles = vintageItems.length ? sinRepetir(vintageItems, [...activeItems, ...ownPausedItems]) : [];
+    const pausedItems = vintageVisibles.length ? [...ownPausedItems, ...vintageVisibles] : ownPausedItems;
+    // Los de Vintage traen su tema guardado: entran a los filtros por tema y a sus contadores.
+    if (vintageVisibles.length && categories.length) {
+        ({ categories, categoryItems } = conTemasDeVintage(categories, categoryItems, vintageVisibles));
+    }
+    categories = conTemasDirectos(categories, directosResumen);
+    if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
     // "Todos" (CF-CATEGORÍAS-2C/2D) = activas visibles + pausadas visibles,
     // exactamente — ninguna exclusión por confianza, ninguna cerrada o
     // eliminada (esas nunca llegan a activeIndex/pausedIndex).
@@ -768,7 +858,8 @@ export async function onRequest(ctx) {
     const availableCount = dedupedScopedMatches.filter(b =>
         b.status === 'active' && Number(b.available_quantity) > 0
     ).length;
-    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length;
+    const directosNav = rawQ ? 0 : cuantosDirectos(directosResumen, { tema: categoria, subtema: subcategoria });
+    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length + directosNav;
     const availabilityMatches = dedupedScopedMatches.filter(b => {
         if (disponibilidad === 'disponibles') {
             return b.status === 'active' && Number(b.available_quantity) > 0;
@@ -807,7 +898,8 @@ export async function onRequest(ctx) {
     const filtered = dedupeCatalogResults(ranked);
     recordPerf(ctx, 'search', searchStartedAt);
 
-    const totalResults = filtered.length;
+    const directosEnLista = disponibilidad === 'disponibles' ? 0 : directosNav;
+    const totalResults = filtered.length + directosEnLista;
     const totalPages   = Math.max(1, Math.ceil(totalResults / MAX_RESULTS));
     // Página inexistente: 404 real. No redirigimos a la última página porque
     // el tamaño del catálogo cambia y esa normalización convertiría una URL
@@ -833,7 +925,9 @@ export async function onRequest(ctx) {
         ctx.waitUntil(recordSearchMiss({ db: ctx.env.ORDERS_DB, query: rawQ }));
     }
     const offset    = (page - 1) * MAX_RESULTS;
-    const limited   = filtered.slice(offset, offset + MAX_RESULTS);
+    const limited   = directosEnLista
+        ? await paginaConDirectos(ctx, filtered, { tema: categoria, subtema: subcategoria, orden, desde: offset, limite: MAX_RESULTS, precioDe: numericPrice })
+        : filtered.slice(offset, offset + MAX_RESULTS);
     const rangeFrom = totalResults === 0 ? 0 : offset + 1;
     const rangeTo   = offset + limited.length;
 
@@ -910,8 +1004,11 @@ export async function onRequest(ctx) {
     <a href="${href}" class="rc-cta">Ver ficha →</a>`
             : isPaused
                 ? `<div class="rc-order-info">
-      <strong>Disponible por encargo</strong>
-      <span>Precio y disponibilidad a confirmar.</span>
+      ${esEncargoConPrecio(b)
+          ? `<strong>$${escapeHtml(priceStr)} UYU</strong>
+      <span>${b.plazo_dias ? `Lo recibimos en unos ${b.plazo_dias} días.` : 'Te confirmamos la fecha de entrega.'}</span>`
+          : `<strong>Disponible por encargo</strong>
+      <span>Precio y disponibilidad a confirmar.</span>`}
     </div>
     <a href="${escapeHtml(orderWaHref)}" class="rc-cta rc-wa" target="_blank" rel="noopener noreferrer">Pedir este libro</a>`
                 : `<div class="rc-order-info">
@@ -966,12 +1063,25 @@ export async function onRequest(ctx) {
                     ? `Catálogo de libros — Página ${page} | Amado Libros`
                     : 'Comprar libros disponibles y por encargo | Amado Libros';
     const emptyMessage = rawQ
-        ? `<p>Sin resultados para &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}. Intentá con otras palabras${categoria ? ' o cambiá de categoría' : ''}.</p>
-    <section class="manual-request" aria-label="Pedir una búsqueda manual">
-      <strong>Que no aparezca acá no significa que no podamos encontrarlo.</strong>
-      <span>Contanos lo que sabés. Una persona de Amado Libros hace la búsqueda y verifica la edición antes de ofrecerte una opción.</span>
+        ? `<section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
+      <h2 class="manual-request-title">En stock no tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}, pero podemos conseguirlo.</h2>
+      <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Lo traemos por encargo: todas las semanas nos llegan libros nuevos y te confirmamos precio y demora antes de que decidas.</p>
+      <div class="abroad" data-query="${escapeHtml(rawQ)}" hidden>
+        <p class="abroad-wait"><span class="abroad-spinner" aria-hidden="true"></span>Lo vemos juntos: dame unos segundos que te muestro opciones de &ldquo;${safeQ}&rdquo;.</p>
+        <p class="abroad-title" hidden>Estas son opciones que podemos conseguirte por encargo. Tocá la que te interesa.</p>
+        <ul class="abroad-list" aria-live="polite"></ul>
+      </div>
+      <p class="abroad-picked" role="status" aria-live="polite" hidden></p>
+      <form class="rescue-form" data-query="${escapeHtml(rawQ)}" novalidate>
+        <label class="rescue-field"><span>Tu nombre</span><input name="contact_name" type="text" maxlength="80" autocomplete="given-name" placeholder="Opcional"></label>
+        <label class="rescue-field"><span>WhatsApp o correo</span><input name="reply_contact" type="text" maxlength="254" required autocomplete="tel" inputmode="email" placeholder="099 123 456"></label>
+        <input class="rescue-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <button class="manual-request-primary" type="submit">Buscámelo</button>
+        <p class="rescue-status" role="status" aria-live="polite"></p>
+      </form>
+      <p class="manual-request-note">Sin compromiso. Te escribimos con fotos de cada ejemplar y, si entra en stock, también te avisamos.</p>
       <div class="manual-request-actions">
-        <a class="manual-request-primary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Pedir que lo busquemos</a>
+        <a class="manual-request-secondary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Hacer un pedido con más detalles</a>
         <a class="wa-link" href="${escapeHtml(whatsappHref(buildWhatsAppMessage({
             greeting: 'Hola, busqué un libro en Amado Libros y quisiera que me ayudaran',
             motive: 'Búsqueda sin resultados',
@@ -981,7 +1091,8 @@ export async function onRequest(ctx) {
             closing: 'Quisiera saber si pueden conseguirlo y cuánto demoraría. Gracias.',
         })))}" target="_blank" rel="noopener noreferrer">Ir directo a WhatsApp</a>
       </div>
-    </section>`
+    </section>
+    ${rescueHtml({ rawQ, categories, items: totalResults === 0 && !categoria ? eligibleItems : [], previewBase })}`
         : `<p>Todavía no hay resultados en esta categoría. <a href="/catalogo">Volvé a Todos los libros</a>.</p>`;
 
     // Chips de filtros activos — visibilidad clara de qué está aplicado.
@@ -1001,12 +1112,14 @@ export async function onRequest(ctx) {
     const metaDescription = isIndex
         ? page > 1
             ? `Página ${page} de ${totalPages} del catálogo de Amado Libros: títulos disponibles y por encargo, con envíos a todo Uruguay.`
-            : `${activeItems.length} libros disponibles y ${pausedItems.length} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
+            : `${activeItems.length} libros disponibles y ${pausedItems.length + directosEnLista} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
         : 'Resultados en Amado Libros.';
     // Las búsquedas internas no se indexan, pero sí se siguen: `follow` deja
     // que el crawler descubra las fichas enlazadas desde los resultados.
+    // Las páginas que solo tienen directos de proveedor se navegan pero no se ofrecen a Google.
+    const soloDirectos = directosEnLista > 0 && page > Math.max(1, Math.ceil(filtered.length / MAX_RESULTS));
     const robotsMeta = isIndex
-        ? 'index, follow'
+        ? (soloDirectos ? 'noindex, follow' : 'index, follow')
         : (rawQ || disponibilidad || orden) ? 'noindex, follow' : 'noindex';
     // La secuencia limpia /catalogo?page=N tiene canonical propio. Las vistas
     // con búsqueda/categoría/subcategoría siguen noindex y canonicalizan al
@@ -1052,12 +1165,14 @@ export async function onRequest(ctx) {
   <meta property="og:title" content="${pageTitle}">
   <meta property="og:description" content="${metaDescription}">
   <meta property="og:url" content="${escapeHtml(canonicalHref)}">
-  <meta property="og:image" content="${BASE}/images/logo-amado.webp">
+  <meta property="og:image" content="${BASE}/images/compartir-amado-libros.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Amado Libros, librería uruguaya">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${pageTitle}">
   <meta name="twitter:description" content="${metaDescription}">
-  <meta name="twitter:image" content="${BASE}/images/logo-amado.webp">
+  <meta name="twitter:image" content="${BASE}/images/compartir-amado-libros.jpg">
   ${faviconHeadHtml()}
   ${SITE_FONTS_HEAD}
   ${jsonLd}
@@ -1135,13 +1250,65 @@ export async function onRequest(ctx) {
     .rc-cta.rc-wa{color:#117a37;border-color:#b9dfc7;background:#effaf3}
     .rc-card:hover .rc-cta.rc-wa{background:#dcf5e5}
     .empty{padding:2rem 0;color:#64748b;font-size:.95rem}
-    .manual-request{max-width:720px;margin-top:1.35rem;padding:1.25rem;border:1px solid #ead8cc;border-radius:1rem;background:#fff7f3;color:#1e293b}
-    .manual-request strong,.manual-request span{display:block}
-    .manual-request strong{font-size:1.05rem;line-height:1.35}
-    .manual-request span{margin-top:.45rem;color:#64748b;font-size:.88rem}
+    .manual-request{max-width:720px;margin-top:1.1rem;padding:1.4rem 1.4rem 1.2rem;border:1px solid #e2cbbd;border-left:5px solid #9c3d24;border-radius:1rem;background:#fffaf6;color:#1f1b18}
+    .manual-request-title{margin:0;font-size:1.25rem;line-height:1.3;color:#1f1b18;font-weight:800}
+    .manual-request-lead{margin:.55rem 0 0;font-size:1rem;line-height:1.5;color:#2b2622}
+    .manual-request-note{margin:.75rem 0 0;font-size:.9rem;line-height:1.45;color:#4a413a}
     .manual-request-actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1rem}
     .manual-request-actions a{display:inline-flex;min-height:46px;align-items:center;justify-content:center;padding:.7rem 1rem;border-radius:.65rem;font-weight:800;text-decoration:none}
-    .manual-request-primary{background:#e49982;color:#fff}
+    .manual-request-primary{background:#9c3d24;color:#fff}
+    .manual-request-primary:hover,.manual-request-primary:focus-visible{background:#7f3019}
+    .manual-request-secondary{border:1px solid #cdb3a3;background:#fff;color:#1f1b18}
+    .rescue-form{display:grid;grid-template-columns:1fr 1fr auto;gap:.6rem;align-items:end;margin-top:1rem}
+    .rescue-field{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;font-weight:700;color:#1f1b18}
+    .rescue-field span{margin:0;color:#1f1b18;font-size:.85rem}
+    .rescue-field input{min-height:46px;padding:.6rem .75rem;border:1px solid #a8907f;border-radius:.6rem;font:inherit;font-weight:400;background:#fff}
+    .rescue-form button{min-height:46px;padding:.7rem 1.1rem;border:0;border-radius:.65rem;font:inherit;font-weight:800;cursor:pointer}
+    .rescue-form button[disabled]{opacity:.7;cursor:wait}
+    .rescue-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+    .rescue-status{grid-column:1/-1;margin:0;font-size:.9rem;color:#117a37;font-weight:700}
+    .rescue-status.is-error{color:#b4442a}
+    .rescue-form.is-done .rescue-field,.rescue-form.is-done button{display:none}
+    .rescue{max-width:720px;margin-top:1.1rem;color:#1e293b}
+    .rescue h2{margin:0 0 .5rem;font-size:1rem}
+    .rescue-topics{display:flex;flex-wrap:wrap;gap:.5rem}
+    .rescue-topics a{display:inline-flex;min-height:40px;align-items:center;padding:.4rem .9rem;border:1px solid #ead8cc;border-radius:999px;background:#fff;color:#1e293b;font-weight:700;text-decoration:none}
+    .rescue-near{margin:0;padding-left:1.1rem}
+    .rescue-near li{margin:.3rem 0}
+    .rescue-near a{color:#1e293b;font-weight:700}
+    .rescue-near span{color:#64748b}
+    @media (max-width:640px){.rescue-form{grid-template-columns:1fr}}
+    .live{margin-top:1rem}
+    .live-wait{display:flex;align-items:flex-start;gap:.6rem;font-weight:700;color:#2b2622;margin:0}
+    .live-spinner{width:18px;height:18px;margin-top:.15rem;border:3px solid #e6ddd3;border-top-color:#9c3d24;border-radius:50%;animation:abroad-spin .8s linear infinite;flex:none}
+    .live-title{margin:.4rem 0 .7rem;font-size:1.15rem;font-weight:800;color:#1f1b18}
+    .live-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:.6rem}
+    .live-card{display:flex;flex-direction:column;border:1px solid #e6ddd3;border-radius:.7rem;background:#fff;overflow:hidden}
+    .live-card img{width:100%;aspect-ratio:3/4;object-fit:cover;background:#f3ede6}
+    .live-info{display:flex;flex-direction:column;gap:.3rem;padding:.65rem;flex:1}
+    .live-name{font-size:.95rem;color:#1f1b18;line-height:1.25}
+    .live-meta{font-size:.85rem;color:#4a413a}
+    .live-want{margin-top:auto;display:block;text-align:center;padding:.55rem .6rem;border-radius:.5rem;background:#1a7a48;color:#fff;font-weight:700;text-decoration:none}
+    .live-want:hover{background:#14603a}
+    .live-note{margin:.8rem 0 .3rem;color:#2b2622}
+    .live-keep{color:#9c3d24;font-weight:700}
+    .abroad{margin-top:1rem}
+    .abroad [hidden],.abroad-picked[hidden]{display:none}
+    .abroad-wait{display:flex;align-items:center;gap:.6rem;font-weight:700;color:#4a3d30}
+    .abroad-spinner{width:18px;height:18px;border:3px solid #e6ddd3;border-top-color:#a94e3d;border-radius:50%;animation:abroad-spin .8s linear infinite;flex:none}
+    @keyframes abroad-spin{to{transform:rotate(360deg)}}
+    @media (prefers-reduced-motion:reduce){.abroad-spinner{animation:none}}
+    .abroad-title{font-weight:800;color:#1e1a16;margin:.2rem 0 .7rem}
+    .abroad-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:.6rem}
+    .abroad-list li{display:flex;flex-direction:column;gap:.35rem;padding:.6rem;border:1px solid #e6ddd3;border-radius:.65rem;background:#fff}
+    .abroad-list li.is-picked{border-color:#a94e3d;box-shadow:0 0 0 2px #a94e3d inset}
+    .abroad-cover{aspect-ratio:2/3;background:#f3ede6;border-radius:.4rem;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#8a7a6a;font-size:.75rem;text-align:center;padding:.3rem}
+    .abroad-cover img{width:100%;height:100%;object-fit:cover}
+    .abroad-name{font-weight:800;font-size:.88rem;line-height:1.25;color:#1e1a16}
+    .abroad-meta{font-size:.78rem;color:#6b5d50}
+    .abroad-pick{margin-top:auto;min-height:40px;border:1px solid #1e1a16;border-radius:.55rem;background:#fff;font:inherit;font-size:.84rem;font-weight:800;cursor:pointer}
+    .abroad-list li.is-picked .abroad-pick{background:#1e1a16;color:#fff}
+    .abroad-picked{margin:.9rem 0 0;font-weight:700;color:#1e1a16}
     .manual-request-actions .wa-link{border:1px solid #b9dfc7;background:#effaf3;color:#117a37}
     ${FOOTER_STYLES}
     ${CAT_SELECT_STYLES}
@@ -1167,6 +1334,7 @@ ${siteHeaderHtml({ current: 'libros', showSearch: false })}
 </main>
 ${footerHtml(undefined, ctx.request.url)}
 <script src="/search-autocomplete.js" defer></script>
+${totalResults === 0 && rawQ ? '<script src="/sin-resultados.js" defer></script>' : ''}
 ${SITE_HEADER_SCRIPT}
 </body>
 </html>`;

@@ -8,6 +8,8 @@ import {PublicationStore} from '../publication-store.js';
 import {createPublicationService} from '../publication-engine.js';
 import {quoteMercadoLibre,validPolicy,policyHash,normalizeSupplierRow,PublicationError} from '../publication-policy.js';
 import {createPublicationMeli} from '../publication-meli.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 const base={supplierDiscount:.2,arsPerUyu:40,usdPerUyu:40,freightUsdKg:10,laborUyu:0,margin:.4,mlFee:.15,deliveryUyu:200,minimumContributionUyu:100,minimumSaleUyu:100,roundUyu:10,availabilityDays:20,additionalPricePct:0,listingTypeId:'gold_special'};
 const comp={...base,competitive:true,competitiveFloorMargin:.1};

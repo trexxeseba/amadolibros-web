@@ -181,6 +181,13 @@ export async function legacyResponseForRequest(context, options = {}) {
         return goneFor(request, 'legacy_pagination');
     }
 
+    // LOTE-IA-1: las fichas del WordPress viejo vivían en /inicio/<titulo>.
+    // No llevan ID de Mercado Libre, así que no hay equivalente exacto al que
+    // redirigir; Brave las seguía mostrando con 404. Un 410 las saca antes.
+    if (/^\/inicio\/.+/.test(path)) {
+        return goneFor(request, 'legacy_inicio_book');
+    }
+
     if (path === '/categoria-producto') {
         return redirectFor(request, 'legacy_category_root', '/catalogo');
     }

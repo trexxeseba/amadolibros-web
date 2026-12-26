@@ -240,7 +240,9 @@ export async function onRequest(ctx) {
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:url" content="${escapeHtml(canonical)}">
-  <meta property="og:image" content="${BASE}/images/logo-amado.webp">
+  <meta property="og:image" content="${BASE}/images/compartir-amado-libros.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   ${faviconHeadHtml()}
   ${SITE_FONTS_HEAD}
   <script src="/cart.js" defer></script>

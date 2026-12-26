@@ -9,15 +9,15 @@
 //
 // Modo: AGENTES_ML_MODO=real escribe (sólo sumar y sacar); si no, prueba: muestra qué
 // haría. Toda escritura pasa por evaluarEscritura; después de escribir se relee
-// sale_price y, si el visible pasa del 16 %, se saca el ítem. Product Ads: sólo GET.
+// sale_price y, si el visible pasa del 15 %, se saca el ítem. Product Ads: sólo GET.
 // El log de Actions es público: se imprimen ids, títulos, precios y promos propios
 // (ya visibles en Mercado Libre); nunca unidades vendidas, visitas ni montos de Ads.
 import { readFileSync, appendFileSync } from 'node:fs';
 import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
 import { crearCliente } from './ml.mjs';
-import { texto, elegir, detalleError } from './sanear.mjs';
-import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, LIMITES } from './guardas.mjs';
-import { buscarPromo, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar } from './promos-logica.mjs';
+import { texto, elegir, detalleError, forma } from './sanear.mjs';
+import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, esLibroMedico, LIMITES } from './guardas.mjs';
+import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar, precioDelTope } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
 
@@ -44,8 +44,9 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'relistar'].includes(ACCION);
-const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: 4, soloLectura: !escribe });
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar', 'cupon-apagar', 'sumar-fuera'].includes(ACCION);
+const HILOS = Math.min(16, Math.max(1, Number(env.HILOS) || 4)); // el barrido largo sube a 12; un 429 pausa a todos
+const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: HILOS, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
 
 async function leerItems(ids) {
@@ -259,8 +260,8 @@ async function cambiarPrecio() {
 // (NEW_FINAL_PRICE_GREATER_THAN_CURRENT), así que por cada título: se saca de la promo y se vuelve a sumar con
 // el precio que deja TOPE_PCT de descuento sobre el precio normal. Si Mercado Libre no acepta ese precio, se
 // vuelve a sumar con el precio que tenía (queda como estaba). Nunca baja un precio.
-const TOPE_PCT = Math.min(50, Math.max(1, Number(env.TOPE_PCT) || 16));
-async function topeUno(id, promo, { reponer = false } = {}) {
+const TOPE_PCT = Math.min(50, Math.max(1, Number(env.TOPE_PCT) || 15));
+async function topeUno(id, promo, { reponer = false, sacarSiNoDeja = false, estados = ['started'] } = {}) {
   const out = (estado, extra = {}) => ({ item: id, estado, ...extra });
   try {
     if (!ID_RE.test(id)) return out('error', { error: 'item_invalido' });
@@ -270,7 +271,10 @@ async function topeUno(id, promo, { reponer = false } = {}) {
     if (reponer && String(entrada?.status ?? '').toLowerCase() === 'candidate') {
       const original = Number(entrada.original_price);
       if (!(original > 0)) return out('error', { error: 'entrada_sin_precios' });
-      const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+      const objetivo = precioDelTope(original, TOPE_PCT, entrada.max_discounted_price);
+      // La promo pide más descuento que el tope para esta publicación (precio más bajo en su historial): no entra.
+      const maxPromo = Number(entrada.max_discounted_price);
+      if (maxPromo > 0 && objetivo > maxPromo) return out('pide_mas_descuento', { desc_min_pct: Math.round((1 - maxPromo / original) * 1000) / 10 });
       if (modo !== 'real') return out('haria', { objetivo });
       try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, objetivo, entrada)); }
       catch (e) { return out('error', { error: 'post_rechazado', detalle: detalleError(e), objetivo }); }
@@ -278,12 +282,12 @@ async function topeUno(id, promo, { reponer = false } = {}) {
       const despues = entradaEnPromo(await leerPromosItem(id), promo);
       return out(Number(despues?.price) === objetivo ? 'repuesto' : 'sin_verificar', { objetivo, despues: Number(despues?.price ?? 0) || null, estado_entrada: despues?.status ?? null });
     }
-    if (!entrada || String(entrada.status).toLowerCase() !== 'started') return out('no_estaba');
+    if (!entrada || !estados.includes(String(entrada.status).toLowerCase())) return out('no_estaba');
     const original = Number(entrada.original_price), antes = Number(entrada.price);
     if (!(original > 0) || !(antes > 0)) return out('error', { error: 'entrada_sin_precios' });
     const pctHoy = Math.round((1 - antes / original) * 1000) / 10;
     if (pctHoy <= TOPE_PCT + 0.05) return out('ya_dentro', { antes, pct: pctHoy });
-    const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+    let objetivo = precioDelTope(original, TOPE_PCT, entrada.max_discounted_price);
     if (objetivo <= antes) return out('error', { error: 'objetivo_no_sube', antes, objetivo });
     if (modo !== 'real') return out('haria', { antes, objetivo, pct_hoy: pctHoy });
     try { await ml.delete(`/seller-promotions/items/${id}?promotion_type=${encodeURIComponent(promo.type)}&promotion_id=${encodeURIComponent(promo.id)}&${V2}`); }
@@ -291,7 +295,18 @@ async function topeUno(id, promo, { reponer = false } = {}) {
     await sleep(4000);
     const cand = entradaEnPromo(await leerPromosItem(id), promo);
     const sumarCon = async precio => { try { await ml.post(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, precio, cand)); return null; } catch (e) { return detalleError(e); } };
+    // Ya fuera de la promo, la entrada candidata trae el precio máximo que acepta: el objetivo no lo pasa por el redondeo.
+    const objetivoFinal = precioDelTope(original, TOPE_PCT, cand?.max_discounted_price);
+    if (objetivoFinal > antes) objetivo = objetivoFinal;
     const err = await sumarCon(objetivo);
+    if (err && sacarSiNoDeja) {
+      // Seba, 10/12/2026: "bajar a 15 % y si no deja, sacar". Mercado Libre no aceptó el precio del tope: la
+      // publicación queda fuera de la promo (ya se hizo el DELETE) y no se vuelve a sumar al descuento alto.
+      await sleep(3000);
+      const quedo = entradaEnPromo(await leerPromosItem(id), promo);
+      const sigue = ['started', 'pending'].includes(String(quedo?.status ?? '').toLowerCase());
+      return out(sigue ? 'error' : 'sacado', { error: sigue ? 'sigue_en_la_promo' : null, detalle: err, antes, objetivo, pct_hoy: pctHoy, estado_entrada: quedo?.status ?? null });
+    }
     if (err) {
       const errVuelta = await sumarCon(antes);
       return out(errVuelta ? 'error' : 'quedo_como_estaba', { error: 'post_rechazado', detalle: err, antes, objetivo, rango: { min: cand?.min_discounted_price ?? null, max: cand?.max_discounted_price ?? null }, vuelta: errVuelta });
@@ -322,6 +337,127 @@ async function topePromo() {
   imprimir('resultados', resultados);
   imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, por_estado: porEstado });
   if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
+}
+
+// barrido-tope (Seba, 10/12/2026: "dejar como máximo el 15 % de promos, fijate si deja bajar, sino elimina"):
+// recorre TODAS las promociones escribibles de la cuenta (empezadas y programadas; nunca cupones ni relámpago
+// LIGHTNING) y, por cada publicación cuyo descuento visible pasa de TOPE_PCT, aplica topeUno con
+// sacarSiNoDeja: baja al tope y, si Mercado Libre no lo acepta, la saca de esa promo. En prueba sólo lista.
+// El log es público: ids, título no, promo y porcentajes (ya visibles en Mercado Libre).
+const ESTADOS_BARRIDO = ['started', 'pending'];
+const SOLO_PROMO = String(env.SOLO_PROMO ?? '').trim();
+async function entradasDePromo(promo) {
+  const out = [];
+  for (const st of ESTADOS_BARRIDO) {
+    let token = null;
+    for (let i = 0; i < 400; i++) {
+      const r = await ml.get(`/seller-promotions/promotions/${encodeURIComponent(promo.id)}/items?promotion_type=${promo.type}&status=${st}&${V2}&limit=50${token ? `&search_after=${encodeURIComponent(token)}` : ''}`);
+      const res = lista(r); out.push(...res.map(e => ({ ...e, status: e.status ?? st })));
+      token = r?.paging?.searchAfter ?? r?.paging?.search_after ?? null;
+      if (!res.length || !token) break;
+    }
+  }
+  return out;
+}
+async function barridoTope() {
+  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  const tanda = Math.min(600, Math.max(1, Number(env.TANDA) || 150));
+  // Seba, 10/12/2026 ("todo todo"): entra todo, también la Liquidación de diciembre. "Amado Week" sigue afuera.
+  const esLiquidacion = p => /amado\s*week/i.test(String(p.name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+  const promos = (await leerPromosCuenta()).filter(p => p?.id && TIPOS_ESCRIBIBLES.has(p.type) && !TIPOS_PROHIBIDOS.has(p.type) && !esLiquidacion(p) && ESTADOS_BARRIDO.includes(String(p.status ?? '').toLowerCase()));
+  // SOLO_PROMO (Seba, 14/12/2026: "Navidad y Reyes al 14 %"): el barrido se limita a esa promoción, por nombre.
+  if (SOLO_PROMO) {
+    const b = buscarPromo(promos, SOLO_PROMO);
+    if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+    promos.splice(0, promos.length, b.promo);
+  }
+  imprimir('promos_a_recorrer', promos.map(resumenPromo));
+  const pasan = [];
+  const porPromo = {};
+  for (const promo of promos) {
+    const entradas = await entradasDePromo(promo);
+    let alto = 0;
+    for (const e of entradas) {
+      const original = Number(e.original_price), precio = Number(e.price);
+      if (!(original > 0) || !(precio > 0)) continue;
+      const pct = Math.round((1 - precio / original) * 1000) / 10;
+      if (pct <= TOPE_PCT + 0.05) continue;
+      alto++;
+      const objetivo = Math.ceil(original * (1 - TOPE_PCT / 100));
+      const max = Number(e.max_discounted_price);
+      const min = Number(e.min_discounted_price);
+      // Rango de descuento que acepta la promo para esta publicación, en % (sin montos: el log es público).
+      const pctDe = v => Number.isFinite(v) && v > 0 ? Math.round((1 - v / original) * 1000) / 10 : null;
+      const detalle = { estado: e.status ?? null, descMinPct: pctDe(max), descMaxPct: pctDe(min), meliPct: Number.isFinite(Number(e.meli_percentage)) ? Number(e.meli_percentage) : null, vendedorPct: Number.isFinite(Number(e.seller_percentage)) ? Number(e.seller_percentage) : null };
+      pasan.push({ item: e.id, promo, pct, objetivo, detalle, prevision: Number.isFinite(max) && max > 0 ? (objetivo <= max ? 'baja' : 'saca') : 'intenta' });
+    }
+    porPromo[`${promo.name ?? promo.id} (${promo.type}, ${promo.status})`] = { entradas: entradas.length, sobre_el_tope: alto };
+  }
+  pasan.sort((a, b) => b.pct - a.pct);
+  const previsiones = pasan.reduce((a, r) => ({ ...a, [r.prevision]: (a[r.prevision] ?? 0) + 1 }), {});
+  imprimir('barrido', { tope_pct: TOPE_PCT, modo, por_promo: porPromo, entradas_sobre_el_tope: pasan.length, publicaciones_distintas: new Set(pasan.map(r => r.item)).size, prevision: previsiones, tanda });
+  resumen(`### Barrido del tope de ${TOPE_PCT} % (${modo})\n\n| Promoción | Entradas | Sobre el tope |\n|---|---|---|\n` + Object.entries(porPromo).map(([k, v]) => `| ${texto(k)} | ${v.entradas} | ${v.sobre_el_tope} |`).join('\n') + `\n\nPrevisión (según el rango que acepta cada promo): ${JSON.stringify(previsiones)}`);
+  if (modo !== 'real') {
+    // Lista completa (hasta 300) en el resumen de la corrida: los logs largos de Actions se truncan y no se pueden leer.
+    const cel = v => v === null || v === undefined ? '' : String(v);
+    resumen(`\n#### Entradas sobre el tope (${Math.min(pasan.length, 300)} de ${pasan.length})\n\n| Publicación | Promoción | Tipo | Estado | Descuento % | Rango que acepta la promo % | Aporta ML % | Aporta vendedor % | Previsión |\n|---|---|---|---|---|---|---|---|---|\n` + pasan.slice(0, 300).map(r => `| ${r.item} | ${texto(r.promo.name ?? r.promo.id)} | ${r.promo.type} | ${cel(r.detalle.estado)} | ${r.pct} | ${r.detalle.descMinPct !== null || r.detalle.descMaxPct !== null ? `${cel(r.detalle.descMinPct)} a ${cel(r.detalle.descMaxPct)}` : 'sin rango'} | ${cel(r.detalle.meliPct)} | ${cel(r.detalle.vendedorPct)} | ${r.prevision} |`).join('\n'));
+    imprimir('muestra_mayor_descuento', pasan.slice(0, 40).map(r => ({ item: r.item, promo: r.promo.name, pct: r.pct, prevision: r.prevision })));
+    return imprimir('resultado', { ok: true, modo, accion: ACCION, sobre_el_tope: pasan.length });
+  }
+  // Con PRESUPUESTO_MIN se procesa todo lo que se pueda dentro de ese tiempo (corrida larga encadenada); si no, una
+  // tanda de TANDA publicaciones. Una publicación se trabaja entera (todas sus promos, una tras otra) por un solo
+  // hilo: Mercado Libre bloquea la oferta si se tocan dos promos del mismo ítem a la vez.
+  const presupuestoMs = (Number(env.PRESUPUESTO_MIN) || 0) * 60000, inicio = Date.now();
+  const porItem = new Map();
+  for (const r of pasan) { if (!porItem.has(r.item)) porItem.set(r.item, []); porItem.get(r.item).push(r); }
+  const grupos = [...porItem.values()];
+  const cola = presupuestoMs ? [...grupos] : grupos.slice(0, tanda);
+  const resultados = [];
+  let sinTocar = 0;
+  await Promise.all(Array.from({ length: HILOS }, async () => {
+    while (cola.length) {
+      if (presupuestoMs && Date.now() - inicio > presupuestoMs) { sinTocar += cola.length; cola.length = 0; break; }
+      const grupo = cola.shift();
+      for (const r of grupo) {
+        const x = await topeUno(r.item, r.promo, { sacarSiNoDeja: true, estados: ESTADOS_BARRIDO });
+        resultados.push({ ...x, promo: r.promo.name, pct_antes: r.pct });
+        console.log(`- ${x.item} ${r.promo.name} ${x.estado}${x.error ? ' ' + x.error : ''}`);
+      }
+    }
+  }));
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  const quedan = presupuestoMs ? sinTocar : Math.max(0, grupos.length - Math.min(grupos.length, tanda));
+  imprimir('resultados', resultados.map(r => ({ item: r.item, promo: r.promo, estado: r.estado, error: r.error ?? null, pct_antes: r.pct_antes })));
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, publicaciones_que_quedan: quedan, por_estado: porEstado });
+  if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `quedan=${quedan}\n`);
+  if (resultados.some(r => r.estado === 'error')) process.exitCode = 1;
+}
+
+// cupon-apagar (Seba, 14/12/2026, "opción 1": campaña al 14 % y cupones apagados, para que nadie vea más de
+// 14 %): termina UNA campaña de cupón del vendedor, por nombre exacto. Es la única escritura sobre cupones y
+// pide pedido_seba. Antes imprime la configuración del cupón (ya visible en Mercado Libre) para poder
+// recrearlo a mano: por API no se crean. Nunca imprime presupuesto ni uso del cupón (el log es público).
+const CLAVE_PRIVADA_CUPON = /budget|presupuesto|used|usado|redeem|canje|spent|gast|consum|remaining|restante|buyers|orders|sales|ventas/i;
+const sinPrivados = o => o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, CLAVE_PRIVADA_CUPON.test(k) ? '(no se imprime)' : (v && typeof v === 'object' ? forma(v) : v)])) : null;
+async function cuponApagar() {
+  const b = buscarCupon(await leerPromosCuenta(), PROMOCION);
+  if (!b.cupon) return fallo('cupon_' + b.error, { candidatas: b.candidatas ?? [] });
+  const cupon = b.cupon;
+  const ruta = `/seller-promotions/promotions/${encodeURIComponent(cupon.id)}?promotion_type=SELLER_COUPON_CAMPAIGN&${V2}`;
+  const det = await ml.sonda(ruta);
+  const muestra = await ml.sonda(`/seller-promotions/promotions/${encodeURIComponent(cupon.id)}/items?promotion_type=SELLER_COUPON_CAMPAIGN&${V2}&limit=1`);
+  imprimir('cupon', { resumen: resumenPromo(cupon), http: det.status, configuracion: det.ok ? sinPrivados(det.json) : null, entrada_de_muestra: sinPrivados(lista(muestra.json)[0] ?? null) });
+  if (!['started', 'pending'].includes(String(cupon.status ?? '').toLowerCase())) return imprimir('resultado', { ok: true, modo, accion: ACCION, cupon: cupon.name, no_estaba_activo: true, estado: cupon.status ?? null });
+  if (modo !== 'real') return imprimir('resultado', { ok: true, modo, accion: ACCION, cupon: cupon.name, haria: 'apagar' });
+  if (!PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  let del;
+  try { del = await ml.delete(ruta); }
+  catch (e) { return fallo('delete_fallo', { cupon: cupon.name, detalle: detalleError(e) }); }
+  await sleep(5000);
+  const despues = (await leerPromosCuenta()).find(p => p?.id === cupon.id);
+  const sigue = ['started', 'pending'].includes(String(despues?.status ?? '').toLowerCase());
+  imprimir('resultado', { ok: !sigue, modo, accion: ACCION, cupon: cupon.name, respuesta: elegir(del ?? {}, ['status', 'message']), estado_despues: despues?.status ?? 'ya_no_figura' });
+  if (sigue) process.exitCode = 1;
 }
 
 // relistar (Seba, 2/12/2026): publicaciones en una promo que quedaron con el precio de lista bajo (el precio
@@ -406,6 +542,116 @@ async function envioGratis() {
   if (!ok) process.exitCode = 1;
 }
 
+// fuera-de-promo (Seba, 15/12/2026: "¿cuáles quedaron por fuera? quiero todo mi catálogo con un 5 %"): sólo
+// lectura. Cruza las publicaciones activas con las entradas de la promoción y cuenta cuáles no tienen el
+// descuento, separando las que Mercado Libre invitó (candidatas) de las que no. De una muestra de las no
+// invitadas lee qué otras promociones aceptan, para saber por dónde darles el 5 %.
+async function leerFuera(promo) {
+  const activas = []; let scroll = null;
+  for (let i = 0; i < 400; i++) {
+    const d = await ml.get(`/users/${CUENTA.sellerId}/items/search?status=active&search_type=scan&limit=100${scroll ? `&scroll_id=${encodeURIComponent(scroll)}` : ''}`);
+    const r = d?.results ?? []; if (!r.length) break;
+    activas.push(...r); scroll = d?.scroll_id; if (!scroll) break;
+  }
+  const ids = [...new Set(activas)];
+  const porEstado = { started: new Set(), pending: new Set(), candidate: new Set() };
+  for (const st of Object.keys(porEstado)) {
+    let token = null;
+    for (let i = 0; i < 400; i++) {
+      const r = await ml.get(`/seller-promotions/promotions/${encodeURIComponent(promo.id)}/items?promotion_type=${promo.type}&status=${st}&${V2}&limit=50${token ? `&search_after=${encodeURIComponent(token)}` : ''}`);
+      const res = lista(r); for (const e of res) porEstado[st].add(e.id);
+      token = r?.paging?.searchAfter ?? r?.paging?.search_after ?? null;
+      if (!res.length || !token) break;
+    }
+  }
+  const dentro = new Set([...porEstado.started, ...porEstado.pending]);
+  const fuera = ids.filter(id => !dentro.has(id));
+  const items = await leerItems(fuera.slice(0, 4000));
+  const excluidosLista = new Set((config.items ?? []).map(x => String(x).toUpperCase()));
+  const motivo = it => !(it.available_quantity > 0) ? 'sin_stock' : esLibroMedico(it.title, config) ? 'libro_medico' : excluidosLista.has(it.id) ? 'lista_manual' : 'sin_motivo_a_la_vista';
+  return { ids, dentro, fuera, items, motivo, invitadasLista: porEstado.candidate };
+}
+async function fueraDePromo() {
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  const promo = b.promo;
+  const { ids, dentro, fuera, items, motivo } = await leerFuera(promo);
+  const cuenta = items.reduce((a, it) => { const m = motivo(it); a[m] = (a[m] ?? 0) + 1; return a; }, {});
+  // Muestra de las que no tienen motivo a la vista: qué promociones aceptan hoy (tipo, estado y rango en %).
+  const muestra = [];
+  for (const it of items.filter(it => motivo(it) === 'sin_motivo_a_la_vista').slice(0, 12)) {
+    const entradas = await leerPromosItem(it.id);
+    const pct = (v, o) => Number(v) > 0 && Number(o) > 0 ? Math.round((1 - Number(v) / Number(o)) * 1000) / 10 : null;
+    muestra.push({ item: it.id, titulo: texto(it.title).slice(0, 60), precio: it.price, alta: String(it.date_created ?? '').slice(0, 10), promos: entradas.map(e => ({ tipo: e.type, nombre: e.name || null, estado: e.status, desc_min_pct: pct(e.max_discounted_price, e.original_price), desc_hoy_pct: pct(e.price, e.original_price) })) });
+  }
+  imprimir('fuera_de_promo', { promo: resumenPromo(promo), activas: ids.length, con_el_descuento: ids.length - fuera.length, en_la_promo_pero_no_activas: [...dentro].filter(id => !ids.includes(id)).length, fuera: fuera.length, por_motivo: cuenta });
+  imprimir('muestra_fuera', muestra);
+  resumen(`### Fuera de ${texto(promo.name)}\n\nActivas: ${ids.length} · con el descuento: ${ids.length - fuera.length} · fuera: ${fuera.length} (${JSON.stringify(cuenta)}).`);
+  imprimir('resultado', { ok: true, modo, accion: ACCION, fuera: fuera.length });
+}
+
+// auditar-promo (15/12/2026): sólo lectura. Para cada publicación con la promoción en curso compara el precio
+// con descuento contra el precio de lista de la publicación. Marca las que quedaron con más descuento que
+// TOPE_PCT y las que la promoción toma con otro precio de lista. De una muestra lee el precio visible.
+async function auditarPromo() {
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  const promo = b.promo, entradas = new Map();
+  for (const st of ['started', 'pending']) {
+    let token = null;
+    for (let i = 0; i < 400; i++) {
+      const r = await ml.get(`/seller-promotions/promotions/${encodeURIComponent(promo.id)}/items?promotion_type=${promo.type}&status=${st}&${V2}&limit=50${token ? `&search_after=${encodeURIComponent(token)}` : ''}`);
+      const res = lista(r); for (const e of res) entradas.set(e.id, e);
+      token = r?.paging?.searchAfter ?? r?.paging?.search_after ?? null;
+      if (!res.length || !token) break;
+    }
+  }
+  const items = await leerItems([...entradas.keys()]);
+  const pct = (v, o) => Number(v) > 0 && Number(o) > 0 ? Math.round((1 - Number(v) / Number(o)) * 1000) / 10 : null;
+  const filas = items.map(it => { const e = entradas.get(it.id); return { item: it.id, titulo: texto(it.title).slice(0, 50), estado: it.status, lista: it.price, promo_lista: Number(e.original_price) || null, promo_precio: Number(e.price) || null, pct_sobre_lista: pct(e.price, it.price), pct_segun_promo: pct(e.price, e.original_price) }; });
+  const activas = filas.filter(f => f.estado === 'active');
+  const pasadas = activas.filter(f => f.pct_sobre_lista !== null && f.pct_sobre_lista > TOPE_PCT + 0.5).sort((a, c) => c.pct_sobre_lista - a.pct_sobre_lista);
+  const otraLista = activas.filter(f => f.promo_lista !== null && Math.abs(f.promo_lista - f.lista) >= 1);
+  const tramos = pasadas.reduce((a, f) => { const k = f.pct_sobre_lista > 30 ? 'mas_de_30' : f.pct_sobre_lista > 15 ? '15_a_30' : f.pct_sobre_lista > 10 ? '10_a_15' : 'hasta_10'; a[k] = (a[k] ?? 0) + 1; return a; }, {});
+  const muestra = [];
+  for (const f of pasadas.slice(0, 25)) {
+    const [venta, precios, crudas] = await Promise.all([leerSalePrice(f.item), ml.sonda(`/items/${f.item}/prices`).then(r => r.ok ? r.json : null), leerPromosItem(f.item)]);
+    muestra.push({ ...f, visible: venta ? elegir(venta, ['amount', 'regular_amount']) : null, precios: (precios?.prices ?? []).map(x => ({ tipo: x.type, monto: x.amount, tachado: x.regular_amount ?? null, canal: x.conditions?.context_restrictions ?? null })), entrada: resumenEntrada(entradaEnPromo(crudas, promo)) });
+  }
+  imprimir('auditoria', { promo: resumenPromo(promo), tope_pct: TOPE_PCT, entradas: entradas.size, activas: activas.length, con_mas_descuento_que_el_tope: pasadas.length, por_tramo: tramos, promo_con_otro_precio_de_lista: otraLista.length });
+  imprimir('pasadas', pasadas.slice(0, 400).map(f => elegir(f, ['item', 'lista', 'promo_lista', 'promo_precio', 'pct_sobre_lista', 'pct_segun_promo'])));
+  imprimir('muestra', muestra);
+  resumen(`### Auditoría de ${texto(promo.name)}\n\nEn curso: ${activas.length} · con más de ${TOPE_PCT} % sobre el precio de lista: ${pasadas.length} (${JSON.stringify(tramos)}).`);
+  imprimir('resultado', { ok: true, modo, accion: ACCION, pasadas: pasadas.length });
+}
+
+// sumar-fuera (Seba, 15/12/2026: "quiero todo mi catálogo con un 5 %"): suma a la promoción, con TOPE_PCT de
+// descuento, las publicaciones activas que hoy no lo tienen. Quedan afuera, como siempre, los libros médicos,
+// la lista manual y las que no tienen stock; y las que la promo sólo acepta con más descuento que el tope.
+// De a TANDA por corrida (hasta 600). No saca ni cambia ninguna que ya esté adentro.
+async function sumarFuera() {
+  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
+  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
+  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
+  if (TIPOS_PROHIBIDOS.has(b.promo.type) || !TIPOS_ESCRIBIBLES.has(b.promo.type)) return fallo('tipo_no_permitido', { tipo: b.promo.type });
+  const { fuera, items, motivo } = await leerFuera(b.promo);
+  const sumables = items.filter(it => motivo(it) === 'sin_motivo_a_la_vista').map(it => it.id);
+  const tanda = Math.min(600, Math.max(1, Number(env.TANDA) || 150));
+  imprimir('lote', { promo: resumenPromo(b.promo), tope_pct: TOPE_PCT, fuera: fuera.length, sumables: sumables.length, tanda, modo });
+  const cola = sumables.slice(0, tanda), resultados = [];
+  await Promise.all(Array.from({ length: HILOS }, async () => {
+    while (cola.length) {
+      const id = cola.shift();
+      const r = await topeUno(id, b.promo, { reponer: true });
+      resultados.push(r);
+      console.log(`- ${id} ${r.estado}${r.error ? ' ' + r.error : ''}`);
+    }
+  }));
+  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
+  imprimir('resultados', resultados.map(r => ({ item: r.item, estado: r.estado, error: r.error ?? null, desc_min_pct: r.desc_min_pct ?? null })));
+  imprimir('resultado', { ok: !resultados.some(r => r.estado === 'error'), modo, accion: ACCION, procesadas: resultados.length, quedan_para_otra_corrida: Math.max(0, sumables.length - resultados.length), por_estado: porEstado });
+}
+
 async function seleccion() {
   const hoy = fechaMontevideo(), desde = fechaCorrida(-DIAS_VENTAS);
   const ordenes = []; let totalOrdenes = null;
@@ -468,7 +714,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, relistar, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, 'auditar-promo': auditarPromo, 'sumar-fuera': sumarFuera, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);

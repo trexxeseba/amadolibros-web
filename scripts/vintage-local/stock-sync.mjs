@@ -13,6 +13,7 @@
 //    toca un precio que se mueva más del doble o a menos de la mitad (dato sospechoso).
 // Lee el estado real en /items/bulk antes de cada PUT y registra lo aplicado en
 // la tabla vintage_stock_sync de publisher.sqlite. Mismo reloj de 2 s que el motor.
+import {esSkuSbs} from './sku.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -23,6 +24,7 @@ import {hasSupplierStock,stockIsFresh,safeCode,quoteMercadoLibre,VINTAGE_STOCK_M
 import {bulkItemsPath,bulkEntryItem} from '../../worker-sync/meli-bulk.js';
 import {createVintageBulkFetch} from '../../functions/_shared/meli-vintage-bulk.js';
 import {vintageMinimumFor} from '../../worker-sync/vintage-pricing.js';
+import {riesgoVintage} from '../../worker-sync/ip-risk.js';
 
 // 'correct': pasada con tiempo limitado que mira al ganador de la ficha de cada libro ya
 // publicado (el más viejo sin mirar primero) y le pone el precio competitivo. Es el 30 % del
@@ -30,7 +32,13 @@ import {vintageMinimumFor} from '../../worker-sync/vintage-pricing.js';
 // 'stock_only': pausa y reactiva como pause_and_reactivate pero nunca toca precios. Es el modo de
 // la nube: los precios de Vintage los maneja Precio Ganador (precio-ganador/) y no hay que pisarlos.
 export const MODES=['report','pause_only','pause_and_reactivate','stock_only','correct'];
-export const ITEM_FIELDS='id,seller_id,status,available_quantity,seller_custom_field,price,currency_id';
+export const ITEM_FIELDS='id,seller_id,status,available_quantity,seller_custom_field,price,currency_id,title,attributes';
+// 22/12/2026 (Seba: "es un error que eso haya quedado"): una pausada por falta de stock no se reactiva si el filtro de HOY frena su
+// título o su editorial. Así quedaron activas publicaciones de editoriales bloqueadas: estaban pausadas el día de la limpieza (que mira
+// solo las activas) y esta sincronización las reactivó después.
+const editorialDe=item=>(item?.attributes??[]).filter(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a?.id)).map(a=>a?.value_name).filter(Boolean);
+// Solo frena con un motivo real del filtro: sin listas cargadas o sin título no hay qué juzgar (las altas ya fallan cerrado por su lado).
+export function frenadaPorFiltro(item,evaluar=riesgoVintage){let r;try{r=evaluar(item?.title,...editorialDe(item));}catch{return null;}return r&&!['lista_no_cargada','sin_titulo'].includes(r)?r:null;}
 export const MAX_PRICE_RATIO=2;
 const SCHEMA=`CREATE TABLE IF NOT EXISTS vintage_stock_sync (isbn TEXT PRIMARY KEY,item_id TEXT NOT NULL,desired_status TEXT,applied_status TEXT,missing_since INTEGER NOT NULL DEFAULT 0,feed_id TEXT,attempts INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,last_error TEXT,updated_at INTEGER NOT NULL DEFAULT 0)`;
 const TRANSIENT_MS=300000,LONG_MS=86400000;
@@ -54,7 +62,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
  await fs.mkdir(directory,{recursive:true});
  const db=openDatabase(path.join(directory,'publisher.sqlite')),stmt=(sql,...args)=>db.prepare(sql).bind(...args);
  const env={ORDERS_DB:db,USER_ID:SELLER,APP_ID:c.app_id};
- const broker=brokerFactory(c),limited=createVintageBulkFetch({intervalMs});
+ const broker=brokerFactory(c),limited=createVintageBulkFetch({intervalMs,cooldownFloorMs:intervalMs<2000?15000:120000}); // misma pausa inicial que el motor: comparten el reloj
  let tokenCache=null;
  const api=apiFactory({sellerId:SELLER,timeouts:{request:60000,create:60000},tokenProvider:async()=>{if(!tokenCache||tokenCache.expires_at<now()+15000)tokenCache=await broker('token');return tokenCache.access_token;},tokenInvalidator:async(e,token)=>{tokenCache=null;await broker('invalidate',{access_token:token});},fetcher:(url,options)=>limited(env,url,options)});
  try{
@@ -106,11 +114,12 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
    for(const row of group){
     const item=bodies.get(row.item_id);
     if(!item){await failed(row,'item_unavailable',TRANSIENT_MS);summary.errors++;continue;}
-    if(String(item.seller_id)!==SELLER||item.seller_custom_field!==`AMADO-AR-${row.isbn}`){await failed(row,'item_identity_mismatch',LONG_MS);summary.skipped++;continue;}
+    if(String(item.seller_id)!==SELLER||!esSkuSbs(item.seller_custom_field,row.isbn)){await failed(row,'item_identity_mismatch',LONG_MS);summary.skipped++;continue;}
     if(!['active','paused'].includes(item.status)){await failed(row,`item_status_${/^[a-z_]{1,30}$/.test(String(item.status))?item.status:'unknown'}`,LONG_MS);summary.skipped++;continue;}
     const quantity=Number(item.available_quantity);
     if(item.status===row.desired_status&&(row.desired_status==='paused'||quantity>0)){await applied(row,item.status);summary.unchanged++;continue;}
     if(row.desired_status==='active'&&(await pausadasIpSet(blockedIds)).has(String(row.item_id))){await failed(row,'pausada_por_propiedad_intelectual',LONG_MS);summary.skipped++;continue;}
+    if(row.desired_status==='active'&&frenadaPorFiltro(item)){await failed(row,'frenada_por_filtro',LONG_MS);summary.skipped++;summary.frenadas_por_filtro=(summary.frenadas_por_filtro??0)+1;continue;}
     if(row.desired_status==='active'&&item.status==='paused'&&row.applied_status!=='paused'&&quantity!==0){await failed(row,'paused_externally',LONG_MS);summary.skipped++;continue;}
     const body=row.desired_status==='paused'?{status:'paused'}:{status:'active',available_quantity:1};
     try{await api.call(env,`/items/${row.item_id}`,{method:'PUT',body});}
@@ -144,7 +153,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
     let item;
     try{item=bulkEntryItem((await api.call(env,bulkItemsPath([item_id],ITEM_FIELDS)))?.[0]);}
     catch(error){if(error.status===429){summary.state='backoff';break;}summary.errors++;await save(isbn,item_id,competitor,null);continue;}
-    if(!item||String(item.seller_id)!==SELLER||item.seller_custom_field!==`AMADO-AR-${isbn}`||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;await save(isbn,item_id,competitor,null);continue;}
+    if(!item||String(item.seller_id)!==SELLER||!esSkuSbs(item.seller_custom_field,isbn)||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;await save(isbn,item_id,competitor,null);continue;}
     if(item.price===price){summary.price_unchanged++;await save(isbn,item_id,competitor,price);continue;}
     const ratio=price/item.price;
     if(!(price>=vintageMinimumFor(policy))||!Number.isFinite(ratio)||ratio>MAX_PRICE_RATIO||ratio<1/MAX_PRICE_RATIO){summary.price_skipped++;await save(isbn,item_id,competitor,null);onStatus({isbn,item_id,price_skipped:{from:item.price,to:price}});continue;}
@@ -181,7 +190,7 @@ export async function syncStock({connection,excel,directory,mode='pause_and_reac
     if(Array.isArray(entries))for(const entry of entries){const item=bulkEntryItem(entry);if(item&&item.id)bodies.set(item.id,item);}
     for(const r of group){
      const item=bodies.get(r.item_id);
-     if(!item||String(item.seller_id)!==SELLER||item.seller_custom_field!==`AMADO-AR-${r.isbn}`||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;continue;}
+     if(!item||String(item.seller_id)!==SELLER||!esSkuSbs(item.seller_custom_field,r.isbn)||item.currency_id!=='UYU'||!['active','paused'].includes(item.status)){summary.price_skipped++;continue;}
      if(item.price===r.price){await setPrice(r.isbn,r.price);summary.price_unchanged++;continue;}
      const ratio=r.price/item.price;
      if(!(r.price>=vintageMinimumFor(policy))||!Number.isFinite(ratio)||ratio>MAX_PRICE_RATIO||ratio<1/MAX_PRICE_RATIO){summary.price_skipped++;onStatus({isbn:r.isbn,item_id:r.item_id,price_skipped:{from:item.price,to:r.price}});continue;}

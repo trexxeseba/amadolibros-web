@@ -79,7 +79,7 @@ export function paginas(x) {
 export function edicionDe(item) {
   const a = item?.attributes ?? [];
   const isbn = isbnsDe(valor(a, ATRIBUTOS_EDICION.isbn)?.v);
-  const sku = /^AMADO-AR-(\d{10,13})$/.exec(item?.seller_custom_field ?? '')?.[1];
+  const sku = /^(?:VZV|AMADO-AR)-(\d{10,13})$/.exec(item?.seller_custom_field ?? '')?.[1];
   if (sku && isbn13(sku)) isbn.add(isbn13(sku));
   return {
     isbn: [...isbn],

@@ -47,7 +47,7 @@ jobs:
           name: ai-baseline-logs-2026-08-09-2026-08-10
           path: artifacts/seo/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
   ga4:
     name: GA4 baseline
@@ -87,7 +87,7 @@ jobs:
           name: ai-baseline-ga4-2026-07-01-2026-08-11
           path: artifacts/ga4/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
   gsc:
     name: GSC baseline
@@ -122,4 +122,4 @@ jobs:
           name: ai-baseline-gsc-2026-05-11-2026-08-08
           path: artifacts/gsc/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3

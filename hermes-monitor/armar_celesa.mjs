@@ -2,6 +2,7 @@
 //   node hermes-monitor/armar_celesa.mjs <celesa.csv> <salida.json>
 // Filtros: sin arroba, sin riesgo de propiedad intelectual (mismo filtro que el publicador), con autor, con tapa, precio de 8 a 60 euros y 2 o más unidades.
 // Precio: precioCelesa (descuento estimado de 15 %, ganancia de 25 % con piso de $500). Los EAN que ya están en Arnoia no se repiten.
+import '../scripts/lib/ip-risk-auto.mjs';
 import fs from 'node:fs';
 import {ipRisk} from '../worker-sync/ip-risk.js';
 import {precioCelesa, pesoEstimadoCelesa} from './lib.mjs';

@@ -83,14 +83,24 @@ node --test scripts/__tests__/*.test.js
 node --test scripts/reports/__tests__/*.test.js
 # Partes automáticos sin IA (scripts/partes/): parte de Vintage y control de Precio Ganador.
 node --test scripts/__tests__/partes.test.mjs
+# Control técnico semanal de SEO (scripts/seo/control-tecnico.mjs): lectura de robots, mapas y páginas.
+node --test scripts/seo/control-tecnico.test.mjs
+# Encabezado y pie de los mails automáticos (APP, PROYECTO, COMETIDO y cómo desactivarlos).
+node --test scripts/vintage-cloud/aviso-encabezado.test.mjs
 # Agentes diarios de Mercado Libre en la nube (agentes-ml/): cliente, guardas y jobs.
 node --test agentes-ml/test/*.test.mjs
 node --test poda/test/*.test.mjs
+# Precio Ganador: en Vintage las pruebas dejaron de correr en cada tanda (23/12/2026).
+node --experimental-sqlite --test precio-ganador/test/*.test.mjs
 # Lectores de PDF de Celesa/SBS y sellado de compras (scripts/purchases/).
 node --test scripts/purchases/__tests__/*.test.mjs
+node --test scripts/club-amado/__tests__/*.test.mjs
 # Node 22.12 (runner fijado en CI/deploy) todavía mantiene node:sqlite detrás
 # de este flag. En Node >=22.13 el flag es inocuo y conserva la misma suite.
 node --experimental-sqlite --test functions/__tests__/*.test.js
+# 22/12/2026: el publicador de la nube corre sus pruebas con los mails apagados por variable (vintage-nube.yml). El 18/12 un cambio pasó
+# esta suite y rompió esa corrida: dos días sin publicar. Se repite aquí con las mismas variables para que el PR lo detecte.
+EN_RIESGO_MAILS=off VINTAGE_CIERRE_MAIL=off node --experimental-sqlite --test functions/__tests__/vintage-*.test.js functions/__tests__/hermes-*.test.js
 node --test astro-front/src/lib/__tests__/*.test.js
 node --experimental-sqlite --test functions/api/__tests__/*.test.js
 

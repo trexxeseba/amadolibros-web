@@ -9,6 +9,8 @@ import { BASE } from './_shared/catalog.js';
 import { BRAND, CONTACT } from './_shared/brand.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
+import { STORE_COPY } from '../shared/store-facts.js';
+import { SEO_GUIDES } from './_shared/seo-guides.js';
 
 const oneLine = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const link = (path, label, note) => `- [${oneLine(label)}](${BASE}${path})${note ? `: ${oneLine(note)}` : ''}`;
@@ -19,7 +21,15 @@ export function llmsTxt() {
     '',
     '> Librería online uruguaya especializada en libros importados, agotados, descatalogados y búsquedas por encargo. Envía a Montevideo y al interior de Uruguay y ofrece retiro en Montevideo.',
     '',
-    `${BRAND.name} es una librería familiar atendida por sus dueños. Cada libro tiene su ficha con precio en pesos uruguayos, disponibilidad e ISBN. Cuando un título no está en el catálogo, la librería lo busca por encargo a partir del título, el autor o el ISBN.`,
+    `${BRAND.name} es una librería familiar atendida por sus dueños. Cada libro tiene su ficha con precio en pesos uruguayos, disponibilidad e ISBN. Cuando un título no está en el catálogo, la librería lo busca por encargo a partir del título, el autor o el ISBN. Para títulos descatalogados de libre circulación también ofrece impresión a pedido, con encuadernación térmica Unibind y tapas semirrígidas.`,
+    '',
+    '## Datos para comprar',
+    '',
+    `- WhatsApp y teléfono: ${CONTACT.whatsappDisplay} (+${CONTACT.whatsappNumber})`,
+    `- ${STORE_COPY.delivery}`,
+    `- ${STORE_COPY.shipping}. ${STORE_COPY.freeShipping}`,
+    `- ${STORE_COPY.installments} y ${STORE_COPY.transfer}`,
+    `- ${STORE_COPY.pickup}`,
     '',
     '## Comprar y buscar',
     '',
@@ -27,9 +37,13 @@ export function llmsTxt() {
     link('/temas', 'Temas', 'el catálogo ordenado por materia'),
     link('/pedir-libro/', 'Pedir un libro', 'formulario para encargar un título que no figura en el catálogo'),
     link('/libros-por-encargo', 'Libros por encargo', 'títulos que la librería consigue a pedido'),
-    link('/libros-agotados-importados-uruguay', 'Libros agotados e importados en Uruguay', 'cómo trabaja la búsqueda de ediciones difíciles de encontrar'),
+    link('/libros-agotados-importados-uruguay', 'Libros agotados e importados en Uruguay', 'cómo trabaja la búsqueda de ediciones difíciles de encontrar y la impresión a pedido de títulos descatalogados de libre circulación'),
     link('/regalos', 'Regalos', 'libros en stock elegidos para regalar'),
     link('/liquidacion', 'Liquidación', 'libros en stock con precio rebajado'),
+    '',
+    '## Guías',
+    '',
+    ...SEO_GUIDES.map(guide => link(guide.path, guide.h1, guide.description)),
     '',
     '## Especialidades',
     '',
@@ -41,7 +55,7 @@ export function llmsTxt() {
     '',
     '## Envíos, cambios y condiciones',
     '',
-    link('/envios/', 'Envíos y retiro', `envío a Montevideo y al interior de Uruguay; retiro en Montevideo, ${oneLine(CONTACT.pickupHours).toLowerCase()}`),
+    link('/envios/', 'Envíos y retiro', `envío a Montevideo y al interior de Uruguay; retiro en Montevideo, ${oneLine(CONTACT.pickupHours).toLowerCase()}, coordinado previamente por WhatsApp`),
     link('/devoluciones/', 'Devoluciones y reembolsos'),
     link('/terminos/', 'Términos y cancelaciones'),
     link('/privacidad/', 'Privacidad'),

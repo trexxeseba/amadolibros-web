@@ -3,15 +3,22 @@
  * y se avisan al equipo; solo se confirma el envío cuando el aviso fue aceptado.
  * El contacto no se incluye en analítica, respuestas públicas ni logs.
  */
-import { notifyBookRequest } from './_book_request_email.js';
+import { notifyBookRequest, confirmBookRequest } from './_book_request_email.js';
 import { contactValidation } from '../../shared/contact-validation.js';
 
 export const MAX_BODY_BYTES = 8 * 1024;
 export const RATE_LIMIT = Object.freeze({ max: 5, windowMinutes: 10 });
 
+// Encargos de artículos del exterior que no son libros (página /encargos-del-exterior/).
+export const EXTERIOR_TYPES = Object.freeze([
+    'exterior-revistas', 'exterior-joyas', 'exterior-antiguedades', 'exterior-arte',
+    'exterior-musica', 'exterior-moda', 'exterior-otro',
+]);
+
 export const REQUEST_TYPES = Object.freeze([
     'exacto', 'agotado', 'sin-resultados', 'novedades-tecnicas', 'digital',
     'antiguo', 'tapa', 'bibliografia', 'regalo',
+    ...EXTERIOR_TYPES,
 ]);
 const FORMATS = new Set(['Me sirve cualquier formato', 'Libro físico', 'Edición digital', 'Original antiguo', 'Facsímil o reedición']);
 const LANGUAGES = new Set(['Español', 'Puede ser otro idioma', 'Inglés', 'Portugués', 'Francés', 'Italiano']);
@@ -41,7 +48,8 @@ CREATE TABLE IF NOT EXISTS book_request_contacts (
   contact_type TEXT NOT NULL CHECK (contact_type IN ('email','whatsapp')),
   contact_value TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  notification_sent_at TEXT
+  notification_sent_at TEXT,
+  contact_name TEXT
 )`;
 
 export function normalizeReplyContact(value) {
@@ -66,9 +74,11 @@ export function validateBookRequest(body) {
     const requestType = text(body.request_type, 40);
     if (!REQUEST_TYPES.includes(requestType)) return { ok: false, error: 'Tipo de pedido inválido.' };
     const query = text(body.query, 300);
-    if (!query || query.length < 2) return { ok: false, error: 'Contanos qué libro buscás.' };
+    if (!query || query.length < 2) {
+        return { ok: false, error: EXTERIOR_TYPES.includes(requestType) ? 'Contanos qué estás buscando.' : 'Contanos qué libro buscás.' };
+    }
     const authorIsbn = text(body.author_isbn ?? '', 200);
-    const details = text(body.details ?? '', 1000);
+    const details = text(body.details ?? '', 1500);
     if (authorIsbn === null || details === null) return { ok: false, error: 'Algún dato es demasiado largo.' };
     const format = text(body.format ?? '', 60);
     const language = text(body.language ?? '', 60);
@@ -76,6 +86,8 @@ export function validateBookRequest(body) {
     if (rawBudget !== null && (!Number.isFinite(rawBudget) || rawBudget < 0 || rawBudget > 10_000_000)) {
         return { ok: false, error: 'Presupuesto inválido.' };
     }
+    const contactName = text(body.contact_name ?? '', 80);
+    if (contactName === null) return { ok: false, error: 'El nombre es demasiado largo.' };
     const sourceUrl = text(body.source_url ?? '', 500);
     const replyContact = body.reply_contact ? normalizeReplyContact(body.reply_contact) : null;
     if (body.reply_contact !== undefined && !replyContact) return { ok: false, error: 'Ingresá un correo o un número de WhatsApp válido.' };
@@ -84,6 +96,7 @@ export function validateBookRequest(body) {
         value: {
             request_type: requestType,
             reply_contact: replyContact,
+            contact_name: replyContact && contactName ? contactName : null,
             query,
             author_isbn: authorIsbn || null,
             format: FORMATS.has(format) ? format : null,
@@ -116,7 +129,7 @@ function sameOrigin(request) {
     try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
 }
 
-export function createBookRequestHandler({ getNow = () => new Date(), random = () => crypto.getRandomValues(new Uint8Array(4)), notify = notifyBookRequest } = {}) {
+export function createBookRequestHandler({ getNow = () => new Date(), random = () => crypto.getRandomValues(new Uint8Array(4)), notify = notifyBookRequest, confirm = confirmBookRequest } = {}) {
     return async function onRequest(context) {
         const { request, env } = context;
         if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405, { Allow: 'POST' });
@@ -178,8 +191,8 @@ export function createBookRequestHandler({ getNow = () => new Date(), random = (
                 const result = v.reply_contact
                     ? (await db.batch([
                         insert,
-                        db.prepare('INSERT INTO book_request_contacts (request_id, contact_type, contact_value, created_at) SELECT id, ?, ?, ? FROM book_requests WHERE id=?')
-                            .bind(v.reply_contact.type, v.reply_contact.value, createdAt, requestId),
+                        db.prepare('INSERT INTO book_request_contacts (request_id, contact_type, contact_value, contact_name, created_at) SELECT id, ?, ?, ?, ? FROM book_requests WHERE id=?')
+                            .bind(v.reply_contact.type, v.reply_contact.value, v.contact_name, createdAt, requestId),
                     ]))[0]
                     : await insert.run();
                 if (Number(result?.meta?.changes ?? 1) > 0) {
@@ -191,7 +204,12 @@ export function createBookRequestHandler({ getNow = () => new Date(), random = (
                         }
                         await db.prepare('UPDATE book_request_contacts SET notification_sent_at=? WHERE request_id=?')
                             .bind(createdAt, requestId).run().catch(() => console.error('[book-request] notification status unavailable'));
-                        return json({ ok: true, received: true, notification_sent: true, request_code: code }, 201);
+                        // Copia al cliente que dejó correo. Si falla, la solicitud sigue confirmada.
+                        const confirmation = v.reply_contact.type === 'email'
+                            ? await confirm({ env, value: v, code, requestId }).catch(() => ({ ok: false }))
+                            : { ok: false };
+                        return json({ ok: true, received: true, notification_sent: true,
+                            confirmation_sent: confirmation?.ok === true, request_code: code }, 201);
                     }
                     return json({ ok: true, received: true, request_code: code }, 201);
                 }

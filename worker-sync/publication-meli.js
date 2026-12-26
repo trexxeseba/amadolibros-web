@@ -1,5 +1,6 @@
 import { getAccessToken, invalidateAccessToken, MeliAuthError } from './meli-auth.js';
 import {ipRisk} from './ip-risk.js';
+import {ensureIpRiskLists} from './ip-risk-env.js';
 import {fichaRisk} from './ficha-gate.js';
 import {SELLER_ID,PublicationError,canonicalIsbn,normalizedTitle} from './publication-policy.js';
 import {supplierBookMetadata} from './publication-book-metadata.js';
@@ -98,7 +99,7 @@ export function payloadPolicyMismatch(payload,policy){
 // tradicional con los datos verificados del proveedor y sin ganador para comparar.
 // catalogOnly (Vintage en la nube, decisión de Seba 08/11/2026): sin ficha de catálogo no se publica.
 // Las altas tradicionales usaban la foto y los datos de SBS y generaron cientos de moderaciones.
-export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>globalThis.fetch(...args),tokenProvider=getAccessToken,tokenInvalidator=invalidateAccessToken,now=Date.now,timeouts={},trustPreparedMs=0,productNotFoundAsMissing=false,catalogOnly=false}={}){
+export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>globalThis.fetch(...args),tokenProvider=getAccessToken,tokenInvalidator=invalidateAccessToken,now=Date.now,timeouts={},trustPreparedMs=0,productNotFoundAsMissing=false,catalogOnly=false,blockedCatalogIds=null,onRetenido=null}={}){
  const verifiedTokens=new Map();
  if(!['440298103','2341378249'].includes(sellerId))throw new PublicationError('unsupported_seller',403);
  if(sellerId!==SELLER_ID&&tokenProvider===getAccessToken)throw new PublicationError('seller_token_provider_required',503);
@@ -268,6 +269,7 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   throw error;
  }
  async function prepare(env,row,policy,price,trace=null){
+  await ensureIpRiskLists(env);
   const seller=await account(env);
   const found=await call(env,'/products/search?'+new URLSearchParams({site_id:'MLU',status:'active',product_identifier:row.isbn}));
   if(!Array.isArray(found.results))throw new PublicationError('product_search_invalid',502);
@@ -291,22 +293,28 @@ export function createPublicationMeli({sellerId=SELLER_ID,fetcher=(...args)=>glo
   if(product.domain_id!=='MLU-BOOKS'||(detailIsbn&&detailIsbn!==row.isbn)||(searchIsbn&&searchIsbn!==row.isbn)||(!detailIsbn&&!searchIsbn))throw new PublicationError('product_identity_mismatch',422);
   const strategy=fellBack?null:product.settings?.listing_strategy??found.results[0]?.settings?.listing_strategy??null;
   const catalogRequired=strategy==='catalog_required';
+  const originalProduct=product;
   let catalogProductId=null;
   if(catalogRequired){
    if(policy.catalogListing!=='required_only')throw new PublicationError('catalog_required_needs_review',422);
    const resolved=await resolveCatalogProduct(env,row,productId,product);
    catalogProductId=resolved.id;product=resolved.product;
   }
-  // Vintage: en catálogo el título que se muestra es el de la ficha, no el de SBS ("Dieci A1" en SBS
-  // era "Dieci A1 - Libro + Ebook Interattivo" en la ficha). El filtro de propiedad intelectual
-  // revisa también el nombre de la ficha y su editorial antes de asociarse.
-  if(sellerId==='2341378249'){
+  // Vintage: en catálogo el título que se muestra es el de la ficha, no el de SBS (pueden ser distintos). El filtro de propiedad
+  // intelectual revisa también el nombre de la ficha y su editorial antes de asociarse.
+  // 13/12/2026 (Seba): el control de palabras corre siempre, en las dos cuentas. El control de la ficha (formato, escolar, ISBN) sigue siendo de Vintage.
+  {
    const publisherAttr=(product.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'].includes(a.id))?.value_name;
-   const risk=ipRisk([product.name,product.family_name,found.results[0]?.name].filter(Boolean).join(' '),publisherAttr);
-   if(risk)throw new PublicationError('ip_risk_'+risk,422);
-   // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
-   const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:publisherAttr||row.publisher});
-   if(fichaMotivo)throw new PublicationError('ip_risk_'+fichaMotivo,422);
+   const retener=async motivo=>{if(onRetenido)try{await onRetenido({isbn:row.isbn,title:row.title,publisher:publisherAttr||row.publisher,motivo,origen:'sbs_ficha',catalogId:catalogProductId??product.id??null});}catch{}};
+   let risk;try{risk=ipRisk([product.name,product.family_name,found.results[0]?.name].filter(Boolean).join(' '),publisherAttr);}catch{risk='lista_no_cargada';}
+   if(risk){await retener(risk);throw new PublicationError('ip_risk_'+risk,422);}
+   if(sellerId==='2341378249'){
+    // Control de la ficha (03/12/2026): formato Físico, sin texto escolar, atributos de texto limpios e ISBN igual al nuestro.
+    // La fila normalizada de SBS usa kg. Solo suple el dato ausente, nunca contradicciones.
+    const supplierPaper=Number.isFinite(row.weightKg)&&row.weightKg>0&&row.weightKg<=30;
+    const fichaMotivo=fichaRisk(product,{isbn:row.isbn,searchResult:found.results[0]??null,publisher:row.publisher,title:row.title,blockedCatalogIds,supplierPaper,parent:originalProduct!==product?originalProduct:null});
+    if(fichaMotivo){await retener(fichaMotivo);throw new PublicationError('ip_risk_'+fichaMotivo,422);}
+   }
   }
   const binding=/(?:-|–)\s*(HB|PB)\s*$/i.exec(row.title)?.[1]?.toUpperCase();
   const cover=String((product.attributes??[]).find(a=>a.id==='BOOK_COVER')?.value_name??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();

@@ -3,17 +3,26 @@ import { urlsetXml, xmlResponse } from './_shared/sitemap.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
 import { orderHubPaginationEntries } from './_shared/order-hub.js';
+import { SEO_GUIDES } from './_shared/seo-guides.js';
+import { TRAEMOS_AUTHORS, TRAEMOS_PATH, TRAEMOS_UPDATED, traemosAuthorPath } from './_shared/te-lo-traemos.js';
+
+const TRAEMOS_PAGES = [`${BASE}${TRAEMOS_PATH}`, ...TRAEMOS_AUTHORS.filter(author => author.ready).map(author => `${BASE}${traemosAuthorPath(author)}`)];
 
 export const STATIC_SITEMAP_PAGES = Object.freeze([
   `${BASE}/`,
   `${BASE}/catalogo`,
   `${BASE}/temas`,
   `${BASE}/pedir-libro/`,
+  `${BASE}/encargos-del-exterior/`,
   `${BASE}/como-identificar-edicion-correcta-isbn/`,
   `${BASE}/libros-agotados-importados-uruguay`,
   `${BASE}/libros-por-encargo`,
   `${BASE}/liquidacion`,
   `${BASE}/regalos`,
+  `${BASE}/oraculos/`,
+  `${BASE}/cotizaciones/dexter-el-oscuro-pasajero-jeff-lindsay/`,
+  ...SEO_GUIDES.map(guide => `${BASE}${guide.path}`),
+  ...TRAEMOS_PAGES,
   ...SEO_AUTHORS.map(author => `${BASE}${author.path}`),
   `${BASE}/politicas/`,
   `${BASE}/envios/`,
@@ -27,13 +36,16 @@ export const STATIC_SITEMAP_PAGES = Object.freeze([
 
 const SIGNIFICANT_PAGE_UPDATES = Object.freeze({
   [`${BASE}/`]: '2026-11-24',
-  [`${BASE}/pedir-libro/`]: '2026-08-12',
+  [`${BASE}/pedir-libro/`]: '2026-12-13',
+  [`${BASE}/encargos-del-exterior/`]: '2026-12-13',
   [`${BASE}/como-identificar-edicion-correcta-isbn/`]: '2026-08-12',
-  [`${BASE}/libros-agotados-importados-uruguay`]: '2026-11-24',
+  [`${BASE}/libros-agotados-importados-uruguay`]: '2026-12-08',
   [`${BASE}/libros-por-encargo`]: '2026-08-17',
   [`${BASE}/liquidacion`]: '2026-11-04',
   [`${BASE}/regalos`]: '2026-11-21',
-  [`${BASE}/quienes-somos/`]: '2026-08-12',
+  [`${BASE}/quienes-somos/`]: '2026-12-26',
+  ...Object.fromEntries(SEO_GUIDES.map(guide => [`${BASE}${guide.path}`, guide.updated])),
+  ...Object.fromEntries(TRAEMOS_PAGES.map(loc => [loc, TRAEMOS_UPDATED])),
   ...Object.fromEntries(SEO_AUTHORS.map(author => [`${BASE}${author.path}`, '2026-08-14'])),
 });
 

@@ -5,11 +5,12 @@ name: Agentes ML — promociones por título (Amado Libros)
 # el Worker; se lee con los secretos de Cloudflare igual que Precio Ganador).
 #
 # Acciones: estado (sólo lectura), sumar, sumar-lote y sacar (escriben sólo en modo real),
+# cupon-apagar (termina un cupón del vendedor por nombre exacto; en prueba sólo lo lee; real pide pedido_seba),
 # seleccion (títulos con ventas y visitas, sólo lectura), ads-gasto (gasto de Product
 # Ads del mes contra el tope; sólo lectura, Ads nunca se escribe por API).
 #
 # Modo real sólo desde main. Toda escritura pasa por agentes-ml/src/guardas.mjs y
-# después se relee el precio visible: si pasa del 16 % se saca el ítem.
+# después se relee el precio visible: si pasa del 15 % se saca el ítem.
 # El log es público: ids, títulos, precios y promos propios; nunca unidades
 # vendidas, visitas ni montos de publicidad.
 on:
@@ -18,7 +19,7 @@ on:
       accion:
         description: 'Qué hacer'
         type: choice
-        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, relistar, seleccion, ads-gasto]
+        options: [estado, sumar, sumar-lote, sacar, cambiar-precio, envio-gratis, tope-promo, tope-reponer, barrido-tope, relistar, cupon-apagar, fuera-de-promo, auditar-promo, sumar-fuera, seleccion, ads-gasto]
         default: estado
       item:
         description: 'Publicación (MLU... o el número)'
@@ -44,6 +45,16 @@ on:
         description: 'Pedido expreso de Seba sobre este título: salta competencia, antigüedad y lista manual (nunca límites, stock ni médicos)'
         type: boolean
         default: false
+      tanda:
+        description: 'Sólo para barrido-tope y sumar-fuera: cuántas publicaciones por corrida (1 a 600)'
+        required: false
+        default: '150'
+        type: string
+      tope_pct:
+        description: 'Sólo para tope-promo, tope-reponer, barrido-tope y sumar-fuera: descuento que queda, en % (por defecto 15)'
+        required: false
+        default: '15'
+        type: string
       dias_ventas:
         description: 'Sólo para seleccion: días de ventas hacia atrás (7 a 180)'
         required: false
@@ -58,8 +69,9 @@ on:
 permissions:
   contents: read
 
+# Las acciones de sólo lectura no esperan detrás de un barrido largo: van en su propio grupo.
 concurrency:
-  group: agentes-ml-promos
+  group: agentes-ml-promos${{ (inputs.modo != 'real' || inputs.accion == 'estado' || inputs.accion == 'fuera-de-promo' || inputs.accion == 'auditar-promo' || inputs.accion == 'seleccion' || inputs.accion == 'ads-gasto') && '-lectura' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -77,6 +89,8 @@ jobs:
       PRECIO: ${{ inputs.precio }}
       PEDIDO_SEBA: ${{ inputs.pedido_seba }}
       DIAS_VENTAS: ${{ inputs.dias_ventas }}
+      TANDA: ${{ inputs.tanda }}
+      TOPE_PCT: ${{ inputs.tope_pct }}
     steps:
       - name: Modo real sólo desde main
         if: inputs.modo == 'real' && github.ref != 'refs/heads/main'

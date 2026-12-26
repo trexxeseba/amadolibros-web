@@ -75,21 +75,19 @@ test('3b. La ficha muestra envío gratis sólo cuando el precio llega al umbral'
     assert.doesNotMatch(extractBlock(paid, 'price-box'), /Envío gratis/);
 });
 
-test('4. Orden: Agregar al carrito → WhatsApp en el bloque .cta; Mercado Libre al pie de la ficha', () => {
+test('4. Orden: Agregar al carrito → WhatsApp → Mercado Libre en el bloque .cta', () => {
     const html = renderPage(book(), 'un-libro-de-prueba', false, '');
     const cta = extractBlock(html, 'cta');
     const cartIdx = cta.indexOf('data-action="add-to-cart"');
     const waIdx = cta.indexOf('btn-wa');
     assert.ok(cartIdx > -1 && waIdx > -1, 'carrito y WhatsApp deben estar en el bloque de compra');
     assert.ok(cartIdx < waIdx, 'Carrito debe aparecer antes que WhatsApp');
-    // Al lado del botón de compra, el enlace a Mercado Libre se leía como
-    // mandar al cliente a otra tienda: va después de la política de envíos.
-    assert.doesNotMatch(cta, /mercadolibre/i, 'el bloque de compra no enlaza a Mercado Libre');
-    const body = html.slice(html.indexOf('<main>'));
-    const shippingIdx = body.indexOf('class="shipping"');
-    const mlIdx = body.indexOf('class="other-channel"');
-    assert.ok(shippingIdx > -1 && mlIdx > shippingIdx, 'Mercado Libre va al pie, después de envíos');
-    assert.ok(mlIdx < body.indexOf('</main>'), 'y sigue dentro de la ficha');
+    // Mercado Libre va último, con su amarillo y su logo: quien prefiere comprar
+    // ahí llega a nuestra publicación en vez de buscar el libro por su cuenta.
+    const mlIdx = cta.indexOf('btn-ml-own');
+    assert.ok(mlIdx > waIdx, 'Mercado Libre va después de WhatsApp');
+    assert.match(html, /\.btn-ml-own\{background:#ffe600;color:#2d3277/, 'con los colores de Mercado Libre');
+    assert.match(cta, /src="\/images\/mercadolibre-logo\.webp" alt=""/);
 });
 
 test('5. Mercado Libre no usa el estilo visual principal (sin relleno amarillo dominante)', () => {
@@ -122,21 +120,37 @@ test('7. El enlace de Mercado Libre sigue siendo válido (permalink real, escapa
     const permalink = 'https://articulo.mercadolibre.com.uy/MLU-999-otro-libro';
     const html = renderPage(book({ permalink }), 'otro-libro', false, '');
     assert.match(html, new RegExp(`href="${permalink.replace(/\//g, '\\/')}"`));
-    assert.match(html, /target="_blank" rel="noopener noreferrer">\s*Comprar en MercadoLibre/);
+    assert.match(html, /target="_blank" rel="noopener noreferrer">\s*<img class="btn-ml-own-logo"[^>]*>\s*<span class="btn-ml-own-text">Comprar en MercadoLibre/);
 });
 
 test('8. Ficha con Mercado Libre: carrito, WhatsApp y el enlace a Mercado Libre están presentes', () => {
     const html = renderPage(book({ permalink: 'https://articulo.mercadolibre.com.uy/MLU-1' }), 'un-libro', false, '');
     assert.match(html, /data-action="add-to-cart"/);
     assert.match(html, /class="btn btn-wa"/);
-    assert.match(html, /<p class="other-channel">[^<]*<a href="https:\/\/articulo\.mercadolibre\.com\.uy\/MLU-1"/);
-    // Como botón queda sólo donde es la forma de comprar (ver 9b).
-    assert.doesNotMatch(html, /class="btn btn-ml"/);
+    // Va como botón dentro de la zona de compra, después del carrito, y abre
+    // nuestra publicación: así quien prefiere Mercado Libre nos compra a nosotros.
+    const cta = extractBlock(html, 'cta');
+    assert.match(cta, /<a class="btn btn-ml-own" data-cta-location="ficha_boton" href="https:\/\/articulo\.mercadolibre\.com\.uy\/MLU-1"/);
+    assert.match(cta, /tienda Amado Libros/);
+    assert.ok(cta.indexOf('data-action="add-to-cart"') < cta.indexOf('btn-ml-own'));
+    assert.equal((html.match(/class="other-channel"/g) || []).length, 1);
 });
 
 test('8b. Sin permalink no se muestra el enlace a Mercado Libre', () => {
     const html = renderPage(book({ permalink: '' }), 'un-libro', false, '');
-    assert.doesNotMatch(html, /class="other-channel"/);
+    assert.doesNotMatch(html, /class="other-channel/);
+});
+
+test('8c. Publicación de catálogo: queda el aviso chico al pie, sin botón', () => {
+    for (const extra of [
+        { permalink: 'https://www.mercadolibre.com.uy/un-libro/p/MLU123' },
+        { permalink: 'https://articulo.mercadolibre.com.uy/MLU-1', catalog_listing: true },
+    ]) {
+        const html = renderPage(book(extra), 'un-libro', false, '');
+        assert.doesNotMatch(html, /class="btn btn-ml-own"/);
+        assert.doesNotMatch(extractBlock(html, 'cta'), /mercadolibre/i);
+        assert.match(html, /<p class="other-channel-foot">[^<]*<a data-cta-location="ficha_enlace" href="/);
+    }
 });
 
 test('9. Ficha sin stock ("por encargo"): no hay precio web/tarjeta ni botón de Mercado Libre, solo WhatsApp/aviso', () => {

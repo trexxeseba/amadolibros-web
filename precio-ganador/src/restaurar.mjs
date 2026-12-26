@@ -40,6 +40,7 @@ for (const [id, e] of Object.entries(estado.publicaciones)) {
     const leido = await ml.get(`/items/${id}?attributes=id,price`);
     if (Number(leido?.price) !== body.price) { cuenta_.errores++; detalle(id, `no se verificó (ML muestra ${leido?.price})`); continue; }
     delete estado.publicaciones[id]; cuenta_.restauradas++;
+    if (estado.vistos) estado.vistos[id] = body.price;
     writeFileSync(archivo + '.tmp', JSON.stringify(estado, null, 2) + '\n'); renameSync(archivo + '.tmp', archivo);
   } catch (err) { cuenta_.errores++; console.log(`${id}: error ${err?.code ?? 'error'}`); }
 }

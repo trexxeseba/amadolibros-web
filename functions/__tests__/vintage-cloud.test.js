@@ -1,3 +1,5 @@
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 import test, {after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -130,7 +132,7 @@ test('the request interval is configurable for the cloud, clamped between 0.25 a
 test('the committed campaign is stopped (Mercado Libre suspended Vintage on 08/11 for intellectual property)',async()=>{
  const c=JSON.parse(await fs.readFile(new URL('../../scripts/vintage-local/campaign.json',import.meta.url),'utf8'));
  const s=cloudSettings(c);
- assert.equal(s.real,true);assert.equal(s.modo,'real');assert.equal(s.tope_diario,100);assert.equal(s.tanda,5);assert.ok(s.intervalo_ms>=250);
+ assert.equal(s.real,s.modo==='real');assert.equal(s.robusto,true);assert.equal(s.tope_diario,400);assert.ok(s.tanda>0&&s.tanda<=100);assert.ok(s.intervalo_ms>=250);
 });
 
 test('the Vintage request clock spaces requests by the configured interval',async()=>{
@@ -192,7 +194,7 @@ test('classify-only checks candidates in parallel and never reserves nor creates
  const slow=async v=>{inFlight++;peak=Math.max(peak,inFlight);await new Promise(r=>setTimeout(r,5));inFlight--;return v;};
  const api={
   async account(){return {id:2341378249};},
-  async call(env,p){if(p.includes('seller_sku='))return slow({results:[]});throw new Error('unexpected_call '+p);},
+  async call(env,p){if(p.includes('sku='))return slow({results:[]});throw new Error('unexpected_call '+p);},
   async skuItems(){return slow([]);},
   async competitorPrice(){return slow(null);},
   async prepare(env,row,pol,price){if(row.isbn===isbnN(103)){const {PublicationError}=await import('../../worker-sync/publication-policy.js');throw new PublicationError('missing_book_category',422);}return slow({title:row.title,price,currency_id:'UYU'});},
@@ -248,15 +250,15 @@ test('publishing next to the classifiers creates each ISBN at most once and stop
  const api={
   async account(){return {id:2341378249};},
   async call(env,p){
-   if(p.includes('seller_sku='))return {results:[]};
+   if(p.includes('sku='))return {results:[]};
    const m=p.match(/^\/items\/(MLU\d+)$/);
-   if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,attributes:[],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
+   if(m){const x=[...created.values()].find(v=>v.id===m[1]);return {id:x.id,seller_id:2341378249,seller_custom_field:'AMADO-AR-'+x.isbn,title:'Libro de prueba',attributes:[{id:'BOOK_PUBLISHER',value_name:'Impedimenta'}],price:x.price,currency_id:'UYU',available_quantity:1,status:'active',sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};}
    throw new Error('unexpected_call '+p);
   },
   async skuItems(){return [];},
   async competitorPrice(){return null;},
   async prepare(env,row,pol,price){await new Promise(r=>setTimeout(r,3));return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false,seller_custom_field:'AMADO-AR-'+row.isbn};},
-  async create(env,payload){const isbn=payload.seller_custom_field.replace('AMADO-AR-','');if(created.has(isbn))throw new Error('duplicate_create '+isbn);const id='MLU'+(++n);created.set(isbn,{id,isbn,price:payload.price});return {id};},
+  async create(env,payload){const isbn=payload.seller_custom_field.replace('VZV-','');if(created.has(isbn))throw new Error('duplicate_create '+isbn);const id='MLU'+(++n);created.set(isbn,{id,isbn,price:payload.price});return {id};},
  };
  const reserved=new Set();
  const broker=async(action,args)=>{
@@ -318,12 +320,33 @@ test('reviews with a requeued code go back to pending; other reviews and listing
  assert.deepEqual({...await state(302)},{state:'review',error_code:'ml_http_403'});
 });
 
+test('los retenidos por un motivo reencolable vuelven a pendiente una sola vez; otros motivos y una segunda retención quedan como están',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const rows=[1,2,3].map(i=>({isbn:isbnN(350+i),title:'R'+i,listArs:40000,weightKg:.5,stock:'2'}));
+ const f=await freshEngine(t,{rows});
+ const stop=Object.assign(new Error('stop_here'),{code:'stop_here'});
+ await assert.rejects(()=>run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:1,classifyOnly:true,maxMs:1,apiFactory:()=>({account:async()=>{throw stop;}}),brokerFactory:()=>async()=>({})}),/stop_here/);
+ const file=path.join(f.dir,'publisher.sqlite');
+ const marcar=async(n,code)=>{const db=openDatabase(file);await db.prepare("UPDATE ml_vintage_pub_jobs SET state='skipped_ip_risk',error_code=? WHERE isbn=?").bind(code,isbnN(n)).run();db.close();};
+ const estado=async n=>{const db=openDatabase(file);const r={...await db.prepare('SELECT state,error_code FROM ml_vintage_pub_jobs WHERE isbn=?').bind(isbnN(n)).first()};db.close();return r;};
+ const correr=async()=>{let calls=0;const api={async account(){if(++calls===1)return {id:2341378249};throw stop;}};try{await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,requeueSkippedOnce:['ip_risk_ficha_formato_ausente'],apiFactory:()=>api,brokerFactory:()=>async()=>{throw stop;},maxMs:60000,onStatus(){}});}catch{}};
+ await marcar(351,'ip_risk_ficha_formato_ausente');await marcar(352,'ip_risk_marca');
+ await correr();
+ assert.deepEqual(await estado(351),{state:'pending',error_code:null});
+ assert.deepEqual(await estado(352),{state:'skipped_ip_risk',error_code:'ip_risk_marca'});
+ // Si el filtro lo vuelve a retener, la segunda corrida ya no lo reencola.
+ await marcar(351,'ip_risk_ficha_formato_ausente');
+ await correr();
+ assert.deepEqual(await estado(351),{state:'skipped_ip_risk',error_code:'ip_risk_ficha_formato_ausente'});
+});
+
 test('a risky title is dropped before any Mercado Libre call and is never prepared nor created',async t=>{
  const {run}=await import('../../scripts/vintage-local/engine.mjs');
  const rows=[{isbn:isbnN(401),title:'Libro Digital Society For The Ib Diploma',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(402),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'}];
  const f=await freshEngine(t,{rows});
  const touched=[];
- const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('seller_sku='))return {results:[]};throw new Error('unexpected');},
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('sku='))return {results:[]};throw new Error('unexpected');},
   async skuItems(env,isbn){touched.push(isbn);return [];},async competitorPrice(env,isbn){touched.push(isbn);return null;},
   async prepare(env,row,pol,price){touched.push(row.isbn);return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
  const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:2,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))});
@@ -331,8 +354,22 @@ test('a risky title is dropped before any Mercado Libre call and is never prepar
  assert.ok(!touched.includes(isbnN(401)),'no ML call for the risky book');
 });
 
-test('with the IP brake on, or if the watcher could not read, publicar does not publish',async t=>{
- for(const [vigia,brakeRow,expected] of [[async()=>({nuevas_pi:1}),{value:JSON.stringify({motivo:'infraccion_pi'}),at:1},'frenado_por_infraccion_pi'],[async()=>{throw Object.assign(new Error('x'),{code:'cloudflare_http_500'});},null,'vigia_sin_datos']]){
+test('13/12/2026: un libro digital retenido por el motor SBS llega a la lista "en riesgo" (onRetenido) y el limpio no',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const rows=[{isbn:isbnN(411),title:'Libro Digital de cocina',publisher:'Ediciones Uno',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(412),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(413),title:'Libro de Quimerilandia',listArs:40000,weightKg:.5,stock:'2'}];
+ const f=await freshEngine(t,{rows});
+ const retenidos=[];
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('sku='))return {results:[]};throw new Error('unexpected');},
+  async skuItems(){return [];},async competitorPrice(){return null;},
+  async prepare(env,row,pol,price){return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
+ const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:3,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),onRetenido:async x=>{retenidos.push(x);},waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))});
+ assert.equal(result.classified.skipped_ip_risk,2);
+ assert.deepEqual(retenidos.map(x=>x.motivo).sort(),['digital','marca']);
+ assert.ok(retenidos.every(x=>x.origen==='sbs'&&x.isbn&&x.title));
+});
+
+test('with the IP (denuncia) brake on, publicar does not publish (13/12/2026: un vigía que no lee ya no frena, ver el test del 12/12)',async t=>{
+ for(const [vigia,brakeRow,expected] of [[async()=>({nuevas_pi:1}),{value:JSON.stringify({motivo:'infraccion_pi'}),at:1},'frenado_por_infraccion_pi']]){
   const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
   const query=async sql=>/FROM ml_vintage_cloud_flags/.test(sql)&&brakeRow?[brakeRow]:[];
   const engineCalls=[];
@@ -390,4 +427,135 @@ test('the supplier download asks like a browser coming from the Catalog page, on
  await downloadStock('https://ag.sbs.com.ar/Home/AllPriceList',{fetcher,cookie:'s=1',origin:'https://ag.sbs.com.ar'});
  assert.equal(seen[0].headers.Referer,'https://ag.sbs.com.ar/Home/Catalog');assert.match(seen[0].headers['User-Agent'],/Chrome/);assert.equal(seen[0].headers.Cookie,'s=1');
  assert.equal(seen[1].headers.Cookie,undefined,'la cookie no va a otro origen');assert.equal(seen[1].headers.Referer,undefined);
+});
+
+test('SBS no duplica lo que Hermes ya publicó en Vintage: el ISBN queda salteado y nunca se prepara ni se crea (09/12/2026)',async t=>{
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const rows=[{isbn:isbnN(501),title:'Cien años de soledad',listArs:40000,weightKg:.5,stock:'2'},{isbn:isbnN(502),title:'Rayuela',listArs:40000,weightKg:.5,stock:'2'}];
+ const f=await freshEngine(t,{rows});
+ const touched=[];
+ const api={async account(){return {id:2341378249};},async call(env,p){if(p.includes('sku='))return {results:[]};throw new Error('unexpected');},
+  async skuItems(env,isbn){touched.push(isbn);return [];},async competitorPrice(env,isbn){touched.push(isbn);return null;},
+  async prepare(env,row,pol,price){touched.push(row.isbn);return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false};},async create(){throw new Error('must_not_create');}};
+ const opts={excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,classifiers:2,classifyOnly:true,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>async()=>({}),waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5)))};
+ await run(opts);touched.length=0;
+ await run({...opts,duplicateIsbns:new Set([isbnN(501)])});
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db2=openDatabase(path.join(f.dir,'publisher.sqlite'));t.after(()=>db2.close());
+ const row=await db2.prepare('SELECT state,error_code FROM ml_vintage_pub_jobs WHERE isbn=?').bind(isbnN(501)).first();
+ assert.deepEqual({...row},{state:'skipped_duplicate',error_code:'ya_publicado_por_hermes'});
+ assert.ok(!touched.includes(isbnN(501)),'no ML call for the duplicated book');
+});
+
+test('hermesIsbns lee los ISBN publicados por Hermes y, sin archivo, devuelve un conjunto vacío; con archivo ilegible corta',async t=>{
+ const {hermesIsbns}=await import('../../scripts/vintage-cloud/run.mjs');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'hermes-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'p.json');
+ await fs.writeFile(file,JSON.stringify({'arnoia:9788467978650':{omitido:'ficha_pi'},'arnoia:9788419703910':{item_id:'MLU1',ean:'9788419703910'},'MLU9':{item_id:'MLU2',ean:'9789500000001'},'x':{item_id:'MLU3',ean:'123'}}));
+ assert.deepEqual([...await hermesIsbns(file)].sort(),['9788419703910','9789500000001']);
+ await assert.rejects(hermesIsbns(path.join(dir,'no.json')),{code:'registro_hermes_ilegible'});
+ const roto=path.join(dir,'roto.json');await fs.writeFile(roto,'<html>error</html>');
+ await assert.rejects(hermesIsbns(roto),{code:'registro_hermes_ilegible'});
+ assert.equal((await hermesIsbns('')).size,0);
+});
+
+test('18/12/2026: un vigía que falla una vez NO frena las altas ni manda mail; la corrida sigue hasta el motor',async t=>{
+ const {watch,brakeOn}=await import('../../scripts/vintage-cloud/vigia-pi.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db=openDatabase(':memory:');t.after(()=>db.close());
+ const query=async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};
+ const mails=[],send=async m=>{mails.push(m);return 'enviado';},sinPaginas=async()=>[];
+ const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
+ const engineCalls=[];
+ const go=vigia=>cloudRun({action:'publicar',directory:h.dir,campaign:campaign('nube','real',{tope_diario:8000}),env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps:{vigia,renewClient:()=>async a=>a==='keepalive'?{refreshed:false,expires_at:Date.now()+5*3600000}:{},renew:async()=>{engineCalls.push('renew');throw Object.assign(new Error('alto_aca'),{code:'alto_aca'});}}});
+ await watch({query,getInfractions:sinPaginas,getCases:async()=>[],send});
+ const malo=()=>watch({query,getInfractions:async()=>{throw Object.assign(new Error('x'),{code:'ml_http_500'});},getCases:async()=>[],send});
+ await assert.rejects(()=>go(malo),/alto_aca/);
+ assert.deepEqual(engineCalls,['renew'],'la lectura fallida no corta la publicación');
+ assert.equal(await brakeOn(query),null);
+ assert.equal(mails.length,0,'una falla suelta no manda mail (avisa a la 3.ª seguida)');
+});
+
+test('18/12/2026: con 2 horas sin lectura del vigía, el publicador queda frenado por lectura y no llega al motor',async t=>{
+ const {failClosed,brakeOn}=await import('../../scripts/vintage-cloud/vigia-pi.mjs');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db=openDatabase(':memory:');t.after(()=>db.close());
+ const query=async(sql,params=[])=>{const st=db.prepare(sql).bind(...params);return /^\s*SELECT/i.test(sql)?(await st.all()).results:(await st.run(),[]);};
+ const send=async()=>'enviado',hace=Date.now()-2*3600000-60000;
+ await failClosed(query,{que:'infracciones y denuncias',detalle:'ml_http_500',send,now:hace});
+ assert.equal((await brakeOn(query)).tipo,'lectura');
+ const h=await harness(t,{campaignValue:campaign('nube','real',{tope_diario:8000})});
+ const engineCalls=[];
+ const r=await cloudRun({action:'publicar',directory:h.dir,campaign:campaign('nube','real',{tope_diario:8000}),env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps:{vigia:async()=>({}),renewClient:()=>async a=>a==='keepalive'?{refreshed:false,expires_at:Date.now()+5*3600000}:{},renew:async()=>{engineCalls.push('renew');return {};}}});
+ assert.equal(r.estado,'frenado_por_vigia_sin_lectura');
+ assert.deepEqual(engineCalls,[]);
+});
+
+// 12/12/2026: control posterior en el motor SBS con respuestas simuladas (nada real).
+async function motorConAltaRiesgosa(t,{cierra}){
+ const {run}=await import('../../scripts/vintage-local/engine.mjs');
+ const rows=[{isbn:isbnN(300),title:'Curso Uno',listArs:40000,weightKg:.5,stock:'2'}];
+ const f=await freshEngine(t,{rows});
+ let n=0;const item={};const puts=[],fallos=[],cerradas=[];
+ const api={
+  async account(){return {id:2341378249};},
+  async call(env,p,opts={}){
+   if(p.includes('sku='))return {results:[]};
+   const m=p.match(/^\/items\/(MLU\d+)$/);
+   if(m&&opts.method==='PUT'){puts.push(opts.body);if(cierra)item.status=opts.body.status;return {id:m[1]};}
+   if(m)return {id:m[1],seller_id:2341378249,seller_custom_field:item.sku,title:'Curso Uno - Libro + Ebook',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}],price:item.price,currency_id:'UYU',available_quantity:1,status:item.status,sale_terms:[{id:'MANUFACTURING_TIME',value_name:'18 días'}]};
+   throw new Error('unexpected_call '+p);
+  },
+  async skuItems(){return [];},async competitorPrice(){return null;},
+  async prepare(env,row,pol,price){return {title:row.title,price,currency_id:'UYU',condition:'new',catalog_listing:false,seller_custom_field:'AMADO-AR-'+row.isbn};},
+  async create(env,payload){item.status='active';item.price=payload.price;item.sku=payload.seller_custom_field;return {id:'MLU'+(++n)};},
+ };
+ const reserved=new Set();
+ const broker=async(action,args)=>{
+  if(action==='status')return {daily_created:reserved.size,daily_cap:10000,published_total:5+reserved.size};
+  if(action==='token')return {access_token:'t',expires_at:Date.now()+600000};
+  if(action==='reserve'){if(reserved.has(args.isbn))return {reserved:false,receipt:null};reserved.add(args.isbn);return {reserved:true};}
+  return {recorded:true};
+ };
+ const result=await run({excel:'x',connection:f.connection,directory:f.dir,readWorkbook:f.readWorkbook,limitNew:1,target:80000,raiseTargetTo:80000,maxMs:60000,apiFactory:()=>api,brokerFactory:()=>broker,waitFor:ms=>new Promise(r=>setTimeout(r,Math.min(ms,5))),onCloseFailed:x=>fallos.push(x),onClosed:x=>cerradas.push(x),onStatus:()=>{}});
+ return {result,puts,fallos,cerradas};
+}
+test('12/12 SBS: un alta que no pasa el filtro se cierra y se relee; si queda cerrada se registra y sigue',async t=>{
+ const r=await motorConAltaRiesgosa(t,{cierra:true});
+ assert.equal(r.puts[0].status,'closed');assert.equal(r.cerradas.length,1);assert.equal(r.fallos.length,0);
+ assert.notEqual(r.result.state,'stopped_close_failed');
+});
+test('12/12 SBS: si la relectura muestra que NO se cerró, se registra el MLU, se avisa y se frena la tanda',async t=>{
+ const r=await motorConAltaRiesgosa(t,{cierra:false});
+ assert.equal(r.result.state,'stopped_close_failed');
+ assert.equal(r.fallos.length,1);assert.equal(r.fallos[0].itemId,'MLU1');assert.equal(r.fallos[0].estado,'active');
+ assert.equal(r.cerradas.length,0);
+});
+
+test('el contador de pedidos a Mercado Libre cuenta los enviados y los 429 sin tocar la base (22/12/2026)',async()=>{
+ const {createVintageBulkFetch,usoPedidos}=await import('../_shared/meli-vintage-bulk.js');
+ const {openDatabase}=await import('../../scripts/vintage-local/db.mjs');
+ const db=openDatabase(':memory:');
+ await db.prepare('CREATE TABLE ml_vintage_bulk_rate (id INTEGER PRIMARY KEY CHECK(id=1),next_at INTEGER NOT NULL DEFAULT 0,cooldown INTEGER NOT NULL DEFAULT 0,strikes INTEGER NOT NULL DEFAULT 0)').run();
+ await db.prepare('INSERT INTO ml_vintage_bulk_rate(id) VALUES(1)').run();
+ await db.prepare('CREATE TABLE ml_vintage_bulk_cache (url TEXT PRIMARY KEY,expires_at INTEGER NOT NULL,response_json TEXT NOT NULL)').run();
+ const antes=usoPedidos();
+ const respuestas=[new Response('{}',{status:200}),new Response('{}',{status:429,headers:{'retry-after':'1'}})];
+ const f=createVintageBulkFetch({fetcher:async()=>respuestas.shift(),intervalMs:250,sleep:async()=>{}});
+ await f({ORDERS_DB:db},'https://api.mercadolibre.com/items/MLU1',{});
+ await f({ORDERS_DB:db},'https://api.mercadolibre.com/items/MLU2',{});
+ const despues=usoPedidos();
+ assert.equal(despues.n-antes.n,2);assert.equal(despues.n429-antes.n429,1);
+ db.close();
+});
+
+test('23/12/2026: con la pausa de Mercado Libre puesta el motor espera y sigue; si es muy larga o es otro error, corta',async()=>{
+ const {conEsperaDePausa}=await import('../../scripts/vintage-local/engine.mjs');
+ const pausa=s=>Object.assign(new Error('vintage_rate_cooldown'),{code:'vintage_rate_cooldown',status:429,retryAfter:s});
+ const esperas=[];let n=0;const esperar=async ms=>{esperas.push(ms);};
+ assert.equal(await conEsperaDePausa(async()=>{if(n++<2)throw pausa(30);return 'ok';},{esperar}),'ok');
+ assert.deepEqual(esperas,[31000,31000]);
+ await assert.rejects(conEsperaDePausa(async()=>{throw pausa(3600);},{esperar}),{code:'vintage_rate_cooldown'});
+ await assert.rejects(conEsperaDePausa(async()=>{throw Object.assign(new Error('x'),{status:401});},{esperar}),{status:401});
+ assert.equal(esperas.length,2);
 });

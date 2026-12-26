@@ -19,6 +19,8 @@ export function cliente({ token = process.env.GITHUB_TOKEN, fetcher = (...a) => 
       const res = await fetcher(`${API}/repos/${repo}/actions/jobs/${jobs[0].id}/logs`, { headers: cab, signal: AbortSignal.timeout(60000) });
       return res.ok ? res.text() : '';
     },
+    // Archivo de este repo en una rama (texto crudo).
+    archivo: async (repo, ruta, rama) => get(`/repos/${repo}/contents/${ruta}?ref=${encodeURIComponent(rama)}`, { crudo: true }),
     // Archivo JSON de otro repo (con su propio token, por ejemplo el del estado privado).
     json: async (repo, ruta, rama, tokenRepo) => JSON.parse(await get(`/repos/${repo}/contents/${ruta}?ref=${encodeURIComponent(rama)}`, { crudo: true, cabeceras: { ...cab, Authorization: `Bearer ${tokenRepo}` } })),
   };

@@ -1,0 +1,90 @@
+// Vigilancia independiente de la subida de Vintage (.github/workflows/vintage-latido.yml, cada 15 minutos; Seba, 23/12/2026).
+// Reemplaza al latido, que miraba un estado que en la nube queda siempre "pausado" y por eso nunca avisó.
+//
+// Mira lo que dejó la subida en D1 (corridas y recibos) y contesta tres preguntas: ¿arrancó?, ¿terminó?, ¿publicó?
+//  - Si se atrasa 30 minutos o no terminó: frena Precio Ganador, la vuelve a lanzar (como mucho una vez cada 2 horas) y avisa.
+//  - También avisa si lleva 4 horas sin altas con cupo libre. Un mail cada 12 horas por motivo.
+//  - La pausa de Precio Ganador dura una hora y se renueva mientras siga el problema: cuando la subida anda, vence sola.
+// No consulta a Mercado Libre, no publica y no libera frenos: del freno por infracciones ya avisa el vigía.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {d1Client} from './d1.mjs';
+import {sendMail,uyDate,uyDayStart} from './aviso.mjs';
+import {brakeOn} from './vigia-pi.mjs';
+import {cloudSettings} from './run.mjs';
+import {CORRIDAS,CANDADO,altasDesde} from './corridas.mjs';
+import {esquema,pausar} from '../../precio-ganador/src/turno.mjs';
+
+const H=3600000;
+// La subida sale cada hora. Medido del 12 al 23/12: entre un arranque y el siguiente nunca pasaron más de 82 minutos estando sana.
+export const CADA_MS=H,ATRASO_MS=H/2,SIN_TERMINAR_MS=2*H,SIN_ALTAS_MS=4*H,SIN_ALTAS_LISTA_MS=14*H,RELANZAR_CADA_MS=2*H,AVISAR_CADA_MS=12*H;
+const horas=ms=>`${Math.floor(ms/H)} horas`,duracion=ms=>ms<2*H?`${Math.round(ms/60000)} minutos`:horas(ms);
+
+// Pura. corridas: de la más nueva a la más vieja, {inicio,fin,estado,motivo}. viva: la última todavía renueva su candado.
+export function evaluar({corridas=[],ultimaAlta=0,altasHoy=0,tope=0,freno=null,publica=true,viva=true,ahora=Date.now()}){
+ if(!publica)return {estado:'apagada',problemas:[]};
+ if(freno)return {estado:'frenada',problemas:[]};
+ const problemas=[],u=corridas[0],enCurso=u&&!u.fin&&viva;
+ // La próxima sale una hora después de la anterior, o cuando ésta termine si duró más.
+ if(u&&!enCurso&&ahora-Math.max(u.inicio+CADA_MS,Number(u.fin)||0)>ATRASO_MS)problemas.push({id:'no_arranco',relanzar:true,texto:`La subida lleva más de 30 minutos de atraso: la última arrancó hace ${duracion(ahora-u.inicio)}.`});
+ else if(enCurso&&ahora-u.inicio>SIN_TERMINAR_MS)problemas.push({id:'no_termino',relanzar:true,texto:`La última subida empezó hace ${horas(ahora-u.inicio)} y no terminó.`});
+ // 24/12/2026: el motor cuenta para el tope todos los intentos del día y acá se cuentan los confirmados, así que con 797 de 800 el
+ // motor ya terminó. Avisaba igual, todos los días, y dejaba en pausa a Precio Ganador. Si la última corrida terminada es de hoy y cerró por
+ // el tope, el día está completo. Con menos del 90 % confirmado sí se avisa: ahí hay muchos intentos que no llegaron a publicarse.
+ const cerrada=corridas.find(c=>c.fin),diaCompleto=cerrada?.estado==='tope_diario_alcanzado'&&cerrada.inicio>=uyDayStart(uyDate(ahora))&&altasHoy>=tope*0.9;
+ if(altasHoy<tope&&!diaCompleto){
+  // A la medianoche el cupo arranca de nuevo: lo de ayer no cuenta como espera.
+  const desde=Math.max(Number(ultimaAlta)||0,uyDayStart(uyDate(ahora))),lista=u?.estado==='lista_vieja';
+  if(ahora-desde>(lista?SIN_ALTAS_LISTA_MS:SIN_ALTAS_MS))problemas.push({id:'sin_altas',relanzar:false,texto:`Hace ${horas(ahora-desde)} que no sube ningún libro y queda cupo (${altasHoy} de ${tope} hoy).${u?.estado?` Última corrida: ${u.estado}${u.motivo?` (${u.motivo})`:''}.`:''}${lista?' SBS no publica una lista nueva.':''}`});
+ }
+ return {estado:problemas.length?'con_problemas':'bien',problemas};
+}
+
+export async function vigilar({query,campaign,relanzar,enviar=sendMail,runUrl=null,ahora=Date.now()}){
+ const s=cloudSettings(campaign);
+ await esquema(query);
+ await query('CREATE TABLE IF NOT EXISTS ml_vintage_cloud_alerts (key TEXT PRIMARY KEY,at INTEGER NOT NULL)');
+ const corridas=await query(`SELECT id,inicio,fin,estado,motivo FROM ${CORRIDAS} ORDER BY inicio DESC LIMIT 5`);
+ const [alta]=await query("SELECT MAX(updated_at) at FROM ml_vintage_pub_receipts WHERE seller_id='2341378249' AND state='published'");
+ const [candado]=await query(`SELECT hasta FROM ${CANDADO} WHERE id=1`);
+ const r=evaluar({corridas,viva:Number(candado?.hasta)>ahora,ultimaAlta:alta?.at,altasHoy:await altasDesde(query,uyDayStart(uyDate(ahora))),tope:s.tope_diario,freno:await brakeOn(query,{now:ahora}),publica:s.real&&s.robusto,ahora});
+ const cuando=async key=>Number((await query('SELECT at FROM ml_vintage_cloud_alerts WHERE key=?',[key]))[0]?.at??0);
+ const anotar=key=>query('INSERT INTO ml_vintage_cloud_alerts(key,at) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET at=excluded.at',[key,ahora]);
+ const hecho=[];
+ if(r.problemas.length){await pausar(query,ahora+H,r.problemas[0].id);hecho.push('precio_ganador_en_pausa');}
+ for(const p of r.problemas){
+  let relanzada='';
+  if(p.relanzar){
+   const ultimo=await cuando('vigilancia-relanzar');
+   relanzada=' Ya la relancé antes y no alcanzó.';
+   if(ahora-ultimo>=RELANZAR_CADA_MS)try{
+    if(await relanzar()==='ya_hay_una'){relanzada=' Hay una en la cola de GitHub que todavía no empezó.';hecho.push('ya_hay_una');}
+    else{relanzada=ahora-ultimo<12*H?' La volví a relanzar.':' La relancé recién.';await anotar('vigilancia-relanzar');hecho.push('relanzada');}
+   }catch{relanzada=' No pude relanzarla.';hecho.push('no_se_pudo_relanzar');}
+  }
+  if(ahora-await cuando('vigilancia-'+p.id)<AVISAR_CADA_MS)continue;
+  const mail=await enviar({asunto:`AVISO: ${p.id==='sin_altas'?'la subida de SBS no está publicando':'la subida de SBS está atrasada'}`,texto:p.texto+relanzada+' Precio Ganador quedó en pausa hasta que se normalice.'+'\nSi llega otro mail igual, pasáselo a Claude.'+(runUrl?`\n\nDetalle: ${runUrl}`:''),prefijo:'Vintage nube',inmediato:true});
+  if(mail==='enviado')await anotar('vigilancia-'+p.id);
+  hecho.push(`${p.id}:${mail}`);
+ }
+ return {estado:r.estado,problemas:r.problemas.map(p=>p.id),hecho};
+}
+
+// Lanza la subida igual que la hora programada. Si ya hay una en curso o en espera, no lanza otra.
+export async function relanzarEnGithub({repo=process.env.GITHUB_REPOSITORY,token=process.env.GITHUB_TOKEN,fetcher=fetch}={}){
+ const base=`https://api.github.com/repos/${repo}/actions/workflows/vintage-nube.yml`,headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'};
+ for(const status of ['in_progress','queued']){
+  const r=await fetcher(`${base}/runs?status=${status}&per_page=1`,{headers,signal:AbortSignal.timeout(20000)});
+  if(!r.ok)throw new Error(`github_http_${r.status}`);
+  if((await r.json()).total_count>0)return 'ya_hay_una';
+ }
+ const r=await fetcher(`${base}/dispatches`,{method:'POST',headers,body:JSON.stringify({ref:'main',inputs:{accion:'auto'}}),signal:AbortSignal.timeout(20000)});
+ if(!r.ok)throw new Error(`github_http_${r.status}`);
+ return 'lanzada';
+}
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
+ const campaign=JSON.parse(await fs.readFile(new URL('../vintage-local/campaign.json',import.meta.url),'utf8'));
+ console.log(JSON.stringify(await vigilar({query:d1Client(),campaign,relanzar:relanzarEnGithub,runUrl:process.env.RUN_URL??null})));
+}

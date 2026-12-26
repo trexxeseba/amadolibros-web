@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createPublicationMeli,domainCategoryIds} from '../publication-meli.js';
 import {PublicationError} from '../publication-policy.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 // Catálogo obligatorio necesita category_id. Cuando el producto de Catálogo no
 // lo trae, el dominio ya verificado lo convierte. Estas pruebas fijan que la

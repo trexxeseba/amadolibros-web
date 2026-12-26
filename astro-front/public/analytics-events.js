@@ -318,6 +318,32 @@
     window.gtag('event', 'whatsapp_click', params);
   }
 
+  // Clic al enlace o botón de la ficha que lleva a nuestra publicación de
+  // Mercado Libre (pedido de Seba, 14/12/2026): sirve para saber cuánta
+  // gente prefiere comprar ahí. No se envía la URL de destino.
+  function isMercadoLibreUrl(href) {
+    try {
+      var host = new URL(href, window.location.href).hostname.toLowerCase();
+      return host === 'mercadolibre.com.uy' || host.endsWith('.mercadolibre.com.uy');
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function trackMercadoLibre(options) {
+    options = options || {};
+    var context = pageContext();
+    var params = {
+      page_type: context.pageType,
+      cta_location: safeToken(options.ctaLocation, 'content'),
+      ruta: window.location.pathname,
+      transport_type: 'beacon',
+    };
+    var productId = context.productId || elementProductId(options.element);
+    if (productId) params.product_id = productId;
+    window.gtag('event', 'mercadolibre_click', params);
+  }
+
   // BLOQUEANTE PR #310 — punto 1: mide en qué etapa se traba un comprador
   // del checkout online, sin ningún dato personal. Sólo 4 parámetros
   // permitidos, cada uno validado contra una lista cerrada. error_code no
@@ -427,7 +453,12 @@
     var anchor = event.target && event.target.closest
       ? event.target.closest('a[href]')
       : null;
-    if (!anchor || !isWhatsAppUrl(anchor.href)) return;
+    if (!anchor) return;
+    if (isMercadoLibreUrl(anchor.href)) {
+      trackMercadoLibre({ ctaLocation: ctaLocation(anchor), element: anchor });
+      return;
+    }
+    if (!isWhatsAppUrl(anchor.href)) return;
     trackWhatsApp({ ctaLocation: ctaLocation(anchor), element: anchor });
   }
 

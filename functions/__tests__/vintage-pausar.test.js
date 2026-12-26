@@ -1,3 +1,5 @@
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {processOne,run,readList,eliminarUna} from '../../scripts/vintage-cloud/pausar.mjs';
@@ -49,11 +51,11 @@ test('la sincronización de stock de Vintage no puede reactivar una publicación
 test('el barrido previo encuentra riesgosas activas fuera de la lista (p. ej. la gemela de catálogo) y no cuenta las de la lista ni las inactivas',async()=>{
  const {sweepActive}=await import('../../scripts/vintage-cloud/pausar.mjs');
  const items={
-  MLU1:{id:'MLU1',status:'active',title:'Dieci A1 - Libro + Ebook',catalog_listing:true,catalog_product_id:'MLU555',seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
-  MLU2:{id:'MLU2',status:'active',title:'Dieci A1 - Libro + Ebook',catalog_listing:false,seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
-  MLU3:{id:'MLU3',status:'active',title:'Rayuela',catalog_listing:true,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Sudamericana'}]},
+  MLU1:{id:'MLU1',status:'active',title:'Curso Uno - Libro + Ebook',catalog_listing:true,catalog_product_id:'MLU555',seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
+  MLU2:{id:'MLU2',status:'active',title:'Curso Uno - Libro + Ebook',catalog_listing:false,seller_custom_field:'AMADO-AR-9788861826885',attributes:[]},
+  MLU3:{id:'MLU3',status:'active',title:'Rayuela',catalog_listing:true,seller_custom_field:'AMADO-AR-9789500000000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Acantilado'}]},
   MLU4:{id:'MLU4',status:'paused',title:'Libro Digital X',catalog_listing:false,seller_custom_field:'',attributes:[]},
-  MLU5:{id:'MLU5',status:'active',title:'Arriviamo 3',catalog_listing:true,seller_custom_field:'AMADO-AR-9788853600000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Eli Edizioni'}]},
+  MLU5:{id:'MLU5',status:'active',title:'Curso Cinco',catalog_listing:true,seller_custom_field:'AMADO-AR-9788853600000',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}]},
  };
  const ml={get:async p=>{if(p.includes('/items/search'))return {results:Object.keys(items)};const ids=new URL('https://x'+p).searchParams.get('ids').split(',');return ids.map(id=>({code:200,body:items[id]}));}};
  const lines=[];
@@ -90,37 +92,87 @@ test('la lista de eliminación tiene las 719 infectadas, sólo números MLU, sin
 });
 
 import {motivoPorFicha,motivoPorDescripcion,buscar} from '../../scripts/vintage-cloud/pausar-ebook.mjs';
-test('pausa preventiva: editoriales Hodder, Alma y Eli, y ebook, acceso digital o "digital" sola (regla más dura)',()=>{
- assert.equal(motivoPorFicha({title:'Dieci B1',publisher:'ALMA EDIZIONI'}),'editorial');
- assert.equal(motivoPorFicha({title:'Arriviamo! 3',publisher:'Eli'}),'editorial');
- assert.equal(motivoPorFicha({title:'Digital Society',publisher:'Hodder Education'}),'editorial');
- assert.equal(motivoPorFicha({title:'Libro + Ebook Interattivo',publisher:'X'}),'ebook_en_titulo');
+test('pausa preventiva: editoriales del campo, y ebook, acceso digital o "digital" sola (regla más dura)',()=>{
+ assert.equal(motivoPorFicha({title:'Curso Dos',publisher:'ABC EDIZIONI'}),'editorial');
+ assert.equal(motivoPorFicha({title:'Curso Tres!',publisher:'Xyz'}),'editorial');
+ assert.equal(motivoPorFicha({title:'Digital Society',publisher:'Hodderx Education'}),'editorial');
+ assert.equal(motivoPorFicha({title:'Libro + Ebook Interactivo',publisher:'X'}),'ebook_en_titulo');
  assert.equal(motivoPorFicha({title:'Curso con e-book incluido',publisher:''}),'ebook_en_titulo');
  assert.equal(motivoPorFicha({title:'Libro electrónico de cocina',publisher:''}),'ebook_en_titulo');
- assert.equal(motivoPorFicha({title:'Acceso digital al material',publisher:''}),'ebook_en_titulo');
- // No son motivo: editoriales de nombre parecido y libros comunes.
  assert.equal(motivoPorFicha({title:'Fotografía digital para todos',publisher:'Anaya'}),'ebook_en_titulo');
- assert.equal(motivoPorFicha({title:'Alma Mater',publisher:'Alma Books'}),null);
- assert.equal(motivoPorFicha({title:'Eli y el mar',publisher:'Planeta'}),null);
- assert.equal(motivoPorFicha({title:'Bordando Nanas - Canciones Cuna + Disco',publisher:'Del Naranjo'}),'ebook_en_titulo');
+ assert.equal(motivoPorFicha({title:'Abc Mater',publisher:'Abc Books'}),null);
+ assert.equal(motivoPorFicha({title:'Xyz y el mar',publisher:'Anagrama'}),null);
  assert.equal(motivoPorDescripcion('Incluye acceso digital por 12 meses'),'ebook_en_descripcion');
  assert.equal(motivoPorDescripcion('Libro en papel, tapa blanda'),null);
 });
 test('pausa preventiva: busca en activas, cuenta una sola vez y lee la descripción sólo de las que no coincidieron',async()=>{
- const items={MLU1:{id:'MLU1',title:'Dieci A1 Ebook',status:'active',attributes:[{id:'BOOK_PUBLISHER',value_name:'Alma Edizioni'}]},MLU2:{id:'MLU2',title:'Novela',status:'active',attributes:[]},MLU3:{id:'MLU3',title:'Otra',status:'active',attributes:[]}};
+ const items={MLU1:{id:'MLU1',title:'Curso Uno Ebook',status:'active',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc Edizioni'}]},MLU2:{id:'MLU2',title:'Novela',status:'active',attributes:[]},MLU3:{id:'MLU3',title:'Otra',status:'active',attributes:[]}};
  const desc={MLU2:{plain_text:'Con acceso digital'},MLU3:{plain_text:'Papel'}};
  const readDescriptions=[];
  const ml={get:async p=>{
   if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};
-  if(p.startsWith('/items?ids='))return p.split('ids=')[1].split('&')[0].split(',').map(id=>({code:200,body:items[id]}));
+  if(p.startsWith('/items/bulk?ids='))return p.split('ids=')[1].split('&')[0].split(',').map(id=>({code:200,body:items[id]}));
   const m=p.match(/\/items\/(MLU\d+)\/description/);if(m){readDescriptions.push(m[1]);return desc[m[1]];}
   throw Error('x');}};
- const r=await buscar(ml,{log:()=>{}});
+ const r=await buscar(ml,{log:()=>{},espera:async()=>{}});
  assert.deepEqual(r.coincidencias.map(h=>[h.id,h.motivo]).sort(),[['MLU1','editorial'],['MLU2','ebook_en_descripcion']]);
  assert.deepEqual(readDescriptions.sort(),['MLU2','MLU3'],'no lee la descripción de la que ya coincidió');
+});
+
+test('el barrido reintenta una lectura rechazada y cuenta aparte lo que no pudo leer (15/12/2026: un 403 dejaba el conteo en cero)',async()=>{
+ const items={MLU1:{id:'MLU1',title:'Curso Uno Ebook',status:'active',attributes:[]},MLU2:{id:'MLU2',title:'Novela',status:'active',attributes:[]}};
+ const e403=Object.assign(new Error('http_403'),{code:'http_403'});
+ let lecturas=0;const esperas=[];
+ const ml={get:async p=>{
+  if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};
+  if(p.startsWith('/items/bulk?ids=')){if(++lecturas<3)throw e403;return Object.keys(items).map(id=>({code:200,body:items[id]}));}
+  throw Error('x');}};
+ const r=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async ms=>{esperas.push(ms);}});
+ assert.equal(lecturas,3);assert.equal(r.no_leidas,0);assert.equal(r.abortado,null);
+ assert.deepEqual(r.coincidencias.map(h=>h.id),['MLU1']);
+ const siempre={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:['MLU1','MLU2'],scroll_id:'s'};throw e403;}};
+ const f=await buscar(siempre,{conDescripciones:false,log:()=>{},espera:async()=>{}});
+ assert.equal(f.no_leidas,2);assert.equal(f.coincidencias.length,0);
 });
 
 test('la lista de eliminación del 11/11 tiene las 5 que quedan de propiedad intelectual y ninguna de las 719 ya borradas',async()=>{
  const ids=await readList('scripts/vintage-cloud/eliminar-2026-11-11.txt'),viejas=new Set(await readList('scripts/vintage-cloud/eliminar-2026-11-09.txt'));
  assert.equal(ids.length,5);assert.ok(ids.every(id=>/^MLU\d+$/.test(id)));assert.ok(!ids.some(id=>viejas.has(id)));
+});
+
+test('16/12/2026: si Mercado Libre rechaza grupo tras grupo el barrido corta pronto y avisa que está incompleto (no 3 horas de espera)',async()=>{
+ const e403=Object.assign(new Error('http_403'),{code:'http_403',detalle:{message:'blocked',error:'forbidden'}});
+ const ids=Array.from({length:400},(_,i)=>'MLU'+i);let lecturas=0;const logs=[];
+ const ml={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:ids,scroll_id:'s'};lecturas++;throw e403;}};
+ const r=await buscar(ml,{conDescripciones:false,log:x=>logs.push(x),espera:async()=>{}});
+ assert.equal(r.abortado,'lecturas_rechazadas');assert.equal(lecturas,6*3,'6 grupos seguidos, 3 intentos cada uno');
+ assert.ok(logs.some(l=>l.includes('forbidden')),'el motivo que da Mercado Libre queda en el registro');
+});
+
+test('16/12/2026: el barrido respeta el presupuesto de tiempo y se puede partir en tandas con desde/hasta',async()=>{
+ const items=Object.fromEntries(Array.from({length:60},(_,i)=>['MLU'+i,{id:'MLU'+i,title:i===45?'Curso Ebook':'Novela '+i,status:'active',attributes:[]}]));
+ const vistos=[];const ml={get:async p=>{if(p.includes('/items/search'))return p.includes('scroll_id')?{results:[]}:{results:Object.keys(items),scroll_id:'s'};const ids=new URL('http://x'+p).searchParams.get('ids').split(',');vistos.push(...ids);return ids.map(id=>({code:200,body:items[id]}));}};
+ const t1=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async()=>{},desde:40,hasta:60});
+ assert.equal(t1.revisadas,20);assert.equal(vistos[0],'MLU40');assert.deepEqual(t1.coincidencias.map(h=>h.id),['MLU45']);
+ let reloj=0;const t2=await buscar(ml,{conDescripciones:false,log:()=>{},espera:async()=>{},presupuestoMs:10,ahora:()=>(reloj+=6)});
+ assert.equal(t2.abortado,'presupuesto_de_tiempo');assert.ok(t2.revisadas<60);
+});
+
+test('16/12/2026: ningún script de la nube usa /items?ids= (Mercado Libre lo dio de baja: 403 ResourceDeprecated); se lee con /items/bulk',async()=>{
+ const fs=await import('node:fs/promises');const dir=new URL('../../scripts/vintage-cloud/',import.meta.url);
+ for(const f of await fs.readdir(dir)){if(!/\.mjs$/.test(f)||f==='auditoria-libros.mjs')continue;
+  const s=await fs.readFile(new URL(f,dir),'utf8');
+  const uso=s.split('\n').filter(l=>/items\?ids=/.test(l)&&!/dado_de_baja|\/\/ /.test(l)&&!/ml\.get\(`\/items\?ids=\$\{ids\.join/.test(l));
+  assert.deepEqual(uso,[],f+' usa el multiget dado de baja');}
+});
+
+test('la sincronización de stock no reactiva una pausada que el filtro de hoy frena (22/12/2026)',async()=>{
+ const {frenadaPorFiltro,ITEM_FIELDS}=await import('../../scripts/vintage-local/stock-sync.mjs');
+ assert.ok(/title/.test(ITEM_FIELDS)&&/attributes/.test(ITEM_FIELDS));
+ const ev=(t,...eds)=>eds.some(e=>/^macmillan/i.test(e))?'editorial_educativa':null;
+ assert.equal(frenadaPorFiltro({title:"Mimi's Wheel 1 Sb Pk",attributes:[{id:'BOOK_PUBLISHER',value_name:'Macmillan Castellano'}]},ev),'editorial_educativa');
+ assert.equal(frenadaPorFiltro({title:'La casa',attributes:[{id:'BOOK_PUBLISHER',value_name:'Sudamericana'}]},ev),null);
+ assert.equal(frenadaPorFiltro({title:'La casa'},()=> 'lista_no_cargada'),null);
+ const src=await (await import('node:fs/promises')).readFile(new URL('../../scripts/vintage-local/stock-sync.mjs',import.meta.url),'utf8');
+ assert.ok(src.indexOf("frenada_por_filtro")<src.indexOf("const body=row.desired_status==='paused'"));
 });

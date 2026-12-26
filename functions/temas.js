@@ -340,7 +340,9 @@ export function renderTemasPage({ groups, catchAll, hasSplit }) {
   <meta property="og:title" content="${TITLE}">
   <meta property="og:description" content="${DESCRIPTION}">
   <meta property="og:url" content="${canonical}">
-  <meta property="og:image" content="${BASE}/images/logo-amado.webp">
+  <meta property="og:image" content="${BASE}/images/compartir-amado-libros.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>
   <style>
     *{box-sizing:border-box;margin:0;padding:0}

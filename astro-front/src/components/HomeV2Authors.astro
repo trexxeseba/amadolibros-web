@@ -1,0 +1,13 @@
+---
+// Mazo de autores de la portada. El bloque vive en shared/autores-mazo-html.js
+// porque también abre la página Autores (/te-lo-traemos).
+import { autoresMazoHtml } from '../../../shared/autores-mazo-html.js';
+
+const html = autoresMazoHtml({
+  eyebrow: 'Autores',
+  title: 'Un mazo de autores para descubrir.',
+  lead: 'Cada carta trae el país del autor, su corriente, su estilo, sus premios, sus portadas y sus efemérides. Elegí una y mirá las ediciones que traemos para vos.',
+});
+---
+
+<Fragment set:html={html} />

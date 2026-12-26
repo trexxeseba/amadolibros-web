@@ -429,7 +429,7 @@ test('la fecha del catálogo sale del campo que el catálogo realmente trae', as
 
 const ORDER = {
   id: 42, public_code: 'AL-260909-K71QP2', status: 'paid', payment_status: 'approved',
-  buyer_name: 'Valentina Rodríguez', buyer_email: 'valen@example.com', buyer_phone: '099 214 887',
+  buyer_name: 'Valentina Rodríguez', buyer_email: 'valen@example.com', buyer_phone: '099 000 019',
   delivery_type: 'shipping', address: 'Bulevar España 2341 ap. 604', locality: 'Pocitos',
   department: 'Montevideo', delivery_notes: '<b>Portero</b> hasta las 18',
   requested_delivery_date: '2026-09-11', requested_delivery_from: '14:00', requested_delivery_to: '18:00',
@@ -476,7 +476,7 @@ test('la ficha muestra qué va en la caja y a dónde va, con todo escapado', asy
   assert.match(html, /El Tarot de Marsella/);
   assert.match(html, /2×/);
   assert.match(html, /Bulevar España 2341/);
-  assert.match(html, /099 214 887/);
+  assert.match(html, /099 000 019/);
   assert.match(html, /2026-09-11, de 14:00 a 18:00/);
   assert.match(html, /Pago aprobado/);
   assert.match(html, /\$ 3[.,]?960/);

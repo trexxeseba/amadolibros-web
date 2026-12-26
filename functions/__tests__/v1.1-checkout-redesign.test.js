@@ -455,13 +455,14 @@ test('25. el horario de retiro sigue siendo exactamente el copy canónico de PIC
 
 // ── 8. "Tus datos": campos comunes, microcopy de WhatsApp, Barrio obligatorio ─
 
-test('26. Nombre, WhatsApp y Email siguen siendo el mínimo común, los tres marcados como obligatorios', () => {
+test('26. Nombre y WhatsApp quedan obligatorios; el correo pasa a ser opcional', () => {
   const start = CARRITO.indexOf('<h2 class="cart-section-h2">Tus datos</h2>');
   const end = CARRITO.indexOf('</section>', start);
   const block = CARRITO.slice(start, end);
   assert.match(block, /for="buyer-name" class="form-label">Nombre <span class="form-req"/);
   assert.match(block, /for="buyer-phone" class="form-label">WhatsApp \/ Teléfono <span class="form-req"/);
-  assert.match(block, /for="buyer-email" class="form-label">Correo electrónico <span class="form-req"/);
+  assert.match(block, /for="buyer-email" class="form-label">Correo electrónico \(opcional\)<\/label>/);
+  assert.doesNotMatch(block, /for="buyer-email"[^>]*>[^<]*<span class="form-req"/);
 });
 
 test('27. microcopy debajo de WhatsApp explica para qué se usa el dato', () => {
@@ -469,8 +470,9 @@ test('27. microcopy debajo de WhatsApp explica para qué se usa el dato', () => 
   assert.match(CARRITO, /aria-describedby="buyer-phone-help err-buyer-phone"/);
 });
 
-test('28. Barrio queda visualmente marcado como obligatorio (backend ya lo exige para envío)', () => {
-  assert.match(CARRITO, /for="delivery-barrio" class="form-label">Barrio \/ Localidad <span class="form-req" aria-hidden="true">\*<\/span><\/label>/);
+test('28. Barrio se escribe junto con la dirección; el campo queda oculto y opcional', () => {
+  assert.match(CARRITO, /for="delivery-address" class="form-label">Dirección y barrio <span class="form-req" aria-hidden="true">\*<\/span><\/label>/);
+  assert.match(CARRITO, /<div class="form-field" hidden style="display:none">\s*<label for="delivery-barrio" class="form-label">Barrio \/ Localidad<\/label>/);
 });
 
 test('29. progressive disclosure de envío no cambió: sigue oculto con retiro, sin campos nuevos inventados', () => {

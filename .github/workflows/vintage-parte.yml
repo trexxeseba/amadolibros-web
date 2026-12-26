@@ -5,10 +5,11 @@ name: Vintage parte corto
 # vigía y las últimas del publicador. No llama a Mercado Libre, no publica y no cambia nada.
 # Código: scripts/partes/vintage-parte.mjs. Nunca Amado Libros.
 #
-# 08:47 de Montevideo (UTC-3), el mismo horario que tenía la tarea.
+# 07:00 de Montevideo (UTC-3), con entrega inmediata (Seba, 18/12/2026): un solo mail de Vintage por día con el publicador,
+# el riesgo, las altas de ayer de todas las fuentes, los libros retenidos por el filtro y el estado del chequeo de Hermes.
 on:
   schedule:
-    - cron: '47 11 * * *'
+    - cron: '0 10 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -34,6 +35,9 @@ jobs:
       - name: Armar y mandar el parte
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           PRECIO_GANADOR_EMAIL_TO: undiaes@gmail.com
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

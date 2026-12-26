@@ -150,3 +150,31 @@ test('flujo completo: registrar con sesión, entrar sin sesión y recibir 30 dí
   const sin = await onRequest({ request: req('/panel/passkey/opciones-entrada'), env: env(kv) });
   assert.equal(sin.status, 404);
 });
+
+test('el enlace del club vuelve al club después de entrar, y sólo a destinos conocidos', async () => {
+  const get = async (path, cookie = '') => onRequest({ request: req(path, { cookie, method: 'GET', origin: '' }), env: env(kvMap()) });
+  assert.match(await (await get('/panel?ir=club')).text(), /name="ir" value="club"/);
+  const adentro = await get('/panel?ir=club', await sessionCookie());
+  assert.equal(adentro.status, 303);
+  assert.equal(adentro.headers.get('location'), '/panel/club');
+  for (const ir of ['https://otro.com', '//otro.com', 'constructor']) {
+    assert.doesNotMatch(await (await get(`/panel?ir=${encodeURIComponent(ir)}`)).text(), /name="ir"/);
+  }
+
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ success: true, action: 'panel_login', hostname: 'www.amadolibros.com' }));
+  try {
+    const entrar = async (ir, password = PASSWORD) => {
+      const form = new FormData();
+      form.set('password', password);
+      form.set('cf-turnstile-response', 'token');
+      form.set('ir', ir);
+      return onRequest({ request: req('/panel/login', { form }), env: env(kvMap()) });
+    };
+    assert.equal((await entrar('club')).headers.get('location'), '/panel/club');
+    assert.equal((await entrar('//otro.com')).headers.get('location'), '/panel');
+    const mal = await entrar('club', 'equivocada');
+    assert.equal(mal.status, 401);
+    assert.match(await mal.text(), /name="ir" value="club"/);
+  } finally { globalThis.fetch = original; }
+});

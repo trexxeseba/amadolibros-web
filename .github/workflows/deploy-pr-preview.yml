@@ -82,6 +82,26 @@ jobs:
             > artifacts/image-system/r2-seed.json
           node -e "const fs=require('fs'); const r=JSON.parse(fs.readFileSync('artifacts/image-system/r2-seed.json')); if(r.entries.length===0 || r.result.status!=='completed')process.exit(1); console.log(JSON.stringify({bucket:r.bucket,verified:r.entries.length}));"
 
+      - name: Apply preview D1 migrations
+        # Las migraciones son aditivas: aplicarlas en la base de Preview deja
+        # probar en el Preview las funciones que guardan datos nuevos (por
+        # ejemplo, Club Amado). Producción las aplica deploy.yml.
+        # Si falla no frena el Preview: deja el motivo como aviso en el PR.
+        run: |
+          set +e
+          OUT=$(npx wrangler@3.114.17 d1 migrations apply ORDERS_DB --env preview --remote 2>&1)
+          CODE=$?
+          echo "$OUT"
+          if [ "$CODE" -ne 0 ]; then
+            RESUMEN=$(echo "$OUT" | grep -v '^\s*$' | tail -12 | tr '\n' ' ' | cut -c1-900)
+            echo "::warning title=Migraciones de Preview::$RESUMEN"
+          fi
+          exit 0
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CI: 'true'
+
       - name: Deploy isolated PR Preview
         id: deploy
         env:
@@ -153,7 +173,7 @@ jobs:
           name: permanent-image-variants-pr-${{ github.event.pull_request.number }}
           path: artifacts/image-variants/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload verified native cover evidence
         if: always() && github.head_ref == 'codex/catalog-image-system'
@@ -162,7 +182,7 @@ jobs:
           name: image-system-pr-${{ github.event.pull_request.number }}
           path: artifacts/image-system/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Audit protected Preview
         env:
@@ -222,7 +242,7 @@ jobs:
           name: fichas-quality-pr-${{ github.event.pull_request.number }}
           path: artifacts/fichas-quality/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload Preview report
         if: always()
@@ -231,7 +251,7 @@ jobs:
           name: commerce-preview-pr-${{ github.event.pull_request.number }}
           path: artifacts/commerce-preview/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload showcase report
         if: always()
@@ -240,7 +260,7 @@ jobs:
           name: showcase-preview-pr-${{ github.event.pull_request.number }}
           path: artifacts/showcase-preview/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
       - name: Upload by-request SEO report
         if: always()
@@ -249,4 +269,4 @@ jobs:
           name: order-hub-seo-preview-pr-${{ github.event.pull_request.number }}
           path: artifacts/seo-order-hub-preview/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3

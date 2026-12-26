@@ -13,6 +13,7 @@ import { crearCliente } from './ml.mjs';
 import { idsActivos, detalle } from './publicaciones.mjs';
 import { competencia, porQuePierde, promocionActiva, nuevoCacheVendedores, MUESTRAS } from './competencia.mjs';
 import { decidir, CAMBIA } from './decision.mjs';
+import { registrar, precioNormal } from './a-mano.mjs';
 import { automatizadaMl, decisionPorAutomatizacion, filasARevisar } from './automatizada-ml.mjs';
 import { resumir, tablaMarkdown, enviarResumen, informeRegla, listaDemanda, enviarListaDemanda } from './reporte.mjs';
 import { cargarPisosVintage } from './costos-vintage.mjs';
@@ -84,11 +85,19 @@ async function main() {
       if (!e.pendiente) continue;
       const actual = items.get(id)?.price;
       if (actual === e.pendiente.precio) { e.precio_aplicado = e.pendiente.precio; e.fecha = e.pendiente.desde; if (e.pendiente.stock_original !== undefined) e.stock_original = e.pendiente.stock_original; }
+      if (actual === e.pendiente.precio && estado.vistos) estado.vistos[id] = actual;
       if (actual === e.pendiente.precio && e.pendiente.restaurar) delete estado.publicaciones[id];
       else { delete e.pendiente; if (e.precio_aplicado === null) delete estado.publicaciones[id]; }
       tocado = true;
     }
     if (tocado) guardarEstado();
+  }
+
+  // Precios cambiados a mano desde la corrida anterior: quedan anotados y no se tocan.
+  if (cuenta.respetarAMano) {
+    const r = registrar({ estado, items, seguir, ahora: inicio.toISOString() });
+    console.log('Precios puestos a mano:', JSON.stringify({ ...r, total: Object.keys(estado.a_mano).length }));
+    if (real) guardarEstado();
   }
 
   // Piso por costo (Vintage). Sin costo conocido, el piso es inalcanzable: no se baja.
@@ -112,11 +121,11 @@ async function main() {
       const item = items.get(id), previo = estado.publicaciones[id];
       try {
         const comp = await competencia(ml, item, { necesitaTecho: Boolean(previo), sellerId: cuenta.sellerId, soloContraDemanda: cuenta.soloContraDemanda === true, descuento: cuenta.descuento ?? 0, cache: cacheEntrega, excluirVendedores, cacheVendedores: cacheGanadores });
-        let d = decidir({ item, comp, promo: false, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
+        let d = decidir({ item, comp, promo: false, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), aMano: estado.a_mano?.[id] ?? null, tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
         let promo;
         if (CAMBIA.has(d.accion)) {
           promo = await promocionActiva(ml, id);
-          d = decidir({ item, comp, promo, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
+          d = decidir({ item, comp, promo, previo, piso: pisoDe(id), seguir: Boolean(seguir[id]), excluida: excluida(id), aMano: estado.a_mano?.[id] ?? null, tocarStock: cuenta.tocarStockDemanda, stockDemanda, ...reglas });
         }
         return { item, comp, d, previo, promo };
       } catch (e) {
@@ -239,6 +248,14 @@ async function main() {
   // Automatizadas por ML: salen del estado sin restaurar (el precio lo maneja ML).
   if (real) for (const f of filas) if (f.d.accion === 'liberar_editada' || f.d.accion === 'liberar_automatizada') delete estado.publicaciones[f.item.id];
 
+  // Último precio normal conocido de cada activa, para reconocer mañana un cambio a mano. En las
+  // salteadas por un cambio reciente queda el precio del listado: la próxima corrida ve la diferencia.
+  if (real && cuenta.respetarAMano) for (const f of filas) {
+    if (f.item?.status !== 'active') continue;
+    const p = f.aplicado ? f.d.precio : f.precio_leido ?? precioNormal(f.item);
+    if (Number.isFinite(p)) estado.vistos[f.item.id] = p;
+  }
+
   const resumen = resumir(filas, { cuenta, real, inicio, ids: ids.length, stats: ml.stats, umbral: reglas.umbral });
   if (infoPisos) resumen.pisos = infoPisos;
   await mkdir(dirSalida, { recursive: true });
@@ -249,6 +266,8 @@ async function main() {
   // En prueba, la foto completa de la cuenta para diagnosticar (una línea por publicación).
   if (!real) await writeFile(join(dirSalida, `${cuenta.clave}-todas.tsv`), ['id\ttitulo\tprecio\tcatalogo\testado\tmotivo\tdias_demanda\taccion']
     .concat(filas.map(f => [f.item.id, String(f.item.title ?? '').replace(/\t/g, ' ').slice(0, 90), f.item.price, f.item.catalog_listing ? 'si' : 'no', f.comp?.estado ?? '', (f.comp?.motivos ?? []).join(','), f.item.dias_demanda ?? '', f.d.accion].join('\t'))).join('\n') + '\n');
+  // Fichas de catálogo que ganamos en esta corrida: la entrada del tanteo de subidas (tantear.mjs).
+  await writeFile(join(dirSalida, `${cuenta.clave}-ganando.json`), JSON.stringify({ ids: filas.filter(f => f.comp?.tipo === 'catalogo' && f.comp?.estado === 'winning' && f.item?.status === 'active').map(f => f.item.id) }));
   // Filas de las marcadas y de las del estado, para la auditoría independiente.
   await writeFile(join(dirSalida, `${cuenta.clave}-filas.json`), JSON.stringify(filas.filter(f => f.comp?.marcada || f.comp?.compite || f.previo).map(f => ({
     id: f.item.id, titulo: String(f.item.title ?? '').slice(0, 60), precio: f.item.price, moneda: f.item.currency_id, variaciones: f.item.variaciones, precio_dinamico: Boolean(f.item.precio_dinamico), automatizada_ml: Boolean(f.automatizada_ml), marcada: Boolean(f.comp?.marcada), compite: Boolean(f.comp?.compite),

@@ -28,7 +28,22 @@ test('las tarjetas muestran el título limpio', () => {
     assert.equal(displayBookTitle(item, undefined, {}), 'Despertando al Gigante Interior');
 });
 
-test('el menú de portada sigue el orden y los destinos del resto del sitio', () => {
+test('el menú de portada tiene seis accesos y deja en «Más» el resto de los destinos del sitio', () => {
+    const src = readFileSync('astro-front/src/components/HomeBuscador.astro', 'utf8');
+    const start = src.indexOf('<nav class="hs-menu"');
+    const block = src.slice(start, src.indexOf('</nav>', start));
+    const more = block.indexOf('<details');
+    const hrefsOf = html => [...html.matchAll(/href="([^"]+)"/g)].map(m => m[1]);
+    const main = hrefsOf(block.slice(0, more));
+    const rest = hrefsOf(block.slice(more)).filter(h => !h.startsWith('#'));
+    assert.deepEqual(main, ['/catalogo', '/temas', '/te-lo-traemos', '/regalos', '/pedir-libro/?tipo=exacto', '/quienes-somos/']);
+    // Ningún destino del menú general se pierde: lo que no está entre los seis está en «Más».
+    assert.deepEqual([...main, ...rest].sort(), SITE_HEADER_NAV.map(item => item.href).sort());
+    assert.match(block, /<summary>Más<\/summary>/);
+    assert.match(block, /href=\{vintage\.href\}>Amado Vintage</);
+});
+
+test('el menú de la vista previa V2 sigue el orden y los destinos del resto del sitio', () => {
     const header = readFileSync('astro-front/src/components/HomeV2Header.astro', 'utf8');
     for (const navName of ['v2-nav"', 'v2-mobile-nav"']) {
         const start = header.indexOf(`<nav class="${navName}`);

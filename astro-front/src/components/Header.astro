@@ -1,10 +1,11 @@
 ---
 import CartIcon from './CartIcon.astro';
 import AnnouncementBar from './AnnouncementBar.astro';
+import { amadoFamilyHtml } from '../../../shared/amado-family.js';
 
 interface Props {
   showSearch?: boolean;
-  current?: 'libros' | 'temas' | 'liquidacion' | 'pedir' | 'nosotros' | '';
+  current?: 'libros' | 'temas' | 'oraculos' | 'liquidacion' | 'pedir' | 'nosotros' | 'club' | '';
 }
 
 const {
@@ -19,12 +20,15 @@ const {
 const nav = [
   { id: 'libros', label: 'Libros', href: '/catalogo' },
   { id: 'temas', label: 'Temas', href: '/temas' },
+  { id: 'oraculos', label: 'Oráculos', href: '/oraculos/', highlight: true },
   { id: 'regalos', label: 'Regalos', href: '/regalos', highlight: true },
   { id: 'liquidacion', label: 'Liquidación', href: '/liquidacion', highlight: true },
   { id: 'pedir', label: 'Pedir un libro', href: '/pedir-libro/?tipo=exacto', highlight: true },
   { id: 'nosotros', label: 'Nosotros', href: '/quienes-somos/' },
+  { id: 'club', label: 'Club Amado', href: '/mi-cuenta/' },
 ];
 ---
+<Fragment set:html={amadoFamilyHtml({ current: 'libros' })} />
 <header class="site-header">
   <AnnouncementBar />
   <div class:list={['header-inner', { 'without-search': !showSearch }]}>

@@ -18,12 +18,14 @@ import CatalogSearchOverlay from '../components/CatalogSearchOverlay.astro';
       <h1 id="not-found-title">No encontramos esta página</h1>
       <p>
         Es posible que el enlace haya cambiado o que la página ya no exista.
-        Podés buscar el libro en nuestro catálogo o volver al inicio.
+        Podés buscar el libro en nuestro catálogo y, si no aparece, te lo
+        buscamos nosotros por encargo.
       </p>
       <div class="not-found-actions">
         <a class="not-found-primary" href="/catalogo">Buscar en el catálogo</a>
-        <a class="not-found-secondary" href="/">Volver al inicio</a>
+        <a class="not-found-secondary" href="/pedir-libro/?tipo=exacto">Pedir un libro</a>
       </div>
+      <p class="not-found-home"><a href="/">Volver al inicio</a></p>
     </section>
   </main>
   <Footer />
@@ -98,6 +100,17 @@ import CatalogSearchOverlay from '../components/CatalogSearchOverlay.astro';
   }
 
   .not-found-actions a:hover { opacity: 0.85; }
+
+  .not-found-home {
+    margin-top: 1.25rem;
+    font-size: 0.95rem;
+  }
+
+  .not-found-home a {
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 
   @media (min-width: 520px) {
     .not-found-actions {

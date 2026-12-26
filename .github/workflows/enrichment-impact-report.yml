@@ -66,4 +66,4 @@ jobs:
           name: enrichment-impact-${{ github.run_id }}
           path: artifacts/impacto/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 3

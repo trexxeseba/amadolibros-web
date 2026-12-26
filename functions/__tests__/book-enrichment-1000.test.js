@@ -12,11 +12,19 @@ import { BOOK_EDITORIAL_SEO_FICHAS } from '../_shared/book-editorial-seo-fichas.
 import { BOOK_EDITORIAL_SEO_FICHAS_2 } from '../_shared/book-editorial-seo-fichas-2.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_3 } from '../_shared/book-editorial-seo-fichas-3.js';
 import { BOOK_EDITORIAL_SEO_FICHAS_5 } from '../_shared/book-editorial-seo-fichas-5.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_4 } from '../_shared/book-editorial-seo-fichas-4.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_6 } from '../_shared/book-editorial-seo-fichas-6.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_7 } from '../_shared/book-editorial-seo-fichas-7.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_8 } from '../_shared/book-editorial-seo-fichas-8.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_10 } from '../_shared/book-editorial-seo-fichas-10.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_11 } from '../_shared/book-editorial-seo-fichas-11.js';
+import { BOOK_EDITORIAL_SEO_FICHAS_9 } from '../_shared/book-editorial-seo-fichas-9.js';
+import { SEO_FICHAS_EN_ESPERA } from '../_shared/book-editorial-seo-fichas-en-espera.js';
 
 // SEO-FICHAS: estas ediciones suman copy editorial verificado en la página de la
 // editorial; sus hechos pueden precisar (nunca contradecir sin fuente) los del
 // lote y la descripción deja de ser la original a propósito.
-const SEO_EDITORIAL_ISBNS = new Set([...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3, ...BOOK_EDITORIAL_SEO_FICHAS_5].map(record => record.isbn));
+const SEO_EDITORIAL_ISBNS = new Set([...BOOK_EDITORIAL_SEO_FICHAS, ...BOOK_EDITORIAL_SEO_FICHAS_2, ...BOOK_EDITORIAL_SEO_FICHAS_3, ...BOOK_EDITORIAL_SEO_FICHAS_5, ...BOOK_EDITORIAL_SEO_FICHAS_4, ...BOOK_EDITORIAL_SEO_FICHAS_6, ...BOOK_EDITORIAL_SEO_FICHAS_7, ...BOOK_EDITORIAL_SEO_FICHAS_8, ...BOOK_EDITORIAL_SEO_FICHAS_9].filter(record => !SEO_FICHAS_EN_ESPERA.has(record.isbn)).map(record => record.isbn));
 
 // TAROT-FICHAS-1: estas ediciones suman copy editorial de la editorial sobre
 // los hechos del lote; la descripción deja de ser la original a propósito.
@@ -87,7 +95,9 @@ test('las 1.000 proyecciones mejoran la ficha sin datos comerciales ni sinopsis 
       assert.notEqual(enriched.description, original.description, entry.isbn);
       assert.match(enriched.description, /coloreando números y zonas según un código de color/i);
       assert.equal(enriched._amadoEnrichmentLevel, 'editorial_real');
-    } else if ((TAROT_EDITORIAL_ISBNS.has(entry.isbn) || SEO_EDITORIAL_ISBNS.has(entry.isbn))) {
+    } else if (TAROT_EDITORIAL_ISBNS.has(entry.isbn) || SEO_EDITORIAL_ISBNS.has(entry.isbn) ||
+        BOOK_EDITORIAL_SEO_FICHAS_10.some(record => record.isbn === entry.isbn) ||
+        BOOK_EDITORIAL_SEO_FICHAS_11.some(record => record.isbn === entry.isbn)) {
       assert.notEqual(enriched.description, original.description, entry.isbn);
       assert.ok(enriched.description.length > 200, entry.isbn);
     } else {

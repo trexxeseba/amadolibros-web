@@ -1,0 +1,57 @@
+// Servidor de los publicadores: el lanzador de SBS corta cuando tiene que cortar y no deja claves a la vista.
+// Corre el script real contra un repositorio de mentira.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+
+const RAIZ=new URL('../../servidor/',import.meta.url),SCRIPT=new URL('correr-sbs.sh',RAIZ).pathname;
+const git=(cwd,...a)=>{const r=spawnSync('git',['-c','user.name=t','-c','user.email=t@t','-c','commit.gpgsign=false',...a],{cwd,encoding:'utf8'});assert.equal(r.status,0,r.stderr);};
+const CLAVE='clave-que-no-se-ve';
+function mundo(t,{hermes=true,modo='real',falla=false}={}){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'servidor-sbs-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const repo=path.join(dir,'origen'),escribir=(f,x)=>{fs.mkdirSync(path.dirname(path.join(repo,f)),{recursive:true});fs.writeFileSync(path.join(repo,f),x);};
+ fs.mkdirSync(repo);git(repo,'init','-q','-b','main');
+ escribir('scripts/vintage-local/campaign.json',JSON.stringify({ejecutor:'nube',nube:{modo}}));
+ escribir('scripts/vintage-cloud/ritmo-auto.mjs','');
+ escribir('scripts/vintage-cloud/key.mjs',`import fs from 'node:fs';if(process.argv[2]==='crear'){console.log('::add-mask::${CLAVE}');fs.appendFileSync(process.env.GITHUB_ENV,'VINTAGE_RENEW_SECRET=${CLAVE}\\n');}else fs.appendFileSync(process.env.ANOTAR,'borrar '+process.env.VINTAGE_RENEW_SECRET+'\\n');`);
+ escribir('scripts/vintage-cloud/run.mjs',`import fs from 'node:fs';const a=process.argv,d=a[a.indexOf('--dir')+1];fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+(process.env.VINTAGE_RENEW_SECRET==='${CLAVE}')+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');fs.writeFileSync(d+'/connection.json','x');fs.writeFileSync(d+'/publisher.sqlite','x');${falla?'process.exitCode=1;':''}`);
+ escribir('scripts/vintage-cloud/aviso.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
+ git(repo,'add','-A');git(repo,'commit','-q','-m','x');
+ if(hermes){git(repo,'checkout','-q','-b','hermes-datos');escribir('publicadas-vintage.json','{}');git(repo,'add','-A');git(repo,'commit','-q','-m','d');git(repo,'checkout','-q','main');}
+ const anotar=path.join(dir,'pasos'),base=path.join(dir,'base');
+ const correr=(accion='publicar',extra={})=>{const r=spawnSync('bash',[SCRIPT,accion],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_BASE:base,VINTAGE_REPO_URL:'file://'+repo,CLOUDFLARE_ACCOUNT_ID:'a',CLOUDFLARE_ADMIN_API_TOKEN:'b',IP_RISK_LISTS_TOKEN:'c',SBS_EMAIL:'d',SBS_PASSWORD:'e',...extra}});
+  return {rc:r.status,salida:r.stdout+r.stderr,pasos:fs.existsSync(anotar)?fs.readFileSync(anotar,'utf8').trim().split('\n'):[]};};
+ return {base,correr};
+}
+
+test('corrida normal: publica, borra la clave, no la muestra y no deja la conexión en el disco',t=>{
+ const m=mundo(t),r=m.correr();
+ assert.equal(r.rc,0,r.salida);
+ assert.deepEqual(r.pasos,['run publicar true true','aviso false','borrar '+CLAVE]);
+ assert.ok(!r.salida.includes(CLAVE),'la clave no aparece en el registro');
+ assert.deepEqual(fs.readdirSync(path.join(m.base,'motor')),['publisher.sqlite']);
+ assert.ok(!fs.readdirSync(m.base).some(f=>f.startsWith('tmp.')));
+});
+test('sin la lista de Hermes, sin variables o sin GitHub no se corre el publicador',t=>{
+ const sinLista=mundo(t,{hermes:false}).correr();assert.equal(sinLista.rc,1);assert.deepEqual(sinLista.pasos,[]);
+ const m=mundo(t),sinClave=m.correr('publicar',{SBS_PASSWORD:''});assert.equal(sinClave.rc,1);assert.match(sinClave.salida,/Faltan variables: SBS_PASSWORD/);assert.deepEqual(sinClave.pasos,[]);
+ const sinRed=m.correr('publicar',{VINTAGE_REPO_URL:'file:///no/existe'});assert.notEqual(sinRed.rc,0);assert.deepEqual(sinRed.pasos,[]);
+});
+test('con la campaña en prueba sólo cuida el token, y una falla sale como falla con su aviso',t=>{
+ assert.equal(mundo(t,{modo:'prueba'}).correr().pasos[0],'run keepalive true true');
+ const r=mundo(t,{falla:true}).correr();assert.equal(r.rc,1);assert.deepEqual(r.pasos,['run publicar true true','aviso true','borrar '+CLAVE]);
+});
+test('si ya hay una corrida en curso no lanza otra',t=>{
+ const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
+ const r=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Ya hay una corrida en curso/);
+});
+test('los servicios nacen apagados y el instalador no los enciende',()=>{
+ const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
+ for(const f of fs.readdirSync(new URL('systemd/',RAIZ)).filter(f=>f.endsWith('.service')))assert.match(leer('systemd/'+f),/^ConditionPathExists=\/etc\/vintage\/sbs-encendido$/m);
+ assert.doesNotMatch(leer('instalar.sh'),/systemctl (enable|start)[^\n]*vintage|touch [^\n]*encendido/);
+ for(const l of leer('publicadores.secret.example').split('\n').filter(l=>/(TOKEN|KEY|PASSWORD|EMAIL|EMAIL_TO|ACCOUNT_ID)=/.test(l)))assert.match(l,/=$/,'el ejemplo no trae valores');
+});

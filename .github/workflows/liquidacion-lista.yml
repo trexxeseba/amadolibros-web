@@ -74,7 +74,7 @@ jobs:
             data/liquidacion.json
             data/liquidacion-resumen.json
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 3
 
       - name: Dejar la lista en una rama para revisar
         run: |

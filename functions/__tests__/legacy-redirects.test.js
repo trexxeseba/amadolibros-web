@@ -363,3 +363,18 @@ test('/producto conserva match por slug y rechaza el resto', () => {
     );
     assert.equal(findLegacyProductMatch(catalog, 'slug-inexistente'), null);
 });
+
+test('las direcciones viejas /inicio/<titulo> responden 410 con noindex', async () => {
+    for (const path of ['/inicio/van%20gogh', '/inicio/medicina%20y%20salud/cuerpo%20-%20vinculo']) {
+        const response = await legacyResponseForRequest(contextFor(path));
+        assert.equal(response.status, 410, path);
+        assert.match(response.headers.get('x-robots-tag') || '', /noindex/);
+    }
+});
+
+test('la home y /catalogo no caen en la regla de /inicio/', async () => {
+    for (const path of ['/', '/catalogo', '/inicio']) {
+        const response = await legacyResponseForRequest(contextFor(path));
+        assert.equal(response, null, path);
+    }
+});

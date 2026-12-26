@@ -35,16 +35,16 @@ test('un ítem sano con un descuento chico pasa todas las guardas', () => {
 test('descuento a cargo nuestro: 15 % pasa, más de 15 % frena', () => {
   assert.equal(evaluarEscritura('unirse_promo', base({ venta: { amount: 1000 }, promo: { type: 'DEAL', name: 'X', price: 850, seller_percentage: 15 } })).permitido, true);
   const r = evaluarEscritura('unirse_promo', base({ promo: { type: 'DEAL', name: 'X', price: 1098, seller_percentage: 15.54 } }));
-  assert.deepEqual(guardas(r), ['descuento_alto']);
+  assert.deepEqual(guardas(r), ['descuento_alto', 'visible_alto']); // con el tope visible en 15 %, 15,5 % frena también por visible
   assert.equal(r.alerta, true);
   // Sin seller_percentage el total cuenta como propio.
-  assert.deepEqual(guardas(evaluarEscritura('unirse_promo', base({ promo: { type: 'DEAL', name: 'X', price: 1098 } }))), ['descuento_alto']);
+  assert.deepEqual(guardas(evaluarEscritura('unirse_promo', base({ promo: { type: 'DEAL', name: 'X', price: 1098 } }))), ['descuento_alto', 'visible_alto']);
 });
 
-test('precio visible: 16 % exacto pasa; 16,5 % frena aunque lo nuestro sea 14 % (el resto lo pone Mercado Libre)', () => {
+test('precio visible: 15 % exacto pasa; 15,5 % frena aunque lo nuestro sea 14 % (el resto lo pone Mercado Libre)', () => {
   const regular = 1000;
-  assert.equal(evaluarEscritura('unirse_promo', base({ venta: { amount: regular }, promo: { type: 'SMART', name: 'X', price: 840, seller_percentage: 15 } })).permitido, true);
-  const r = evaluarEscritura('unirse_promo', base({ venta: { amount: 2000 }, promo: { type: 'SMART', name: 'X', price: 1670, seller_percentage: 14 } }));
+  assert.equal(evaluarEscritura('unirse_promo', base({ venta: { amount: regular }, promo: { type: 'SMART', name: 'X', price: 850, seller_percentage: 15 } })).permitido, true);
+  const r = evaluarEscritura('unirse_promo', base({ venta: { amount: 2000 }, promo: { type: 'SMART', name: 'X', price: 1690, seller_percentage: 14 } }));
   assert.deepEqual(guardas(r), ['visible_alto']);
 });
 
@@ -186,11 +186,11 @@ test('relámpago: irreversible, doble chequeo y 3 o más de stock después de re
   assert.equal(evaluarEscritura('lightning', base({ promo: { type: 'SMART_LIGHTNING', name: 'Relámpagos compartidas', price: 1150, seller_percentage: 11.5 }, lightning: l() })).permitido, true);
 });
 
-test('después de escribir: se relee sale_price y si el visible pasa de 16 % se saca el ítem', () => {
+test('después de escribir: se relee sale_price y si el visible pasa de 15 % se saca el ítem', () => {
   assert.deepEqual(verificarPostEscritura({ amount: 2056.4, regular_amount: 2650 }).accion, 'sacar');
   const ok = verificarPostEscritura({ amount: 1150, regular_amount: 1300 });
   assert.deepEqual([ok.ok, ok.accion, ok.visiblePct], [true, 'ninguna', 11.54]);
-  assert.equal(verificarPostEscritura({ amount: 840, regular_amount: 1000 }).ok, true, '16 % exacto pasa');
+  assert.equal(verificarPostEscritura({ amount: 850, regular_amount: 1000 }).ok, true, '15 % exacto pasa');
   assert.equal(verificarPostEscritura({ amount: 1300, regular_amount: null }).ok, true);
   const noLeido = verificarPostEscritura(null);
   assert.deepEqual([noLeido.ok, noLeido.accion], [false, 'sacar']);
@@ -199,7 +199,7 @@ test('después de escribir: se relee sale_price y si el visible pasa de 16 % se 
 test('fila de alerta: clave estable por guarda, ítem y día; "[PRUEBA]" fuera del modo real', () => {
   const r = evaluarEscritura('unirse_promo', base({ promo: { type: 'DEAL', name: 'X', price: 1098, seller_percentage: 15.54 } }));
   const prueba = filaAlerta({ fecha: '2026-11-11', modo: 'prueba', accion: 'unirse_promo', item: item(), promo: { name: 'X' }, resultado: r });
-  assert.equal(prueba.Clave, 'promos|alerta|descuento_alto|MLU100|2026-11-11');
+  assert.equal(prueba.Clave, 'promos|alerta|descuento_alto+visible_alto|MLU100|2026-11-11');
   assert.match(prueba.Propuesta, /^\[PRUEBA\] /);
   assert.deepEqual([prueba.Tipo, prueba.Estado, prueba.Rama, prueba.Prioridad], ['Alerta', 'Nueva', 'Promos y cupones', 'Alta']);
   assert.match(prueba.Dato, /descuento_alto: Descuento a cargo nuestro 15\.54%/);
@@ -212,6 +212,6 @@ test('descuentoPct y los límites quedan como los fijó Seba', () => {
   assert.equal(descuentoPct(0, 10), null);
   assert.equal(descuentoPct('x', 10), null);
   // Tope de Ads: $60.000 por mes calendario (Seba, 24/11/2026; antes 20.000 y 30.000).
-  assert.deepEqual({ ...LIMITES }, { descuentoMaxPct: 15, visibleMaxPct: 16, promoMasCuponMaxUyu: 750, cuponPorDefectoUyu: 500, stockMinimoParaPromo: 3, diasMinimosDesdeAlta: 90, stockMinimoTrasReservar: 3, adsMensualMaxUyu: 60000, adsAlertaPct: 80 });
+  assert.deepEqual({ ...LIMITES }, { descuentoMaxPct: 15, visibleMaxPct: 15, promoMasCuponMaxUyu: 750, cuponPorDefectoUyu: 500, stockMinimoParaPromo: 3, diasMinimosDesdeAlta: 90, stockMinimoTrasReservar: 3, adsMensualMaxUyu: 60000, adsAlertaPct: 80 });
   assert.throws(() => { 'use strict'; LIMITES.descuentoMaxPct = 99; });
 });

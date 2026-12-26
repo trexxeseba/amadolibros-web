@@ -8,6 +8,8 @@ import {PublicationStore} from '../publication-store.js';
 import {createPublicationService} from '../publication-engine.js';
 import {createPublicationMeli,shippingSettings,shippingVariants,validationCauses} from '../publication-meli.js';
 import {policyHash,quoteMercadoLibre} from '../publication-policy.js';
+import {cargarListasFicticias} from './fixtures/listas-ficticias.js';
+cargarListasFicticias();
 
 // El bloque shipping lo decide /items/validate sobre el payload completo, con
 // las variantes A, B y C respaldadas por las preferencias de la cuenta. Ninguna

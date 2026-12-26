@@ -22,11 +22,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
+      # Listas del filtro de propiedad intelectual: se bajan del repositorio privado al arrancar (scripts/lib/ip-risk-auto.mjs).
+      IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       PRECIO_GANADOR_EMAIL_TO: undiaes@gmail.com
+      MAIL_PROYECTO: Vigía de propiedad intelectual de Amado Vintage
+      MAIL_COMETIDO: Avisar apenas aparece una denuncia o una señal de riesgo en la cuenta de Vintage
+      MAIL_DESACTIVAR: 'Apagarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, "Vintage vigía de propiedad intelectual", menú de los tres puntos, Disable workflow.|Cambiar la frecuencia: línea cron de .github/workflows/vintage-vigia.yml.'
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
@@ -36,4 +41,8 @@ jobs:
         with:
           node-version: '22'
       - name: Vigilar infracciones
+        env:
+          # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
+          VINTAGE_RITMO: seguridad
+          NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
         run: node scripts/vintage-cloud/vigia.mjs

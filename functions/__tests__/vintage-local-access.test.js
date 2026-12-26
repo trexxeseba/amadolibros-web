@@ -1,3 +1,5 @@
+import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
+cargarListasFicticias();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';

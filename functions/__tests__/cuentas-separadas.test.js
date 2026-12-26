@@ -85,8 +85,8 @@ test('Precio Ganador: un workflow por cuenta, con cola, estado y alarma propios'
   assert.match(vintage, /^\s*group: precio-ganador-vintage\s*$/m);
   assert.match(libros, /ESTADO_RAMA: estado\/precio-ganador\s*$/m);
   assert.match(vintage, /ESTADO_RAMA: estado\/precio-ganador-vintage\s*$/m);
-  assert.match(vintage, /cron: '0 12 \* \* \*'/);
-  assert.match(vintage, /cron: '0 0 \* \* \*'/);
+  assert.match(vintage, /cron: '7 12-23 \* \* \*'/);
+  assert.match(vintage, /cron: '7 0-1 \* \* \*'/);
   assert.equal((vintage.match(/- cron:/g) ?? []).length, 2);
   assert.match(vintage, /alarma\.mjs "falló la corrida \(vintage\)"/);
   assert.doesNotMatch(libros, /matrix/);

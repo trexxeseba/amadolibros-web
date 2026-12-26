@@ -6,8 +6,10 @@ const INSPECTION_ENDPOINT = 'https://searchconsole.googleapis.com/v1/urlInspecti
 const DEFAULT_SITE_URL = 'sc-domain:amadolibros.com';
 const DEFAULT_ACTIVE_SITEMAP = 'https://www.amadolibros.com/sitemap-books-active.xml';
 const DEFAULT_BY_REQUEST_SITEMAP = 'https://www.amadolibros.com/sitemap-books-paused.xml';
-const DEFAULT_ACTIVE_DAILY = 200;
+const DEFAULT_ENCARGO_SITEMAP = 'https://www.amadolibros.com/sitemap-books-encargo.xml';
+const DEFAULT_ACTIVE_DAILY = 600;
 const DEFAULT_BY_REQUEST_DAILY = 600;
+const DEFAULT_ENCARGO_DAILY = 200;
 const DEFAULT_CONCURRENCY = 8;
 
 function assertPositiveInt(value, label, max = 2000) {
@@ -47,21 +49,15 @@ export function sitemapUrls(xml) {
     .filter(Boolean);
 }
 
+// Cada bloque toma una URL de cada `cycleCount` del listado ordenado, no un tramo seguido: así el bloque de un día representa a
+// todo el catálogo (un tramo seguido tendría fichas de la misma época) y el ciclo completo cubre todas sin repetir.
 export function rotationSlice(urls, dailySize, ordinal) {
   const size = assertPositiveInt(dailySize, 'dailySize');
   const unique = [...new Set((urls || []).map((url) => String(url).trim()).filter(Boolean))].sort();
-  if (!unique.length) return { rows: [], cycleCount: 0, cycleIndex: 0, start: 0, end: 0 };
+  if (!unique.length) return { rows: [], cycleCount: 0, cycleIndex: 0 };
   const cycleCount = Math.ceil(unique.length / size);
   const cycleIndex = ((Number(ordinal) % cycleCount) + cycleCount) % cycleCount;
-  const start = cycleIndex * size;
-  const end = Math.min(start + size, unique.length);
-  return {
-    rows: unique.slice(start, end),
-    cycleCount,
-    cycleIndex,
-    start,
-    end,
-  };
+  return { rows: unique.filter((_, index) => index % cycleCount === cycleIndex), cycleCount, cycleIndex };
 }
 
 async function fetchWithRetry(url, options = {}, maxAttempts = 4, parse = 'json') {
@@ -288,6 +284,45 @@ function summaryMarkdown({ date, siteUrl, selections, summary }) {
   return `${lines.join('\n')}\n`;
 }
 
+const NOMBRES = { active: 'En stock', by_request: 'Por encargo', vintage: 'Vintage por encargo, con precio' };
+const MOTIVOS = [
+  [/discovered|descubierta|detectada/i, 'Google sabe que existen y todavía no las visitó'],
+  [/crawled|rastreada/i, 'Google las visitó y decidió no mostrarlas por ahora'],
+  [/unknown|desconoce|desconocida/i, 'Google todavía no las conoce'],
+  [/duplicate|duplicada|canonical|canónica/i, 'Google las toma como repetidas de otra página'],
+  [/noindex/i, 'Tienen la indicación de no mostrarse'],
+  [/404|not found|no se encontró|no encontrada/i, 'La página ya no existe'],
+];
+
+export function motivoEnCastellano(coverageState) {
+  const texto = String(coverageState || '');
+  for (const [patron, motivo] of MOTIVOS) if (patron.test(texto)) return motivo;
+  return texto || 'Sin dato';
+}
+
+/** Resumen en castellano simple para el correo. Lo estimado se dice como estimado. */
+export function correoMarkdown({ date, selections, rows }) {
+  const lineas = ['# Cuántas fichas nuestras muestra Google', '',
+    `Muestra del ${date.split('-').reverse().join('/')}. El total es una estimación a partir de esa muestra.`, '',
+    '| Libros | Revisadas | En Google | Total estimado |', '| --- | ---: | ---: | ---: |'];
+  const motivos = {};
+  for (const [cohorte, seleccion] of Object.entries(selections)) {
+    const leidas = rows.filter((row) => row.cohort === cohorte && !row.error);
+    if (!leidas.length) continue;
+    const indexadas = leidas.filter((row) => row.verdict === 'PASS').length;
+    lineas.push(`| ${NOMBRES[cohorte] || cohorte} | ${leidas.length} | ${Math.round(100 * indexadas / leidas.length)} % | ${Math.round(seleccion.totalUrls * indexadas / leidas.length)} de ${seleccion.totalUrls} |`);
+    for (const row of leidas) if (row.verdict !== 'PASS') increment(motivos, motivoEnCastellano(row.coverageState));
+  }
+  const orden = Object.entries(motivos).sort((a, b) => b[1] - a[1]);
+  if (orden.length) {
+    lineas.push('', '## Por qué no aparecen las demás', '');
+    for (const [motivo, cantidad] of orden) lineas.push(`- ${motivo}: **${cantidad}**`);
+  }
+  const errores = rows.filter((row) => row.error).length;
+  if (errores) lineas.push('', `Google no contestó por ${errores} fichas; no se cuentan.`);
+  return `${lineas.join('\n')}\n`;
+}
+
 async function main() {
   const accessToken = process.env.GSC_ACCESS_TOKEN;
   const siteUrl = process.env.GSC_SITE_URL || DEFAULT_SITE_URL;
@@ -299,13 +334,18 @@ async function main() {
   const activeSitemapUrl = process.env.GSC_ACTIVE_SITEMAP_URL || DEFAULT_ACTIVE_SITEMAP;
   const byRequestSitemapUrl = process.env.GSC_BY_REQUEST_SITEMAP_URL || DEFAULT_BY_REQUEST_SITEMAP;
 
+  const encargoDaily = assertPositiveInt(process.env.GSC_ENCARGO_DAILY || DEFAULT_ENCARGO_DAILY, 'GSC_ENCARGO_DAILY');
+  const encargoSitemapUrl = process.env.GSC_ENCARGO_SITEMAP_URL || DEFAULT_ENCARGO_SITEMAP;
+
   if (!accessToken) throw new Error('Falta GSC_ACCESS_TOKEN.');
   const ordinal = dayOrdinal(rotationDate);
   await mkdir(outputDir, { recursive: true });
 
-  const [activeXml, byRequestXml] = await Promise.all([
+  const [activeXml, byRequestXml, encargoXml] = await Promise.all([
     fetchWithRetry(activeSitemapUrl, {}, 4, 'text'),
     fetchWithRetry(byRequestSitemapUrl, {}, 4, 'text'),
+    // La tanda de Vintage puede estar vacía o retirada: en ese caso se mide el resto.
+    fetchWithRetry(encargoSitemapUrl, {}, 4, 'text').catch(() => ''),
   ]);
   const activeUrls = sitemapUrls(activeXml);
   const byRequestUrls = sitemapUrls(byRequestXml);
@@ -313,13 +353,17 @@ async function main() {
 
   const active = rotationSlice(activeUrls, activeDaily, ordinal);
   const byRequest = rotationSlice(byRequestUrls, byRequestDaily, ordinal);
+  const encargoUrls = sitemapUrls(encargoXml);
+  const vintage = rotationSlice(encargoUrls, encargoDaily, ordinal);
   const selections = {
     by_request: { ...byRequest, totalUrls: byRequestUrls.length },
     active: { ...active, totalUrls: activeUrls.length },
+    ...(encargoUrls.length ? { vintage: { ...vintage, totalUrls: encargoUrls.length } } : {}),
   };
   const sample = [
     ...byRequest.rows.map((page, rotationIndex) => ({ page, cohort: 'by_request', rotationIndex })),
     ...active.rows.map((page, rotationIndex) => ({ page, cohort: 'active', rotationIndex })),
+    ...vintage.rows.map((page, rotationIndex) => ({ page, cohort: 'vintage', rotationIndex })),
   ];
 
   const rows = await mapWithConcurrency(
@@ -342,8 +386,6 @@ async function main() {
       selected: value.rows.length,
       cycleIndex: value.cycleIndex,
       cycleCount: value.cycleCount,
-      start: value.start,
-      end: value.end,
     }])),
     summary,
     rows,
@@ -352,6 +394,7 @@ async function main() {
   await Promise.all([
     writeFile(path.join(outputDir, 'report.json'), `${JSON.stringify(report, null, 2)}\n`),
     writeFile(path.join(outputDir, 'inspection.csv'), rowsToCsv(rows)),
+    writeFile(path.join(outputDir, 'correo.md'), correoMarkdown({ date: rotationDate, selections, rows })),
     writeFile(path.join(outputDir, 'report-summary.md'), summaryMarkdown({ date: rotationDate, siteUrl, selections, summary })),
   ]);
 

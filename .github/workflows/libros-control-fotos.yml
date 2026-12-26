@@ -1,0 +1,63 @@
+name: Control de fotos de Amado Libros (solo lectura)
+
+# Lista las publicaciones activas de Amado Libros que tienen carteles o logos propios, o datos de contacto, en las fotos.
+# Sólo GET: no cambia ninguna publicación. Sin horario: se corre a mano. Ver scripts/control-fotos/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      leer:
+        description: 'Cuántas fotos nuevas pasan por el lector de texto en esta corrida'
+        default: '2000'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libros-control-fotos
+  cancel-in-progress: false
+
+jobs:
+  mirar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar el lector de texto
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr tesseract-ocr-spa
+          pip install -q opencv-python-headless numpy pillow
+          python3 scripts/control-fotos/test_revisar.py
+      - name: Traer las fotos ya vistas
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/estado"
+          git clone -q --depth 1 -b estado/control-fotos "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" "$RUNNER_TEMP/previo" 2>/dev/null \
+            && cp "$RUNNER_TEMP/previo/vistas.json" "$RUNNER_TEMP/estado/" || echo "Primera corrida: no hay fotos vistas."
+      - name: Listar las fotos
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node scripts/control-fotos/listar.mjs "$RUNNER_TEMP/fotos.json"
+      - name: Mirar las fotos
+        env:
+          LEER: ${{ inputs.leer }}
+        run: python3 scripts/control-fotos/revisar.py "$RUNNER_TEMP/fotos.json" "$RUNNER_TEMP/estado/vistas.json" "$RUNNER_TEMP/estado/informe.json" --leer "$LEER"
+      - name: Guardar el informe en el repositorio privado
+        if: always()
+        env:
+          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/estado"
+          [ -f informe.json ] || { echo "Sin informe: no se guarda nada."; exit 0; }
+          git init -q && git checkout -q -b control-fotos
+          git config user.name "control-fotos" && git config user.email "control-fotos@users.noreply.github.com"
+          git add vistas.json informe.json && git commit -q -m "Control de fotos $(date -u +%FT%H:%MZ)"
+          git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" control-fotos:estado/control-fotos

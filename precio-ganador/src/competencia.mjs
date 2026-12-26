@@ -91,7 +91,13 @@ async function catalogo(ml, item, { necesitaTecho, sellerId, soloContraDemanda =
   // Vendedores con los que no se compite (Seba, 21/11/2026: POCHOLIB, precios muy bajos):
   // si el ganador es uno de ellos no se baja el precio. Se anota quién gana en cada ficha.
   if (cacheVendedores && compite) {
-    const v = await vendedorDelGanador(ml, item.catalog_product_id, r.ganadorItem, cacheVendedores);
+    // Desde el 23/11/2026 Mercado Libre responde 403 (PolicyAgent) en /products/{id}/items: sin las ofertas
+    // no se puede saber quién gana. Antes ese 403 dejaba la publicación en error y el motor no bajó ni un
+    // precio de Vintage desde el 22/11. Ahora queda anotado como vendedor ilegible y se compite igual, con
+    // el resto de las reglas (rival a demanda, diferencia dentro del umbral, piso). Otros errores siguen igual.
+    let v = null;
+    try { v = await vendedorDelGanador(ml, item.catalog_product_id, r.ganadorItem, cacheVendedores); }
+    catch (e) { if (e?.status !== 403) throw e; r.vendedor_ilegible = 'http_403'; }
     r.ganadorVendedor = v?.nickname ?? null;
     r.ganadorVendedorId = v?.id ?? null;
     if (esExcluido(v?.nickname, excluirVendedores)) { r.bloqueo = 'vendedor_excluido'; r.marcada = false; r.motivo_bloqueo = `el ganador es ${v.nickname}, un vendedor con el que no se compite`; }

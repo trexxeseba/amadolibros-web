@@ -12,14 +12,18 @@
  */
 
 import { BRAND } from './brand.js';
+import { amadoFamilyHtml } from '../../shared/amado-family.js';
 
 export const SITE_HEADER_NAV = Object.freeze([
     { id: 'libros', label: 'Libros', href: '/catalogo' },
     { id: 'temas', label: 'Temas', href: '/temas' },
+    { id: 'oraculos', label: 'Oráculos', href: '/oraculos/', highlight: true },
+    { id: 'autores', label: 'Autores', href: '/te-lo-traemos' },
     { id: 'regalos', label: 'Regalos', href: '/regalos', highlight: true },
     { id: 'liquidacion', label: 'Liquidación', href: '/liquidacion', highlight: true },
     { id: 'pedir', label: 'Pedir un libro', href: '/pedir-libro/?tipo=exacto', highlight: true },
     { id: 'nosotros', label: 'Nosotros', href: '/quienes-somos/' },
+    { id: 'club', label: 'Club Amado', href: '/mi-cuenta/' },
 ]);
 
 // Misma barra y mismo texto que AnnouncementBar.astro (carrito, pedido,
@@ -45,7 +49,7 @@ export function siteHeaderHtml({ current = '', query = '', showSearch = true } =
         const isCurrent = item.id === current;
         return `<a class="${classes.join(' ')}" href="${item.href}"${isCurrent ? ' aria-current="page"' : ''}>${item.label}</a>`;
     }).join('');
-    return `<header class="site-header">
+    return `${amadoFamilyHtml({ current: 'libros' })}<header class="site-header">
   <aside class="announcement-bar" aria-label="Beneficio de envío"><span>${SITE_ANNOUNCEMENT}</span></aside>
   <div class="header-inner">
     <a href="/" class="brand-link" aria-label="Amado Libros — inicio">
