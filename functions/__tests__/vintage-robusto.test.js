@@ -285,3 +285,32 @@ test('si otra corrida se queda con el candado, la que lo perdió deja de publica
  assert.deepEqual(frenos,[false,true]);assert.equal(r.candado_perdido,true);
  assert.deepEqual((await query('SELECT dueno FROM vintage_candado')).map(x=>x.dueno),['otra'],'no le saca el candado a la otra corrida');
 });
+
+// Registro compartido con Hermes (26/12/2026).
+import {esquema as abrirPublicados,reservar as reservarLibro,importar,registroSbs,PUBLICADOS} from '../../scripts/vintage-cloud/publicados.mjs';
+test('registro compartido: SBS no crea lo que Hermes publicó o tiene reservado, y sigue con el resto de la tanda',async t=>{
+ const {query}=d1(t);await abrirPublicados(query);const m=await mundo(t,{libros:4});
+ await importar(query,{isbn:isbnN(300),origen:'hermes',itemId:'MLU900'});
+ await reservarLibro(query,{isbn:isbnN(301),origen:'hermes',dueno:'h1'});
+ await motor(m.opciones({registro:registroSbs(query,'sbs-1')}));
+ assert.deepEqual(m.intentos.sort(),[isbnN(302),isbnN(303)]);m.sinDuplicados();
+ const filas=await query(`SELECT isbn,estado,origen FROM ${PUBLICADOS} ORDER BY isbn`);
+ assert.deepEqual(filas.map(r=>[r.estado,r.origen]),[['publicado','hermes'],['reservado','hermes'],['publicado','sbs'],['publicado','sbs']]);
+ assert.equal((await reservarLibro(query,{isbn:isbnN(302),origen:'hermes',dueno:'h1'})).reservado,false,'lo de SBS queda cerrado para Hermes en el acto');
+});
+test('registro compartido sin respuesta: no se crea nada',async t=>{
+ const m=await mundo(t),falla=async()=>{throw new Error('d1');};
+ await motor(m.opciones({registro:{abrir:async()=>{},reservar:falla,publicado:falla,soltar:falla}})).catch(()=>{});
+ assert.equal(m.intentos.length,0);
+ const n=await mundo(t);await assert.rejects(motor(n.opciones({registro:{abrir:falla}})));assert.equal(n.intentos.length,0);
+});
+test('registro compartido: un alta cortada queda reservada por SBS y la corrida siguiente la confirma sin repetirla',async t=>{
+ const {query}=d1(t);await abrirPublicados(query);const roto=isbnN(300);let cortado=false;
+ const m=await mundo(t,{libros:1,crear:()=>!cortado?(cortado=true,{cortar:Object.assign(new Error('corte'),{code:'corte'})}):null});
+ await motor(m.opciones({registro:registroSbs(query,'sbs-1')})).catch(()=>{});
+ assert.equal((await reservarLibro(query,{isbn:roto,origen:'hermes',dueno:'h1'})).reservado,false);
+ await fs.rm(path.join(m.dir,'publisher.sqlite'),{force:true});await fs.rm(path.join(m.dir,'publisher.sqlite-wal'),{force:true});await fs.rm(path.join(m.dir,'publisher.sqlite-shm'),{force:true});
+ await m.guardarConexion();await motor(m.opciones({registro:registroSbs(query,'sbs-2')}));
+ assert.equal(m.intentos.length,1);m.sinDuplicados();
+ assert.deepEqual((await query(`SELECT estado,item_id FROM ${PUBLICADOS}`)).map(r=>[r.estado,r.item_id]),[['publicado','MLU1']]);
+});

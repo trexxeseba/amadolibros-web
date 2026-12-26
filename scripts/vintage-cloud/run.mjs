@@ -36,6 +36,7 @@ import {uyDate,uyDayStart} from './aviso.mjs';
 import {marcarFase,resumen as medicion} from './medicion.mjs';
 import {guardarCola,restaurarCola} from './cola.mjs';
 import {esquema as esquemaCorridas,tomarCandado,soltarCandado,anotarInicio,anotarFin,altasDesde,quienSoy,CANDADO_MS} from './corridas.mjs';
+import {registroSbs} from './publicados.mjs';
 import {watch,mlReaders,brakeOn,releaseBrake,blockedIds,blockedIsbns,blockedCatalogIds,blockItems,registrarCierreFallido} from './vigia-pi.mjs';
 
 export const ACTIONS=['keepalive','numeros','prueba','clasificar','publicar','liberar_freno','listar_en_riesgo','fechas'];
@@ -112,7 +113,7 @@ export async function cloudRun(options){
  const settings=cloudSettings(options.campaign,options.overrides??{});
  if(!settings.robusto||!REPROGRAMABLES.includes(options.action))return unaVez();
  const sleep=options.deps?.sleep??(ms=>new Promise(r=>setTimeout(r,ms))),limite=settings.minutos*60000;
- const publica=options.action==='publicar'&&settings.real,yo=options.deps?.quienSoy??quienSoy(options.env),fallas=[];
+ const publica=options.action==='publicar'&&settings.real,yo=options.deps?.quienSoy??quienSoy(options.env),fallas=[];state.dueno='sbs-'+yo.id;
  // El registro y el candado viven en D1. Sin candado confirmado no se publica (24/12/2026): ya no alcanza con que GitHub deje una
  // sola corrida a la vez, porque la subida puede correr también desde otro lugar. El resto de lo que se anota en D1 no corta la subida.
  let q=null;const conD1=async(f,defecto=null)=>{try{q??=options.query??d1Client();return await f(q);}catch{return defecto;}};
@@ -243,7 +244,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
   report.freno={altas_hoy:status.daily_created,tope_diario:settings.tope_diario,tanda:n};
   if(n===0)return {...report,estado:'tope_diario_alcanzado'};
   let result;
-  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,...(settings.robusto?{robusto:true,restaurarCola:db=>restaurarCola(dq,db,BULK_RUN).then(x=>{report.cola_restaurada=x;}).catch(()=>{})}:{}),target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>state.candadoPerdido?Promise.resolve(true):brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.robusto?Math.max(60000,settings.minutos*60000-(Date.now()-state.arranque)):settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
+  for(let intento=1;intento<=3;intento++){result=await (deps.engine??runEngine)({excel,connection,directory,limitNew:n,registro:registroSbs(dq,state.dueno??'sbs-'+quienSoy(env).id),...(settings.robusto?{robusto:true,restaurarCola:db=>restaurarCola(dq,db,BULK_RUN).then(x=>{report.cola_restaurada=x;}).catch(()=>{})}:{}),target:settings.target_total,raiseTargetTo:settings.target_total,intervalMs:settings.intervalo_ms,...CLOUD_ENGINE,classifiers:settings.clasificadores,shouldStop:()=>state.candadoPerdido?Promise.resolve(true):brakeOn(dq).then(Boolean).catch(()=>true),onCloseFailed:x=>registrarCierreFallido(dq,{...x,origen:'SBS (motor local en la nube)',runUrl:env.RUN_URL??null}),onClosed:async x=>{await blockItems(dq,[{item_id:x.itemId,isbn:x.isbn,catalog_id:x.catalogId,motivo:'post_control_'+x.motivo}]);await registrarEnRiesgo(dq,{isbn:x.isbn,title:x.title,publisher:x.publisher,motivo:x.motivo,origen:'control posterior (SBS)',itemId:x.itemId,catalogId:x.catalogId,estado:'cerrada'});},onRetenido:x=>registrarEnRiesgo(dq,x),blockedIsbns:await blockedIsbns(q),blockedCatalogIds:await blockedCatalogIds(q),duplicateIsbns:await hermesIsbns(env.VINTAGE_HERMES_PUBLICADAS),maxMs:settings.robusto?Math.max(60000,settings.minutos*60000-(Date.now()-state.arranque)):settings.minutos*60000,onStatus:x=>console.log(x)});if(result.state!=='auth_error')break;report.reintentos_autorizacion=intento;}
   const after=await (deps.broker??makeBroker)(c)('status');
   // Con el total de la campaña y no con las altas del día: el contador del día vuelve a 0 a la
   // medianoche y una corrida que la cruza parecía no haber publicado nada.
