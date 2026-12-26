@@ -644,10 +644,9 @@ const GUIDES = [
     extraStyles: SHELF_PHOTO_STYLES,
     sections: [
       {
-        title: 'Hay libros que esperan años a su próximo lector',
+        title: 'Una librería familiar de Montevideo',
         paragraphs: [
-          'Una carpeta con láminas de gauchos, un álbum con vistas de Montevideo o la historia de un pueblo pueden parecer papeles viejos. Para quien los busca hace años, son un hallazgo.',
-          'Somos una librería familiar, atendida por sus dueños, y buscar libros difíciles es parte de nuestro oficio.',
+          'Amado Libros es una librería familiar, atendida por sus dueños.',
         ],
       },
       {
@@ -663,37 +662,6 @@ const GUIDES = [
         after: 'Si entre las páginas aparece una carta, una foto o un documento de tu familia, te avisamos y te lo devolvemos.',
       },
       {
-        title: 'Qué libros buscamos',
-        items: [
-          ['Gauchos y campo', 'libros y carpetas con láminas o ilustraciones.'],
-          ['Historia de acá', 'pueblos, departamentos, estancias, familias, charrúas y comunidad afro.'],
-          ['Primeras ediciones uruguayas', 'Onetti, Felisberto Hernández, Quiroga, Benedetti, Galeano, Idea Vilariño, Marosa di Giorgio.'],
-          ['Libros con firma', 'firmados o dedicados por su autor.'],
-          ['Torres García y su taller', 'libros, revistas y folletos.'],
-          ['Álbumes de fotos y postales', 'vistas de Montevideo y el interior.'],
-          ['Fútbol de 1924, 1928 y 1930', 'álbumes, programas y entradas.'],
-          ['Saberes populares', 'dichos, leyendas y plantas del Uruguay.'],
-          ['Revistas literarias', 'también suplementos encuadernados.'],
-          ['Arte uruguayo', 'grabados e impresos.'],
-          ['Libros muy antiguos', 'en cuero o pergamino, en cualquier idioma.'],
-          ['Historia, política y masonería', 'anteriores a 1930.'],
-        ],
-        after: '¿El tuyo no aparece acá? Mandanos una foto del estante y lo miramos. Las enciclopedias, los textos escolares, las novelas de gran tirada y los libros con hongos hoy tienen poca reventa.',
-      },
-      {
-        title: '¿Tu libro antiguo puede valer? Cinco señales',
-        ordered: true,
-        items: [
-          ['Tema buscado', 'suele importar más que la edad.'],
-          ['Primera edición', 'mirá el año en las primeras páginas.'],
-          ['Firma o dedicatoria', 'del autor o de alguien conocido.'],
-          ['Láminas, mapas o fotos', 'cuanto más completos, mejor.'],
-          ['Buen estado', 'tapas originales y todas las hojas.'],
-        ],
-        after: 'La edad por sí sola no define el valor: hay libros de 1900 muy comunes y otros de 1970 muy buscados.',
-        cta: true,
-      },
-      {
         title: '¿Vendernos o ir a remate?',
         compare: {
           columns: ['Vendernos', 'Ir a remate'],
@@ -701,17 +669,18 @@ const GUIDES = [
             ['Precio', 'Lo sabés antes de entregar los libros.', 'Lo define la puja: puede subir mucho o quedar en la base.'],
             ['Descuentos', 'Cobrás completo el precio acordado.', 'Se descuenta lo que cobra el rematador.'],
             ['Cobro', 'Al recibir los libros.', 'Después de la venta, en el plazo que acuerdes.'],
-            ['Conviene con', 'Libros buscados, con un precio claro.', 'Una pieza muy rara o una casa entera para vaciar.'],
+            ['Conviene con', 'Libros buscados, con un precio claro.', 'Una casa entera para vaciar.'],
           ],
         },
         after: 'Si a tu libro le conviene un remate, te lo vamos a decir. Lo nuestro es una oferta de compra, no una tasación: es menor que el precio de venta al público, porque nos ocupamos de investigar, conservar y encontrarle comprador a cada libro.',
+        cta: true,
       },
       {
         title: '¿Y el resto de la biblioteca?',
         items: [
           ['Libros comunes en buen estado', 'una librería de usados, una feria o un aviso.'],
           ['Muchos libros y también muebles', 'un rematador habilitado puede ver todo junto.'],
-          ['Libros con poca reventa', 'donarlos a una biblioteca o una escuela, preguntando antes qué reciben.'],
+          ['Libros para regalar', 'donarlos a una biblioteca o una escuela, preguntando antes qué reciben.'],
         ],
       },
     ],
@@ -719,7 +688,7 @@ const GUIDES = [
     selectBooks: () => false,
     faqs: [
       ['¿Dónde puedo vender libros usados en Uruguay?', 'En librerías que compran usados, avisos clasificados, ferias o remates. Con una foto te decimos qué le conviene a cada libro.'],
-      ['¿Cuánto vale mi libro antiguo?', 'Depende del tema, la edición, el estado y cuánta gente lo busca. Con las fotos te decimos si nos interesa y cuánto te pagaríamos.'],
+      ['¿Cuánto vale mi libro antiguo?', 'Con las fotos te decimos si nos interesa y cuánto te pagaríamos.'],
       ['¿Compran bibliotecas enteras?', 'Miramos la biblioteca entera, compramos los libros que buscamos y te orientamos con los demás.'],
       ['¿Y si los libros son de una herencia?', 'Para comprarlos necesitamos que todos los dueños estén de acuerdo.'],
       ['Vivo en el interior, ¿puedo venderles?', 'Sí, coordinamos el envío.'],
