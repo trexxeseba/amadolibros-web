@@ -64,16 +64,29 @@ export function motivoNo(it,{bloqueados=new Set(),isbnsBloqueados=new Set(),filt
  try{slimItem(it);}catch{return 'datos_rotos';} // un título con caracteres rotos descarta ese libro, no la tanda
  return null;
 }
-// Tema del libro para los filtros de la web: el mismo clasificador que usan los libros de Amado Libros. Nunca frena una alta.
-export function categoriasDe({id,title,author,publisher,isbn}){
+// Género que carga Mercado Libre -> tema de la web. Solo equivalencias claras: lo dudoso (Académico, Biografías, Viaje...) no se fuerza.
+const sinAcentos=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const SUBGENERO_TEMA=[[/psicolog/,'psicologia'],[/filosof|antropolog|sociolog|ensayo/,'filosofia-ciencias-sociales'],[/derecho/,'derecho'],[/tarot|adivinacion|esoter/,'esoterismo-tarot'],[/cristian|religion/,'religion-espiritualidad'],[/^ciencia$|ciencias natur|tecnolog/,'ciencia-tecnologia']];
+const GENERO_TEMA=new Map(Object.entries({'literatura':'literatura-ficcion','literatura y ficcion':'literatura-ficcion','infantil':'infantil-juvenil','juvenil':'infantil-juvenil','historia':'historia','manga y comic':'comics-manga','autoayuda':'desarrollo-personal','arte y diseno':'arte-diseno-fotografia','religion':'religion-espiritualidad','salud':'medicina-salud','esoterismo':'esoterismo-tarot','escuela y educacion':'educacion','negocios':'negocios-economia','deportes':'deportes','gastronomia':'cocina-gastronomia','tecnologia':'ciencia-tecnologia'}));
+export function temaPorGenero(attributes){
+ const de=id=>sinAcentos((attributes??[]).find(a=>a?.id===id)?.value_name),sub=de('BOOK_SUBGENRES'),gen=de('BOOK_GENRE');
+ // El subgénero afina solo los géneros amplios; un manga o un infantil no cambia de tema por su subgénero.
+ if(sub&&(!gen||gen==='academico'||gen==='literatura'&&/psicolog|filosof|ensayo|derecho/.test(sub)))for(const [re,tema] of SUBGENERO_TEMA)if(re.test(sub))return tema;
+ return GENERO_TEMA.get(gen)??null;
+}
+const SIN_TEMA=new Set(['otros-libros','otros-productos']);
+// Tema del libro para los filtros de la web: el mismo clasificador que usan los libros de Amado Libros y, si no encuentra tema, el género
+// que trae Mercado Libre. Nunca frena una alta.
+export function categoriasDe({id,title,author,publisher,isbn,attributes}){
  try{const c=classify({mlu:id,title,author,publisher,isbn,status:'paused'});
-  const rutas=[[c.primaryCategoryId,c.subcategoryId],...(c.secondaryCategoryPaths??[]).map(x=>[x.categoryId,x.subcategoryId])];
-  return rutas.filter(r=>r[0]).map(r=>r[1]?[r[0],r[1]]:[r[0]]);
+  const rutas=[[c.primaryCategoryId,c.subcategoryId],...(c.secondaryCategoryPaths??[]).map(x=>[x.categoryId,x.subcategoryId])].filter(r=>r[0]).map(r=>r[1]?[r[0],r[1]]:[r[0]]);
+  if(rutas.every(r=>SIN_TEMA.has(r[0]))){const t=temaPorGenero(attributes);if(t)return [[t]];}
+  return rutas;
  }catch{return [];}
 }
 export function fila(it,sinopsis,{ahora,creado=ahora}){
  const s=slimItem(it),datos={author:s.author,thumbnail:s.thumbnail,pictures:s.pictures,publisher:editorial(it)??s.publisher,pages:s.pages,bibliographic:s.bibliographic,dimensions:s.dimensions,domain_id:s.domain_id,description:sinopsis||null};
- datos.categorias=categoriasDe({id:it.id,title:s.title,author:s.author,publisher:datos.publisher,isbn:s.isbn});
+ datos.categorias=categoriasDe({id:it.id,title:s.title,author:s.author,publisher:datos.publisher,isbn:s.isbn,attributes:it.attributes});
  // Google: solo se ofrece para indexar la ficha que tiene algo propio que decir (sinopsis, editorial). El resto queda visible en la web.
  const indexable=String(sinopsis??'').length>=SINOPSIS_MIN&&!!datos.publisher?1:0;
  return {item_id:it.id,isbn:bookIsbn(s.isbn),titulo:s.title,autor:s.author,tapa:(s.pictures?.[0]??s.thumbnail)||null,precio_vintage:Number(it.price),precio_web:precioWeb(it.price),plazo_dias:plazoDias(it),datos:JSON.stringify(datos),indexable,creado_at:creado,visto_at:ahora};
@@ -133,12 +146,10 @@ export async function correr({deLibrerias=sinopsisDeLibrerias,fijos=new Map(),re
  const ctx={bloqueados,isbnsBloqueados},actuales=existe?await actualesDe(query):[],propias=await deLibrerias(query);
  const res={en_la_web:actuales.length,actualizadas:0,precio_cambiado:0,sacadas:{},sin_leer:0,altas:0,indexables:0,descartes:{}},guardar=[],sacar=[],retirar=[],cambiables=[];
  const sumar=(o,k)=>{o[k]=(o[k]??0)+1;};
- const generos=new Map(); // medición: qué género trae cargado Mercado Libre, para afinar el tema en la web
  const leidos=await leer(ml,actuales.map(a=>a.item_id));
  const lecturaBuena=actuales.length-leidos.size<=actuales.length*MAX_FALTANTES;
  for(const a of actuales){
   const it=leidos.get(a.item_id);
-  if(it){const gs=(it.attributes??[]).filter(x=>/GENRE|SUBGENRE|TOPIC|SUBJECT|THEME|CATEGORY/.test(String(x?.id))&&x?.value_name);if(gs.length)res.con_genero=(res.con_genero??0)+1;for(const x of gs)generos.set(`${x.id}|${x.value_name}`,(generos.get(`${x.id}|${x.value_name}`)??0)+1);}
   if(!it){res.sin_leer++;if(lecturaBuena&&ahora-Number(a.visto_at)>7*86400000){sumar(res.sacadas,'sin_leer_7_dias');retirar.push(a.item_id);}continue;} // no se renueva visto_at: si sigue sin leerse, la web deja de mostrarlo sola
   const no=propios.has(a.isbn)?'ya_en_la_web':motivoNo(it,ctx);
   if(no){if(BORRAR.has(no)){sumar(res.sacadas,no);sacar.push(a.item_id);}else if(a.precio_web>0){sumar(res.sacadas,no);retirar.push(a.item_id);}continue;}
@@ -189,7 +200,6 @@ export async function correr({deLibrerias=sinopsisDeLibrerias,fijos=new Map(),re
  }
  if(!(lugar>0))guardar.push(...cambiables);
  res.indexables=guardar.filter(g=>g.indexable).length;
- res.generos_ml=Object.fromEntries([...generos].sort((x,y)=>y[1]-x[1]).slice(0,70));
  res.por_tema={};for(const g of guardar){const c=JSON.parse(g.datos).categorias?.[0]?.[0]??'sin_tema';res.por_tema[c]=(res.por_tema[c]??0)+1;}
  res.ejemplos=guardar.slice(-5).map(g=>({id:g.item_id,titulo:g.titulo,precio_web:g.precio_web,plazo:g.plazo_dias,indexable:g.indexable}));
  if(real){
