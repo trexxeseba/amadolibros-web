@@ -1,5 +1,6 @@
 import { BASE } from './_shared/catalog.js';
 import { fetchVintageIndex } from './_shared/vintage-web.js';
+import { directosParaGoogle } from './_shared/libros-directos.js';
 import { slugify } from './_shared/slug.js';
 import { urlsetXml, xmlResponse } from './_shared/sitemap.js';
 
@@ -13,5 +14,6 @@ export function encargoSitemapEntries(items) {
 }
 
 export async function onRequest(ctx) {
-  return xmlResponse(urlsetXml(encargoSitemapEntries(await fetchVintageIndex(ctx))), 300);
+  const [vintage, directos] = await Promise.all([fetchVintageIndex(ctx), directosParaGoogle(ctx)]);
+  return xmlResponse(urlsetXml(encargoSitemapEntries([...vintage, ...directos])), 300);
 }

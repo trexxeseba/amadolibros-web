@@ -2,7 +2,9 @@ import { fetchCatalog, fetchPausedItem } from '../_shared/catalog.js';
 import { findPreviewCover } from '../_shared/preview-cover.js';
 import { imageVariant, readImageVariant } from '../../shared/image-variants.js';
 
-const PRODUCT_ID_RE = /^MLU\d+$/;
+const PRODUCT_ID_RE = /^(?:MLU\d+|LIB97[89]\d{10})$/;
+// Tapas de los libros directos de proveedor (libros-directos.js): se sirven por acá, nunca con su dirección de origen.
+const TAPA_DIRECTA_HOSTS = new Set(['sbslibreria.vteximg.com.br', 'sbslibreria.vtexassets.com']);
 const COVER_FILE_RE = /^cover(?:-([2-9]|1[0-6]))?\.jpg$/;
 const MAX_GALLERY_IMAGES = 16;
 
@@ -11,6 +13,7 @@ function largeMlImage(raw) {
   try {
     const url = new URL(raw.trim());
     const hostname = url.hostname.toLowerCase();
+    if (url.protocol === 'https:' && TAPA_DIRECTA_HOSTS.has(hostname) && url.pathname.startsWith('/arquivos/ids/')) return url.toString();
     if (!(hostname === 'mlstatic.com' || hostname.endsWith('.mlstatic.com')) ||
         !['http:', 'https:'].includes(url.protocol)) return '';
     url.protocol = 'https:';
@@ -117,7 +120,7 @@ export async function onRequest(ctx) {
     if (imageResponse?.ok && String(imageResponse.headers.get('content-type') || '').startsWith('image/')) {
       response = new Response(imageResponse.body, {
         status: 200,
-        headers: responseHeaders('mercadolibre', imageResponse.headers.get('content-type')),
+        headers: responseHeaders(id.startsWith('LIB') ? 'externa' : 'mercadolibre', imageResponse.headers.get('content-type')),
       });
     }
   }
