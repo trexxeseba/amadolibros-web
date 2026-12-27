@@ -174,3 +174,21 @@ test('vuelta atrás y separación: GitHub saltea sólo lo mudado, y el servidor 
   assert.match(servicioSd, /^ConditionPathExists=\/etc\/vintage\/librerias-encendido$/m, 'nace apagado');
   assert.match(servicioSd, /^User=vintage$/m); assert.match(servicioSd, /^RuntimeMaxSec=/m);
 });
+
+test('arranque del servidor y scripts de Windows: sigue la versión aprobada, nace apagado y la llave nunca se muestra', () => {
+  const arranque = leerArchivo('servidor/arranque.yml');
+  assert.match(arranque, /^ssh_pwauth: false$/m);
+  assert.match(arranque, /git clone -q --depth=1 --branch servidor-aprobado /, 'no sigue main');
+  assert.doesNotMatch(arranque, /ufw allow|http\.server|librerias-encendido|sbs-encendido|vintage-librerias|vintage-sbs/, 'no abre puertos ni enciende lectores o publicadores');
+  for (const f of ['1-llave-ssh.ps1', '2-llave-librerias.ps1', '3-estado.ps1']) {
+    const ps = leerArchivo('servidor/windows/' + f);
+    // Windows PowerShell 5 lee el archivo sin acentos seguros: fuera de los comentarios, solo letras simples.
+    for (const l of ps.split('\n')) if (!/^\s*#/.test(l)) assert.doesNotMatch(l, /[^\x00-\x7F]/, f + ': ' + l);
+    assert.doesNotMatch(ps, /\b(Write-Host|Write-Output|echo)[^\n]*\$llave\b(?!Ssh)/, f + ' no muestra la llave');
+  }
+  const carga = leerArchivo('servidor/windows/2-llave-librerias.ps1');
+  assert.match(carga, /RandomNumberGenerator/, 'la llave sale del generador seguro');
+  assert.doesNotMatch(carga, /Set-Content|Out-File|Set-Clipboard|Add-Content/, 'la llave no se guarda en la computadora');
+  assert.match(carga, /\$llave \| & npx [^\n]*secret put LIBRERIAS_TOKEN/, 'a Cloudflare va por la entrada del comando, no como argumento');
+  assert.doesNotMatch(leerArchivo('servidor/windows/3-estado.ps1'), /cat [^\n]*secret|LIBRERIAS_TOKEN=\$|printenv|systemctl (start|stop|enable|restart)/, 'el estado solo mira');
+});

@@ -1,0 +1,12 @@
+#cloud-config
+# Instrucciones de primer arranque del servidor de Amado (Hetzner, Ubuntu 24.04). Se le pasan al crearlo, junto con la
+# llave SSH pública de Seba, que carga Hetzner. Sin contraseñas, sin puertos abiertos más que SSH, y siguiendo la
+# rama servidor-aprobado (no main). Deja todo instalado y APAGADO: ni el lector de librerías ni los publicadores corren.
+ssh_pwauth: false
+package_update: true
+packages: [git]
+runcmd:
+  - [bash, -c, "git clone -q --depth=1 --branch servidor-aprobado https://github.com/trexxeseba/amadolibros-web.git /opt/amadolibros-web"]
+  - [bash, -c, "bash /opt/amadolibros-web/servidor/instalar.sh > /var/log/vintage-instalar.log 2>&1"]
+  # El servidor mira cada hora si la versión aprobada cambió. Es lo único que queda corriendo.
+  - [systemctl, enable, --now, vintage-version.timer]

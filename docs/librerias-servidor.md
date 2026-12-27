@@ -4,8 +4,8 @@ Mudanza de la lectura de catálogos de librerías (12 tiendas) de GitHub Actions
 el 80 % de los minutos que hoy gasta GitHub y no toca Mercado Libre: solo lee las webs de las librerías y guarda en
 la base. El control de stock de lo publicado (`vintage-librerias-stock.yml`) **no** se muda acá.
 
-Estado: **apagado**. Ninguna tienda está mudada (`scripts/librerias/corre-en.mjs` vacío), el acceso de Cloudflare no
-está publicado y el servidor está apagado.
+Estado: **apagado**. Ninguna tienda está mudada (`scripts/librerias/corre-en.mjs` vacío), el acceso de Cloudflare está
+publicado pero sin llave, y el servidor está apagado.
 
 ## Piezas
 
@@ -33,17 +33,23 @@ está publicado y el servidor está apagado.
 
 ## Pasos para encender (cada uno con el OK de Seba)
 
-1. **Mergear** este cambio. No enciende nada.
-2. **Crear la rama `servidor-aprobado`** desde `main`.
-3. **Publicar el acceso** en Cloudflare: `npx wrangler deploy --config worker-librerias/wrangler.toml`. Sin llave no
-   atiende a nadie.
-4. **Crear la llave** en la computadora de Seba y cargarla en los dos lados, sin que pase por ningún chat:
-   - en Cloudflare: `npx wrangler secret put LIBRERIAS_TOKEN --config worker-librerias/wrangler.toml`
-   - en el servidor: en el archivo de acceso de librerías, junto con la dirección del acceso.
-5. **Reinstalar el servidor desde cero**, con la llave SSH pública de Seba y siguiendo `servidor-aprobado`.
-6. **Pasar la primera tienda:** un PR que la agrega a `corre-en.mjs`, mergeado y llevado a `servidor-aprobado`. Publicar
-   de nuevo el acceso (lee esa misma lista). Encender el servicio en el servidor.
-7. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud` estuvo en 200, pasar las siguientes.
+Hechos el 27/12/2026: el cambio está en `main`, existe la rama `servidor-aprobado` y el acceso está publicado en
+Cloudflare (sin llave: contesta "apagado").
+
+1. **Llave del servidor**, en la computadora de Seba (Windows), parado en la carpeta del proyecto:
+   `powershell -ExecutionPolicy Bypass -File servidor\windows\1-llave-ssh.ps1`
+   Muestra y copia la parte pública. Esa línea se le pasa a Claude; la privada no sale de la computadora.
+2. **Llevar estos archivos a `servidor-aprobado`** y **crear el servidor de nuevo** con esa parte pública y
+   `servidor/arranque.yml`. Queda todo instalado y apagado, siguiendo `servidor-aprobado`.
+3. **Llave de librerías**, en la computadora de Seba:
+   `powershell -ExecutionPolicy Bypass -File servidor\windows\2-llave-librerias.ps1 -Servidor <dirección> -Acceso <https://...workers.dev>`
+   Inventa la llave, la carga en Cloudflare y en el servidor y comprueba que el acceso la reconoce. No la muestra ni
+   la guarda. La primera vez abre el navegador para entrar a Cloudflare.
+4. **Pasar la primera tienda:** un PR que la agrega a `corre-en.mjs`, mergeado y llevado a `servidor-aprobado`; publicar
+   de nuevo el acceso (workflow "Publicar acceso de librerías") y encender el lector en el servidor.
+5. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud` estuvo en 200, pasar las siguientes.
+
+Para mirar el servidor sin cambiar nada: `servidor\windows\3-estado.ps1 -Servidor <dirección>`.
 
 ## Volver a GitHub
 
