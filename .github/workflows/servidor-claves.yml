@@ -1,0 +1,86 @@
+name: Servidor de Vintage - claves y prueba
+
+# Lleva las claves del cofre de GitHub al servidor de los publicadores y pide la corrida de prueba de SBS, que
+# no publica. Las claves no pasan por ninguna persona ni quedan en el repositorio: van cifradas, directo al
+# servidor, y sólo si el servidor muestra el certificado cuya huella se le pasa acá. El servidor, a su vez,
+# sólo acepta a este workflow corriendo en main (servidor/recibidor.mjs). Se lanza a mano.
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'claves = cargar las claves y correr la prueba | prueba = repetir la prueba | estado = sólo mirar'
+        type: choice
+        options: [claves, prueba, estado]
+        default: estado
+      direccion:
+        description: 'Dirección del servidor'
+        required: true
+      huella:
+        description: 'Huella del certificado del servidor (HUELLA_RECIBIDOR del instalador)'
+        required: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: servidor-claves
+  cancel-in-progress: false
+
+jobs:
+  servidor:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ACCION: ${{ inputs.accion }}
+      DIRECCION: ${{ inputs.direccion }}
+      HUELLA: ${{ inputs.huella }}
+      # Mismos nombres y mismos secretos que .github/workflows/vintage-nube.yml.
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+      SBS_EMAIL: ${{ secrets.SBS_EMAIL }}
+      SBS_PASSWORD: ${{ secrets.SBS_PASSWORD }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      PRECIO_GANADOR_EMAIL_TO: ${{ secrets.PRECIO_GANADOR_EMAIL_TO }}
+    steps:
+      - name: Hablar con el servidor
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$DIRECCION"
+          [[ "$DIRECCION" =~ ^[0-9a-fA-F.:]+$ ]] || { echo "La dirección no tiene forma de dirección."; exit 1; }
+          [[ "$HUELLA" =~ ^[A-Za-z0-9+/]{43}=$ ]] || { echo "La huella no tiene forma de huella."; exit 1; }
+          BASE="https://$DIRECCION:8443"
+          # El pase dura pocos minutos: se pide uno nuevo para cada pedido.
+          pase() { curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=vintage-publicadores" | jq -r .value; }
+          # -k porque el certificado es propio del servidor; lo que se exige es la huella, y sin ella curl corta.
+          pedir() { local metodo=$1 ruta=$2; shift 2; curl -sS -k --pinnedpubkey "sha256//$HUELLA" --max-time 60 -X "$metodo" -H "Authorization: Bearer $(pase)" "$@" "$BASE$ruta"; }
+
+          if [ "$ACCION" = claves ]; then
+            for v in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN CLOUDFLARE_API_TOKEN IP_RISK_LISTS_TOKEN SBS_EMAIL SBS_PASSWORD RESEND_API_KEY PRECIO_GANADOR_EMAIL_TO; do
+              [ -z "${!v:-}" ] || printf '%s=%s\n' "$v" "${!v}"
+            done | pedir POST /claves --data-binary @- | jq '{claves, variables, prueba_lanzada, error}'
+          elif [ "$ACCION" = prueba ]; then
+            pedir POST /prueba | jq .
+          fi
+
+          # Esperar la prueba (si hay una corriendo) y mostrar cómo terminó.
+          for i in $(seq 1 120); do
+            E=$(pedir GET /estado)
+            [ "$(jq -r '.prueba.estado // "sin_dato"' <<<"$E")" = corriendo ] || break
+            sleep 20
+          done
+          jq '{claves, cargadas_el, prueba: (.prueba | del(.salida))}' <<<"$E"
+          echo "----- salida de la prueba -----"
+          jq -r '.prueba.salida // [] | .[]' <<<"$E"
+          {
+            echo "### Servidor de Vintage"
+            echo "- Claves: $(jq -r '.claves // "sin dato"' <<<"$E")"
+            echo "- Prueba: $(jq -r '.prueba.estado // "sin dato"' <<<"$E"), código $(jq -r '.prueba.rc // "-"' <<<"$E")"
+            echo "- Memoria: pico $(jq -r '.prueba.memoria_pico_mb // "-"' <<<"$E") MB de $(jq -r '.prueba.memoria_total_mb // "-"' <<<"$E") MB"
+            echo "- Duración: $(jq -r '.prueba.duracion_s // "-"' <<<"$E") s"
+          } >> "$GITHUB_STEP_SUMMARY"
+          [ "$(jq -r '.error // empty' <<<"$E")" = "" ] || exit 1
+          if [ "$ACCION" != estado ]; then [ "$(jq -r '.prueba.rc // 1' <<<"$E")" = 0 ]; fi

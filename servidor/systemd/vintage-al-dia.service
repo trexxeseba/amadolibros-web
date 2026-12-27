@@ -1,0 +1,9 @@
+[Unit]
+Description=Poner el servidor de Vintage al día con main (servidor/deseado.conf)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/vintage/al-dia.sh
+TimeoutStartSec=15min
