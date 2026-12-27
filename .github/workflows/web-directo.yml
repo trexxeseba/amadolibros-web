@@ -1,9 +1,13 @@
 name: Libros directos a la web
 
 # Libros de la lista de SBS directo a amadolibros.com, sin Mercado Libre, de a 1.500 por día (Seba, 26/12/2026).
+# Todos los días en modo real desde el 26/12/2026, con el visto bueno de Seba a la primera tanda.
 # simulacro: arma la tanda y muestra los números sin guardar. real: la guarda. medir: cuenta lo que podría entrar.
 # Código: scripts/vintage-cloud/web-directo.mjs.
 on:
+  schedule: # 7:23 y 15:23 de Uruguay; la segunda completa lo que falte si la primera no corrió (el cupo es por día)
+    - cron: '23 10 * * *'
+    - cron: '23 18 * * *'
   workflow_dispatch:
     inputs:
       modo:
@@ -35,7 +39,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      IN_MODO: ${{ inputs.modo }}
+      IN_MODO: ${{ github.event_name == 'schedule' && 'real' || inputs.modo }}
       IN_CUPO: ${{ inputs.cupo }}
       IN_MUESTRA: ${{ inputs.muestra }}
     steps:

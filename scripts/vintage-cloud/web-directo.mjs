@@ -172,6 +172,10 @@ export async function cargar({real=false,cupo=CUPO_DIARIO,query=d1Client(),ahora
  const mirados=tablas.has(SONDEO)?await columna(query,`SELECT isbn FROM ${SONDEO} WHERE at>?`,[ahora-DIAS_SONDEO*86400000]):new Set(),esta=new Set(cargados.map(c=>c.isbn));
  const puntos=i=>(conSinopsis.has(i)?0:2)+(espanol(i)?0:1);
  const fila=[...buenos.values()].filter(x=>!esta.has(x.f.isbn)&&!mirados.has(x.f.isbn)).map(x=>({...x,k:puntos(x.f.isbn)+azar(x.f.isbn)})).sort((a,b)=>a.k<b.k?-1:1);
+ // El cupo es por día de Uruguay: si la corrida se repite, solo completa lo que falta.
+ const hoy=Math.floor((ahora-3*3600000)/86400000)*86400000+3*3600000;
+ if(tablas.has(TABLA_DIRECTOS))res.ya_subidos_hoy=Number((await query(`SELECT COUNT(*) n FROM ${TABLA_DIRECTOS} WHERE creado_at>=?`,[hoy]))[0]?.n)||0;
+ cupo=Math.max(0,cupo-(res.ya_subidos_hoy??0));
  const nuevos=[],descartados=[],precios=[],pendientes=[];let seguidas=0;
  const guardar=async g=>{if(real&&g.length)await query(`INSERT INTO ${TABLA_DIRECTOS}(${COLS.join(',')}) VALUES ${g.map(()=>`(${COLS.map(()=>'?').join(',')})`).join(',')} ON CONFLICT(id) DO NOTHING`,g.flatMap(r=>COLS.map(c=>r[c]??null)));};
  for(const {f,precio} of fila){

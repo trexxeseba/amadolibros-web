@@ -94,6 +94,10 @@ test('al día siguiente cambia el precio, retira lo que ya no corresponde y deja
 test('respeta el cupo y, si la tienda se cae, no descarta libros', async () => {
     const b = base([...relleno, fila(0), fila(1), fila(2)]);
     assert.equal((await correr(b, tienda(), { cupo: 1 })).res.nuevos, 1);
+    const d = base([...relleno, fila(0), fila(1), fila(2)]);
+    await correr(d, tienda(), { cupo: 2 });
+    assert.equal((await correr(d, tienda(), { cupo: 2, ahora: AHORA + 3600e3 })).res.nuevos, 0); // el cupo es por día
+    assert.equal((await correr(d, tienda(), { cupo: 2, ahora: AHORA + 86400e3 })).res.nuevos, 1);
     const c = base([...relleno, fila(0)]), r = await correr(c, tienda({ [ISBN[0]]: 'caida' }));
     assert.deepEqual(r.res.no_sirvieron, { la_tienda_no_respondio: 1 });
     assert.equal(c.db.prepare('SELECT COUNT(*) n FROM web_directo_sondeo').get().n, 0);
