@@ -187,8 +187,11 @@ test('arranque del servidor y scripts de Windows: sigue la versión aprobada, na
     assert.doesNotMatch(ps, /\b(Write-Host|Write-Output|echo)[^\n]*\$llave\b(?!Ssh)/, f + ' no muestra la llave');
   }
   const carga = leerArchivo('servidor/windows/2-llave-librerias.ps1');
+  assert.doesNotMatch(carga, /& npx|\*> \$null/, 'wrangler corre dentro de cmd: PowerShell 5 toma sus avisos como falla');
+  assert.match(arranque, /chpasswd:\n  expire: false/);
+  assert.match(arranque, /chage -d /, 'sin contraseña vencida al reinstalar');
   assert.match(carga, /RandomNumberGenerator/, 'la llave sale del generador seguro');
   assert.doesNotMatch(carga, /Set-Content|Out-File|Set-Clipboard|Add-Content/, 'la llave no se guarda en la computadora');
-  assert.match(carga, /\$llave \| & npx [^\n]*secret put LIBRERIAS_TOKEN/, 'a Cloudflare va por la entrada del comando, no como argumento');
+  assert.match(carga, /\$llave \| & cmd \/c "\$wrangler secret put LIBRERIAS_TOKEN/, 'a Cloudflare va por la entrada del comando, no como argumento');
   assert.doesNotMatch(leerArchivo('servidor/windows/3-estado.ps1'), /cat [^\n]*secret|LIBRERIAS_TOKEN=\$|printenv|systemctl (start|stop|enable|restart)/, 'el estado solo mira');
 });
