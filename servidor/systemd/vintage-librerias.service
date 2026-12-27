@@ -1,0 +1,25 @@
+[Unit]
+Description=Lector de librerías de Amado (todas las tiendas mudadas, un solo servicio)
+Wants=network-online.target
+After=network-online.target
+# Encendido a propósito: sin este archivo el lector no arranca.
+ConditionPathExists=/etc/vintage/librerias-encendido
+
+[Service]
+User=vintage
+Group=vintage
+EnvironmentFile=/etc/vintage/librerias.secret
+WorkingDirectory=/opt/amadolibros-web
+ExecStart=/usr/local/bin/node scripts/librerias/servidor.mjs
+Restart=always
+RestartSec=120
+# Tiempo máximo: una vez por semana arranca de cero. El avance está en la base, no se pierde nada.
+RuntimeMaxSec=7d
+MemoryMax=400M
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

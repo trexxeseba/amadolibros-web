@@ -42,4 +42,4 @@ jobs:
         shell: bash
         run: |
           [[ "$MINUTOS" =~ ^[0-9]+$ ]] || { echo "minutos inválido"; exit 1; }
-          node scripts/librerias/leer.mjs "${{ matrix.fuente }}" --minutos="$MINUTOS" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/librerias/leer.mjs "${{ matrix.fuente }}" --minutos="$MINUTOS" --donde=github | tee -a "$GITHUB_STEP_SUMMARY"
