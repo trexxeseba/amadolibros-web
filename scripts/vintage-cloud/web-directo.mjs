@@ -91,7 +91,7 @@ export async function medir({query=d1Client(),ahora=Date.now(),muestra=300,enLaW
 }
 
 // ---- Carga ----
-export const CUPO_DIARIO=1500,PAUSA_MS=350,DIAS_SONDEO=21,MAX_BAJAS=0.2;
+export const CUPO_DIARIO=1500,PAUSA_MS=350,DIAS_SONDEO=21,MAX_BAJAS=0.2,PRECIO_REVISAR=15000; // más caro que esto suele ser un peso o un costo mal cargado en la lista
 const SONDEO='web_directo_sondeo'; // libros mirados en la tienda que no sirvieron: no se vuelven a consultar por DIAS_SONDEO
 const FALLAS_SEGUIDAS=25; // la tienda no responde: se corta y se sigue mañana
 // Rubro de la tienda -> tema de la web, para cuando el clasificador del sitio no reconoce el título. Va del rubro más fino al más amplio.
@@ -124,7 +124,9 @@ export function filaDirecta(f,{precio,plazo,datos,rubros,sinopsis,ahora}){
 }
 // La lista viene toda en mayúsculas y con el apellido adelante: en la web va como el resto del catálogo.
 export function tituloWeb(t){
- const v=String(t??'').replace(/\s+/g,' ').replace(/\s*\((?:PB|HB|TD|TB)\)\s*$/i,'').trim();
+ let v=String(t??'').replace(/\s+/g,' ').trim();
+ for(let antes='';antes!==v;){antes=v;v=v.replace(/\s*(?:\((?:PB|HB|TD|TB)\)|-\s*(?:TD|TB)|\d{1,2}\s*\/\s*ed\.?)$/i,'').trim();}
+ const art=/^(.+), (el|la|los|las|un|una|the)$/i.exec(v);if(art)v=`${art[2]} ${art[1]}`; // "Barco ebrio, El"
  if(/\p{Ll}/u.test(v))return v;
  return v.replace(/[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu,w=>w.length>1&&/^X{0,3}(?:IX|IV|V?I{0,3})$/.test(w)?w:w.charAt(0)+w.slice(1).toLocaleLowerCase('es'));
 }
@@ -148,6 +150,7 @@ export async function cargar({real=false,cupo=CUPO_DIARIO,query=d1Client(),ahora
   let f;try{f=normalizeSupplierRow(cruda);}catch{sumar(res.descartes,'datos_rotos');continue;}
   const no=motivoNo(f,ctx);if(no){sumar(res.descartes,no);continue;}
   const precio=precioDirecto(f,politica);if(!precio){sumar(res.descartes,'sin_precio');continue;}
+  if(precio>PRECIO_REVISAR){sumar(res.descartes,'muy_caro_a_revisar');continue;}
   buenos.set(f.isbn,{f,precio});
  }
  res.pueden_entrar=buenos.size;

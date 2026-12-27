@@ -111,6 +111,9 @@ test('títulos en mayúsculas y autores con el apellido adelante', () => {
     assert.equal(tituloWeb('LOS QUE DUERMEN II (PB)'), 'Los Que Duermen II');
     assert.equal(tituloWeb("GUERRA CIVIL, L'AMOUR"), "Guerra Civil, L'amour");
     assert.equal(tituloWeb('La casa del río'), 'La casa del río');
+    assert.equal(tituloWeb('Naturaleza De La Conciencia, La 2/Ed.'), 'La Naturaleza De La Conciencia');
+    assert.equal(tituloWeb('BARCO EBRIO Y OTROS POEMAS, EL'), 'El Barco Ebrio Y Otros Poemas');
+    assert.equal(tituloWeb('Mundo Y Niña Mariposa - Td'), 'Mundo Y Niña Mariposa');
     assert.equal(autorWeb('CONVERTINI, HORACIO'), 'Horacio Convertini');
     assert.equal(autorWeb('PEREZ, ANA / GOMEZ, LUIS'), 'Perez, Ana / Gomez, Luis');
 });
