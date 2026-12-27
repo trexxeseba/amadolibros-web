@@ -175,7 +175,7 @@ export async function directosDelAutor(ctx, item, limite, { now = Date.now() } =
 }
 
 /** Los que se ofrecen a Google: solo los que tienen algo propio que decir. */
-export async function directosParaGoogle(ctx, { now = Date.now(), limite = 20000 } = {}) {
+export async function directosParaGoogle(ctx, { now = Date.now(), limite = 40000 } = {}) {
     const db = dbDe(ctx);
     if (!db) return [];
     try {

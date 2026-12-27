@@ -91,7 +91,7 @@ export async function medir({query=d1Client(),ahora=Date.now(),muestra=300,enLaW
 }
 
 // ---- Carga ----
-export const CUPO_DIARIO=1500,PAUSA_MS=350,DIAS_SONDEO=21,MAX_BAJAS=0.2,PRECIO_REVISAR=15000; // más caro que esto suele ser un peso o un costo mal cargado en la lista
+export const CUPO_DIARIO=1500,PAUSA_MS=350,COMPLETAR=2000,DIAS_SONDEO=21,MAX_BAJAS=0.2,PRECIO_REVISAR=15000; // más caro que esto suele ser un peso o un costo mal cargado en la lista
 const SONDEO='web_directo_sondeo'; // libros mirados en la tienda que no sirvieron: no se vuelven a consultar por DIAS_SONDEO
 const FALLAS_SEGUIDAS=25; // la tienda no responde: se corta y se sigue mañana
 // Rubro de la tienda -> tema de la web, para cuando el clasificador del sitio no reconoce el título. Va del rubro más fino al más amplio.
@@ -103,13 +103,26 @@ export function temaPorRubro(rubros=[]){
  for(const x of r)for(const [re,t] of RUBRO_TEMA)if(re.test(x))return t;
  return null;
 }
+// Sinopsis de la ficha pública del proveedor (Seba, 27/12/2026: "conseguí las sinopsis que faltan"). Se le quita el título repetido, el ISBN
+// y la edad cuando es para adultos. Si después de limpiar nombra a la tienda, trae un enlace o un precio, no se usa.
+export function limpiarSinopsis(texto,{title='',isbn=''}={}){
+ const plano=v=>llano(v).replace(/[^a-z0-9]+/g,' ').trim(),t=plano(tituloWeb(title)),t2=plano(title);
+ const lineas=String(texto??'').replace(/<br\s*\/?>|<\/p>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/\r/g,'').split('\n').map(l=>l.replace(/[ \t]+/g,' ').trim());
+ while(lineas.length){
+  const l=plano(lineas[0].replace(/[\d-]{10,17}/g,'')),numeros=lineas[0].replace(/\D/g,'');
+  if(!l||l===t||l===t2||numeros===isbn&&l.length<120||lineas[0].length<120&&!/\p{Ll}/u.test(lineas[0]))lineas.shift();else break;
+ }
+ const v=lineas.filter(l=>!/^edad recomendada:\s*adultos?\.?$/i.test(l)).join('\n').replace(/\n{3,}/g,'\n\n').trim();
+ if(/\bSBS\b|https?:|www\.|@\w+\.|\$\s?\d|\blorem ipsum\b/i.test(v))return null;
+ return v.length>=SINOPSIS_MIN?v.slice(0,6000):null;
+}
 // Ficha pública de la tienda con su rubro. supplierBookMetadata no lo devuelve, así que se mira la misma respuesta, sin otro pedido.
 export async function fichaConRubro(fila,{fetcher=globalThis.fetch,ficha=supplierBookMetadata}={}){
  let copia=null,respondio=false,datos=null,error=null;
  try{datos=await ficha(fila,{fetcher:async(...a)=>{const r=await fetcher(...a);respondio=r.ok;copia=r.ok?r.clone():null;return r;}});}catch(e){error=e?.code??'error';}
- let rubros=[];
- if(datos&&copia)try{rubros=(await copia.json()).find(p=>(p.ISBN??[]).some(x=>bookIsbn(x)===fila.isbn))?.categories??[];}catch{}
- return {datos,error,respondio,rubros};
+ let rubros=[],sinopsis=null;
+ if(copia)try{const p=(await copia.json()).find(p=>(p.ISBN??[]).some(x=>bookIsbn(x)===fila.isbn));rubros=p?.categories??[];sinopsis=limpiarSinopsis(p?.Sinopsis?.[0],fila);}catch{}
+ return {datos,error,respondio,rubros,sinopsis};
 }
 // La tienda guarda la foto original (a veces de varios megas): se pide a 700 px de ancho.
 export const tapaMediana=u=>u.replace(/(\/arquivos\/ids\/\d+)(?:-\d+-(?:\d+|auto))?(?=\/|\?|$)/,'$1-700-auto');
@@ -119,7 +132,7 @@ export function filaDirecta(f,{precio,plazo,datos,rubros,sinopsis,ahora}){
  const v=id=>datos.attributes.find(a=>a.id===id)?.value_name??null,id='LIB'+f.isbn,titulo=tituloWeb(f.title),autor=autorWeb(f.author),publisher=v('BOOK_PUBLISHER');
  let rutas=categoriasDe({id,title:titulo,author:autor,publisher,isbn:f.isbn,attributes:[]});
  if(rutas.every(r=>['otros-libros','otros-productos'].includes(r[0]))){const t=temaPorRubro(rubros);rutas=[[t??'otros-libros']];}
- const d={pictures:datos.pictures.slice(0,1).map(p=>tapaMediana(p.source)),publisher,pages:Number(v('PAGES_NUMBER'))||null,description:sinopsis||null,bibliographic:{language:v('LANGUAGE'),format:v('BOOK_COVER')?`Tapa ${v('BOOK_COVER').toLowerCase()}`:null,publication_year:v('PUBLICATION_YEAR')}};
+ const d={pictures:datos.pictures.slice(0,1).map(p=>tapaMediana(p.source)),publisher,pages:Number(v('PAGES_NUMBER'))||null,description:sinopsis||null,sinopsis_buscada:1,bibliographic:{language:v('LANGUAGE'),format:v('BOOK_COVER')?`Tapa ${v('BOOK_COVER').toLowerCase()}`:null,publication_year:v('PUBLICATION_YEAR')}};
  return {id,isbn:f.isbn,titulo,autor,autor_clave:claveAutor(autor),busca:textoBusca(titulo,autor),tema:rutas[0][0],subtema:rutas[0][1]??null,precio_web:precio,plazo_dias:plazo,datos:JSON.stringify(d),indexable:String(sinopsis??'').length>=SINOPSIS_MIN&&publisher?1:0,creado_at:ahora,visto_at:ahora};
 }
 // La lista viene toda en mayúsculas y con el apellido adelante: en la web va como el resto del catálogo.
@@ -167,6 +180,20 @@ export async function cargar({real=false,cupo=CUPO_DIARIO,query=d1Client(),ahora
   await enTandas(cambian,30,g=>query(`UPDATE ${TABLA_DIRECTOS} SET precio_web=CASE id ${g.map(()=>'WHEN ? THEN ?').join(' ')} END WHERE id IN (${g.map(()=>'?').join(',')})`,[...g.flatMap(c=>[c.id,nuevoPrecio(c)]),...g.map(c=>c.id)]));
   if(quedan.length)await query(`UPDATE ${TABLA_DIRECTOS} SET visto_at=? WHERE precio_web>0 AND isbn IN (SELECT isbn FROM sbs_supplier_stock WHERE feed_id=?)`,[ahora,lista]);
  }
+ // Los que entraron sin sinopsis antes de guardar la de la ficha: se completan una sola vez, de a COMPLETAR por corrida.
+ res.sinopsis_completadas=0;res.sinopsis_no_hay=0;
+ if(tablas.has(TABLA_DIRECTOS)){
+  const faltan=(await query(`SELECT id,isbn,titulo title FROM ${TABLA_DIRECTOS} WHERE json_extract(datos,'$.description') IS NULL AND json_extract(datos,'$.sinopsis_buscada') IS NULL ORDER BY id LIMIT ?`,[COMPLETAR])).filter(c=>!fuera.has(c.id));
+  res.sinopsis_por_buscar=faltan.length;let caidas=0;
+  for(const c of faltan){
+   if(caidas>=FALLAS_SEGUIDAS)break;
+   const {respondio,sinopsis}=await fichaConRubro(c,{fetcher,ficha});
+   if(pausa)await new Promise(r=>setTimeout(r,pausa));
+   if(!respondio){caidas++;continue;}
+   caidas=0;sumar(res,sinopsis?'sinopsis_completadas':'sinopsis_no_hay');
+   if(real)await query(`UPDATE ${TABLA_DIRECTOS} SET datos=json_set(datos,'$.description',?,'$.sinopsis_buscada',1),indexable=CASE WHEN ? IS NOT NULL AND json_extract(datos,'$.publisher') IS NOT NULL THEN 1 ELSE 0 END WHERE id=?`,[sinopsis,sinopsis,c.id]);
+  }
+ }
  // 2) Los nuevos: primero los que tienen sinopsis, después en español, y dentro de cada grupo al azar para que la tanda sea variada.
  const conSinopsis=await columna(query,'SELECT DISTINCT isbn FROM librerias_libros WHERE isbn IS NOT NULL AND length(sinopsis)>=?',[SINOPSIS_MIN]);
  const mirados=tablas.has(SONDEO)?await columna(query,`SELECT isbn FROM ${SONDEO} WHERE at>?`,[ahora-DIAS_SONDEO*86400000]):new Set(),esta=new Set(cargados.map(c=>c.isbn));
@@ -181,13 +208,13 @@ export async function cargar({real=false,cupo=CUPO_DIARIO,query=d1Client(),ahora
  for(const {f,precio} of fila){
   if(nuevos.length>=cupo||seguidas>=FALLAS_SEGUIDAS)break;
   res.mirados++;
-  const {datos,error,respondio,rubros}=await fichaConRubro(f,{fetcher,ficha});
+  const {datos,error,respondio,rubros,sinopsis:deLaFicha}=await fichaConRubro(f,{fetcher,ficha});
   if(pausa)await new Promise(r=>setTimeout(r,pausa));
   if(!respondio){seguidas++;sumar(res.no_sirvieron,'la_tienda_no_respondio');continue;}
   seguidas=0;
   const motivo=error??(datos.pictures.length?null:'sin_tapa')??(riesgoVintage(f.title,datos.attributes.find(a=>a.id==='BOOK_PUBLISHER')?.value_name)?'filtro':null);
   if(motivo){sumar(res.no_sirvieron,motivo);descartados.push([f.isbn,motivo,ahora]);continue;}
-  const sinopsis=conSinopsis.has(f.isbn)?(await query('SELECT MAX(sinopsis) s FROM librerias_libros WHERE isbn=? AND length(sinopsis)>=?',[f.isbn,SINOPSIS_MIN]))[0]?.s:null;
+  const sinopsis=conSinopsis.has(f.isbn)?(await query('SELECT MAX(sinopsis) s FROM librerias_libros WHERE isbn=? AND length(sinopsis)>=?',[f.isbn,SINOPSIS_MIN]))[0]?.s:deLaFicha;
   const r=filaDirecta(f,{precio,plazo,datos,rubros,sinopsis,ahora});
   nuevos.push(r);pendientes.push(r);precios.push(precio);sumar(res.por_tema,r.tema);if(r.indexable)res.con_sinopsis++;
   if(pendientes.length>=7)await guardar(pendientes.splice(0,7)); // 7 x 14 = 98 parámetros (D1 admite 100)

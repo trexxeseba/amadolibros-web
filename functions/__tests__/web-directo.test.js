@@ -2,7 +2,7 @@ import { cargarListasFicticias } from '../../worker-sync/__tests__/fixtures/list
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { cargar, medir, motivoNo, precioDirecto, tapaMediana, temaPorRubro, tituloWeb, autorWeb } from '../../scripts/vintage-cloud/web-directo.mjs';
+import { cargar, medir, motivoNo, precioDirecto, tapaMediana, temaPorRubro, tituloWeb, autorWeb, limpiarSinopsis } from '../../scripts/vintage-cloud/web-directo.mjs';
 import { quoteMercadoLibre } from '../../worker-sync/publication-policy.js';
 import { vintageCompetitivePolicy } from '../../worker-sync/vintage-pricing.js';
 import { fetchDirecto } from '../_shared/libros-directos.js';
@@ -120,4 +120,24 @@ test('títulos en mayúsculas y autores con el apellido adelante', () => {
     assert.equal(tituloWeb('Mundo Y Niña Mariposa - Td'), 'Mundo Y Niña Mariposa');
     assert.equal(autorWeb('CONVERTINI, HORACIO'), 'Horacio Convertini');
     assert.equal(autorWeb('PEREZ, ANA / GOMEZ, LUIS'), 'Perez, Ana / Gomez, Luis');
+});
+
+test('sinopsis de la ficha: se limpia, se guarda y completa los que entraron sin ella', async () => {
+    const cuerpo = 'Una novela sobre una casa junto al agua y la familia que la habita. '.repeat(5).trim(), f = { title: 'CASA DEL RIO, LA', isbn: ISBN[0] };
+    assert.equal(limpiarSinopsis(`LA CASA DEL RÍO - 978-84-15140-15-3\n\n${cuerpo}\nEdad recomendada: Adultos.`, f), cuerpo);
+    assert.equal(limpiarSinopsis(`${cuerpo}\nEdad recomendada: A partir de 14 años.`, f), `${cuerpo}\nEdad recomendada: A partir de 14 años.`);
+    assert.equal(limpiarSinopsis('Muy corta.', f), null);
+    for (const malo of ['Comprala en SBS.', 'Ver www.sitio.com', 'A $ 500']) assert.equal(limpiarSinopsis(`${cuerpo} ${malo}`, f), null);
+    const b = base([...relleno, fila(0), fila(1)]);
+    await correr(b, tienda());
+    assert.equal(b.db.prepare('SELECT SUM(indexable) n FROM web_directo').get().n, 0);
+    b.db.exec("UPDATE web_directo SET datos=json_remove(datos,'$.sinopsis_buscada')"); // como quedaron las dos primeras tandas
+    const t = tienda({ [ISBN[0]]: { Sinopsis: [cuerpo] } });
+    const { res } = await correr(b, t);
+    assert.equal(res.sinopsis_completadas, 1); assert.equal(res.sinopsis_no_hay, 1);
+    const r = b.db.prepare("SELECT indexable,json_extract(datos,'$.description') d,json_extract(datos,'$.publisher') p FROM web_directo WHERE isbn=?").get(ISBN[0]);
+    assert.equal(r.indexable, 1); assert.equal(r.d, cuerpo); assert.equal(r.p, 'Sello');
+    const antes = t.pedidos.length; await correr(b, t); assert.equal(t.pedidos.length, antes); // una sola vez
+    const c = base([...relleno, fila(0)]);
+    assert.equal((await correr(c, tienda({ [ISBN[0]]: { Sinopsis: [cuerpo] } }))).res.con_sinopsis, 1);
 });
