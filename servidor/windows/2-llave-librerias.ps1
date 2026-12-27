@@ -25,9 +25,12 @@ if ($LASTEXITCODE -ne 0) { Write-Host 'No se pudo entrar al servidor. No se creo
 if ("$quien".Trim() -ne 'vintage') { Write-Host 'El servidor todavia no termino de instalarse. No se creo ninguna llave.' -ForegroundColor Red; exit 1 }
 
 Write-Host '2 de 5. Entrando a Cloudflare (si hace falta, se abre el navegador para iniciar sesion)...'
-$quienCf = (& npx --yes wrangler@3.114.17 whoami 2>&1 | Out-String)
+# Los avisos de wrangler salen por el canal de errores, y Windows PowerShell 5 los toma como falla si se juntan con
+# la salida. Por eso wrangler corre dentro de cmd, que junta los dos canales antes de que PowerShell los vea.
+$wrangler = 'npx --yes wrangler@3.114.17'
+$quienCf = (& cmd /c "$wrangler whoami 2>&1" | Out-String)
 if ($LASTEXITCODE -ne 0 -or $quienCf -match 'not authenticated') {
-  & npx --yes wrangler@3.114.17 login
+  & cmd /c "$wrangler login"
   if ($LASTEXITCODE -ne 0) { Write-Host 'No se pudo entrar a Cloudflare. No se creo ninguna llave.' -ForegroundColor Red; exit 1 }
 }
 
@@ -38,7 +41,7 @@ $azar.GetBytes($bytes); $azar.Dispose()
 $llave = -join ($bytes | ForEach-Object { $_.ToString('x2') })
 
 Write-Host '3 de 5. Cargando la llave en Cloudflare...'
-$llave | & npx --yes wrangler@3.114.17 secret put LIBRERIAS_TOKEN --config worker-librerias/wrangler.toml *> $null
+$llave | & cmd /c "$wrangler secret put LIBRERIAS_TOKEN --config worker-librerias/wrangler.toml 2>&1" | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Host 'Cloudflare no acepto la llave. En el servidor no se cambio nada.' -ForegroundColor Red; exit 1 }
 
 Write-Host '4 de 5. Cargando la llave en el servidor...'

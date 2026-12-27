@@ -5,7 +5,12 @@
 ssh_pwauth: false
 package_update: true
 packages: [git]
+# Al reinstalar, Hetzner deja una contraseña temporal marcada como vencida y el servidor exige cambiarla antes de
+# correr cualquier comando. Acá queda sin contraseña utilizable y sin vencimiento: se entra con la llave y nada más.
+chpasswd:
+  expire: false
 runcmd:
+  - [bash, -c, "usermod -p '*' root; chage -d \"$(date +%F)\" -m 0 -M 99999 -I -1 -E -1 root"]
   - [bash, -c, "git clone -q --depth=1 --branch servidor-aprobado https://github.com/trexxeseba/amadolibros-web.git /opt/amadolibros-web"]
   - [bash, -c, "bash /opt/amadolibros-web/servidor/instalar.sh > /var/log/vintage-instalar.log 2>&1"]
   # El servidor mira cada hora si la versión aprobada cambió. Es lo único que queda corriendo.
