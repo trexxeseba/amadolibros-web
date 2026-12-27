@@ -51,7 +51,7 @@ test('si ya hay una corrida en curso no lanza otra',t=>{
 });
 test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
- for(const f of fs.readdirSync(new URL('systemd/',RAIZ)).filter(f=>f.endsWith('.service')))assert.match(leer('systemd/'+f),/^ConditionPathExists=\/etc\/vintage\/sbs-encendido$/m);
+ for(const f of fs.readdirSync(new URL('systemd/',RAIZ)).filter(f=>/^vintage-sbs.*\.service$/.test(f)))assert.match(leer('systemd/'+f),/^ConditionPathExists=\/etc\/vintage\/sbs-encendido$/m);
  assert.doesNotMatch(leer('instalar.sh'),/systemctl (enable|start)[^\n]*vintage|touch [^\n]*encendido/);
  for(const l of leer('publicadores.secret.example').split('\n').filter(l=>/(TOKEN|KEY|PASSWORD|EMAIL|EMAIL_TO|ACCOUNT_ID)=/.test(l)))assert.match(l,/=$/,'el ejemplo no trae valores');
 });

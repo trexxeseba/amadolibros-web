@@ -5,9 +5,13 @@ import {isbn13} from './lectores.mjs';
 export const TABLA = 'librerias_libros';
 // Lo publicado en Amado Vintage desde acá: lo escribe y lo usa stock.mjs; leer.mjs lo mira para leer primero esos libros.
 export const TABLA_PUBLICADAS = 'librerias_publicadas';
+// Un solo lector por librería, corra donde corra (GitHub o el servidor): quien lee tiene el turno hasta que vence o lo suelta.
+// latido_at es la señal de "sigo vivo" y ultimo, el resumen de la última lectura.
+export const TABLA_TURNOS = 'librerias_turnos';
 export const ESQUEMA = [
   `CREATE TABLE IF NOT EXISTS ${TABLA} (url TEXT PRIMARY KEY,fuente TEXT NOT NULL,lastmod TEXT,estado TEXT NOT NULL DEFAULT 'pendiente',fallos INTEGER NOT NULL DEFAULT 0,visto_at INTEGER NOT NULL,leido_at INTEGER,isbn TEXT,titulo TEXT,autor TEXT,editorial TEXT,anio INTEGER,paginas INTEGER,enc TEXT,idioma TEXT,materia TEXT,pvp REAL,disponible INTEGER,cantidad INTEGER,peso_g INTEGER,tapa TEXT,racha INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS ${TABLA_PUBLICADAS} (item_id TEXT PRIMARY KEY,isbn TEXT NOT NULL,fuente TEXT NOT NULL,precio INTEGER,alta_at INTEGER,pausada_at INTEGER,aviso_precio INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS ${TABLA_TURNOS} (fuente TEXT PRIMARY KEY,dueno TEXT NOT NULL,vence INTEGER NOT NULL,desde INTEGER NOT NULL,latido_at INTEGER,ultimo TEXT)`,
   `CREATE INDEX IF NOT EXISTS ${TABLA}_cola ON ${TABLA}(fuente,estado,leido_at)`,
   `CREATE INDEX IF NOT EXISTS ${TABLA}_isbn ON ${TABLA}(isbn)`,
 ];
@@ -71,4 +75,18 @@ export async function guardarFicha(query, url, ficha, ahora = Date.now()) {
 export async function resumen(query, fuente) {
   const [r] = await query(`SELECT COUNT(*) fichas,SUM(estado='leido') leidas,SUM(estado='pendiente') pendientes,SUM(estado='leido' AND disponible=1) disponibles,SUM(estado='leido' AND disponible=1 AND peso_g>0) con_peso FROM ${TABLA} WHERE fuente=?`, [fuente]);
   return r;
+}
+
+// Turno de lectura. Devuelve true si es nuestro: estaba libre, vencido o ya era de este mismo lector.
+export async function tomarTurno(query, fuente, dueno, ms, ahora = Date.now()) {
+  const r = await query(`INSERT INTO ${TABLA_TURNOS}(fuente,dueno,vence,desde,latido_at) VALUES(?,?,?,?,?) ON CONFLICT(fuente) DO UPDATE SET dueno=excluded.dueno,vence=excluded.vence,desde=excluded.desde,latido_at=excluded.latido_at WHERE ${TABLA_TURNOS}.vence<? OR ${TABLA_TURNOS}.dueno=excluded.dueno RETURNING dueno`, [fuente, dueno, ahora + ms, ahora, ahora, ahora]);
+  return r.length > 0;
+}
+// "Sigo vivo". Devuelve false si el turno ya no es nuestro: hay que dejar de leer.
+export async function latido(query, fuente, dueno, ahora = Date.now()) {
+  const r = await query(`UPDATE ${TABLA_TURNOS} SET latido_at=? WHERE fuente=? AND dueno=? AND vence>=? RETURNING dueno`, [ahora, fuente, dueno, ahora]);
+  return r.length > 0;
+}
+export async function soltarTurno(query, fuente, dueno, ultimo = null, ahora = Date.now()) {
+  await query(`UPDATE ${TABLA_TURNOS} SET vence=?,latido_at=?,ultimo=? WHERE fuente=? AND dueno=?`, [ahora, ahora, ultimo ? JSON.stringify(ultimo).slice(0, 2000) : null, fuente, dueno]);
 }

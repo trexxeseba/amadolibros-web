@@ -41,6 +41,9 @@ install -d -m 750 -o root -g vintage /etc/vintage
 
 install -d -m 755 /usr/local/lib/vintage
 install -m 755 "$AQUI/correr-sbs.sh" /usr/local/lib/vintage/correr-sbs.sh
+install -m 755 "$AQUI/seguir-version.sh" /usr/local/lib/vintage/seguir-version.sh
+# Acceso del lector de librerías: una llave que sólo sirve para eso. Se carga en el servidor, nunca en el repositorio.
+[ -e /etc/vintage/librerias.secret ] || install -m 640 -o root -g vintage "$AQUI/librerias.secret.example" /etc/vintage/librerias.secret
 install -m 644 "$AQUI"/systemd/*.service "$AQUI"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
 echo "Listo. Publicadores instalados y apagados. Para encender: servidor/README.md."
