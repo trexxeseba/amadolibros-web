@@ -1,0 +1,50 @@
+name: Publicar acceso de librerías
+
+# Publica en Cloudflare el acceso limitado de librerías (worker-librerias). A mano y sólo desde main.
+# No carga ninguna llave: sin LIBRERIAS_TOKEN el acceso contesta "apagado" a todo pedido (docs/librerias-servidor.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker-librerias
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Publicar
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          SALIDA=$(npx wrangler@3.114.17 deploy --config worker-librerias/wrangler.toml)
+          echo "$SALIDA"
+          URL=$(echo "$SALIDA" | grep -Eo 'https://[a-zA-Z0-9.-]+\.workers\.dev' | tail -1)
+          test -n "$URL"
+          sleep 15
+          # Recién publicado: la señal de vida contesta, y sin llave no se entra.
+          SALUD=$(curl -sS --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/salud.json -w '%{http_code}' "$URL/salud")
+          OP=$(curl -sS -o /tmp/op.json -w '%{http_code}' -X POST -H 'Authorization: Bearer prueba-sin-llave' -d '{"op":"resumen","args":{"fuente":"gestalt"}}' "$URL/op")
+          {
+            echo "### Acceso de librerías publicado"
+            echo "- Dirección: $URL"
+            echo "- /salud: $SALUD $(cat /tmp/salud.json)"
+            echo "- /op sin llave válida: $OP $(cat /tmp/op.json)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$SALUD" = 200 ]
+          [ "$OP" = 503 ] || [ "$OP" = 401 ]
