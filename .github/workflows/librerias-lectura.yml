@@ -9,7 +9,7 @@ on:
     inputs:
       minutos:
         description: 'Minutos de lectura por librería'
-        default: '320'
+        default: '80'
 
 permissions:
   contents: read
@@ -30,7 +30,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      MINUTOS: ${{ inputs.minutos || '320' }}
+      MINUTOS: ${{ inputs.minutos || '80' }}
     steps:
       - uses: actions/checkout@v4
         with:
