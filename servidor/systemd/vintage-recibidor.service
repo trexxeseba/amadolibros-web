@@ -1,0 +1,15 @@
+[Unit]
+Description=Puerta de administración del servidor de Vintage (claves y corrida de prueba)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/node /usr/local/lib/vintage/recibidor.mjs
+Restart=on-failure
+RestartSec=10
+MemoryMax=200M
+PrivateTmp=yes
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
