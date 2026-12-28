@@ -29,6 +29,12 @@ export const PRODUCT_SEO_OVERRIDES = Object.freeze({
     copy: 'Es la misma obra: la adaptación para jóvenes lectores de Neil deGrasse Tyson y Gregory Mone. En Argentina se publicó como Astrofísica para chicos apurados (ISBN 9789501298536) y en España como Astrofísica para jóvenes con prisas. Escribinos y te confirmamos qué edición podemos conseguirte, con precio y plazo.',
     link: Object.freeze({ query: 'degrasse', text: 'Ver otros libros de Neil deGrasse Tyson' }),
   }),
+  MLU625100948: Object.freeze({
+    title: 'Astrofísica para gente con prisas, de Neil deGrasse Tyson',
+    description: 'Astrofísica para gente con prisas, de Neil deGrasse Tyson, por encargo en Uruguay. Edición Booket en español. Consultá disponibilidad, precio y plazo.',
+    indexWhenPaused: true,
+    sitemapPath: '/libro/MLU625100948/astrofisica-para-gente-con-prisas-neil-degrasse-tyson',
+  }),
   MLU633557235: Object.freeze({
     title: 'Padres fuertes, hijas felices — Meg Meeker',
     description: 'Conseguí Padres fuertes, hijas felices de Meg Meeker en Uruguay. ISBN 9788496836693. Consultá stock, 12% menos por transferencia y envíos a todo el país.',
