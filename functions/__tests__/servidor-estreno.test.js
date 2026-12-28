@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
-import {anotar,leer} from '../../scripts/vintage-cloud/servidor-estado.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {preparar} from '../../scripts/librerias/catalogo.mjs';
+import {anotar,leer,librerias} from '../../scripts/vintage-cloud/servidor-estado.mjs';
 
 const SCRIPT=new URL('../../servidor/estrenar-sbs.sh',import.meta.url).pathname;
 function mundo(t){
@@ -64,4 +66,13 @@ test('el estado en D1 acepta sólo valores cortos y conocidos',async()=>{
  await anotar(q,'sbs_prueba','fallo codigo:1 estado:fallo','abc1234',5);assert.deepEqual(dicho[1],['sbs_prueba','fallo codigo:1 estado:fallo','abc1234',5]);
  for(const mal of ['Bearer X','a@b.c',''])await assert.rejects(anotar(q,'sbs',mal),/valor_invalido/);
  assert.deepEqual(await leer(async s=>/^SELECT/.test(s)?[{clave:'sbs',valor:'encendido',version:'a',cuando:0}]:[]),[{clave:'sbs',valor:'encendido',version:'a',cuando:'1970-01-01T00:00:00.000Z'}]);
+});
+
+test('informa cuántas fichas guardó cada librería mudada',async()=>{
+ const db=new DatabaseSync(':memory:'),q=async(sql,p=[])=>db.prepare(sql).all(...p),ahora=1e12,H=3600000;await preparar(q);
+ for(const [url,fuente,estado,hace] of [['a','desvan','leido',H/2],['b','desvan','leido',5*H],['c','desvan','leido',30*H],['d','desvan','sin_ficha',H/2],['e','sanz','leido',H/2]])await q('INSERT INTO librerias_libros(url,fuente,estado,visto_at,leido_at) VALUES(?,?,?,?,?)',[url,fuente,estado,ahora,ahora-hace]);
+ await q("INSERT INTO librerias_turnos(fuente,dueno,vence,desde) VALUES('desvan','servidor-desvan-x1',?,?)",[ahora+H,ahora]);
+ assert.deepEqual(await librerias(q,['desvan','kier'],ahora),[
+  {libreria:'desvan',lector:'servidor',leyendo:true,fichas_24h:2,fichas_1h:1,ultima:new Date(ahora-H/2).toISOString(),corte:null},
+  {libreria:'kier',lector:null,leyendo:false,fichas_24h:0,fichas_1h:0,ultima:null,corte:null}]);
 });
