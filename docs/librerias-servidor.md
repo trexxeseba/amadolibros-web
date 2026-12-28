@@ -36,8 +36,11 @@ publicado pero sin llave, y el servidor está apagado.
   de tablas tiene que correr una lectura de GitHub antes de publicar el acceso.
 - **Sin puertos abiertos.** El servidor solo sale a buscar: a las webs de las librerías, a GitHub y al acceso.
 - **Registros sin claves.** El servicio escribe un resumen por lectura y, si falla, el motivo. Nunca la llave.
-- **Señal de vida.** `GET /salud` del acceso contesta 200 si todas las tiendas mudadas dieron señal en las últimas
-  9 horas y 503 si alguna está callada. Es lo que mira el monitor de afuera.
+- **Señal de vida.** `GET /salud` contesta 200 sólo si cada tienda mudada la está leyendo el servidor ahora, o su
+  última lectura fue del servidor, terminó sin problema y no pasó más de una vuelta y una hora. Si la web cortó, leyó
+  otro lector, el lector murió sin cerrar o está atrasada, contesta 503. No nombra tiendas ni da tiempos: el detalle se
+  pide con la llave (operación `estado`). El monitor de afuera pide `/salud?esperadas=gestalt,...` con las tiendas que
+  espera: si alguna no está mudada, también da 503.
 
 ## Pasos para encender (cada uno con el OK de Seba)
 
@@ -55,7 +58,7 @@ Cloudflare (sin llave: contesta "apagado").
    la guarda. La primera vez abre el navegador para entrar a Cloudflare.
 4. **Pasar la primera tienda:** un PR que la agrega a `corre-en.mjs`, mergeado y llevado a `servidor-aprobado`; publicar
    de nuevo el acceso (workflow "Publicar acceso de librerías") y encender el lector en el servidor.
-5. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud` estuvo en 200, pasar las siguientes.
+5. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud?esperadas=<tienda>` estuvo en 200, pasar las siguientes.
 
 Para mirar el servidor sin cambiar nada: `servidor\windows\3-estado.ps1 -Servidor <dirección>`.
 

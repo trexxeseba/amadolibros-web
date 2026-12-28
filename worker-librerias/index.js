@@ -11,6 +11,7 @@
 import * as cat from '../scripts/librerias/catalogo.mjs';
 import {FUENTES} from '../scripts/librerias/fuentes.mjs';
 import {EN_SERVIDOR} from '../scripts/librerias/corre-en.mjs';
+import {ritmoDe} from '../scripts/librerias/ritmo.mjs';
 
 const ESTADOS = ['sin_ficha', 'sin_isbn', 'vedada'];
 // Lo que puede traer una ficha leída (las columnas de catalogo.mjs) y cuánto texto se acepta en cada una.
@@ -74,6 +75,8 @@ export function operaciones(mudadas = EN_SERVIDOR) {
       return {guardada: false};
     },
     resumen: (q, a) => cat.resumen(q, fuenteDe(a.fuente)),
+    // El detalle de la señal de vida, sólo con llave: estado de cada librería mudada.
+    estado: (q, _a, t) => estado(q, t, mudadas),
     tomarTurno: (q, a, t) => {
       const fuente = fuenteDe(a.fuente);
       // Sólo las librerías mudadas: las demás las sigue leyendo GitHub.
@@ -93,20 +96,43 @@ async function mismaLlave(a, b) {
   let d = 0; for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
   return d === 0;
 }
-// "¿Siguen vivas las lecturas del servidor?" Sin llave y sin datos de libros: librería y minutos desde la última señal.
-// Responde 503 si alguna librería mudada lleva más de 9 horas callada (el ciclo más largo es de 8), para que un monitor de afuera avise.
-export async function salud(query, ahora = Date.now(), mudadas = EN_SERVIDOR) {
-  if (!mudadas.length) return {status: 200, json: {mudadas: 0}};
-  const filas = await query(`SELECT fuente,latido_at FROM ${cat.TABLA_TURNOS}`).catch(() => []);
-  const tiendas = mudadas.map(f => { const l = filas.find(r => r.fuente === f)?.latido_at; return {fuente: f, minutos_sin_senal: l ? Math.round((ahora - l) / 60000) : null}; });
-  const calladas = tiendas.filter(t => t.minutos_sin_senal === null || t.minutos_sin_senal > 540).map(t => t.fuente);
-  return {status: calladas.length ? 503 : 200, json: {mudadas: mudadas.length, calladas, tiendas}};
+// "¿Están leyendo bien las librerías mudadas?" Una librería está bien si la está leyendo el servidor ahora, o si su
+// última lectura fue del servidor, terminó sin problema y no pasó más de una vuelta y una hora. Un latido solo no
+// alcanza: una lectura cortada por la web, hecha por otro lector o que murió sin cerrar es un problema.
+const CORTES_BUENOS = ['al_dia', 'tiempo'], MARGEN_MIN = 60;
+export async function estado(query, ahora = Date.now(), mudadas = EN_SERVIDOR) {
+  const filas = await cat.turnos(query);
+  return mudadas.map(fuente => {
+    const f = filas.find(r => r.fuente === fuente), minutos = f?.latido_at ? Math.round((ahora - f.latido_at) / 60000) : null;
+    const base = {fuente, minutos_sin_senal: minutos, corte: f?.ultimo?.corte ?? null, leidas: f?.ultimo?.leidas ?? null};
+    const es = e => ({...base, estado: e, bien: e === 'leyendo' || e === 'bien'});
+    if (!f) return es('sin_senal');
+    if (!f.dueno.startsWith('servidor-')) return es('lee_otro');
+    if (f.vence > ahora) return es('leyendo');
+    if (!f.ultimo) return es('sin_cerrar');
+    if (!CORTES_BUENOS.includes(f.ultimo.corte)) return es('corte_malo');
+    if (minutos > ritmoDe(FUENTES[fuente]?.pais).cada_min + MARGEN_MIN) return es('atrasada');
+    return es('bien');
+  });
+}
+// La señal pública, sin llave: sólo si está todo bien y cuántas librerías tienen problema. El detalle se pide con llave
+// (operación "estado"). `esperadas`: las librerías que el monitor de afuera espera ver mudadas; si falta alguna, avisa.
+// Así, "cero mudadas" no pasa por bueno cuando debería haber alguna.
+export async function salud(query, ahora = Date.now(), mudadas = EN_SERVIDOR, esperadas = null) {
+  let tiendas;
+  try { tiendas = await estado(query, ahora, mudadas); } catch { return {status: 503, json: {ok: false, motivo: 'sin_base'}}; }
+  const faltan = (esperadas ?? []).filter(f => !mudadas.includes(f)).length;
+  const con_problema = tiendas.filter(t => !t.bien).length + faltan;
+  return {status: con_problema ? 503 : 200, json: {ok: !con_problema, mudadas: mudadas.length, con_problema}};
 }
 
 export async function atender(request, env, {ahora = Date.now(), mudadas = EN_SERVIDOR} = {}) {
   const ops = operaciones(mudadas);
   const url = new URL(request.url), query = consultaDe(env.DB);
-  if (request.method === 'GET' && url.pathname === '/salud') return salud(query, ahora, mudadas);
+  if (request.method === 'GET' && url.pathname === '/salud') {
+    const pedidas = url.searchParams.get('esperadas');
+    return salud(query, ahora, mudadas, pedidas === null ? null : pedidas.split(',').filter(Boolean).slice(0, 30));
+  }
   exigir(request.method === 'POST' && url.pathname === '/op', 'no_existe', 404);
   // Sin llave configurada (o corta) el acceso está apagado: no se atiende a nadie.
   exigir(typeof env.LIBRERIAS_TOKEN === 'string' && env.LIBRERIAS_TOKEN.length >= 32, 'apagado', 503);
