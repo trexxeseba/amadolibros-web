@@ -145,3 +145,11 @@ test('control: usa el modelo pedido, búsqueda web y no manda instrucciones extr
   assert.match(fuente, /web_search_20260318/);
   assert.doesNotMatch(fuente, /\bsystem:/);
 });
+
+test('el control en Claude ubica en Montevideo sin mandar el código de país que la API rechaza', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const codigo = await readFile(new URL('../visibilidad/control-claude.mjs', import.meta.url), 'utf8');
+  const ubicacion = codigo.match(/user_location: \{[^}]*\}/)[0];
+  assert.match(ubicacion, /city: 'Montevideo'/);
+  assert.doesNotMatch(ubicacion, /country/);
+});
