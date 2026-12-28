@@ -56,9 +56,10 @@ Cloudflare (sin llave: contesta "apagado").
 2. **Llevar estos archivos a `servidor-aprobado`** y **crear el servidor de nuevo** con esa parte pública y
    `servidor/arranque.yml`. Queda todo instalado y apagado, siguiendo `servidor-aprobado`.
 3. **Llave de librerías**, en la computadora de Seba:
-   `powershell -ExecutionPolicy Bypass -File servidor\windows\2-llave-librerias.ps1 -Servidor <dirección> -Acceso <https://...workers.dev>`
-   Inventa la llave, la carga en Cloudflare y en el servidor y comprueba que el acceso la reconoce. No la muestra ni
-   la guarda. La primera vez abre el navegador para entrar a Cloudflare.
+   `powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\2-llave-librerias.ps1 -Servidor <dirección> -Acceso <https://...workers.dev>`
+   Inventa la llave, la deja aparte en el servidor (`servidor/cargar-llave.sh`), la carga en Cloudflare, y el servidor
+   la prueba y recién ahí la empieza a usar. No la muestra. Si se corta a mitad, se corre de nuevo entero. La primera
+   vez abre el navegador para entrar a Cloudflare. El servidor ya tiene que tener esta versión.
 4. **Pasar la primera tienda:** un PR que la agrega a `corre-en.mjs`, mergeado y llevado a `servidor-aprobado`; publicar
    de nuevo el acceso (workflow "Publicar acceso de librerías") y encender el lector en el servidor.
 5. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud?esperadas=<tienda>` estuvo en 200, pasar las siguientes.
