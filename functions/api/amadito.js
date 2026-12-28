@@ -7,12 +7,12 @@ const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' },
 });
 
-function mismoOrigen(request) {
+export function mismoOrigen(request) {
   try { return new URL(request.headers.get('Origin')).host === new URL(request.url).host; } catch { return false; }
 }
 
 /** Identificador del día para el tope por persona: no permite volver a la IP. */
-async function quienEs(request, secreto, ahora) {
+export async function quienEs(request, secreto, ahora) {
   const enc = new TextEncoder();
   const k = await crypto.subtle.importKey('raw', enc.encode(secreto), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const texto = `amadito|${new Date(ahora).toISOString().slice(0, 10)}|${request.headers.get('CF-Connecting-IP') || ''}`;

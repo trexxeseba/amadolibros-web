@@ -1,0 +1,98 @@
+---
+// Búsqueda por foto de tapa. La parte de la foto aparece nada más si /api/buscar-foto responde que está activa
+// (BUSCAR_FOTO=1 en el entorno). Apagada o caída, la página sigue sirviendo: buscar por texto y WhatsApp.
+// No está en el menú ni en el mapa del sitio, y no se indexa, hasta que Seba decida mostrarla.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import WAFloat from '../components/WAFloat.astro';
+import { buildWhatsAppMessage, whatsappHref } from '../../../shared/whatsapp-messages.js';
+
+const whatsapp = whatsappHref(buildWhatsAppMessage({
+  motive: 'Busco un libro a partir de una foto de la tapa',
+  page: '/buscar-por-foto/',
+  closing: 'Les mando la foto por acá. ¿Me ayudan a encontrarlo?',
+}));
+---
+<BaseLayout
+  indexable={false}
+  showSocialProof={false}
+  title="Buscá un libro con una foto de la tapa | Amado Libros"
+  description="Sacale una foto a la tapa y te decimos si lo tenemos. Si no está en el catálogo, te lo buscamos."
+  canonical="https://www.amadolibros.com/buscar-por-foto/"
+>
+  <Header />
+  <main class="foto-page">
+    <article class="foto-card">
+      <h1>Buscá un libro con una foto de la tapa</h1>
+      <p class="foto-intro">Sacale una foto a la tapa, de frente y con buena luz. Leemos el título, el autor y la edición, y te mostramos el libro. Si no está en el catálogo, te lo buscamos.</p>
+
+      <section id="foto-zona" class="foto-zona" hidden>
+        <label class="foto-boton" for="foto-archivo">Sacar o elegir una foto</label>
+        <input id="foto-archivo" class="foto-archivo" type="file" accept="image/*" capture="environment">
+        <p class="foto-nota">Usamos la foto para reconocer el libro y en la librería no la guardamos. La procesa un proveedor tecnológico para leer la tapa: conviene que en la foto se vea el libro y nada más. <a href="/privacidad/">Privacidad</a></p>
+        <p id="foto-estado" class="foto-estado" role="status" aria-live="polite"></p>
+        <div id="foto-resultado" class="foto-resultado" hidden>
+          <p id="foto-texto" class="foto-texto"></p>
+          <p id="foto-leido" class="foto-leido" hidden></p>
+          <div id="foto-libros" class="foto-libros"></div>
+          <div class="foto-acciones">
+            <a id="foto-wa" class="foto-wa" href={whatsapp} target="_blank" rel="noopener noreferrer">Seguir por WhatsApp</a>
+            <a id="foto-buscar" class="foto-enlace" href="/catalogo">Buscar por título</a>
+          </div>
+        </div>
+      </section>
+
+      <section class="foto-otras" aria-labelledby="foto-otras-titulo">
+        <h2 id="foto-otras-titulo">También podés buscarlo así</h2>
+        <form class="foto-form" action="/catalogo" method="get" role="search">
+          <label for="foto-q">Por título, autor o ISBN</label>
+          <div class="foto-form-fila">
+            <input id="foto-q" type="search" name="q" maxlength="100" autocomplete="off">
+            <button type="submit">Buscar</button>
+          </div>
+        </form>
+        <p>O mandanos la foto por WhatsApp y te lo buscamos: te pasamos precio final y plazo antes de que decidas.</p>
+        <a class="foto-wa" href={whatsapp} target="_blank" rel="noopener noreferrer">Mandar la foto por WhatsApp</a>
+      </section>
+    </article>
+  </main>
+  <Footer />
+  <WAFloat />
+  <script is:inline src="/buscar-foto.js" defer></script>
+</BaseLayout>
+
+<style is:global>
+  .foto-page { padding: 1.5rem 1rem 4rem; }
+  .foto-card { width: min(100%, 720px); margin: 0 auto; padding: clamp(1.1rem, 4vw, 2.5rem); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); }
+  .foto-card h1 { margin: 0 0 .6rem; font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.2; }
+  .foto-card h2 { margin: 0 0 .6rem; font-size: 1.15rem; }
+  .foto-card [hidden] { display: none !important; }
+  .foto-intro { margin: 0 0 1.2rem; }
+  .foto-zona { margin: 0 0 1.8rem; }
+  .foto-archivo { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  .foto-boton, .foto-wa, .foto-form button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: .7rem 1.2rem; border: 0; border-radius: .7rem; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .foto-boton { width: 100%; background: #b4442b; color: #fff; font-size: 1.05rem; }
+  .foto-archivo:focus-visible + .foto-nota, .foto-boton:focus-visible { outline: 3px solid #b4442b; outline-offset: 2px; }
+  .foto-zona.ocupada .foto-boton { opacity: .55; pointer-events: none; }
+  .foto-wa { background: #0c7a43; color: #fff; }
+  .foto-nota { margin: .6rem 0 0; font-size: .86rem; color: #5d5248; }
+  .foto-estado { min-height: 1.4em; margin: .8rem 0 0; font-weight: 600; }
+  .foto-resultado { margin-top: .4rem; padding: 1rem; border: 1px solid var(--border); border-radius: .8rem; background: #fffcf6; }
+  .foto-texto { margin: 0 0 .5rem; font-weight: 600; }
+  .foto-leido { margin: 0 0 .8rem; font-size: .9rem; color: #5d5248; }
+  .foto-libros { display: grid; gap: .6rem; margin-bottom: .9rem; }
+  .foto-libro { display: flex; gap: .8rem; padding: .6rem; border: 1px solid #e2d6c6; border-radius: .8rem; background: #fff; color: inherit; text-decoration: none; }
+  .foto-libro img { flex: none; width: 70px; height: 105px; object-fit: contain; background: #f3efe8; border-radius: .35rem; }
+  .foto-libro b { display: block; line-height: 1.3; }
+  .foto-libro small { display: block; color: #5d5248; }
+  .foto-libro em { display: block; margin-top: .3rem; font-style: normal; font-weight: 800; }
+  .foto-libro i { display: block; font-style: normal; font-size: .86rem; font-weight: 700; color: #8f4436; }
+  .foto-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; }
+  .foto-enlace { color: #8f4436; font-weight: 700; }
+  .foto-otras { padding-top: 1.2rem; border-top: 1px solid var(--border); }
+  .foto-form label { display: block; margin-bottom: .35rem; font-weight: 600; }
+  .foto-form-fila { display: flex; gap: .5rem; margin-bottom: 1rem; }
+  .foto-form input { flex: 1; min-width: 0; min-height: 48px; padding: .6rem .7rem; border: 1px solid #8d7f70; border-radius: .7rem; font: inherit; font-size: 16px; }
+  .foto-form button { background: #18120e; color: #fff; }
+</style>
