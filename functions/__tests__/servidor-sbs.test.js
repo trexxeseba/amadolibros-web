@@ -88,7 +88,7 @@ test('la prueba y las fechas no corren si otro está publicando o la base no con
  const m=mundo(t);
  for(const accion of ['prueba','fechas'])for(const CANDADO of ['ocupado','falla']){const r=m.correr(accion,{CANDADO});assert.equal(r.rc,75,r.salida);assert.deepEqual(r.pasos,[]);}
  assert.deepEqual(m.correr('keepalive',{CANDADO:'ocupado'}).pasos.slice(0,1),['run keepalive true false']);
- const r=m.correr('prueba');assert.equal(r.rc,0,r.salida);assert.ok(r.pasos.includes('run prueba true true'));
+ const r=m.correr('prueba');assert.equal(r.rc,0,r.salida);assert.ok(r.pasos.includes('run prueba true false'));
 });
 test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
