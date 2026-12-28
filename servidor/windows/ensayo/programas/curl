@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# El acceso de mentira: reconoce sólo la llave exacta que quedó en "Cloudflare".
+K=$(sed -n 's/^header = "Authorization: Bearer \(.*\)"$/\1/p')
+[ -n "$K" ] && [ "$K" = "$(cat "$ENSAYO/cloudflare" 2>/dev/null)" ] && echo '{"ok":true}' || echo '{"ok":false}'
