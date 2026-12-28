@@ -129,11 +129,11 @@ test('el lector no lee si otro tiene el turno, y lo suelta aunque la web lo cort
   assert.equal(corte.corte, 'robots_403');
   assert.equal(await cat.tomarTurno(m.query, 'sanz', 'github-3', MIN, T0 + 1000), true, 'el turno quedó libre');
 });
-test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy no hay ninguna', async t => {
+test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy, sólo Desván', async t => {
   const m = mundo(t, {mudadas: null}); await cat.preparar(m.query);
-  assert.deepEqual(EN_SERVIDOR, [], 'la mudanza arranca apagada: se pasa una tienda por PR');
-  for (const fuente of Object.keys(FUENTES)) assert.equal((await m.op('tomarTurno', {fuente, dueno: 'servidor-' + fuente, ms: 30 * MIN})).resultado, false);
-  assert.equal(await servicio({catalogo: m.remoto(), log: () => {}}), 'sin_tiendas');
+  assert.deepEqual(EN_SERVIDOR, ['desvan'], 'se pasa una tienda por PR, con el OK de Seba; Desván es la primera (no se publica nada de ella)');
+  for (const fuente of Object.keys(FUENTES)) assert.equal((await m.op('tomarTurno', {fuente, dueno: 'servidor-' + fuente, ms: 30 * MIN})).resultado, EN_SERVIDOR.includes(fuente), fuente);
+  assert.equal(await servicio({tiendas: [], catalogo: m.remoto(), log: () => {}}), 'sin_tiendas');
 });
 
 test('una lectura cuenta una sola vez aunque el pedido se repita, y una vieja no pisa a una nueva', async t => {
