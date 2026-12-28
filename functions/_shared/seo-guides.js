@@ -35,6 +35,24 @@ export function isOtherLanguageEdition(item) {
   return isbn.length === 13 && OTHER_LANGUAGE_PREFIXES.some(prefix => isbn.startsWith(prefix));
 }
 
+const plainTitle = item => String(item?.title ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const PSYCHOLOGY_TITLE = /psicolog|psicoanal|psicoter|psicopatolog|psicodiagn|neuropsic|terapia (cognitiv|dialectic|de aceptacion|familiar|de pareja|sistemica)|cognitivo.?conductual|\bdbt\b|\bemdr\b|freud|lacan|winnicott|melanie klein/;
+// Novelas, historietas y divulgación de otros temas que llevan la palabra en el título.
+const NOT_PSYCHOLOGY_TITLE = /novela|manhwa|anime|stephen king|exito personal|economi|freud de la vil/;
+
+/** Libros de psicología, psicoanálisis y psicoterapias, según el título. */
+export function isPsychologyBook(item) {
+  const title = plainTitle(item);
+  return PSYCHOLOGY_TITLE.test(title) && !NOT_PSYCHOLOGY_TITLE.test(title);
+}
+
+/** Tarot Rider-Waite o de Marsella: las dos tradiciones con las que se suele empezar. */
+export function isClassicTarot(item) {
+  const title = plainTitle(item);
+  return /tarot/.test(title) && /rider|waite|marsell|marseill/.test(title);
+}
+
 const PAYMENT_SECTION = Object.freeze({
   title: 'Formas de pago y entrega',
   list: Object.freeze([
@@ -626,6 +644,119 @@ const GUIDES = [
       closing: 'Estoy buscando una primera edición o un libro de colección. Les paso los datos para que lo busquen. Gracias.',
     },
     cta: 'Pedir una búsqueda de colección',
+  },
+  {
+    id: 'psicologia-terapias',
+    path: '/donde-comprar-libros-psicologia-uruguay',
+    updated: '2026-12-28',
+    label: 'Dónde comprar libros de psicología',
+    h1: 'Dónde comprar libros de psicología y psicoterapia en Uruguay',
+    title: 'Dónde comprar libros de psicología en Uruguay',
+    description: 'Libros de psicología, psicoanálisis y terapias en Uruguay para estudiantes y profesionales: títulos en stock y bibliografía por encargo. WhatsApp 099 841 325.',
+    answer: 'En Amado Libros comprás libros de psicología, psicoanálisis y psicoterapia en Uruguay: hay títulos en stock con entrega en el día en Montevideo y buscamos por encargo la bibliografía que falta. Mandanos el título, el autor, el ISBN o la lista de la materia por WhatsApp al 099 841 325 y te confirmamos edición, precio y plazo.',
+    stockLine: count => `Hoy hay ${count} títulos de psicología y psicoterapia en stock en nuestro catálogo.`,
+    sections: [
+      {
+        title: 'Qué buscar según lo que necesitás',
+        items: [
+          ['Para una materia', 'la edición que pide el programa. Entre una edición y otra cambian las páginas y a veces los capítulos, así que conviene mandarnos la referencia completa.'],
+          ['Para la clínica', 'manuales con protocolos, ejercicios y casos. En las terapias cognitivo conductuales, DBT y ACT muchos traen material para usar en las sesiones.'],
+          ['Para psicoanálisis', 'además del título importa la traducción. En Freud, Lacan o Winnicott, contanos qué traducción o editorial usás.'],
+          ['Para trabajar con niños y adolescentes', 'desarrollo, juego, evaluación y clínica infantil. Decinos la edad y si es para la escuela, la familia o el consultorio.'],
+          ['Para entender un tema', 'libros de divulgación, escritos para quien lee sin formación previa.'],
+        ],
+      },
+      {
+        title: 'Cómo pedir la bibliografía de un curso o un posgrado',
+        steps: [
+          'Mandanos la lista completa, aunque sea en una foto.',
+          'Te decimos qué títulos están en stock y cuáles buscamos por encargo.',
+          'Verificamos editorial, año, traducción e ISBN de cada uno.',
+          'Te pasamos precio y plazo por libro, y elegís cuáles querés.',
+        ],
+      },
+      {
+        title: 'De dónde vienen las ediciones',
+        paragraphs: [
+          'Trabajamos con ediciones de España, Argentina y Estados Unidos. Buena parte de la bibliografía de psicoanálisis en español se edita en Argentina, y muchos manuales clínicos se editan en España. Si el libro está agotado, también lo buscamos.',
+          'Un libro acompaña el estudio y el trabajo profesional. Si estás pasando un momento difícil, lo mejor es consultar con un profesional de la salud.',
+        ],
+      },
+      PAYMENT_SECTION,
+    ],
+    booksTitle: 'Libros de psicología en stock ahora',
+    selectBooks: isPsychologyBook,
+    catalogLink: { href: '/libros/psicologia', label: 'Ver libros de psicología', allLabel: 'Ver todos los libros de psicología' },
+    faqs: [
+      ['¿Dónde comprar libros de psicología en Montevideo?', 'En Amado Libros, librería online de Montevideo. Los que figuran en stock se coordinan con entrega en el día, y los demás los buscamos por encargo.'],
+      ['¿Tienen libros de terapia cognitivo conductual, DBT o ACT?', 'Sí, según el stock del momento. Escribinos con el título o el tema y te decimos qué hay hoy y qué podemos traer.'],
+      ['¿Consiguen libros agotados de psicoanálisis?', 'Los buscamos en Uruguay y en el exterior. Antes de que reserves te confirmamos la edición, el estado, el precio y el plazo.'],
+      ['¿Puedo mandar una lista de varios libros?', 'Sí. Una foto del programa alcanza para empezar.'],
+      ['¿Hacen envíos al interior?', 'Sí, a todo el país, con envío gratis desde $1.500.'],
+    ],
+    whatsapp: {
+      motive: 'Libros de psicología',
+      closing: 'Busco bibliografía de psicología. Les paso los títulos para que me confirmen disponibilidad y precio. Gracias.',
+    },
+    cta: 'Consultar por un libro de psicología',
+  },
+  {
+    id: 'primer-mazo-tarot',
+    path: '/primer-mazo-de-tarot-cual-elegir-uruguay',
+    updated: '2026-12-28',
+    label: 'Primer mazo de tarot: cuál elegir',
+    h1: 'Primer mazo de tarot: cuál elegir y dónde comprarlo en Uruguay',
+    title: 'Primer mazo de tarot: cuál elegir en Uruguay',
+    description: 'Rider-Waite, Marsella u oráculo: qué cambia, cuál conviene para empezar y dónde comprar mazos de tarot en Uruguay con entrega en el día. WhatsApp 099 841 325.',
+    answer: 'Para empezar, el Rider-Waite suele ser el más fácil: cada una de sus 78 cartas muestra una escena que ayuda a recordar el significado. En Amado Libros comprás mazos Rider-Waite, Marsella y oráculos en Uruguay, con entrega en el día en Montevideo para los que están en stock. Consultanos por WhatsApp al 099 841 325.',
+    stockLine: count => `Hoy hay ${count} mazos y libros de tarot Rider-Waite y Marsella en stock.`,
+    sections: [
+      {
+        title: 'Rider-Waite o Marsella: qué cambia',
+        compare: {
+          columns: ['Rider-Waite', 'Marsella'],
+          rows: [
+            ['Origen', 'Se publicó en 1909, con dibujos de Pamela Colman Smith.', 'Tradición europea de varios siglos, con grabados clásicos.'],
+            ['Las cartas', 'Las 78 tienen una escena ilustrada.', 'Los 22 arcanos mayores tienen figuras; los menores numerados muestran copas, oros, espadas y bastos.'],
+            ['Para aprender', 'La imagen da pistas desde el primer día.', 'Pide más estudio de números y símbolos.'],
+            ['Conviene a', 'Quien empieza de cero.', 'Quien prefiere la tradición o ya tiene un maestro o un libro de Marsella.'],
+          ],
+        },
+      },
+      {
+        title: '¿Y los oráculos?',
+        paragraphs: [
+          'El tarot tiene una estructura fija: 78 cartas, 22 arcanos mayores y 56 menores. Un oráculo es libre: cada autor decide cuántas cartas lleva y qué dice cada una, y su libro guía lo explica. Si querés sacar una carta por día y leer un mensaje, un oráculo es un comienzo amable.',
+          'El Lenormand es otra familia: 36 cartas con imágenes simples, como la casa, el barco o la llave, que se leen combinadas.',
+        ],
+      },
+      {
+        title: 'Qué mirar antes de comprar',
+        items: [
+          ['Idioma', 'muchos mazos vienen en inglés. Fijate si el nombre de las cartas y el libro guía están en español.'],
+          ['Libro guía', 'algunas cajas traen un libro completo y otras un folleto breve.'],
+          ['Tamaño', 'los mazos de bolsillo y en lata son prácticos para llevar; los grandes lucen más los dibujos.'],
+          ['Dibujo', 'lo vas a mirar mucho: elegí uno que te guste.'],
+        ],
+        after: 'Si es para regalar, contanos para quién es y te ayudamos a elegir. Un mazo con su libro resuelve todo en una caja.',
+      },
+      PAYMENT_SECTION,
+    ],
+    booksTitle: 'Rider-Waite y Marsella en stock ahora',
+    selectBooks: isClassicTarot,
+    catalogLink: { href: '/libros/esoterismo-tarot/mazos', label: 'Ver mazos de tarot y oráculos', allLabel: 'Ver todos los mazos de tarot y oráculos' },
+    faqs: [
+      ['¿Cuál es el mejor tarot para principiantes?', 'El Rider-Waite es el que más se recomienda para empezar, porque cada carta cuenta una escena y hay muchos libros que lo explican.'],
+      ['¿Tienen mazos de tarot en español?', 'Sí, según el stock del momento. Escribinos y verificamos el idioma de las cartas y del libro antes de la compra.'],
+      ['¿El primer mazo tiene que ser regalado?', 'Es una costumbre, no una regla. Podés elegirlo y comprarlo vos.'],
+      ['¿Dónde comprar tarot en Montevideo con entrega en el día?', 'En Amado Libros. Si la ficha dice "En stock", coordinamos la hora y la zona por WhatsApp.'],
+      ['¿Pueden traer un mazo que no está en el catálogo?', 'Sí. Lo buscamos por encargo con el nombre o una foto, y te confirmamos precio y plazo antes de reservar.'],
+    ],
+    whatsapp: {
+      motive: 'Elegir un mazo de tarot',
+      closing: 'Quiero elegir un mazo. ¿Me ayudan a ver cuáles tienen en stock? Gracias.',
+    },
+    cta: 'Pedir ayuda para elegir un mazo',
   },
   {
     id: 'vender-libros',

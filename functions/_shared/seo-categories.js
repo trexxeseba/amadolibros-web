@@ -231,6 +231,16 @@ export const SEO_CATEGORIES = [
         h1: 'Biblias en Uruguay: ediciones para comparar y comprar',
         description: 'Biblias disponibles en Uruguay: Reina-Valera, ediciones católicas, de estudio, letra grande, infantiles y para regalo. Compará la edición y consultá stock real.',
         intro: 'Elegí una Biblia por traducción, tamaño de letra, tipo de estudio y formato. Mostramos ejemplares con stock real y también buscamos por encargo una edición o ISBN específico.',
+        answer: 'En Amado Libros comprás Biblias en Uruguay: Reina-Valera 1960, NTV, católicas, de estudio y de letra grande. Las que figuran "En stock" se coordinan con entrega en el día en Montevideo por WhatsApp al 099 841 325, y las enviamos a todo el país.',
+        faqs: [
+            ['¿Qué Biblia me conviene para empezar a leer?', 'Una traducción de lenguaje actual, como la NTV, con letra cómoda. Si en tu iglesia leen una versión determinada, elegí esa misma para seguir la lectura.'],
+            ['¿Qué diferencia hay entre Reina-Valera 1960 y NTV?', 'La Reina-Valera 1960 conserva un lenguaje tradicional y es muy usada en iglesias evangélicas. La NTV, Nueva Traducción Viviente, usa un español más actual.'],
+            ['¿Qué diferencia hay entre una Biblia católica y una evangélica?', 'La católica tiene 73 libros y la evangélica 66: cambia el Antiguo Testamento. La Biblia de Jerusalén y la Latinoamericana son ediciones católicas; la Reina-Valera 1960 es la más conocida entre las evangélicas.'],
+            ['¿Tienen Biblias de letra grande y con índice?', 'Sí. Hay ediciones de letra grande, gigante y súper gigante, y varias traen índice para encontrar cada libro. Cada editorial mide la letra a su manera: escribinos y la verificamos con vos.'],
+            ['¿Qué trae una Biblia de estudio?', 'Notas al pie, introducciones, mapas y referencias, según la edición. Sirve para preparar una clase, un grupo o una lectura más profunda.'],
+            ['¿Pueden conseguir una edición que no está en stock?', 'Sí. La buscamos por encargo con el ISBN, una foto o la descripción, y te confirmamos precio y plazo antes de reservar.'],
+            ['¿Hacen envíos al interior?', 'Sí, enviamos a todo el país, con envío gratis desde $1.500.'],
+        ],
     },
     {
         id: 'biblias/reina-valera',
