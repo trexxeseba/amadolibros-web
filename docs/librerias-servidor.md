@@ -64,7 +64,7 @@ Cloudflare (sin llave: contesta "apagado").
    espera: sin tiendas en `corre-en.mjs` no lee nada. Si se corta a mitad, se corre de nuevo entero. La primera
    vez abre el navegador para entrar a Cloudflare. El servidor ya tiene que tener esta versión.
 4. **Pasar la primera tienda:** un PR que la agrega a `corre-en.mjs`, mergeado y llevado a `servidor-aprobado`; publicar
-   de nuevo el acceso (workflow "Publicar acceso de librerías"). El servidor la toma solo dentro de la hora.
+   de nuevo el acceso (workflow "Publicar acceso de librerías"). El servidor la toma solo en unos 5 minutos.
 5. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud?esperadas=<tienda>` estuvo en 200, pasar las siguientes.
 
 Para mirar el servidor sin cambiar nada: `servidor\windows\3-estado.ps1 -Servidor <dirección>`.

@@ -13,5 +13,5 @@ runcmd:
   - [bash, -c, "usermod -p '*' root; chage -d \"$(date +%F)\" -m 0 -M 99999 -I -1 -E -1 root"]
   - [bash, -c, "git clone -q --depth=1 --branch servidor-aprobado https://github.com/trexxeseba/amadolibros-web.git /opt/amadolibros-web"]
   - [bash, -c, "bash /opt/amadolibros-web/servidor/instalar.sh > /var/log/vintage-instalar.log 2>&1"]
-  # El servidor mira cada hora si la versión aprobada cambió. Es lo único que queda corriendo.
+  # El servidor mira cada 5 minutos si la versión aprobada cambió. Es lo único que queda corriendo.
   - [systemctl, enable, --now, vintage-version.timer]
