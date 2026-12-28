@@ -2,10 +2,10 @@
 
 Mudanza de la lectura de catálogos de librerías (12 tiendas) de GitHub Actions al servidor de Hetzner. La lectura es
 el 80 % de los minutos que hoy gasta GitHub y no toca Mercado Libre: solo lee las webs de las librerías y guarda en
-la base. El control de stock de lo publicado (`vintage-librerias-stock.yml`) **no** se muda acá.
+la base. El control de stock de lo publicado (`vintage-librerias-stock.yml`) **no** se muda acá:
+usa lo que el servidor deja leído en la base.
 
-Estado: **apagado**. Ninguna tienda está mudada (`scripts/librerias/corre-en.mjs` vacío), el acceso de Cloudflare está
-publicado pero sin llave, y el servidor está apagado.
+Estado al 28/12/2026: **las 12 tiendas** están en `scripts/librerias/corre-en.mjs`. GitHub las saltea.
 
 ## Piezas
 
@@ -20,6 +20,8 @@ publicado pero sin llave, y el servidor está apagado.
 
 ## Garantías
 
+- **Una web que contesta "no existe" a todo no agota el catálogo.** Con diez seguidos el lector corta (`la_web_dijo_404`),
+  salvo en las tiendas con fichas numeradas, donde es normal.
 - **Un solo lector por tienda.** El turno lo da la base (`librerias_turnos`). Si GitHub y el servidor coinciden, lee
   uno solo. Además, el acceso solo le da turno al servidor para las tiendas de `corre-en.mjs`.
 - **El avance sobrevive a un reinicio.** Qué se leyó y qué falta está en la base. Las vueltas salen del reloj: un
