@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {evaluar, pendientes, armarMail, ejecutar, describirFiltro, UMBRALES} from '../../scripts/guardian/guardian.mjs';
+import {evaluar, leerRegistro, pendientes, armarMail, ejecutar, describirFiltro, UMBRALES} from '../../scripts/guardian/guardian.mjs';
 
 const AHORA = Date.parse('2026-11-19T12:00:00Z');
 const hace = min => new Date(AHORA - min * 60000).toISOString();
@@ -152,4 +152,14 @@ test('si son demasiadas de golpe (más de 10) no borra: avisa grave para que se 
 test('las ya eliminadas no vuelven a avisarse', () => {
   const ya = conEtiqueta('MLU4', {status: 'inactive', sub_status: 'waiting_for_patch,deleted'});
   assert.deepEqual(claves(evaluar(base({items: [ya], muestra: 40}), AHORA)).filter(c => /eliminadas_|pausadas_/.test(c)), []);
+});
+
+test('si algo no se pudo leer, no se pide ninguna tanda', () => {
+  const caido = {publicadas: {}, restantesArnoia: 4000, cupo: 800};
+  assert.ok(claves(evaluar(base(caido), AHORA)).includes('arnoia_atrasada'), 'sin el aviso de lectura caída pediría una tanda falsa');
+  for (const que of ['registro', 'corridas', 'freno', 'altas_sbs']) assert.deepEqual(claves(evaluar(base({...caido, sinLeer: [que]}), AHORA)), [], que);
+});
+test('un registro ilegible o vacío no cuenta como leído', () => {
+  for (const t of ['', '{}', '[]', 'null', '{"a":', '<html>']) assert.equal(leerRegistro(t), null, t);
+  assert.deepEqual(leerRegistro('{"a":{"item_id":"MLU1"}}'), {a: {item_id: 'MLU1'}});
 });
