@@ -1,5 +1,5 @@
 import { WHATSAPP_NUMBER } from '../../shared/whatsapp-messages.js';
-import { RESPONSE_TIME_TEXT, SERVICES } from '../../shared/book-request-copy.js';
+import { CONFIRMATION_TIME_TEXT, SERVICES } from '../../shared/book-request-copy.js';
 import { BRAND } from '../_shared/brand.js';
 
 const ENDPOINT = 'https://api.resend.com/emails';
@@ -66,7 +66,7 @@ export function buildBookRequestEmail({ value, code }) {
   ].filter(([, value]) => value !== null && value !== undefined && value !== '');
   const links = teamLinks({ value, code, exterior });
   return {
-    subject: [title, exterior, value.contact_name, code].filter(Boolean).join(' · '),
+    subject: [value.urgent ? 'URGENTE' : '', title, exterior, value.contact_name, code].filter(Boolean).join(' · '),
     text: [
       'Solicitud recibida desde la web de Amado Libros.',
       ...rows.map(([label, value]) => `${label}: ${value}`),
@@ -93,7 +93,7 @@ export function buildCustomerConfirmationEmail({ value, code }) {
     ['Código', code],
     [exterior ? 'Artículo' : 'Libro o búsqueda', value.query],
     [exterior ? 'Marca, autor o referencia' : 'Autor, editorial o ISBN', value.author_isbn],
-    ['Otros datos', value.details],
+    ['Otros datos', value.urgent ? 'Pedido urgente' : value.details],
   ].filter(([, value]) => value !== null && value !== undefined && value !== '');
   const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hola, les escribo por mi búsqueda ${code}.`)}`;
   const help = `Si querés sumar un dato o una foto de la tapa, respondé este correo o escribinos por WhatsApp al ${WHATSAPP_DISPLAY} con tu código.`;
@@ -102,7 +102,7 @@ export function buildCustomerConfirmationEmail({ value, code }) {
     text: [
       heading, '', hello, intro, '',
       ...rows.map(([label, value]) => `${label}: ${value}`), '',
-      RESPONSE_TIME_TEXT, promise, '',
+      CONFIRMATION_TIME_TEXT, promise, '',
       help, `WhatsApp: ${waLink}`, '',
       'Todo lo que hacemos en Amado Libros:',
       ...SERVICES.map(service => `- ${service.title}: ${service.text} ${service.url}`),
@@ -135,7 +135,7 @@ function customerHtml({ heading, hello, intro, rows, promise, help, waLink }) {
           <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:${paper};border-radius:8px"><tr><td style="padding:12px 16px">
             <table role="presentation" cellpadding="0" cellspacing="0">${summary}</table>
           </td></tr></table>
-          <p style="margin:18px 0;padding:14px 16px;border-left:4px solid ${action};background:#fff7f3;font-weight:bold">${escape(RESPONSE_TIME_TEXT)}</p>
+          <p style="margin:18px 0;padding:14px 16px;border-left:4px solid ${action};background:#fff7f3;font-weight:bold">${escape(CONFIRMATION_TIME_TEXT)}</p>
           <p style="margin:0 0 14px">${escape(promise)}</p>
           <p style="margin:0 0 18px">${escape(help)}</p>
           <p style="margin:0"><a href="${escape(waLink)}" style="${BUTTON};background:#1a7a48;margin:0">Escribirnos por WhatsApp</a></p>

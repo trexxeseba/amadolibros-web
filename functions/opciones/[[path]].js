@@ -7,6 +7,7 @@
  * equipo en el panel. El precio se confirma por WhatsApp.
  */
 import { faviconHeadHtml } from '../_shared/brand.js';
+import { fotosDeOpciones, tapaDeReferencia } from '../_shared/tapa-referencia.js';
 import { whatsappHref } from '../../shared/whatsapp-messages.js';
 
 const HEADERS = {
@@ -50,6 +51,8 @@ h1{font:700 28px/1.2 Georgia,serif;margin:18px 0 6px}.sub{margin:0 0 18px;color:
 .grid{display:grid;gap:14px}
 .option{display:grid;grid-template-columns:120px 1fr;gap:14px;padding:14px;border-radius:14px;background:#fff;border:1px solid #E4DCCF;break-inside:avoid}
 .option img,.noimg{width:120px;height:160px;object-fit:contain;border-radius:8px;background:#F3EFE7}
+.option figure{margin:0}.option figcaption{margin-top:4px;font-size:12px;line-height:1.3;text-align:center;color:#5A524B}
+.noimg{display:flex;align-items:center;justify-content:center;padding:8px;text-align:center;font-size:13px;color:#5A524B}
 .option h2{margin:0 0 4px;font-size:18px;line-height:1.3}.option p{margin:2px 0;font-size:14px;color:#5A524B}
 .option .when{color:#117a37;font-weight:700}.option .num{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#B4442A}
 .cta{display:inline-flex;margin-top:10px;min-height:44px;align-items:center;padding:.6rem 1rem;border-radius:10px;background:#1a7a48;color:#fff;font-weight:800;text-decoration:none}
@@ -68,18 +71,19 @@ function notFound() {
 <div class="foot"><a href="${escape(whatsappHref('Hola, quería consultar por las opciones de mi búsqueda en Amado Libros.'))}">Escribinos por WhatsApp</a></div>`, 404);
 }
 
-export function renderOptions({ request, scout }) {
+export function renderOptions({ request, scout, cover = '' }) {
     const found = parseJson(scout.identified_json, {});
     const options = parseJson(scout.options_json, []).filter(option => option && typeof option === 'object');
     const title = found.title || request.query;
     const identity = [found.author, found.publisher, found.year, found.isbn ? `ISBN ${found.isbn}` : ''].filter(Boolean).join(' · ');
+    const fotos = fotosDeOpciones(options.map(o => ({ image_url: safeImage(o.image_url) })), safeImage(found.cover_url) || safeImage(cover));
     const cards = options.map((option, index) => {
-        const image = safeImage(option.image_url) || safeImage(found.cover_url);
+        const { image, reference } = fotos[index];
         const details = [option.edition, option.binding, option.language].filter(Boolean).join(' · ');
         const message = `Hola, quiero la opción ${index + 1} de mi búsqueda "${request.query}" (código ${request.public_code}): ${option.title || title}${option.condition ? `, ${option.condition}` : ''}. ¿Me confirman el precio?`;
-        return `<article class="option">${image
-            ? `<img src="${escape(image)}" alt="${escape(option.title || title)}" loading="lazy" referrerpolicy="no-referrer">`
-            : '<div class="noimg" aria-hidden="true"></div>'}
+        return `<article class="option"><figure>${image
+            ? `<img src="${escape(image)}" alt="${escape(option.title || title)}" loading="lazy" referrerpolicy="no-referrer">${reference ? '<figcaption>Imagen de referencia</figcaption>' : ''}`
+            : '<div class="noimg">Te mandamos la foto por WhatsApp</div>'}</figure>
 <div><p class="num">Opción ${index + 1}</p><h2>${escape(option.title || title)}</h2>
 ${details ? `<p>${escape(details)}</p>` : ''}${option.condition ? `<p>Estado: ${escape(option.condition)}</p>` : ''}
 <p>Viene del exterior</p><p class="when">${escape(deliveryText(option.origin))}</p>
@@ -104,7 +108,11 @@ export async function onRequest({ request, env }) {
         const row = await db.prepare(`SELECT s.token, s.status, s.identified_json, s.options_json, r.query, r.public_code
             FROM book_request_scouts s JOIN book_requests r ON r.id = s.request_id WHERE s.token = ?`).bind(token).first();
         if (!row || row.status !== 'found') return notFound();
-        return page(renderOptions({ request: row, scout: row }));
+        const found = parseJson(row.identified_json, {});
+        const options = parseJson(row.options_json, []);
+        const faltaFoto = !safeImage(found.cover_url) && Array.isArray(options) && options.some(o => o && !safeImage(o.image_url));
+        const cover = faltaFoto ? await tapaDeReferencia({ title: found.title || row.query, author: found.author, isbn: found.isbn }) : '';
+        return page(renderOptions({ request: row, scout: row, cover }));
     } catch (error) {
         console.error('[opciones] error', error?.name || 'Error');
         return page('<h1>No disponible por un momento</h1><p class="sub">Probá de nuevo en unos minutos.</p>', 503);
