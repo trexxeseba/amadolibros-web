@@ -1,5 +1,6 @@
 # Acceso limitado al catálogo de librerías (worker-librerias/index.js). Worker propio: no comparte nada con
-# worker-sync (Amado Libros) ni con el publicador de Vintage. No tiene horarios: sólo contesta pedidos.
+# worker-sync (Amado Libros) ni con el publicador de Vintage, salvo el módulo que manda la señal al monitor.
+# Contesta pedidos y, cada 15 minutos, le avisa al monitor de afuera cómo andan las lecturas.
 #
 # Llave: `wrangler secret put LIBRERIAS_TOKEN` (64 caracteres al azar). Sin llave cargada, no atiende a nadie.
 # No se publica solo: ver docs/librerias-servidor.md.
@@ -7,6 +8,9 @@ name = "amado-librerias"
 main = "index.js"
 compatibility_date = "2024-09-23"
 workers_dev = true
+
+[triggers]
+crons = ["*/15 * * * *"]
 
 [[d1_databases]]
 binding = "DB"

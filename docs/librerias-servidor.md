@@ -44,6 +44,8 @@ publicado pero sin llave, y el servidor está apagado.
   otro lector, el lector murió sin cerrar o está atrasada, contesta 503. No nombra tiendas ni da tiempos: el detalle se
   pide con la llave (operación `estado`). El monitor de afuera pide `/salud?esperadas=gestalt,...` con las tiendas que
   espera: si alguna no está mudada, también da 503.
+- **Aviso automático.** Cada 15 minutos el acceso le manda a Healthchecks.io "bien" o "falla" según la señal de vida. Si
+  deja de mandar, Healthchecks avisa por el silencio. Dirección en el secreto `LIBRERIAS_AVISO_URL`; sin ella no manda nada.
 
 ## Pasos para encender (cada uno con el OK de Seba)
 
@@ -58,10 +60,11 @@ Cloudflare (sin llave: contesta "apagado").
 3. **Llave de librerías**, en la computadora de Seba:
    `powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\2-llave-librerias.ps1 -Servidor <dirección> -Acceso <https://...workers.dev>`
    Inventa la llave, la deja aparte en el servidor (`servidor/cargar-llave.sh`), la carga en Cloudflare, y el servidor
-   la prueba y recién ahí la empieza a usar. No la muestra. Si se corta a mitad, se corre de nuevo entero. La primera
+   la prueba y recién ahí la empieza a usar. No la muestra. Al terminar, el lector queda prendido y en
+   espera: sin tiendas en `corre-en.mjs` no lee nada. Si se corta a mitad, se corre de nuevo entero. La primera
    vez abre el navegador para entrar a Cloudflare. El servidor ya tiene que tener esta versión.
 4. **Pasar la primera tienda:** un PR que la agrega a `corre-en.mjs`, mergeado y llevado a `servidor-aprobado`; publicar
-   de nuevo el acceso (workflow "Publicar acceso de librerías") y encender el lector en el servidor.
+   de nuevo el acceso (workflow "Publicar acceso de librerías"). El servidor la toma solo dentro de la hora.
 5. **A los 3 días**, si la web de esa tienda no rechazó pedidos y `/salud?esperadas=<tienda>` estuvo en 200, pasar las siguientes.
 
 Para mirar el servidor sin cambiar nada: `servidor\windows\3-estado.ps1 -Servidor <dirección>`.

@@ -315,7 +315,7 @@ test('vuelta atrás y separación: GitHub saltea sólo lo mudado, y el servidor 
   for (const f of ['scripts/librerias/servidor.mjs', 'scripts/librerias/catalogo-remoto.mjs', 'servidor/systemd/vintage-librerias.service', 'servidor/librerias.secret.example'])
     assert.doesNotMatch(leerArchivo(f), /CLOUDFLARE_|d1Client|SBS_|MELI|RESEND/, f + ' no nombra claves amplias');
   const toml = leerArchivo('worker-librerias/wrangler.toml');
-  assert.doesNotMatch(toml, /crons|\[vars\]|TOKEN *=/, 'el acceso no tiene horarios ni llaves escritas');
+  assert.doesNotMatch(toml, /\[vars\]|TOKEN *=|AVISO_URL *=/, 'el acceso no tiene llaves escritas');
   const w = leerArchivo('worker-librerias/index.js');
   assert.doesNotMatch(w, /api\.mercadolibre|(await|return|=) fetch\(|env\.(?!DB\b|LIBRERIAS_TOKEN\b)/, 'el acceso no sale a internet ni usa otra cosa que la base y su llave');
   assert.equal(w.match(/\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/g), null, 'el acceso no tiene consultas propias: usa las del catálogo');
@@ -376,4 +376,17 @@ test('seguir la versión aprobada: si la instalación falla, no se da por instal
   assert.equal(correr().status, 0);
   assert.equal(instalada(), v2); assert.equal(git(repo, 'rev-parse', 'HEAD'), v2);
   assert.deepEqual(leido().slice(4), ['instala v2', 'systemctl try-restart vintage-librerias.service']);
+});
+
+test('aviso automático: manda bien o falla según la señal de vida, y sin dirección cargada no manda nada', async t => {
+  const m = mundo(t), D = 'servidor-gestalt-a1', mandados = [], URL_AVISO = 'https://hc-ping.com/ficticio'; await cat.preparar(m.query);
+  const avisar = (ahora, env = {...m.env, LIBRERIAS_AVISO_URL: URL_AVISO}) => acceso.avisar(env, {ahora, mudadas: ['gestalt'], avisador: async (e, tipo) => { mandados.push([e.SYNC_HEALTHCHECK_URL, tipo]); return {sent: true}; }});
+  assert.deepEqual(await avisar(T0, m.env), {sent: false, reason: 'not-configured'});
+  await avisar(T0); // mudada y sin señal
+  await cat.tomarTurno(m.query, 'gestalt', D, 90 * MIN, T0);
+  await avisar(T0 + MIN); // leyendo
+  await cat.soltarTurno(m.query, 'gestalt', D, {corte: 'la_web_dijo_403', leidas: 0, ilegibles: 0}, T0 + 2 * MIN);
+  await avisar(T0 + 3 * MIN); // la web la cortó
+  assert.deepEqual(mandados, [[URL_AVISO, 'fail'], [URL_AVISO, 'success'], [URL_AVISO, 'fail']]);
+  assert.match(leerArchivo('worker-librerias/wrangler.toml'), /crons = \["\*\/15 \* \* \* \*"\]/);
 });

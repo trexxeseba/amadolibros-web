@@ -7,6 +7,7 @@
 #
 # Orden: el servidor la recibe aparte, sin usarla; después va a Cloudflare; y al final el propio servidor la prueba y
 # recién entonces la empieza a usar. Si algo falla en el medio, se vuelve a correr entero: crea otra llave.
+# Al terminar, el lector del servidor queda prendido y en espera: lee sólo las tiendas que se le pasen desde el repositorio.
 param(
   [Parameter(Mandatory = $true)][string]$Servidor,
   [Parameter(Mandatory = $true)][string]$Acceso
@@ -76,4 +77,5 @@ $r = Servidor 'activar'
 if ($r.codigo -ne 0 -or $r.texto -ne 'activada') { Cortar 'Cloudflare ya tiene la llave nueva, pero el servidor no pudo confirmarla. Hay que volver a correr este paso.' }
 Write-Host ''
 Write-Host 'LISTO. La llave de librerias quedo en Cloudflare y en el servidor, y el servidor ya entra con ella.' -ForegroundColor Green
-Write-Host 'No se mostro en pantalla. Avisale a Claude que el paso 2 termino bien.'
+Write-Host 'El lector quedo prendido y en espera: todavia no lee ninguna tienda.'
+Write-Host 'La llave no se mostro en pantalla. Avisale a Claude que el paso 2 termino bien.'

@@ -2,7 +2,8 @@
 # Carga de la llave de librerías, del lado del servidor. Lo llama servidor/windows/2-llave-librerias.ps1 por SSH.
 #   listo      ¿el servidor está en condiciones de recibirla?
 #   preparar   recibe la llave nueva por la entrada y la deja aparte. La que está en uso no se toca.
-#   activar    prueba la llave nueva contra el acceso, desde acá, y recién si la reconoce pasa a ser la que se usa.
+#   activar    prueba la llave nueva contra el acceso, desde acá, y recién si la reconoce pasa a ser la que se usa y
+#              prende el lector. Prendido no quiere decir leyendo: lee sólo las tiendas de scripts/librerias/corre-en.mjs.
 #   descartar  borra la llave nueva que quedó aparte.
 # Nunca muestra la llave ni la pone en los argumentos de otro programa.
 set -euo pipefail
@@ -45,8 +46,9 @@ case "${1:-}" in
         chown root:vintage "$APARTE"
         chmod 640 "$APARTE"
         mv -f "$APARTE" "$FINAL"
-        # Si el lector está corriendo, toma la llave nueva al reiniciarse. Si está apagado, queda apagado.
-        systemctl try-restart vintage-librerias.service
+        touch "$DIR/librerias-encendido"
+        systemctl enable vintage-librerias.service >/dev/null 2>&1
+        systemctl restart vintage-librerias.service
         echo "activada"; exit 0
       fi
       [ "$i" = "$INTENTOS" ] || sleep "$PAUSA"

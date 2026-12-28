@@ -12,6 +12,7 @@ import * as cat from '../scripts/librerias/catalogo.mjs';
 import {FUENTES} from '../scripts/librerias/fuentes.mjs';
 import {EN_SERVIDOR} from '../scripts/librerias/corre-en.mjs';
 import {ritmoDe} from '../scripts/librerias/ritmo.mjs';
+import {notifyHealthcheck} from '../worker-sync/healthcheck.js';
 
 const ESTADOS = ['sin_ficha', 'sin_isbn', 'vedada'];
 // Lo que puede traer una ficha leída (las columnas de catalogo.mjs) y cuánto texto se acepta en cada una.
@@ -151,4 +152,15 @@ export async function responder(request, env, opciones) {
   catch (e) { r = e instanceof Rechazo ? {status: e.status, json: {ok: false, error: e.message}} : {status: 500, json: {ok: false, error: 'error_interno'}}; }
   return new Response(JSON.stringify(r.json), {status: r.status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
 }
-export default {fetch: (request, env) => responder(request, env)};
+// Cada 15 minutos le cuenta al monitor de afuera (Healthchecks.io) si las lecturas andan bien. Si hay un problema manda
+// "falla"; si esto mismo deja de correr (Cloudflare caído, acceso borrado), el monitor avisa por el silencio.
+// LIBRERIAS_AVISO_URL se carga como secreto. Sin ella no se manda nada y el acceso sigue igual.
+export async function avisar(env, {ahora = Date.now(), mudadas = EN_SERVIDOR, avisador = notifyHealthcheck} = {}) {
+  if (!env.LIBRERIAS_AVISO_URL) return {sent: false, reason: 'not-configured'};
+  const {status} = await salud(consultaDe(env.DB), ahora, mudadas);
+  return avisador({SYNC_HEALTHCHECK_URL: env.LIBRERIAS_AVISO_URL}, status === 200 ? 'success' : 'fail');
+}
+export default {
+  fetch: (request, env) => responder(request, env),
+  scheduled: (_evento, env, ctx) => ctx.waitUntil(avisar(env)),
+};
