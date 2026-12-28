@@ -36,6 +36,14 @@ Si algo se superpone, el candado de D1 deja publicar a uno solo.
 **Volver atrás:** revertir el PR del paso 3 y llevarlo a `servidor-aprobado`: saca `sbs` de `encendidos` y el servidor lo apaga
 sin cortar la corrida en curso. Una subida suelta por GitHub: Actions, **Vintage publicador (nube)**, `publicar`.
 
+## Vigía de denuncias
+
+`vigia` en `encendidos`: el mismo programa de `vintage-vigia.yml`, cada 10 minutos. No depende de SBS. Se enciende si su primera
+vuelta sale bien. Si pasa 45 minutos sin una lectura buena, avisa por mail **Vintage latido de la campaña**, que corre fuera del
+servidor. Mientras los dos estén encendidos no se pisan: cada denuncia se anota una sola vez en la base.
+
+**Volver atrás:** sacar `vigia` de `encendidos` y llevarlo a `servidor-aprobado`, con el horario de `vintage-vigia.yml` puesto.
+
 ## Mirar qué pasó
 
 - Última corrida: `journalctl -u vintage-sbs -n 100`

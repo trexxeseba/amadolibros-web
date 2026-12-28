@@ -90,9 +90,17 @@ export async function brakeOn(query,{now=Date.now()}={}){
 }
 export async function releaseBrake(query){await schema(query);await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG]);}
 // Lectura válida y completa de `fuente` ('denuncias' o 'senales'): anota la hora y borra el aviso de lectura de esa fuente (y la marca vieja de freno de lectura).
+// Cuándo fue la última lectura completa de denuncias. Sin ejecutor: la haga quien la haga. Con ejecutor ('servidor'): sólo las suyas,
+// para que el vigía de GitHub o el que corre dentro de SBS no tapen que el del servidor se cayó. null: todavía no hubo.
+const ejecutorValido=e=>/^[a-z]{1,20}$/.test(e??'')?e:null;
+export async function ultimaLectura(query,ejecutor=null){
+ await schema(query);
+ return Number((await query(`SELECT at FROM ${FLAGS} WHERE key=?`,[ejecutorValido(ejecutor)?`${OK_FLAG}_${ejecutor}`:OK_FLAG]))[0]?.at)||null;
+}
 export async function markReadOk(query,now=Date.now(),fuente='denuncias'){
  await schema(query);
- if(fuente==='denuncias')await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[OK_FLAG,'1',now]);
+ const ejecutor=ejecutorValido(process.env.VIGIA_EJECUTOR);
+ if(fuente==='denuncias')for(const k of [OK_FLAG,...(ejecutor?[`${OK_FLAG}_${ejecutor}`]:[])])await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[k,'1',now]);
  await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG_LECTURA_VIEJO]);
  const row=(await query(`SELECT value FROM ${FLAGS} WHERE key=?`,[FLAG_AVISO_LECTURA]))[0];
  let stored=null;try{stored=JSON.parse(row?.value??'null');}catch{}

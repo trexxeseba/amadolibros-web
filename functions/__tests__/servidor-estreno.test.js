@@ -18,11 +18,11 @@ function mundo(t){
  programa(p('bin/git'),`cat "${p('head')}"`);
  programa(p('bin/systemctl'),`echo "$*" >> "${p('systemctl')}"`);
  // Saltea las opciones; anota los estados y corre el publicador de mentira.
- programa(p('bin/systemd-run'),`while [[ "$1" == -* ]]; do if [ "$1" = -p ]; then shift 2; else shift; fi; done\nif [[ "$1" == */node ]]; then echo "$4=$5" >> "${p('estados')}"; else "$@"; fi`);
+ programa(p('bin/systemd-run'),`while [[ "$1" == -* ]]; do if [ "$1" = -p ]; then shift 2; else shift; fi; done\nif [[ "$1" == */node ]]; then echo "$4=$5" >> "${p('estados')}"; elif [[ "$1" == */env ]]; then echo vigia >> "${p('pasos')}"; exit $(cat "${dir}/rc-vigia"); else "$@"; fi`);
  programa(p('correr'),`echo "$1" >> "${p('pasos')}"\ncat "${dir}/salida-$1"\nexit $(cat "${dir}/rc-$1")`);
  const sale=(accion,estado,rc=0)=>{fs.writeFileSync(p('salida-'+accion),`clave-secreta\n{"estado":"${estado}","error":null}\n`);fs.writeFileSync(p('rc-'+accion),String(rc));};
  const version=(v,lista='sbs')=>{fs.writeFileSync(p('head'),v+'\n');fs.writeFileSync(p('instalada'),v+'\n');fs.writeFileSync(p('repo/servidor/encendidos'),'# nota sbs\n'+lista+'\n');};
- sale('keepalive','token_vigente');sale('prueba','prueba_lista');version('a'.repeat(40));
+ fs.writeFileSync(p('rc-vigia'),'0');sale('keepalive','token_vigente');sale('prueba','prueba_lista');version('a'.repeat(40));
  const correr=()=>{for(const f of ['pasos','estados','systemctl'])fs.rmSync(p(f),{force:true});
   const r=spawnSync('bash',[SCRIPT],{encoding:'utf8',env:{PATH:p('bin')+':'+process.env.PATH,VINTAGE_REPO_SERVIDOR:p('repo'),VINTAGE_VERSION_MARCA:p('instalada'),VINTAGE_ETC:p('etc'),VINTAGE_ESTRENO:p('estreno'),VINTAGE_CORRER:p('correr')}});
   assert.equal(r.status,0,r.stderr);return {pasos:leerSi(p('pasos')),estados:leerSi(p('estados')),systemctl:leerSi(p('systemctl')),encendido:fs.existsSync(p('etc/sbs-encendido'))};};
@@ -50,6 +50,20 @@ test('ocupado espera y reintenta; una falla no enciende ni insiste, y no se filt
 test('si la comprobación encuentra otra corrida en la máquina, espera y la repite',t=>{
  const m=mundo(t);m.sale('keepalive','x',75);let r=m.correr();assert.deepEqual([r.pasos,r.estados,r.encendido],[['keepalive'],['sbs_keepalive=esperando_turno'],false]);
  m.sale('keepalive','token_vigente');r=m.correr();assert.deepEqual([r.pasos,r.encendido],[['keepalive','prueba'],true]);
+});
+test('el vigía va primero, se enciende si su vuelta salió bien, no depende de SBS y se apaga al sacarlo de la lista',t=>{
+ const m=mundo(t),encendido=()=>fs.existsSync(m.p('etc/vigia-encendido'));m.version('a'.repeat(40),'sbs\nvigia');
+ fs.writeFileSync(m.p('rc-vigia'),'1');m.sale('keepalive','x',75);let r=m.correr();
+ assert.deepEqual([r.pasos,r.estados[0],encendido(),r.systemctl],[['vigia','keepalive'],'vigia=fallo',false,[]]);
+ assert.deepEqual(m.correr().pasos,['keepalive'],'una falla no se repite con la misma versión');
+ m.version('b'.repeat(40),'sbs\nvigia');fs.writeFileSync(m.p('rc-vigia'),'0');r=m.correr();
+ assert.deepEqual([r.estados[0],encendido(),r.systemctl],['vigia=encendido',true,['enable --now vintage-vigia.timer']],'se enciende aunque SBS esté ocupado');
+ m.version('c'.repeat(40));r=m.correr();assert.equal(encendido(),false);assert.equal(r.systemctl[0],'disable --now vintage-vigia.timer');assert.equal(r.estados[0],'vigia=apagado');
+});
+test('el vigía del servidor corre como el de GitHub: mismo ritmo, mismo corte y con lugar reservado',()=>{
+ const f=x=>fs.readFileSync(new URL('../../'+x,import.meta.url),'utf8'),s=f('servidor/systemd/vintage-vigia.service');
+ assert.match(s,/^User=vintage$/m);assert.match(s,/^Environment=VINTAGE_RITMO=seguridad$/m);assert.match(s,/^Environment=VIGIA_EJECUTOR=servidor$/m);assert.match(s,/^TimeoutStartSec=8min$/m);assert.match(s,/^ConditionPathExists=\/etc\/vintage\/vigia-encendido$/m);
+ assert.match(f('servidor/systemd/vintage-vigia.timer'),/^OnCalendar=\*:0\/10$/m);
 });
 test('una salida sin resumen es falla, no un corte del guion',t=>{
  const m=mundo(t);fs.writeFileSync(m.p('salida-keepalive'),'algo raro\n');assert.deepEqual(m.correr().estados,['sbs_keepalive=fallo codigo:0 sin_detalle']);

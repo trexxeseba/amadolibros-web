@@ -1,0 +1,32 @@
+[Unit]
+Description=Vigía de denuncias de Amado Vintage
+Wants=network-online.target
+After=network-online.target
+# Encendido a propósito: sin este archivo no corre aunque el horario esté activo.
+ConditionPathExists=/etc/vintage/vigia-encendido
+
+[Service]
+Type=oneshot
+User=vintage
+Group=vintage
+EnvironmentFile=/etc/vintage/publicadores.secret
+# Ritmo compartido de pedidos a Mercado Libre: el vigía tiene su lugar reservado.
+Environment=VINTAGE_RITMO=seguridad
+# Su propia señal de vida: la vigilancia mira ésta, no la que también actualizan GitHub y SBS.
+Environment=VIGIA_EJECUTOR=servidor
+Environment=NODE_OPTIONS=--import=/opt/amadolibros-web/scripts/vintage-cloud/ritmo-auto.mjs
+Environment="MAIL_PROYECTO=Vigía de propiedad intelectual de Amado Vintage"
+Environment="MAIL_COMETIDO=Avisar apenas aparece una denuncia o una señal de riesgo en la cuenta de Vintage"
+Environment="MAIL_DESACTIVAR=Apagarlo: pedírselo a Claude (sacar vigia de servidor/encendidos y aprobar la versión).|Cambiar la frecuencia: servidor/systemd/vintage-vigia.timer."
+WorkingDirectory=/opt/amadolibros-web
+ExecStart=/usr/local/bin/node scripts/vintage-cloud/vigia.mjs
+# Igual que en GitHub. La espera del permiso (ESPERA_PERMISO_MS) se rinde antes, para llegar a anotar la falla.
+TimeoutStartSec=8min
+MemoryMax=400M
+# Que una subida pesada no lo deje esperando ni lo elija el sistema si falta memoria.
+CPUWeight=500
+OOMScoreAdjust=-500
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
