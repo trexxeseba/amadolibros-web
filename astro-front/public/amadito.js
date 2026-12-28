@@ -1,8 +1,12 @@
-// Amadito, el asistente virtual de la librería. Se carga para quien está en la prueba (functions/_shared/amadito.js).
+// Tulio, el asistente virtual de la librería. Se carga para quien está en la prueba (functions/_shared/amadito.js).
+// El gato se llama Tulio (Seba, 28/12/2026); "amadito" quedó como nombre interno de archivos, cookie y tabla.
 (function () {
   'use strict';
   if (window.__amadito) return;
   window.__amadito = true;
+  var IDEAS = ['Busco un libro agotado', '¿Cuánto demora un encargo?', '¿Por qué hay libros más caros?', '¿Cómo pago en 12 cuotas?', 'Ayudame a elegir un regalo', '¿Cuándo me lo pueden llevar?'];
+  var ATAJOS = [['¿Cuánto demora?', '¿Cuánto demora en llegar?'], ['¿Por qué ese precio?', '¿Por qué cuesta ese precio?'], ['12 cuotas', '¿Cómo pago en 12 cuotas?'], ['Entrega', '¿Cuándo y cómo me lo entregan?'], ['Hablar con una persona', 'Quiero hablar con una persona de la librería']];
+  var GLOBOS = ['¿Buscás un libro difícil?', '¿Cuánto demora un encargo?', '¿Un regalo? Te ayudo a elegir', '¿Por qué hay libros más caros?'];
   var GUARDADO = 'amadito_charla', charla = [], ocupado = false;
   try { charla = JSON.parse(sessionStorage.getItem(GUARDADO) || '[]'); if (!Array.isArray(charla)) charla = []; } catch (e) { charla = []; }
   var host = document.createElement('div');
@@ -12,28 +16,38 @@
   raiz.innerHTML = '<style>' +
     '*{box-sizing:border-box}[hidden]{display:none!important}' +
     '.gato,.caja{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#18120e}' +
-    '.gato{position:fixed;left:1rem;bottom:calc(1rem + var(--sube,0px) + env(safe-area-inset-bottom,0px));z-index:55;display:flex;align-items:center;gap:.55rem;height:56px;padding:0 1rem 0 .35rem;border:1px solid #d8c9b8;border-radius:999px;background:#fffcf6;box-shadow:0 4px 14px rgba(24,18,14,.18);font-size:.95rem;font-weight:700;cursor:pointer}' +
-    '.gato img,.cab img{width:46px;height:46px;border-radius:50%;background:#fff}' +
-    'button:focus-visible,a:focus-visible,textarea:focus-visible,.lista:focus-visible{outline:3px solid #b4442b;outline-offset:2px}' +
-    '.caja{position:fixed;left:1rem;bottom:1rem;z-index:1100;width:380px;height:min(620px,calc(100dvh - 2rem));display:flex;flex-direction:column;background:#fffcf6;border:1px solid #d8c9b8;border-radius:1rem;overflow:hidden;box-shadow:0 12px 40px rgba(24,18,14,.28);font-size:1rem;line-height:1.45}' +
+    '.gato{position:fixed;right:1rem;bottom:calc(1rem + 68px + var(--sube,0px) + env(safe-area-inset-bottom,0px));z-index:55;display:flex;align-items:flex-end;gap:.5rem}' +
+    '.cara{position:relative;flex:none;width:76px;height:92px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(24,18,14,.28))}.cara svg{display:block;margin:0 auto;overflow:visible;transform-origin:50% 100%;animation:saluda 7s ease-in-out 2s infinite}' +
+    '.cara span{position:absolute;left:0;right:0;bottom:0;padding:.12rem 0;border-radius:999px;background:#b4442b;color:#fff;font:700 .82rem/1.35 Inter,system-ui,sans-serif;text-align:center}' +
+    '@keyframes saluda{0%,86%,100%{transform:none}89%{transform:translateY(-7px) rotate(-5deg)}92%{transform:none}95%{transform:translateY(-4px) rotate(5deg)}}@keyframes asoma{from{opacity:0;transform:translateY(8px)}}' +
+    '.globo{position:relative;max-width:min(230px,calc(100vw - 8rem));margin-bottom:34px;border:2px solid #b4442b;border-radius:1rem 1rem .2rem 1rem;background:#fff;box-shadow:0 6px 18px rgba(24,18,14,.2);animation:asoma .3s ease-out}' +
+    '.globo .ir{display:block;padding:.6rem 2.2rem .6rem .8rem;border:0;background:none;color:#18120e;font:800 1rem/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}.globo .ir small{display:block;margin-top:.15rem;color:#a03a24;font-size:.84rem;font-weight:700}' +
+    '.globo .no{position:absolute;top:0;right:0;width:36px;height:36px;border:0;background:none;color:#5d5248;font-size:1.2rem;line-height:1;cursor:pointer}' +
+    '@media(prefers-reduced-motion:reduce){.cara svg,.globo{animation:none}}' +
+    '.cab img{width:46px;height:46px;border-radius:50%;background:#fff}' +
+    'button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #b4442b;outline-offset:2px}' +
+    '.caja{position:fixed;right:1rem;bottom:1rem;z-index:2147483001;width:380px;height:min(620px,calc(100dvh - 2rem));display:flex;flex-direction:column;background:#fffcf6;border:1px solid #d8c9b8;border-radius:1rem;overflow:hidden;box-shadow:0 12px 40px rgba(24,18,14,.28);font-size:1rem;line-height:1.45}' +
     '@media(max-width:560px){.caja{left:0;right:0;bottom:0;width:100%;height:88dvh;border-radius:1rem 1rem 0 0}}' +
     '.cab{display:flex;align-items:center;gap:.6rem;padding:.6rem .7rem;background:#18120e;color:#fff}.cab strong{display:block;font-size:1.05rem}.cab span{font-size:.8rem;color:#e6dccf}' +
     '.x{margin-left:auto;width:44px;height:44px;border:0;border-radius:.6rem;background:transparent;color:#fff;font-size:1.6rem;line-height:1;cursor:pointer}' +
-    '.lista{flex:1;overflow-y:auto;padding:.9rem;display:flex;flex-direction:column;gap:.6rem;overscroll-behavior:contain}' +
+    '.lista:focus{outline:0}.lista{flex:1;overflow-y:auto;padding:.9rem;display:flex;flex-direction:column;gap:.6rem;overscroll-behavior:contain}' +
     '.m{max-width:88%;padding:.6rem .8rem;border-radius:.9rem;white-space:pre-wrap;overflow-wrap:anywhere}.m.a{align-self:flex-start;background:#f1e8dc}.m.p{align-self:flex-end;background:#b4442b;color:#fff}.m.e{color:#5d5248;font-style:italic}' +
     '.libro{display:flex;gap:.7rem;padding:.6rem;border:1px solid #e2d6c6;border-radius:.8rem;background:#fff;color:inherit;text-decoration:none}.libro img{width:62px;height:93px;object-fit:contain;background:#f3efe8;border-radius:.35rem;flex:none}.libro b{display:block;font-size:.95rem;line-height:1.3}.libro small{display:block;color:#5d5248;font-size:.84rem}.libro em{display:block;margin-top:.25rem;font-style:normal;font-weight:800}.libro i{display:block;margin-top:.15rem;font-style:normal;font-size:.84rem;color:#8f4436;font-weight:700}' +
     '.wa{align-self:flex-start;display:inline-flex;align-items:center;min-height:46px;padding:.6rem 1rem;border-radius:.7rem;background:#0c7a43;color:#fff;font-weight:700;text-decoration:none}' +
     '.ideas{display:flex;flex-wrap:wrap;gap:.45rem}.ideas button{min-height:44px;padding:.5rem .8rem;border:1px solid #cdbba6;border-radius:999px;background:#fff;color:#18120e;font:inherit;font-size:.9rem;cursor:pointer;text-align:left}' +
+    '.atajos{display:flex;gap:.4rem;padding:.5rem .6rem;overflow-x:auto;border-top:1px solid #e2d6c6;background:#fff;scrollbar-width:none}.atajos button{flex:none;min-height:40px;padding:.35rem .75rem;border:1px solid #cdbba6;border-radius:999px;background:#fffcf6;color:#18120e;font:inherit;font-size:.86rem;white-space:nowrap;cursor:pointer}' +
     'form{display:flex;gap:.5rem;padding:.6rem;border-top:1px solid #e2d6c6;background:#fff}textarea{flex:1;min-width:0;min-height:46px;max-height:110px;padding:.65rem .7rem;border:1px solid #8d7f70;border-radius:.7rem;font:inherit;font-size:16px;resize:none;color:#18120e;background:#fff}form button{min-width:84px;border:0;border-radius:.7rem;background:#b4442b;color:#fff;font:inherit;font-weight:700;cursor:pointer}form button:disabled{opacity:.55}' +
     '.pie{margin:0;padding:0 .7rem .6rem;background:#fff;font-size:.76rem;color:#5d5248}.pie a{color:#8f4436}' +
     '</style>' +
-    '<button class="gato" type="button" aria-haspopup="dialog"><img src="/icon-192.png" alt="" width="46" height="46"><span>Preguntale a Amadito</span></button>' +
-    '<section class="caja" role="dialog" aria-label="Conversación con Amadito" hidden><header class="cab"><img src="/icon-192.png" alt="" width="46" height="46"><div><strong>Amadito</strong><span>Asistente virtual de Amado Libros</span></div><button class="x" type="button" aria-label="Cerrar">×</button></header>' +
+    '<div class="gato"><div class="globo" hidden><button class="ir" type="button"><b></b><small>Preguntale a Tulio</small></button><button class="no" type="button" aria-label="Cerrar el mensaje">×</button></div>' +
+    '<button class="cara" type="button" aria-haspopup="dialog" aria-label="Preguntale a Tulio, el asistente de la librería"><svg viewBox="2 0 56 65" width="66" height="76" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="4.2"><path d="M28 57C14 62 5 55 8 45c1-3.5 4-4 5-2" stroke="#1b1714"/></g><g transform="translate(37)"><path d="M-9 33C-13 43-13 53-11 61a2.4 2.4 0 0 0 2.4 2H-2.4a2 2 0 0 0 2-2v-3h.8v3a2 2 0 0 0 2 2H8.600a2.4 2.4 0 0 0 2.4-2C13 53 13 43 9 33Z" fill="#1b1714"/><path d="M-15 21-16.5 2.500Q-16.4 1-15 1.800L-5 9.500Q0 8.3 5 9.500L15 1.800Q16.4 1 16.5 2.500L15 21l4 1.5-3.6 1.7 2.6 3-4.3-.2C11 33.5 6 36 0 36S-11 33.5-13.7 27l-4.3.2 2.6-3-3.6-1.700Z" fill="#1b1714"/><path d="M-13.6 13-14 6l5.2 4.200ZM13.6 13 14 6 8.8 10.200Z" fill="#f4a789"/><ellipse cx="-6.3" cy="21.5" rx="4.5" ry="4.3" fill="#fff"/><ellipse cx="6.3" cy="21.5" rx="4.5" ry="4.3" fill="#fff"/><circle cx="-5.3" cy="21.8" r="2.5" fill="#15110f"/><circle cx="5.3" cy="21.8" r="2.5" fill="#15110f"/><circle cx="-4.5" cy="20.9" r=".9" fill="#fff"/><circle cx="6.1" cy="20.9" r=".9" fill="#fff"/><path d="M-1.5 27h3L0 28.800Z" fill="#f4a789"/><path d="M-2.6 30.200Q-1.2 31.4 0 29.8 1.2 31.4 2.6 30.2" fill="none" stroke="#f7e4d6" stroke-width=".9" stroke-linecap="round"/></g><path d="M20 41.5 31 39v14l-11 2.500Z" fill="#f4a789" stroke="#fff6ec" stroke-width="1"/><path d="M23 44.4 28.5 43.200M23 47.4 28.5 46.2" stroke="#b4442a" stroke-width="1" stroke-linecap="round"/><path d="M30 38Q25 42 27 49" fill="none" stroke="#1b1714" stroke-width="4.6" stroke-linecap="round"/></svg><span>Tulio</span></button></div>' +
+    '<section class="caja" role="dialog" aria-label="Conversación con Tulio" hidden><header class="cab"><img src="/icon-192.png" alt="" width="46" height="46"><div><strong>Tulio</strong><span>Asistente virtual de Amado Libros</span></div><button class="x" type="button" aria-label="Cerrar">×</button></header>' +
     '<div class="lista" role="log" aria-live="polite" aria-label="Mensajes" tabindex="0"></div>' +
-    '<form><textarea rows="1" maxlength="600" aria-label="Escribile a Amadito" placeholder="¿Qué te gusta leer?"></textarea><button type="submit">Enviar</button></form>' +
+    '<div class="atajos" role="group" aria-label="Preguntas rápidas"></div>' +
+    '<form><textarea rows="1" maxlength="600" aria-label="Escribile a Tulio" placeholder="Preguntame lo que quieras"></textarea><button type="submit">Enviar</button></form>' +
     '<p class="pie">Los precios y plazos valen según la ficha. Tus datos personales, mejor por WhatsApp. <a href="/privacidad/">Privacidad</a></p></section>';
   function $(s) { return raiz.querySelector(s); }
-  var gato = $('.gato'), caja = $('.caja'), lista = $('.lista'), campo = $('textarea'), formulario = $('form'), enviar = $('form button');
+  var gato = $('.gato'), cara = $('.cara'), globo = $('.globo'), atajos = $('.atajos'), caja = $('.caja'), lista = $('.lista'), campo = $('textarea'), formulario = $('form'), enviar = $('form button');
 
   function el(tag, clase, texto) {
     var n = document.createElement(tag);
@@ -67,6 +81,12 @@
       lista.appendChild(w);
     }
   }
+  function boton(rotulo, pregunta) {
+    var b = el('button', '', rotulo);
+    b.type = 'button';
+    b.onclick = function () { preguntar(pregunta); };
+    return b;
+  }
   // Deja a la vista desde la última pregunta, para leer la respuesta desde el principio.
   function alFinal() {
     var p = raiz.querySelectorAll('.m.p'), u = p[p.length - 1];
@@ -74,17 +94,13 @@
   }
   function dibujar() {
     lista.textContent = '';
-    pintar({ de: 'amadito', texto: 'Hola, soy Amadito. Contame qué buscás, para quién es o qué te gusta leer, y te muestro libros de la librería.' });
+    pintar({ de: 'amadito', texto: 'Hola, soy Tulio, el gato de la librería. Preguntame lo que quieras: te ayudo a elegir, te digo cuánto demora un libro, por qué cuesta lo que cuesta y cómo pagarlo. Si no lo tenemos, te lo buscamos.' });
     if (!charla.length) {
       var ideas = el('div', 'ideas');
-      ['Un regalo para alguien que ama la historia', 'Algo para leer en vacaciones', '¿Cómo funciona un encargo?'].forEach(function (t) {
-        var b = el('button', '', t);
-        b.type = 'button';
-        b.onclick = function () { preguntar(t); };
-        ideas.appendChild(b);
-      });
+      IDEAS.forEach(function (t) { ideas.appendChild(boton(t, t)); });
       lista.appendChild(ideas);
     }
+    atajos.hidden = !charla.length;
     charla.forEach(pintar);
     alFinal();
   }
@@ -98,7 +114,7 @@
     ocupado = true; enviar.disabled = true;
     charla.push({ de: 'persona', texto: texto });
     guardar(); dibujar();
-    lista.appendChild(el('div', 'm a e', 'Amadito está revisando los estantes…'));
+    lista.appendChild(el('div', 'm a e', 'Tulio está revisando los estantes…'));
     alFinal();
     fetch('/api/amadito', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -110,14 +126,31 @@
       .then(function () {
         ocupado = false; enviar.disabled = false;
         guardar(); dibujar();
-        if (!caja.hidden) campo.focus({ preventScroll: true });
+        if (!caja.hidden) enfocar();
       });
   }
+  // En el celular, enfocar el campo abre el teclado y tapa las preguntas: se enfoca la charla.
+  function enfocar() { (window.matchMedia && matchMedia('(pointer:coarse)').matches ? lista : campo).focus({ preventScroll: true }); }
   function abrir(si) {
-    caja.hidden = !si; gato.hidden = si;
-    if (si) { dibujar(); campo.focus({ preventScroll: true }); } else gato.focus({ preventScroll: true });
+    caja.hidden = !si; gato.hidden = si; callar();
+    if (si) { dibujar(); enfocar(); } else cara.focus({ preventScroll: true });
   }
-  gato.onclick = function () { abrir(true); };
+  ATAJOS.forEach(function (a) { atajos.appendChild(boton(a[0], a[1])); });
+  // El globo invita unos segundos y se retira; si la persona lo cierra o ya conversó, no vuelve en esa visita.
+  var turno = 0, reloj = 0, CALLADO = 'amadito_callado';
+  function callar(siempre) {
+    clearInterval(reloj); globo.hidden = true;
+    if (siempre !== false) try { sessionStorage.setItem(CALLADO, '1'); } catch (e) { /* sigue */ }
+  }
+  function invitar() {
+    try { if (sessionStorage.getItem(CALLADO) || charla.length) return; } catch (e) { /* invita igual */ }
+    var texto = $('.globo b');
+    texto.textContent = GLOBOS[0]; globo.hidden = false;
+    reloj = setInterval(function () { turno += 1; if (turno >= GLOBOS.length) callar(false); else texto.textContent = GLOBOS[turno]; }, 5000);
+  }
+  setTimeout(function () { if (caja.hidden) invitar(); }, 1500);
+  $('.globo .no').onclick = function () { callar(); };
+  cara.onclick = $('.globo .ir').onclick = function () { abrir(true); };
   $('.x').onclick = function () { abrir(false); };
   raiz.addEventListener('keydown', function (e) { if (e.code === 'Escape' && !caja.hidden) abrir(false); });
   campo.addEventListener('keydown', function (e) {
