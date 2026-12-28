@@ -59,6 +59,9 @@ export function isIp(infraction){
 
 async function schema(query){
  await query(`CREATE TABLE IF NOT EXISTS ${SEEN} (id TEXT PRIMARY KEY,item_id TEXT,subgroup TEXT,ip INTEGER NOT NULL,created TEXT,seen_at INTEGER NOT NULL)`);
+ // pendiente=1: denuncia anotada cuya reacción todavía no terminó (28/12/2026). Antes, si la corrida se cortaba entre anotarla y
+ // reaccionar, quedaba como vista y no se atendía nunca. Las filas viejas quedan sin marca: ya se atendieron.
+ if(!(await query(`SELECT name FROM pragma_table_info('${SEEN}')`)).some(c=>c.name==='pendiente'))await query(`ALTER TABLE ${SEEN} ADD COLUMN pendiente INTEGER`).catch(async e=>{if(!(await query(`SELECT name FROM pragma_table_info('${SEEN}')`)).some(c=>c.name==='pendiente'))throw e;});
  await query(`CREATE TABLE IF NOT EXISTS ${FLAGS} (key TEXT PRIMARY KEY,value TEXT NOT NULL,at INTEGER NOT NULL)`);
 }
 // Frenos (13/12/2026, Seba): queda UN solo freno, el de DENUNCIA (clave freno_pi): una infracción, denuncia, aviso grave, reputación o un
@@ -94,6 +97,9 @@ const CAB_VIGIA=['APP: AMADO VINTAGE (VIGÍA DE MERCADO LIBRE)','PROYECTO: FILTR
 const PIE_VIGIA=['','Cómo desactivarlo o modificarlo:','- Este aviso sale de scripts/vintage-cloud/vigia-pi.mjs (función failClosed); el workflow "Vintage vigía" corre cada ~7 minutos.','- Cambiar cuántas fallas avisan o cuántas horas frenan: FALLAS_PARA_AVISAR y MS_PARA_FRENAR en ese mismo archivo.','- Apagar el vigía entero: desactivar el workflow "Vintage vigía" en Actions.'];
 // El vigía no pudo leer o recibió datos incompletos. Cuenta las fallas seguidas (se reinician con una lectura válida):
 // mail a la 3.ª falla y mail cuando pasan 2 horas desde la primera (ahí brakeOn frena las altas). Devuelve qué mail mandó, o null.
+// Una reacción tarda menos que el corte de la tarea (8 minutos). Pasado este tiempo, una denuncia que sigue pendiente es de una
+// corrida que se cortó: la retoma la siguiente. Antes no, para no reaccionar dos veces si hay otro vigía corriendo.
+export const PENDIENTE_MS=15*60000;
 export async function failClosed(query,{fuente='denuncias',que,detalle,send=sendMail,now=Date.now(),runUrl=null}){
  let enviar=null,v=null,desde=now;
  try{
@@ -159,7 +165,7 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
     const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
     if(seen)continue;
     const ip=isSerious(inf)?1:0;
-    try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,inf.element_id??inf.related_item_id??null,inf.filter_subgroup??null,ip,inf.date_created??null,now]);}
+    try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at,pendiente) VALUES(?,?,?,?,?,?,?)`,[id,inf.element_id??inf.related_item_id??null,inf.filter_subgroup??null,ip,inf.date_created??null,now,ip&&!baseline?1:null]);}
     catch{falla('registro_fallido');}
     if(ip&&!baseline)fresh.push(inf);
    }
@@ -176,11 +182,17 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
   const id='case:'+String(c.id??c.case_id??'');if(id==='case:')continue;
   const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
   if(seen)continue;
-  try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,c.item_id??c.element_id??null,'BPP_'+String(c.current_status??c.status??''),1,c.date_created??c.due_date??null,now]);}catch{falla('registro_fallido');}
   // Una denuncia vieja que recién ahora se alcanza a leer se anota sin alarma: sólo reaccionan las de los últimos 3 días.
-  const edad=now-Date.parse(c.date_created??'');
-  if(!baseline&&!(edad>3*86400000))fresh.push({id,element_id:c.item_id??c.element_id??null,filter_subgroup:'DENUNCIA_BPP',reason:`Denuncia del Brand Protection Program (${c.current_status??c.status??''}). Vence: ${c.due_date??'sin dato'}.`,date_created:c.date_created??null});
+  const edad=now-Date.parse(c.date_created??''),reacciona=!baseline&&!(edad>3*86400000);
+  try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at,pendiente) VALUES(?,?,?,?,?,?,?)`,[id,c.item_id??c.element_id??null,'BPP_'+String(c.current_status??c.status??''),1,c.date_created??c.due_date??null,now,reacciona?1:null]);}catch{falla('registro_fallido');}
+  if(reacciona)fresh.push({id,element_id:c.item_id??c.element_id??null,filter_subgroup:'DENUNCIA_BPP',reason:`Denuncia del Brand Protection Program (${c.current_status??c.status??''}). Vence: ${c.due_date??'sin dato'}.`,date_created:c.date_created??null});
  }
+ // Denuncias que una corrida anterior anotó y no llegó a atender: se atienden ahora, junto con las nuevas.
+ try{
+  const ya=new Set(fresh.map(x=>String(x.id)));
+  for(const p of await query(`SELECT id,item_id,subgroup,created FROM ${SEEN} WHERE pendiente=1 AND seen_at<?`,[now-PENDIENTE_MS]))if(!ya.has(String(p.id)))
+   fresh.push({id:p.id,element_id:p.item_id,filter_subgroup:p.subgroup,reason:'Quedó sin atender en una corrida anterior que se cortó; se atiende ahora.',date_created:p.created});
+ }catch{falla('registro_fallido');}
  // Cierre de la corrida: sólo una lectura completa y bien registrada cuenta como válida y levanta el freno de lectura.
  const finish=async result=>{if(lectura)throw problem(lectura);await markReadOk(query,now,'denuncias');return {...result,freno:await brakeOn(query,{now})};};
  if(!fresh.length)return finish({baseline,nuevas_pi:0,denuncias_abiertas:cases===null?null:openCases.length});
@@ -198,6 +210,8 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
  // 09/12/2026: guía para responder la denuncia a tiempo (toolkit del Brand Protection Program: 3 a 4 días; si el titular la retira, se borra del historial).
  const guia=items.some(i=>i.subgroup==='DENUNCIA_BPP')?'\n\nCÓMO RESPONDER LA DENUNCIA (antes de 72 horas):\n1. La publicación denunciada ya se eliminó. Si querés responder igual, abrí la denuncia desde Denuncias del Brand Protection Program.\n2. Respondé con la factura de la distribuidora (SBS, Arnoia o Celesa) que prueba que el libro es original y nuevo.\n3. Escribile al titular pidiéndole que retire la denuncia: si la retira, la sanción se borra del historial.\nSi no se responde a tiempo, Mercado Libre la da de baja sola y cuenta como infracción.':'';
  const mail=await send({asunto:`ALARMA: ${items.length} infracción${items.length>1?'es':''} de propiedad intelectual. Publicador FRENADO`,texto:`Mercado Libre marcó ${items.length===1?'una publicación':`${items.length} publicaciones`} de Amado Vintage por propiedad intelectual.\n\n${lines}\n\n${reaccionTexto}${guia}\n\nEl publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});
+ // Recién acá quedan atendidas: publicaciones tocadas, freno puesto y mail intentado. Si la corrida se corta antes, la siguiente las retoma.
+ for(const i of items)await query(`UPDATE ${SEEN} SET pendiente=NULL WHERE id=?`,[String(i.id)]);
  const done=await finish({baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,reaccion,mail});
  return {...done,freno:value};
 }
