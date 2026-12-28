@@ -5,7 +5,9 @@
 // vivo. No hay forma de mandar una consulta propia ni de tocar otra tabla. Si esa llave se pierde, lo peor que puede
 // pasar es que alguien ensucie fichas de librerías; pedidos, clientes y Mercado Libre quedan fuera de su alcance.
 //
-// Sólo da turno de lectura para las librerías de scripts/librerias/corre-en.mjs. Sin llave cargada, no atiende.
+// Sólo da turno de lectura, y sólo deja guardar, para las librerías de scripts/librerias/corre-en.mjs y mientras
+// quien escribe tenga el turno. No crea ni cambia tablas: eso lo hace el lector de GitHub, con la clave de la base.
+// Sin llave cargada, no atiende.
 import * as cat from '../scripts/librerias/catalogo.mjs';
 import {FUENTES} from '../scripts/librerias/fuentes.mjs';
 import {EN_SERVIDOR} from '../scripts/librerias/corre-en.mjs';
@@ -13,7 +15,8 @@ import {EN_SERVIDOR} from '../scripts/librerias/corre-en.mjs';
 const ESTADOS = ['sin_ficha', 'sin_isbn', 'vedada'];
 // Lo que puede traer una ficha leída (las columnas de catalogo.mjs) y cuánto texto se acepta en cada una.
 const CAMPOS = {isbn: 40, titulo: 600, autor: 600, editorial: 300, anio: 20, paginas: 20, enc: 100, idioma: 100, materia: 600, pvp: 20, cantidad: 20, peso_fuente: 20, tapa: 600, sinopsis: 6000};
-const MAX_TURNO_MS = 7 * 3600000;
+// El turno del servidor dura poco y se renueva con cada señal de vida: si el lector muere, la librería queda libre en 90 minutos.
+const MAX_TURNO_MS = 90 * 60000;
 
 export class Rechazo extends Error { constructor(motivo, status = 400) { super(motivo); this.status = status; } }
 const exigir = (ok, motivo, status) => { if (!ok) throw new Rechazo(motivo, status); };
@@ -25,13 +28,16 @@ function urlDe(url, fuente = null) {
   let u; try { u = new URL(url); } catch { throw new Rechazo('url_invalida'); }
   const id = Object.keys(FUENTES).find(k => FUENTES[k].host === u.host);
   exigir(u.protocol === 'https:' && id && (!fuente || id === fuente), 'url_de_otra_web');
-  return url;
+  return {url, fuente: id};
 }
+// "Disponible" es sí o no. Un texto como "false" no se adivina: se rechaza.
+const SI_NO = new Map([[true, true], [1, true], [false, false], [0, false], [null, false], [undefined, false]]);
 function fichaDe(f) {
   if (f === null || f === undefined) return null;
   exigir(typeof f === 'object' && !Array.isArray(f), 'ficha_invalida');
   if (f.estado !== undefined) { exigir(ESTADOS.includes(f.estado), 'estado_invalido'); return {estado: f.estado}; }
-  const out = {disponible: Boolean(f.disponible)};
+  exigir(SI_NO.has(f.disponible), 'disponible_invalido');
+  const out = {disponible: SI_NO.get(f.disponible)};
   for (const [k, max] of Object.entries(CAMPOS)) {
     const v = f[k];
     if (v === undefined || v === null) continue;
@@ -43,26 +49,42 @@ function fichaDe(f) {
 }
 
 // Cada operación es una función del lector, con sus datos revisados. La hora la pone siempre este lado.
-export const OPERACIONES = {
-  preparar: q => cat.preparar(q).then(() => true),
-  hayQueDescubrir: (q, a, t) => cat.hayQueDescubrir(q, fuenteDe(a.fuente), t, a.dias === 1 ? 1 : 7),
-  guardarUrls: (q, a, t) => {
-    const fuente = fuenteDe(a.fuente);
-    exigir(Array.isArray(a.urls) && a.urls.length <= 500, 'demasiadas_urls');
-    return cat.guardarUrls(q, fuente, a.urls.map(u => ({url: urlDe(u?.url, fuente), lastmod: u?.lastmod == null ? null : String(u.lastmod).slice(0, 40)})), t);
-  },
-  proximas: (q, a, t) => cat.proximas(q, fuenteDe(a.fuente), Math.min(100, Math.max(1, Number(a.n) || 40)), t),
-  guardarFicha: (q, a, t) => cat.guardarFicha(q, urlDe(a.url), fichaDe(a.ficha), t).then(() => true),
-  resumen: (q, a) => cat.resumen(q, fuenteDe(a.fuente)),
-  tomarTurno: (q, a, t) => {
-    const fuente = fuenteDe(a.fuente);
-    // Sólo las librerías mudadas: las demás las sigue leyendo GitHub.
-    if (!EN_SERVIDOR.includes(fuente)) return false;
-    return cat.tomarTurno(q, fuente, duenoDe(a.dueno), Math.min(MAX_TURNO_MS, Math.max(60000, Number(a.ms) || 0)), t);
-  },
-  latido: (q, a, t) => cat.latido(q, fuenteDe(a.fuente), duenoDe(a.dueno), t),
-  soltarTurno: (q, a, t) => cat.soltarTurno(q, fuenteDe(a.fuente), duenoDe(a.dueno), a.ultimo && typeof a.ultimo === 'object' ? {corte: String(a.ultimo.corte ?? '').slice(0, 60), leidas: Number(a.ultimo.leidas) || 0, ilegibles: Number(a.ultimo.ilegibles) || 0} : null, t).then(() => true),
-};
+// `mudadas`: las librerías que lee el servidor. Sólo para ellas hay turno y sólo en ellas se puede guardar.
+export function operaciones(mudadas = EN_SERVIDOR) {
+  const mudada = fuente => { exigir(mudadas.includes(fuente), 'tienda_no_mudada', 409); return fuente; };
+  return {
+    hayQueDescubrir: (q, a, t) => cat.hayQueDescubrir(q, fuenteDe(a.fuente), t, a.dias === 1 ? 1 : 7),
+    guardarUrls: async (q, a, t) => {
+      const fuente = mudada(fuenteDe(a.fuente)), dueno = duenoDe(a.dueno);
+      exigir(Array.isArray(a.urls) && a.urls.length <= 500, 'demasiadas_urls');
+      const urls = a.urls.map(u => ({url: urlDe(u?.url, fuente).url, lastmod: u?.lastmod == null ? null : String(u.lastmod).slice(0, 40)}));
+      exigir(await cat.turnoVigente(q, fuente, dueno, t), 'sin_turno', 409);
+      return cat.guardarUrls(q, fuente, urls, t, {dueno});
+    },
+    proximas: (q, a, t) => cat.proximas(q, fuenteDe(a.fuente), Math.min(100, Math.max(1, Number(a.n) || 40)), t),
+    // Guarda una lectura una sola vez. `seq` es el número de esa lectura: el mismo en todos sus reintentos.
+    guardarFicha: async (q, a, t) => {
+      const {url, fuente} = urlDe(a.url), ficha = fichaDe(a.ficha), dueno = duenoDe(a.dueno);
+      mudada(fuente);
+      exigir(Number.isSafeInteger(a.seq) && a.seq > 0, 'seq_invalido');
+      const filas = await cat.guardarFicha(q, url, ficha, t, {fuente, dueno, seq: a.seq});
+      if (filas.length) return {guardada: true};
+      // No se tocó nada: o el turno ya no es de este lector (se rechaza), o esta lectura ya estaba guardada (o es más vieja).
+      exigir(await cat.turnoVigente(q, fuente, dueno, t), 'sin_turno', 409);
+      return {guardada: false};
+    },
+    resumen: (q, a) => cat.resumen(q, fuenteDe(a.fuente)),
+    tomarTurno: (q, a, t) => {
+      const fuente = fuenteDe(a.fuente);
+      // Sólo las librerías mudadas: las demás las sigue leyendo GitHub.
+      if (!mudadas.includes(fuente)) return false;
+      return cat.tomarTurno(q, fuente, duenoDe(a.dueno), Math.min(MAX_TURNO_MS, Math.max(60000, Number(a.ms) || 0)), t);
+    },
+    latido: (q, a, t) => cat.latido(q, fuenteDe(a.fuente), duenoDe(a.dueno), t, MAX_TURNO_MS),
+    soltarTurno: (q, a, t) => cat.soltarTurno(q, fuenteDe(a.fuente), duenoDe(a.dueno), a.ultimo && typeof a.ultimo === 'object' ? {corte: String(a.ultimo.corte ?? '').slice(0, 60), leidas: Number(a.ultimo.leidas) || 0, ilegibles: Number(a.ultimo.ilegibles) || 0} : null, t).then(() => true),
+  };
+}
+export const OPERACIONES = operaciones();
 
 const consultaDe = db => async (sql, params = []) => (await db.prepare(sql).bind(...params).all()).results ?? [];
 async function mismaLlave(a, b) {
@@ -81,9 +103,10 @@ export async function salud(query, ahora = Date.now(), mudadas = EN_SERVIDOR) {
   return {status: calladas.length ? 503 : 200, json: {mudadas: mudadas.length, calladas, tiendas}};
 }
 
-export async function atender(request, env, {ahora = Date.now()} = {}) {
+export async function atender(request, env, {ahora = Date.now(), mudadas = EN_SERVIDOR} = {}) {
+  const ops = operaciones(mudadas);
   const url = new URL(request.url), query = consultaDe(env.DB);
-  if (request.method === 'GET' && url.pathname === '/salud') return salud(query, ahora);
+  if (request.method === 'GET' && url.pathname === '/salud') return salud(query, ahora, mudadas);
   exigir(request.method === 'POST' && url.pathname === '/op', 'no_existe', 404);
   // Sin llave configurada (o corta) el acceso está apagado: no se atiende a nadie.
   exigir(typeof env.LIBRERIAS_TOKEN === 'string' && env.LIBRERIAS_TOKEN.length >= 32, 'apagado', 503);
@@ -92,15 +115,14 @@ export async function atender(request, env, {ahora = Date.now()} = {}) {
   const texto = await request.text();
   exigir(texto.length <= 400000, 'pedido_muy_grande', 413);
   let cuerpo; try { cuerpo = JSON.parse(texto); } catch { throw new Rechazo('pedido_invalido'); }
-  exigir(cuerpo && typeof cuerpo.op === 'string' && Object.hasOwn(OPERACIONES, cuerpo.op), 'operacion_desconocida');
-  return {status: 200, json: {ok: true, resultado: await OPERACIONES[cuerpo.op](query, cuerpo.args && typeof cuerpo.args === 'object' ? cuerpo.args : {}, ahora)}};
+  exigir(cuerpo && typeof cuerpo.op === 'string' && Object.hasOwn(ops, cuerpo.op), 'operacion_desconocida');
+  return {status: 200, json: {ok: true, resultado: await ops[cuerpo.op](query, cuerpo.args && typeof cuerpo.args === 'object' ? cuerpo.args : {}, ahora)}};
 }
 
-export default {
-  async fetch(request, env) {
-    let r;
-    try { r = await atender(request, env); }
-    catch (e) { r = e instanceof Rechazo ? {status: e.status, json: {ok: false, error: e.message}} : {status: 500, json: {ok: false, error: 'error_interno'}}; }
-    return new Response(JSON.stringify(r.json), {status: r.status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
-  },
-};
+export async function responder(request, env, opciones) {
+  let r;
+  try { r = await atender(request, env, opciones); }
+  catch (e) { r = e instanceof Rechazo ? {status: e.status, json: {ok: false, error: e.message}} : {status: 500, json: {ok: false, error: 'error_interno'}}; }
+  return new Response(JSON.stringify(r.json), {status: r.status, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
+}
+export default {fetch: (request, env) => responder(request, env)};
