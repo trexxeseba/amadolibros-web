@@ -44,7 +44,7 @@ test('sin la lista de Hermes, sin variables o sin GitHub no se corre el publicad
  const sinRed=m.correr('publicar',{VINTAGE_REPO_URL:'file:///no/existe'});assert.notEqual(sinRed.rc,0);assert.deepEqual(sinRed.pasos,[]);
 });
 test('con la campaña en prueba sólo cuida el token, y una falla sale como falla con su aviso',t=>{
- assert.equal(mundo(t,{modo:'prueba'}).correr().pasos[0],'run keepalive true true');
+ assert.equal(mundo(t,{modo:'prueba'}).correr().pasos[0],'run keepalive true false');
  const r=mundo(t,{falla:true}).correr();assert.equal(r.rc,1);assert.deepEqual(r.pasos,['run publicar true true','aviso true','borrar '+CLAVE]);
 });
 test('corre la versión aprobada aunque main haya avanzado, y sin versión anotada no corre nada',t=>{
@@ -63,6 +63,22 @@ test('con GitHub caído sigue con la versión aprobada ya instalada, pero no pub
  // Otra versión anotada que no está en la máquina: tampoco.
  git(copia,'checkout','-q','--','.');fs.writeFileSync(m.marca,'a'.repeat(40));assert.equal(m.correr('keepalive').rc,1);
 });
+test('GitHub no contesta a tiempo: cuidar la sesión no le pide nada, y publicar espera lo justo y se corta sin publicar',t=>{
+ const m=mundo(t);assert.equal(m.correr().rc,0);
+ // Doble de git: anota cada pedido de red y, si GitHub está lento, se queda esperando. No contacta ningún servicio.
+ const bin=fs.mkdtempSync(path.join(os.tmpdir(),'git-doble-')),llamadas=path.join(bin,'llamadas');t.after(()=>fs.rmSync(bin,{recursive:true,force:true}));
+ const real=spawnSync('bash',['-c','command -v git'],{encoding:'utf8'}).stdout.trim();
+ fs.writeFileSync(path.join(bin,'git'),`#!/usr/bin/env bash\ncase "$1" in fetch|clone) echo "$*" >> "${llamadas}"; [ -z "\${GIT_LENTO:-}" ] || sleep 60;; esac\nexec "${real}" "$@"\n`,{mode:0o755});
+ const env={PATH:bin+':'+process.env.PATH,GIT_LENTO:'1',VINTAGE_GIT_ESPERA:'2'},pedidos=()=>fs.existsSync(llamadas)?fs.readFileSync(llamadas,'utf8').trim().split('\n'):[];
+ for(const accion of ['keepalive','prueba','fechas']){const antes=Date.now(),r=m.correr(accion,env);assert.equal(r.rc,0,accion+': '+r.salida);assert.ok(Date.now()-antes<5000,accion+' no espera a GitHub');}
+ assert.deepEqual(pedidos(),[],'cuidar la sesión, la prueba y las fechas no le piden nada a GitHub');
+ const antes=Date.now(),p=m.correr('publicar',env),tardo=Date.now()-antes;
+ assert.equal(p.rc,1);assert.match(p.salida,/No se pudo leer lo publicado por Hermes/);assert.ok(tardo<12000,'se corta al vencer la espera, no a los 60 segundos: '+tardo);
+ assert.equal(pedidos().length,1);assert.match(pedidos()[0],/hermes-datos/);
+ assert.equal(p.pasos.filter(x=>x.startsWith('run publicar')).length,1,'la única subida es la del principio, con GitHub andando');
+ // Con GitHub de vuelta, publica con la lista recién leída.
+ const ok=m.correr('publicar',{PATH:env.PATH});assert.equal(ok.rc,0,ok.salida);assert.equal(ok.pasos.filter(x=>x==='run publicar true true').length,2);
+});
 test('los publicadores y el lector tienen usuarios distintos, y las claves las lee sólo root',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8'),usuario=f=>leer('systemd/'+f).match(/^User=(.+)$/m)[1];
  assert.notEqual(usuario('vintage-sbs.service'),usuario('vintage-librerias.service'));
@@ -71,7 +87,7 @@ test('los publicadores y el lector tienen usuarios distintos, y las claves las l
 test('la prueba y las fechas no corren si otro está publicando o la base no contesta: le pausarían la subida',t=>{
  const m=mundo(t);
  for(const accion of ['prueba','fechas'])for(const CANDADO of ['ocupado','falla']){const r=m.correr(accion,{CANDADO});assert.equal(r.rc,75,r.salida);assert.deepEqual(r.pasos,[]);}
- assert.deepEqual(m.correr('keepalive',{CANDADO:'ocupado'}).pasos.slice(0,1),['run keepalive true true']);
+ assert.deepEqual(m.correr('keepalive',{CANDADO:'ocupado'}).pasos.slice(0,1),['run keepalive true false']);
  const r=m.correr('prueba');assert.equal(r.rc,0,r.salida);assert.ok(r.pasos.includes('run prueba true true'));
 });
 test('si ya hay una corrida en curso no lanza otra',t=>{

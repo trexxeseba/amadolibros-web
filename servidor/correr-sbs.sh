@@ -31,14 +31,17 @@ trap al_salir EXIT
 # Si no está anotada, o no está en esta máquina y GitHub no contesta, se corta: no se publica con código de origen desconocido.
 VERSION=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
 [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "El servidor no tiene anotada una versión aprobada: no se corre nada."; exit 1; }
-[ -d "$REPO/.git" ] || git clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
+# Todo pedido a GitHub tiene un máximo de espera: si no contesta a tiempo cuenta como caído, no deja la corrida colgada.
+ESPERA_GIT=${VINTAGE_GIT_ESPERA:-90}
+traer() { timeout -k 5 "$ESPERA_GIT" git "$@"; }
+[ -d "$REPO/.git" ] || traer clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
 cd "$REPO"
 # Si la copia local ya ES la versión aprobada y nadie tocó sus archivos, no se le pide nada a GitHub: git comprueba el contenido
 # contra el identificador del commit, así que esa copia es exactamente el código aprobado. Con GitHub caído se sigue con ella.
 # Cualquier otra cosa (otra versión, archivos cambiados, copia rota) se trae de nuevo; si no se puede, se corta.
 if [ "$(git rev-parse -q --verify HEAD 2>/dev/null || true)" = "$VERSION" ] && git diff --quiet HEAD -- 2>/dev/null && git fsck --connectivity-only >/dev/null 2>&1; then
   echo "Versión aprobada ya instalada en esta máquina."
-elif ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
+elif ! { traer fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
   echo "No se pudo traer la versión aprobada."; exit 1
 fi
 echo "Código: $(git rev-parse --short HEAD)"
@@ -56,11 +59,14 @@ if [ "$PEDIDA" = publicar ]; then
   [ "$REAL" = si ] || ACCION=keepalive
 fi
 
-# Lo que ya publicó Hermes: sin esa lista no se publica.
-if git fetch -q --depth=1 origin hermes-datos && git show FETCH_HEAD:publicadas-vintage.json > "$TMP/hermes-publicadas.json"; then
-  export VINTAGE_HERMES_PUBLICADAS=$TMP/hermes-publicadas.json
-elif [ "$ACCION" = publicar ]; then
-  echo "No se pudo leer lo publicado por Hermes: no se publica nada en esta corrida."; exit 1
+# Lo que ya publicó Hermes: sin esa lista, recién leída, no se publica. Sólo la usa la subida (run.mjs, al llamar al motor):
+# cuidar la sesión, la prueba y las fechas no la piden, así no dependen de GitHub.
+if [ "$ACCION" = publicar ]; then
+  if traer fetch -q --depth=1 origin hermes-datos && git show FETCH_HEAD:publicadas-vintage.json > "$TMP/hermes-publicadas.json"; then
+    export VINTAGE_HERMES_PUBLICADAS=$TMP/hermes-publicadas.json
+  else
+    echo "No se pudo leer lo publicado por Hermes: no se publica nada en esta corrida."; exit 1
+  fi
 fi
 
 # Clave de un solo uso para renovar el token. key.mjs la muestra en su salida (GitHub la enmascara, systemd no): se descarta.
