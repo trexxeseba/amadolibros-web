@@ -7,7 +7,7 @@ Hay **dos lugares distintos** y no se configuran juntos:
 
 | Componente | Proyecto en Cloudflare | Qué hace |
 |---|---|---|
-| **Pages** | `amadolibros-web` (Workers & Pages → amadolibros-web → Settings → Variables and Secrets) | Pixel en el navegador, banner de cookies, `/api/tracking/*`, webhook de Mercado Pago, panel. |
+| **Pages** | `amadolibros-web` (Workers & Pages → amadolibros-web → Settings → Variables and Secrets) | Pixel en el navegador, panel «Cookies» del pie, `/api/tracking/*`, webhook de Mercado Pago, panel. |
 | **Worker** | `amadolibros-sync` (Workers & Pages → amadolibros-sync → Settings → Variables and Secrets) | Cron cada 5 minutos: reintenta compras de Meta y de GA4 que quedaron pendientes. |
 
 > **Cargar credenciales en Pages no configura el Worker.** Si sólo se cargan en
@@ -60,7 +60,7 @@ siempre como secreto (`npx wrangler secret put META_CAPI_TOKEN` dentro de
 2. Cargar en Pages → Preview: `META_TEST_PIXEL_ID`, `META_TEST_CAPI_TOKEN`
    (secreto) y `META_TEST_EVENT_CODE`.
 3. Volver a desplegar la vista previa del PR (un push o re-run del workflow).
-4. Abrir la vista previa, aceptar el banner de cookies y recorrer:
+4. Abrir la vista previa, recorrer (la medición arranca sola; «Cookies», en el pie, la apaga):
    ficha → agregar al carrito → checkout → pago de prueba de Mercado Pago.
 5. En Events Manager → Pixel de pruebas → Eventos de prueba deben aparecer
    PageView, ViewContent, AddToCart, InitiateCheckout y Purchase, cada uno
