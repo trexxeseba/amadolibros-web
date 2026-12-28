@@ -19,10 +19,13 @@ const PAGE = 'https://www.amadolibros.com/panel/busquedas';
 export const SQL = `${SELECT_REQUESTS}
   WHERE r.status IN ('received','in_progress') AND r.created_at >= '${DESDE}'`;
 
+const urgente = row => Number(/^URGENTE:/.test(row.details || ''));
+
 export function buildPendingEmail(rows, now = new Date()) {
   const items = [...rows]
-    .sort((a, b) => responseDeadline(a.created_at) - responseDeadline(b.created_at))
-    .map(row => ({ state: deadlineLabel(row.created_at, now), book: row.query, who: row.contact_name || 'Sin nombre', code: row.public_code }));
+    // Primero lo que el cliente marcó como urgente.
+    .sort((a, b) => urgente(b) - urgente(a) || responseDeadline(a.created_at) - responseDeadline(b.created_at))
+    .map(row => ({ state: deadlineLabel(row.created_at, now), book: `${urgente(row) ? 'URGENTE · ' : ''}${row.query}`, who: row.contact_name || 'Sin nombre', code: row.public_code }));
   const overdue = items.filter(item => item.state.overdue).length;
   const subject = `Búsquedas sin responder: ${items.length}${overdue ? ` (${overdue} ${overdue === 1 ? 'vencida' : 'vencidas'})` : ''}`;
   const header = ['APP: GITHUB ACTIONS DE AMADOLIBROS-WEB', 'PROYECTO: BÚSQUEDAS DE LIBROS DE LA WEB',

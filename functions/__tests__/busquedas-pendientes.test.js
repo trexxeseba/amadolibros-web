@@ -37,18 +37,16 @@ async function call(db, { method = 'GET', form, session = true, origin } = {}) {
     });
 }
 
-test('plazo: 24 horas de lunes a jueves y 72 desde el viernes, en hora de Montevideo', () => {
-    assert.equal(responseDeadline('2026-12-14T15:00:00.000Z').toISOString(), '2026-12-15T15:00:00.000Z');
-    assert.equal(responseDeadline('2026-12-18T15:00:00.000Z').toISOString(), '2026-12-21T15:00:00.000Z');
-    // Jueves 23:00 en Montevideo ya es viernes en UTC: sigue siendo de 24 horas.
-    assert.equal(responseDeadline('2026-12-18T02:00:00.000Z').toISOString(), '2026-12-19T02:00:00.000Z');
-    assert.deepEqual(deadlineLabel('2026-12-14T15:00:00.000Z', new Date('2026-12-16T12:00:00.000Z')), { overdue: true, text: 'Vencida desde ayer' });
-    assert.equal(deadlineLabel('2026-12-14T15:00:00.000Z', new Date('2026-12-15T12:00:00.000Z')).text, 'Vence hoy a las 12:00');
+test('plazo: 48 horas cualquier día de la semana', () => {
+    assert.equal(responseDeadline('2026-12-14T15:00:00.000Z').toISOString(), '2026-12-16T15:00:00.000Z');
+    assert.equal(responseDeadline('2026-12-18T15:00:00.000Z').toISOString(), '2026-12-20T15:00:00.000Z');
+    assert.deepEqual(deadlineLabel('2026-12-14T15:00:00.000Z', new Date('2026-12-17T12:00:00.000Z')), { overdue: true, text: 'Vencida desde ayer' });
+    assert.equal(deadlineLabel('2026-12-14T15:00:00.000Z', new Date('2026-12-16T12:00:00.000Z')).text, 'Vence hoy a las 12:00');
 });
 
 test('el correo resume los pendientes y lleva a la página, sin teléfonos', () => {
     const db = database();
-    const mail = buildPendingEmail(db.raw.prepare(SQL).all(), new Date('2026-12-16T12:00:00.000Z'));
+    const mail = buildPendingEmail(db.raw.prepare(SQL).all(), new Date('2026-12-17T12:00:00.000Z'));
     assert.equal(mail.subject, 'Búsquedas sin responder: 1 (1 vencida)');
     assert.ok(mail.html.includes('https://www.amadolibros.com/panel/busquedas'));
     assert.match(mail.html, /Libro &lt;A&gt;/);
