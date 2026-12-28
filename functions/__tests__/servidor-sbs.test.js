@@ -52,6 +52,17 @@ test('corre la versión aprobada aunque main haya avanzado, y sin versión anota
  for(let i=0;i<2;i++){const r=m.correr();assert.equal(r.rc,0,r.salida);}
  fs.writeFileSync(m.marca,'main');const r=m.correr();assert.equal(r.rc,1);assert.match(r.salida,/no tiene anotada una versión aprobada/);
 });
+test('con GitHub caído sigue con la versión aprobada ya instalada, pero no publica sin la lista de Hermes ni con archivos cambiados',t=>{
+ const m=mundo(t);assert.equal(m.correr().rc,0);
+ const copia=path.join(m.base,'repo');git(copia,'remote','set-url','origin','file:///no/existe');// GitHub deja de contestar
+ const k=m.correr('keepalive');assert.equal(k.rc,0,k.salida);assert.match(k.salida,/Versión aprobada ya instalada/);assert.equal(k.pasos.at(-3),'run keepalive true false');
+ const p=m.correr();assert.equal(p.rc,1);assert.match(p.salida,/No se pudo leer lo publicado por Hermes/);assert.ok(!p.pasos.slice(k.pasos.length).some(x=>x.startsWith('run publicar')),'sin lista fresca no se publica');
+ // Alguien tocó un archivo de la copia: ya no es la versión aprobada, y sin GitHub no se puede reponer.
+ fs.appendFileSync(path.join(copia,'scripts/vintage-cloud/run.mjs'),'\n// cambiado');
+ const c=m.correr('keepalive');assert.equal(c.rc,1);assert.match(c.salida,/No se pudo traer la versión aprobada/);
+ // Otra versión anotada que no está en la máquina: tampoco.
+ git(copia,'checkout','-q','--','.');fs.writeFileSync(m.marca,'a'.repeat(40));assert.equal(m.correr('keepalive').rc,1);
+});
 test('los publicadores y el lector tienen usuarios distintos, y las claves las lee sólo root',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8'),usuario=f=>leer('systemd/'+f).match(/^User=(.+)$/m)[1];
  assert.notEqual(usuario('vintage-sbs.service'),usuario('vintage-librerias.service'));

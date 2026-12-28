@@ -28,12 +28,17 @@ al_salir() {
 trap al_salir EXIT
 
 # Siempre la versión aprobada que tiene instalada el servidor (seguir-version.sh), nunca lo recién mergeado en main.
-# Si no está anotada o GitHub no contesta, se corta: no se publica con código de origen desconocido.
+# Si no está anotada, o no está en esta máquina y GitHub no contesta, se corta: no se publica con código de origen desconocido.
 VERSION=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
 [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "El servidor no tiene anotada una versión aprobada: no se corre nada."; exit 1; }
 [ -d "$REPO/.git" ] || git clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
 cd "$REPO"
-if ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
+# Si la copia local ya ES la versión aprobada y nadie tocó sus archivos, no se le pide nada a GitHub: git comprueba el contenido
+# contra el identificador del commit, así que esa copia es exactamente el código aprobado. Con GitHub caído se sigue con ella.
+# Cualquier otra cosa (otra versión, archivos cambiados, copia rota) se trae de nuevo; si no se puede, se corta.
+if [ "$(git rev-parse -q --verify HEAD 2>/dev/null || true)" = "$VERSION" ] && git diff --quiet HEAD -- 2>/dev/null && git fsck --connectivity-only >/dev/null 2>&1; then
+  echo "Versión aprobada ya instalada en esta máquina."
+elif ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
   echo "No se pudo traer la versión aprobada."; exit 1
 fi
 echo "Código: $(git rev-parse --short HEAD)"
