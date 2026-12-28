@@ -29,7 +29,8 @@ const HERRAMIENTAS = [{
   type: 'web_search_20260318',
   name: 'web_search',
   max_uses: BUSQUEDAS_POR_PREGUNTA,
-  user_location: { type: 'approximate', city: 'Montevideo', region: 'Montevideo', country: 'UY', timezone: 'America/Montevideo' },
+  // Sin `country`: la API rechaza UY con un 400 y la medición entera queda en blanco.
+  user_location: { type: 'approximate', city: 'Montevideo', region: 'Montevideo', timezone: 'America/Montevideo' },
 }];
 
 async function preguntar(client, pregunta) {
