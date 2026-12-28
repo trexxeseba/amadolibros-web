@@ -73,28 +73,28 @@ test('si el real corre antes y la marca como vista, la sombra igual la detecta y
  assert.equal((await s.sombra(20)).detalle.nuevas,0,'no se repite');
 });
 
-test('una diferencia cuenta recién a los 30 minutos y se cierra sola si el otro la ve', async t=>{
+test('una diferencia cuenta recién a los 90 minutos y se cierra sola si el otro la ve', async t=>{
  const s=await armar(t);await s.real(-10);await s.sombra(0);
  s.estado.infracciones.unshift(inf('nueva','COPIAS_REPLICAS','MLU999'));
  assert.ok((await s.sombra(10)).detalle.comparacion.en_espera>0);
- const r=await s.sombra(41);
+ const r=await s.sombra(101);
  assert.deepEqual(r.detalle.comparacion.diferencias,{solo_sombra:1,reaccion_solo_sombra:1,freno:1});
- await s.real(45);
- assert.deepEqual((await s.sombra(50)).detalle.comparacion.diferencias,{});
+ await s.real(105);
+ assert.deepEqual((await s.sombra(110)).detalle.comparacion.diferencias,{});
 });
 
 test('lo que ve sólo el real también sale en la comparación', async t=>{
  const s=await armar(t);await s.real(-10);await s.sombra(0);
  s.estado.infracciones.splice(15,0,inf('perdida','COPIAS_REPLICAS','MLU5')); // fuera de la primera página
  await s.real(5);await s.sombra(10);
- assert.deepEqual((await s.sombra(41)).detalle.comparacion.diferencias,{solo_real:1,reaccion_solo_real:1,freno:1});
+ assert.deepEqual((await s.sombra(101)).detalle.comparacion.diferencias,{solo_real:1,reaccion_solo_real:1,freno:1});
 });
 
 test('cuando una persona libera el freno real se libera el de la sombra', async t=>{
  const s=await armar(t);await s.real(-10);await s.sombra(0);
  s.estado.infracciones.unshift(inf('nueva'));await s.real(5);await s.sombra(10);
  await releaseBrake(s.q);await s.sombra(20);
- assert.deepEqual((await s.sombra(60)).detalle.comparacion.diferencias,{});
+ assert.deepEqual((await s.sombra(120)).detalle.comparacion.diferencias,{});
 });
 
 test('pedidos por corrida: 4; hasta 6 sólo si una página entera es nueva; ninguno con la cuenta en pausa', async t=>{
@@ -156,16 +156,16 @@ test('la salida a la red rechaza escrituras y otras rutas, y las lecturas no ofr
  assert.deepEqual(Object.keys(crearLecturas({consultas:crearConsultas(s.db),fetcher:async()=>{throw new Error('no');}})).sort(),['cuenta','getAccountStatus','getCases','getInfractions','getNotices','getReputation']);
 });
 
-test('latido: avisa a los más de 30 minutos y no toma como latido una corrida que murió', async t=>{
+test('latido: avisa a los más de 90 minutos y no toma como latido una corrida que murió', async t=>{
  const s=await armar(t);const leer=crearConsultas(s.db).leer,ver=min=>haySilencio(leer,{ahora:T0+min*MIN});
  assert.deepEqual(await ver(0),{silencio:true,minutos:null,minutos_sin_ok:null});
  await s.real(-10);await s.sombra(0);
- assert.deepEqual(await ver(30),{silencio:false,minutos:30,minutos_sin_ok:30});
- assert.equal((await ver(31)).silencio,true);
- await s.q(`INSERT INTO ${SOMBRA.latidos}(inicio,estado) VALUES(?,'corriendo')`,[T0+31*MIN]);
- assert.equal((await ver(32)).silencio,true);
- s.estado.falla['/users/me']=500;await s.sombra(35);
- assert.deepEqual(await ver(40),{silencio:false,minutos:5,minutos_sin_ok:40});
+ assert.deepEqual(await ver(90),{silencio:false,minutos:90,minutos_sin_ok:90});
+ assert.equal((await ver(91)).silencio,true);
+ await s.q(`INSERT INTO ${SOMBRA.latidos}(inicio,estado) VALUES(?,'corriendo')`,[T0+91*MIN]);
+ assert.equal((await ver(92)).silencio,true);
+ s.estado.falla['/users/me']=500;await s.sombra(95);
+ assert.deepEqual(await ver(100),{silencio:false,minutos:5,minutos_sin_ok:100});
  const f=(await s.q(`SELECT inicio,fin,estado,pedidos_ml FROM ${SOMBRA.latidos} WHERE id=1`))[0];
  assert.deepEqual({...f},{inicio:T0,fin:T0,estado:'ok',pedidos_ml:4});
 });
@@ -175,6 +175,6 @@ test('la configuración apunta a la base correcta, sin secretos ni la otra cuent
  const textos=fs.readdirSync(dir).filter(f=>/\.(js|toml)$/.test(f)).map(f=>fs.readFileSync(new URL(f,dir),'utf8')).join('\n');
  for(const c of Object.values(CUENTAS))if(c.clave!=='vintage')assert.ok(!textos.includes(c.sellerId));
  const toml=fs.readFileSync(new URL('wrangler.toml',dir),'utf8');
- assert.ok(toml.includes(`database_id = "${D1_DATABASE_ID}"`));assert.match(toml,/crons = \["\*\/10 \* \* \* \*"\]/);assert.doesNotMatch(toml,/^\[vars\]/m);
+ assert.ok(toml.includes(`database_id = "${D1_DATABASE_ID}"`));assert.match(toml,/crons = \["26 \* \* \* \*"\]/);assert.doesNotMatch(toml,/^\[vars\]/m);
  assert.doesNotMatch(textos,/sendMail|makeReact|process\.env/);
 });
