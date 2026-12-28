@@ -37,6 +37,13 @@ if ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --det
 fi
 echo "Código: $(git rev-parse --short HEAD)"
 
+# La conexión de SBS es una sola: pedir una nueva le saca la suya a quien esté publicando y le pausa la subida. La prueba y
+# las fechas la piden sin tomar el candado, así que no corren mientras otro (GitHub, por ejemplo) lo tenga.
+if [ "$PEDIDA" = prueba ] || [ "$PEDIDA" = fechas ]; then
+  CANDADO=$(node --input-type=module -e "import {d1Client} from './scripts/vintage-cloud/d1.mjs';const r=await d1Client()('SELECT dueno FROM vintage_candado WHERE id=1 AND hasta>?',[Date.now()]);console.log(r.length?'ocupado':'libre');" 2>/dev/null) || CANDADO=sin_respuesta
+  [ "$CANDADO" = libre ] || { echo "Hay una subida en curso en otro lado, o la base no contesta ($CANDADO): no se corre $PEDIDA."; exit 1; }
+fi
+
 ACCION=$PEDIDA
 if [ "$PEDIDA" = publicar ]; then
   REAL=$(node -e "const c=require('./scripts/vintage-local/campaign.json');console.log(c.ejecutor==='nube'&&c.nube?.modo==='real'?'si':'no')")
