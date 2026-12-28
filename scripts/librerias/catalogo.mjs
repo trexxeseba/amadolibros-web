@@ -95,8 +95,9 @@ export async function resumen(query, fuente) {
 }
 
 // Turno de lectura. Devuelve true si es nuestro: estaba libre, vencido o ya era de este mismo lector.
+// Al tomarlo se borra el resumen de la lectura anterior: mientras no termine ésta, no hay "última lectura" que mostrar.
 export async function tomarTurno(query, fuente, dueno, ms, ahora = Date.now()) {
-  const r = await query(`INSERT INTO ${TABLA_TURNOS}(fuente,dueno,vence,desde,latido_at) VALUES(?,?,?,?,?) ON CONFLICT(fuente) DO UPDATE SET dueno=excluded.dueno,vence=excluded.vence,desde=excluded.desde,latido_at=excluded.latido_at WHERE ${TABLA_TURNOS}.vence<? OR ${TABLA_TURNOS}.dueno=excluded.dueno RETURNING dueno`, [fuente, dueno, ahora + ms, ahora, ahora, ahora]);
+  const r = await query(`INSERT INTO ${TABLA_TURNOS}(fuente,dueno,vence,desde,latido_at) VALUES(?,?,?,?,?) ON CONFLICT(fuente) DO UPDATE SET dueno=excluded.dueno,vence=excluded.vence,desde=excluded.desde,latido_at=excluded.latido_at,ultimo=NULL WHERE ${TABLA_TURNOS}.vence<? OR ${TABLA_TURNOS}.dueno=excluded.dueno RETURNING dueno`, [fuente, dueno, ahora + ms, ahora, ahora, ahora]);
   return r.length > 0;
 }
 // "Sigo vivo". Devuelve false si el turno ya no es nuestro: hay que dejar de leer.
@@ -111,4 +112,11 @@ export async function soltarTurno(query, fuente, dueno, ultimo = null, ahora = D
 }
 export async function turnoVigente(query, fuente, dueno, ahora = Date.now()) {
   return (await query(`SELECT 1 ok FROM ${TABLA_TURNOS} WHERE fuente=? AND dueno=? AND vence>=?`, [fuente, dueno, ahora])).length > 0;
+}
+// Cómo está el turno de cada librería: quién lo tiene, hasta cuándo, su última señal y cómo terminó la última lectura.
+export async function turnos(query) {
+  return (await query(`SELECT fuente,dueno,vence,latido_at,ultimo FROM ${TABLA_TURNOS}`)).map(r => {
+    let ultimo = null; try { ultimo = r.ultimo ? JSON.parse(r.ultimo) : null; } catch { /* resumen ilegible: se trata como si no hubiera */ }
+    return {...r, ultimo};
+  });
 }
