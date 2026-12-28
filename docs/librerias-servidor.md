@@ -36,6 +36,9 @@ publicado pero sin llave, y el servidor está apagado.
   de tablas tiene que correr una lectura de GitHub antes de publicar el acceso.
 - **Sin puertos abiertos.** El servidor solo sale a buscar: a las webs de las librerías, a GitHub y al acceso.
 - **Registros sin claves.** El servicio escribe un resumen por lectura y, si falla, el motivo. Nunca la llave.
+- **Una tienda colgada reinicia el servicio.** Si una lectura no termina en su tiempo máximo, el servicio suelta los
+  turnos de todas las tiendas y sale con error; systemd lo arranca de nuevo a los dos minutos y retoma todas. Lo mismo,
+  sin error, cuando systemd lo detiene o lo reinicia por una versión nueva.
 - **Señal de vida.** `GET /salud` contesta 200 sólo si cada tienda mudada la está leyendo el servidor ahora, o su
   última lectura fue del servidor, terminó sin problema y no pasó más de una vuelta y una hora. Si la web cortó, leyó
   otro lector, el lector murió sin cerrar o está atrasada, contesta 503. No nombra tiendas ni da tiempos: el detalle se
