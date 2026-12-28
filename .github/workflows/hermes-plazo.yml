@@ -49,9 +49,10 @@ jobs:
         run: node hermes-monitor/ids_plazo_distinto.mjs 18 "$RUNNER_TEMP/ids.json" "$EXTRA"
       - name: Armar la lista de publicaciones de Hermes
         if: inputs.alcance != 'todo'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch -q origin hermes-datos
-          git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/pv.json"
+          bash scripts/vintage-cloud/bajar-hermes.sh "$RUNNER_TEMP/pv.json"
           node -e "const d=require(process.argv[1]);const ids=Object.values(d).filter(v=>v&&v.item_id&&(!v.fuente||v.fuente==='hermes')).map(v=>v.item_id);require('fs').writeFileSync(process.argv[2],JSON.stringify(ids));console.log('publicaciones de Hermes:',ids.length)" "$RUNNER_TEMP/pv.json" "$RUNNER_TEMP/ids.json"
       - name: Ajustar el plazo
         env:

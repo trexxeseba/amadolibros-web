@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: read
+  checks: read # leer los controles con el repositorio privado
 
 jobs:
   reconciliar:
