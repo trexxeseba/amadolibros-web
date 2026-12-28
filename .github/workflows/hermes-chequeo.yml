@@ -39,22 +39,14 @@ jobs:
         with:
           node-version: '22'
       - name: Traer el historial (rama hermes-datos)
+        # El registro de lo publicado se lee y no se escribe acá. Si no se puede traer entero, se corta: seguir con una lista vacía
+        # borraba la memoria de lo publicado (auditoría del 28/12/2026).
         run: |
           mkdir -p "$RUNNER_TEMP/datos"
-          if git ls-remote --exit-code --heads origin hermes-datos >/dev/null 2>&1; then
-            git fetch --depth=1 origin hermes-datos
-            git show FETCH_HEAD:historial.json > "$RUNNER_TEMP/datos/historial.json" 2>/dev/null || echo '[]' > "$RUNNER_TEMP/datos/historial.json"
-            git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/datos/publicadas-vintage.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/datos/publicadas-vintage.json"
-          else
-            echo '[]' > "$RUNNER_TEMP/datos/historial.json"
-            echo '{}' > "$RUNNER_TEMP/datos/publicadas-vintage.json"
-          fi
-          [ -f "$RUNNER_TEMP/datos/publicadas-libros-error.json" ] || echo '{}' > "$RUNNER_TEMP/datos/publicadas-libros-error.json"
-      - name: Asegurar los archivos de datos
-        run: |
-          [ -s "$RUNNER_TEMP/datos/historial.json" ] || echo '[]' > "$RUNNER_TEMP/datos/historial.json"
-          [ -s "$RUNNER_TEMP/datos/publicadas-vintage.json" ] || echo '{}' > "$RUNNER_TEMP/datos/publicadas-vintage.json"
-          [ -s "$RUNNER_TEMP/datos/publicadas-libros-error.json" ] || echo '{}' > "$RUNNER_TEMP/datos/publicadas-libros-error.json"
+          git fetch -q --depth=1 origin hermes-datos
+          git show FETCH_HEAD:historial.json > "$RUNNER_TEMP/datos/historial.json"
+          git show FETCH_HEAD:publicadas-vintage.json > "$RUNNER_TEMP/datos/publicadas-vintage.json"
+          node -e 'const l=f=>JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP+"/datos/"+f,"utf8"));if(!Array.isArray(l("historial.json")))throw new Error("historial ilegible");const p=l("publicadas-vintage.json");if(!p||typeof p!=="object"||Array.isArray(p)||!Object.keys(p).length)throw new Error("registro ilegible o vacío");'
       - name: Leer el Excel
         run: |
           pip install -q openpyxl
@@ -65,19 +57,18 @@ jobs:
           if [ "${{ inputs.real }}" = "true" ] || { [ "${{ github.event_name }}" = "schedule" ] && [ "${{ vars.HERMES_REAL }}" != "false" ]; }; then REAL="--real"; fi
           node hermes-monitor/chequeo.mjs "$RUNNER_TEMP/fichas.json" "$RUNNER_TEMP/datos/historial.json" $REAL
       - name: Guardar el historial
-        env:
-          ESTADO_TOKEN: ${{ secrets.ESTADO_TOKEN }}
         run: |
-          cd "$RUNNER_TEMP/datos"
-          git init -q && git checkout -q -b hermes-datos
+          # Se agrega un commit que cambia sólo historial.json, sobre lo último de la rama y sin forzar: si la rama avanzó, el envío se rechaza.
+          git fetch -q --depth=1 origin hermes-datos
+          git worktree add -q --detach "$RUNNER_TEMP/rama" FETCH_HEAD
+          cd "$RUNNER_TEMP/rama"
+          cp "$RUNNER_TEMP/datos/historial.json" historial.json
           git config user.name "hermes-monitor" && git config user.email "hermes-monitor@users.noreply.github.com"
-          git add historial.json publicadas-vintage.json publicadas-libros-error.json && git commit -q -m "Historial de Hermes $(date -u +%F)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hermes-datos
-          # Copia en el repositorio privado (24/12/2026): primer paso para sacar el registro del repositorio público.
-          # Todavía nadie lee de ahí; si falla se avisa y la corrida sigue.
-          if [ -n "$ESTADO_TOKEN" ]; then
-            git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" hermes-datos:estado/hermes-datos || echo "::warning::No se pudo copiar el registro al repositorio privado."
-          else echo "::warning::Sin ESTADO_TOKEN: el registro no se copió al repositorio privado."; fi
+          git add historial.json
+          if git diff --cached --quiet; then echo "Sin cambios en el historial."; exit 0; fi
+          git commit -q -m "Historial de Hermes $(date -u +%F)"
+          git push -q origin HEAD:hermes-datos
+          # La copia del repositorio privado la hace hermes-publicar.yml en su próxima tanda.
       - name: Mandar el resumen
         if: always()
         run: node hermes-monitor/mail.mjs "$RUNNER_TEMP/datos/resumen.txt"
