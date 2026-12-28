@@ -1,13 +1,20 @@
 name: Búsquedas sin responder
 
 # Cada mañana (9:07 de Montevideo) manda por correo las búsquedas de libros de la
-# web que siguen sin responder, con el enlace a /panel/busquedas. Solo lee D1 y no
-# imprime datos de clientes: el repo es público. Sin pendientes, no manda nada.
+# web que siguen sin responder, con el enlace a /panel/busquedas. Las que en
+# Airtable ya figuran respondidas se marcan solas y no se cuentan; durante el día se
+# repite solo esa marca, sin correo. No imprime datos de clientes: el repo es
+# público. Sin pendientes, no manda nada.
 on:
   schedule:
     - cron: '7 12 * * *'
+    - cron: '37 14,17,20,23 * * *'
   workflow_dispatch:
     inputs:
+      solo_marcar:
+        description: Marcar las ya respondidas en Airtable, sin mandar correo
+        type: boolean
+        default: false
       prueba:
         description: Mandar un ejemplo con datos inventados
         type: boolean
@@ -41,5 +48,7 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           AVISO_FROM: Amado Libros <web@notificaciones.amadolibros.com>
           AVISO_TO: undiaes@gmail.com
+          AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN }}
+          SOLO_MARCAR: ${{ (inputs.solo_marcar || (github.event_name == 'schedule' && github.event.schedule != '7 12 * * *')) && '1' || '' }}
           AVISO_PRUEBA: ${{ inputs.prueba && '1' || '' }}
         run: node scripts/ops/busquedas-pendientes.mjs
