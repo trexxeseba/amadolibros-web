@@ -14,7 +14,8 @@ workers_dev = false
 preview_urls = false
 
 [triggers]
-crons = ["*/10 * * * *"]
+# Una vez por hora mientras está en comparación: 4 consultas por vuelta, unas 96 por día (el real corre cada 10 minutos).
+crons = ["26 * * * *"]
 
 [observability]
 enabled = true

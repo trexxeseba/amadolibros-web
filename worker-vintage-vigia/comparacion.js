@@ -2,11 +2,11 @@
 //
 // La sombra tiene memoria propia: arranca con una copia de lo ya visto por el real y desde ahí cada uno anota por su lado.
 // Que el real corra antes y marque algo como visto no la afecta, porque ella no mira esa marca para decidir si es nuevo.
-// Una diferencia recién cuenta cuando dura más de 30 minutos: los dos corren cada 10 pero no a la vez.
+// Una diferencia recién cuenta cuando dura más de 90 minutos: la sombra corre una vez por hora y el real cada 10 minutos.
 import {releaseBrake,brakeOn,blockedSchema,FLAG} from '../scripts/vintage-cloud/vigia-pi.mjs';
 import {REAL,SOMBRA} from './consultas.js';
 
-export const GRACIA_MS=30*60*1000;
+export const GRACIA_MS=90*60*1000;
 const ARRANQUE='sombra_arranque',FRENO_REAL='sombra_freno_real';
 // Lo que se copia al arrancar, para partir de la misma situación que el real.
 const COPIAR=['vigia_armado','avisos_armado',FLAG,'reputacion'];
