@@ -1,0 +1,59 @@
+name: Origen de las visitas
+
+# De dónde viene la gente (Instagram, anuncios de Google, buscadores, directo)
+# y qué hace. Solo lee GA4 y manda un correo al dueño; se corre a mano.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dias:
+        description: Cantidad de días hacia atrás (1 a 90)
+        default: '30'
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: origen-visitas
+  cancel-in-progress: false
+
+jobs:
+  informe:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - name: Autenticar con Google (GA4, solo lectura)
+        id: google_auth
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: amado-libros-analytics
+          workload_identity_provider: projects/667747565315/locations/global/workloadIdentityPools/github-actions/providers/amadolibros-web
+          service_account: ga4-reporter@amado-libros-analytics.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/analytics.readonly
+          create_credentials_file: false
+      - name: Armar el informe
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google_auth.outputs.access_token }}
+          GA4_PROPERTY_ID: ${{ secrets.GA4_PROPERTY_ID }}
+          ORIGEN_DIAS: ${{ inputs.dias }}
+          ORIGEN_SALIDA: ${{ runner.temp }}/origen.md
+        run: node scripts/reports/origen/origen-visitas.mjs
+      - name: Mandarlo por correo
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_EMAIL_FROM: Amado Libros <web@notificaciones.amadolibros.com>
+          REPORT_EMAIL_TO: undiaes@gmail.com
+          REPORT_EMAIL_SUBJECT: De dónde viene la gente a la web
+          REPORT_EMAIL_FILES: ${{ runner.temp }}/origen.md
+          # Lo pide en el momento: no espera a la entrega de las 20:00.
+          REPORT_EMAIL_AHORA: '1'
+        run: node scripts/ops/send-report-email.mjs

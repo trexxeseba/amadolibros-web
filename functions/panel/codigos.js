@@ -13,13 +13,19 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // Pruebas propias que no son consultas reales.
 export const isTestRow = r => String(r.click_id || '').startsWith('TEST') || String(r.page || '').startsWith('/verificacion');
 
+const FUENTES = {
+  instagram: 'Instagram', instagram_ads: 'Anuncio de Instagram', facebook: 'Facebook', facebook_ads: 'Anuncio de Facebook',
+  chatgpt: 'ChatGPT', gemini: 'Gemini', perplexity: 'Perplexity', copilot: 'Copilot',
+  google: 'Google, búsqueda gratis', google_ads: 'Anuncio de Google', bing: 'Bing',
+};
+
 // De dónde vino la consulta, en palabras.
 export function origen(r) {
   const camp = String(r.utm_campaign || '').toLowerCase();
   if (camp === 'titulos_stock') return 'Anuncio: Títulos en stock';
   if (r.click_id) return camp ? `Anuncio de Google (${r.utm_campaign})` : 'Anuncio de Google (Shopping o Marca)';
-  if (r.utm_source) return `Otra fuente (${r.utm_source})`;
-  return 'Sin anuncio';
+  if (r.utm_source) return Object.hasOwn(FUENTES, r.utm_source) ? FUENTES[r.utm_source] : `Otra fuente (${r.utm_source})`;
+  return 'Sin origen conocido';
 }
 
 const fecha = ms => new Intl.DateTimeFormat('es-UY', {

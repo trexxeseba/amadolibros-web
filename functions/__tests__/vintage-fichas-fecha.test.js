@@ -60,6 +60,6 @@ test('la cola del motor de Vintage publica primero la ficha más nueva; sin fech
 test('la acción fechas existe y la corrida de madrugada la usa',()=>{
  assert.ok(ACTIONS.includes('fechas'));
  const wf=fs.readFileSync(new URL('../../.github/workflows/vintage-nube.yml',import.meta.url),'utf8');
- assert.match(wf,/cron: '7 4-10 \* \* \*'/);
+ assert.doesNotMatch(wf,/^\s*- cron:/m,'la subida y las fechas corren en el servidor');assert.match(fs.readFileSync(new URL('../../servidor/systemd/vintage-sbs-fechas.timer',import.meta.url),'utf8'),/04\.\.10:07:00 UTC/);
  assert.match(wf,/if \[ "\$CRON" = "7 4-10 \* \* \*" \]; then ACCION=fechas; fi/);
 });

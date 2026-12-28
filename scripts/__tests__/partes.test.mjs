@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ultimoJson, jsonDespuesDe, cliente } from '../partes/github.mjs';
-import { armar, leer } from '../partes/vintage-parte.mjs';
+import { armar, leer, leerCorridas } from '../partes/vintage-parte.mjs';
 import { evaluar } from '../partes/precio-ganador-control.mjs';
 
 const AHORA = Date.parse('2026-11-18T14:00:00Z');
@@ -123,4 +123,12 @@ test('parte de Vintage: no repite todos los días los avisos que ya dio', async 
   assert.deepEqual(await P.leerMemoria(query), {});
   await P.guardarMemoria(query, h.memoria, AHORA);
   assert.deepEqual(await P.leerMemoria(query), h.memoria);
+});
+
+test('las corridas de la subida salen de D1: la que falló o murió sin terminar cuenta como falla, la que sigue en curso no', async () => {
+  const H = 3600e3, t = Date.parse('2026-12-28T10:00:00Z');
+  const filas = [{ id: 'c', inicio: t - H / 2, fin: null, estado: null }, { id: 'b', inicio: t - 2 * H, fin: t - H, estado: 'time_slice_done' }, { id: 'a', inicio: t - 3.5 * H, fin: null, estado: null }, { id: 'z', inicio: t - 5 * H, fin: t - 4 * H, estado: 'fallo' }];
+  const r = await leerCorridas(async () => filas, t);
+  assert.deepEqual(r.corridas.map(c => c.conclusion), ['success', 'failure', 'failure']);
+  assert.deepEqual([r.ultimaOk.id, r.reporte.estado], ['b', 'time_slice_done']);
 });

@@ -1,0 +1,33 @@
+name: Publicar vigía de Vintage (comparación)
+
+# Publica en Cloudflare worker-vintage-vigia, en modo comparación: mira y anota, no pausa, no frena y no manda mails.
+# A mano y sólo desde main. No carga ningún secreto: el Worker no necesita.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker-vintage-vigia
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Publicar
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler@3.114.17 deploy --config worker-vintage-vigia/wrangler.toml | tee -a "$GITHUB_STEP_SUMMARY"

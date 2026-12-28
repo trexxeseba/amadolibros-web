@@ -1,4 +1,4 @@
-// Guardián de las publicaciones de Amado Vintage (Hermes, Arnoia y SBS).
+// Guardián de las publicaciones de Amado Vintage (Hermes, Arnoia y SBS). La subida de SBS corre en el servidor y la mira vigilancia.mjs.
 //
 // Hace dos trabajos, cada 15 minutos:
 //  1. DETECTA lo que puede salir mal ANTES de que se note: tandas que no corren a su hora, corridas caídas,
@@ -7,7 +7,7 @@
 //     simple: qué pasó, qué hizo, y si hace falta que decidas, con 3 opciones.
 //
 // Lo que puede hacer solo (nada más):
-//   - pedir de nuevo una tanda de Hermes/Arnoia o de SBS que no corrió;
+//   - pedir de nuevo una tanda de Hermes/Arnoia que no corrió;
 //   - reintentar UNA vez una corrida fallida de la tanda o del despliegue del Worker;
 //   - cancelar una tanda colgada (más de 90 minutos desde que se creó), para que no frene a las siguientes;
 //   - ELIMINAR publicaciones de Vintage que Mercado Libre dejó en revisión solo por "etiquetas de Mercado Libre en una foto"
@@ -28,9 +28,9 @@ import {CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy} from 
 import {eliminarPublicacion} from './eliminar.mjs';
 
 export const REPO = process.env.GITHUB_REPOSITORY || 'trexxeseba/amadolibros-web';
-export const UMBRALES = {arnoiaMin: 100, arnoiaPendientesMin: 100, sbsMin: 130, fallosSbsSeguidos: 3, fotosMin: 180, cupoMin: 50, ventanaFallosMin: 120};
+export const UMBRALES = {arnoiaMin: 100, arnoiaPendientesMin: 100, fotosMin: 180, cupoMin: 50, ventanaFallosMin: 120};
 export const THROTTLE = {aviso: 3 * 3600e3, grave: 3600e3};
-const WF_PUBLICAR = 'hermes-publicar.yml', WF_SBS = 'vintage-nube.yml', WF_DEPLOY = 'deploy-worker-sync.yml';
+const WF_PUBLICAR = 'hermes-publicar.yml', WF_DEPLOY = 'deploy-worker-sync.yml';
 const minutos = (a, b) => Math.round((a - b) / 60000);
 export const COLGADA_MIN = 90; // desde que se creó (incluye la espera en la fila); el workflow corta solo a los 55 minutos de trabajo
 export const MAX_ELIMINAR_POR_CORRIDA = 10;
@@ -85,14 +85,15 @@ export function evaluar(d, ahora = Date.now()) {
   const arn = Object.values(d.publicadas ?? {}).filter(p => p.fuente === 'arnoia' && p.item_id && p.ts);
   const ultimaArn = arn.length ? Math.max(...arn.map(p => Number(p.ts))) : 0;
   const sinArn = minutos(ahora, ultimaArn);
-  if (!d.freno && d.restantesArnoia >= UMBRALES.arnoiaPendientesMin && d.cupo >= UMBRALES.cupoMin && !activa(runs, WF_PUBLICAR, ahora) && sinArn > UMBRALES.arnoiaMin) h.push({
+  // Si el registro, las corridas, el freno o el cupo no se pudieron leer, no se pide nada: una lectura caída no es "no hay actividad".
+  if (!(d.sinLeer ?? []).length && !d.freno && d.restantesArnoia >= UMBRALES.arnoiaPendientesMin && d.cupo >= UMBRALES.cupoMin && !activa(runs, WF_PUBLICAR, ahora) && sinArn > UMBRALES.arnoiaMin) h.push({
     clave: 'arnoia_atrasada', nivel: 'aviso',
     texto: `Arnoia no creó ninguna publicación hace ${sinArn >= 100000 ? 'mucho' : sinArn + ' minutos'}, y hay cupo (${d.cupo}) y ${d.restantesArnoia} libros pendientes.`,
     accion: {tipo: 'dispatch', workflow: WF_PUBLICAR, inputs: {modo: 'publicar', cantidad: '70', rama: 'main', fuente: 'todo', tradicional: 'false'}, resumen: 'pedí una tanda de Arnoia ahora mismo'},
   });
 
   // Tanda colgada: lleva más de 90 minutos desde que se creó (una normal tarda entre 10 y 40). Se cancela, para que no frene a las siguientes.
-  for (const w of [WF_PUBLICAR, WF_SBS]) for (const r of runs[w] ?? []) {
+  for (const w of [WF_PUBLICAR]) for (const r of runs[w] ?? []) {
     if (r.status !== 'in_progress' || minutos(ahora, Date.parse(r.created_at)) <= COLGADA_MIN) continue;
     h.push({clave: `colgada_${r.id}`, nivel: 'aviso', texto: `Una corrida lleva ${minutos(ahora, Date.parse(r.created_at))} minutos sin terminar (normalmente tarda entre 10 y 40): ${r.html_url ?? r.id}.`, accion: {tipo: 'cancel', runId: r.id, resumen: 'la cancelé para que no frene a las siguientes'}});
   }
@@ -108,19 +109,7 @@ export function evaluar(d, ahora = Date.now()) {
     });
   }
 
-  // SBS: sin corridas buenas hace rato, o varias fallas seguidas (el portal de SBS se cae a veces)
-  const sbs = runs[WF_SBS] ?? [];
-  const ultimaBuena = sbs.find(r => r.conclusion === 'success');
-  const sinSbs = ultimaBuena ? minutos(ahora, Date.parse(ultimaBuena.created_at)) : Infinity;
-  if (sbs.length && sinSbs > UMBRALES.sbsMin && !activa(runs, WF_SBS, ahora) && !d.freno) h.push({
-    clave: 'sbs_atrasado', nivel: 'aviso', texto: `La subida de SBS no corre bien hace ${Number.isFinite(sinSbs) ? sinSbs + ' minutos' : 'mucho tiempo'}.`,
-    accion: {tipo: 'dispatch', workflow: WF_SBS, inputs: {accion: 'auto'}, resumen: 'pedí una corrida de SBS ahora mismo'},
-  });
-  let seguidas = 0; for (const r of sbs) { if (r.conclusion === 'failure') seguidas++; else if (r.conclusion === 'success') break; }
-  if (seguidas >= UMBRALES.fallosSbsSeguidos) h.push({
-    clave: 'sbs_fallando', nivel: 'grave', texto: `La subida de SBS falló ${seguidas} veces seguidas (suele ser el portal de SBS, que corta la descarga).`,
-    opciones: ['Esperar: el portal suele volver solo y se reintenta cada hora.', 'Pedirme que revise el detalle de la falla.', 'Escribirle a SBS por el corte del portal.'],
-  });
+  // SBS no se mira acá: corre en el servidor. Si se atrasa, no termina o no publica, avisa la vigilancia (vintage-latido.yml).
 
   // Publicaciones que Mercado Libre pausó o cerró: el informe cuenta de cada una qué libro es, el motivo exacto y qué se hizo.
   const sinActivas = (d.items ?? []).filter(i => i.status !== 'active' && !String(i.sub_status).includes('deleted') && !(i.status === 'paused' && String(i.sub_status).includes('picture_download_pending')));
@@ -218,19 +207,27 @@ async function gh(path, {method = 'GET', body, raw = false} = {}) {
   return raw ? res.text() : (res.status === 204 || res.status === 201 ? null : res.json());
 }
 
+// El registro de lo publicado: null si no se pudo leer entero. Vacío también cuenta como no leído: tiene miles de publicaciones.
+export function leerRegistro(texto) {
+  let d; try { d = JSON.parse(texto); } catch { return null; }
+  return d && typeof d === 'object' && !Array.isArray(d) && Object.keys(d).length ? d : null;
+}
 export async function reunir() {
   const query = d1Client();
-  const runs = {};
-  for (const w of [WF_PUBLICAR, WF_SBS, WF_DEPLOY]) {
-    const j = await gh(`/actions/workflows/${w}/runs?per_page=20`).catch(() => ({workflow_runs: []}));
+  const runs = {}, sinLeer = [];
+  const falla = (que, valor) => () => { sinLeer.push(que); return valor; };
+  for (const w of [WF_PUBLICAR, WF_DEPLOY]) {
+    const j = await gh(`/actions/workflows/${w}/runs?per_page=20`).catch(falla('corridas', {workflow_runs: []}));
     runs[w] = (j.workflow_runs ?? []).map(r => ({id: r.id, status: r.status, conclusion: r.conclusion, created_at: r.created_at, run_attempt: r.run_attempt, html_url: r.html_url}));
   }
-  const publicadas = JSON.parse(await gh('/contents/publicadas-vintage.json?ref=hermes-datos', {raw: true}).catch(() => '{}'));
+  const registro = leerRegistro(await gh('/contents/publicadas-vintage.json?ref=hermes-datos', {raw: true}).catch(() => ''));
+  if (!registro) sinLeer.push('registro');
+  const publicadas = registro ?? {};
   const lista = JSON.parse(await fs.readFile(new URL('../../hermes-monitor/data/arnoia-catalogo-19-11.json', import.meta.url), 'utf8'));
   const restantesArnoia = lista.libros.filter(l => !publicadas['arnoia:' + l.ean]).length;
-  const freno = await brakeOn(query).catch(() => null);
+  const freno = await brakeOn(query).catch(falla('freno', null));
   const inicio = inicioDiaUy();
-  const sbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [CUENTAS[CUENTA_HERMES].sellerId, inicio]).catch(() => [{n: 0}]))[0]?.n ?? 0);
+  const sbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [CUENTAS[CUENTA_HERMES].sellerId, inicio]).catch(falla('altas_sbs', [{n: 0}])))[0]?.n ?? 0);
   const hoyHA = Object.values(publicadas).filter(p => p.item_id && Number(p.ts) >= inicio).length;
   const cupo = cupoParaOtros(sbs, hoyHA);
   // Muestra de las últimas 40 publicaciones creadas, leídas de Mercado Libre (solo lectura). De las que no están activas se lee también el motivo.
@@ -254,7 +251,7 @@ export async function reunir() {
     }
     await new Promise(r => setTimeout(r, 400));
   }
-  return {runs, publicadas, freno, cupo, restantesArnoia, items, muestra: recientes.length, query, ml};
+  return {runs, sinLeer, publicadas, freno, cupo, restantesArnoia, items, muestra: recientes.length, query, ml};
 }
 
 async function main() {
@@ -264,7 +261,7 @@ async function main() {
   await query('CREATE TABLE IF NOT EXISTS hermes_guardian_alertas (clave TEXT PRIMARY KEY, at INTEGER NOT NULL)');
   const yaAvisado = new Map((await query('SELECT clave, at FROM hermes_guardian_alertas')).map(r => [r.clave, Number(r.at)]));
   const nuevos = pendientes(evaluar(d), yaAvisado);
-  console.log(JSON.stringify({cupo: d.cupo, restantesArnoia: d.restantesArnoia, freno: Boolean(d.freno), hallazgos: nuevos.map(x => x.clave)}));
+  console.log(JSON.stringify({cupo: d.cupo, restantesArnoia: d.restantesArnoia, freno: Boolean(d.freno), sin_leer: d.sinLeer, hallazgos: nuevos.map(x => x.clave)}));
   if (!nuevos.length) return;
   const hechos = await ejecutar(nuevos, {seco,
     dispatch: (workflow, inputs) => gh(`/actions/workflows/${workflow}/dispatches`, {method: 'POST', body: {ref: 'main', inputs}}),

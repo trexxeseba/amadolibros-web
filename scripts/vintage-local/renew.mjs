@@ -98,6 +98,7 @@ export async function renewConnection({excel,connection,secret,source,sbs=null,f
  let download={source:source||SBS_SOURCE};
  if(sbs){log({step:'login',portal:sbs.portal||SBS_PORTAL});download=await sbsLogin({...sbs,fetcher});if(source)download.source=source;}
  let bytes;
+ log({step:'descarga'});
  try{bytes=await downloadStock(download.source,{fetcher,cookie:download.cookie,origin:download.origin});}
  catch(error){
   // Si el portal falla, se mira si el enlace de la lista cambió de lugar: enlaces de la página principal

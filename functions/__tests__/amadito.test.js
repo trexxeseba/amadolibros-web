@@ -86,16 +86,16 @@ test('el tope de gasto se respeta por mes, por día y por persona', async () => 
   assert.equal(TOPES.mesUsd, 30);
 });
 
-test('la puerta: mismo sitio, en prueba, con clave y con registro de gasto', async () => {
+test('la puerta: abierta a todos en el mismo sitio, con clave y con registro de gasto', async () => {
   const { db, d1 } = base(), f = guion(dice('Hola.')), h = createAmadito({ fetchFn: f, temas: async () => null });
-  assert.equal((await h(ctxDe(d1, { headers: { cookie: '' } }))).status, 403);
+  assert.equal((await createAmadito({ fetchFn: f, temas: async () => null, modo: 'prueba' })(ctxDe(d1, { headers: { cookie: '' } }))).status, 403);
   assert.equal((await h(ctxDe(d1, { headers: { Origin: 'https://otro.com' } }))).status, 403);
   assert.equal((await h(ctxDe(d1, { body: { mensajes: [] } }))).status, 400);
   assert.equal(f.pedidos.length, 0);
   for (const env of [{ ANTHROPIC_API_KEY: '' }, { AMADITO: '0' }, { ORDERS_DB: undefined }]) assert.ok((await (await h(ctxDe(d1, { env }))).json()).whatsapp);
   assert.equal(f.pedidos.length, 0, 'sin esas condiciones no se gasta');
-  const r = await h(ctxDe(d1));
-  assert.equal(r.status, 200); assert.equal((await r.json()).texto, 'Hola.');
+  const r = await h(ctxDe(d1, { headers: { cookie: '' } }));
+  assert.equal(r.status, 200); assert.equal(r.headers.get('X-Amadito-Usd'), null); assert.equal((await r.json()).texto, 'Hola.');
   const fila = db.prepare('SELECT * FROM amadito_uso').get();
   assert.ok(Math.abs(fila.usd - costo(usage)) < 1e-9); assert.equal(fila.estado, 'ok'); assert.doesNotMatch(JSON.stringify(fila), /Roma|1\.1\.1\.1/, 'ni la charla ni la IP');
   const caida = createAmadito({ fetchFn: async () => { throw new Error('corte'); }, temas: async () => null });
@@ -111,7 +111,7 @@ test('la charla que manda la página se limpia y termina en la persona', () => {
   assert.equal(leerCharla({ mensajes: [{ de: 'system', texto: 'q' }] })[0].role, 'user');
 });
 
-test('aparece nada más que para quien entra en la prueba', () => {
+test('aparece para todos, menos en el carrito y para quien lo apaga', () => {
   const script = readFileSync(new URL('../../astro-front/public/wa-ref.js', import.meta.url), 'utf8');
   const ver = (ruta, cookie = '') => {
     const u = new URL(ruta, 'https://www.amadolibros.com'), cargados = [];
@@ -120,12 +120,15 @@ test('aparece nada más que para quien entra en la prueba', () => {
     vm.runInNewContext(script, { window, document, location: u, URL, URLSearchParams, console, navigator: {}, sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: () => null, setItem() {} } });
     return { cargados, cookie: document.cookie };
   };
-  assert.deepEqual(ver('/'), { cargados: [], cookie: '' });
+  assert.deepEqual(ver('/'), { cargados: ['/amadito.js'], cookie: '' }, 'sin cookie nueva');
   const si = ver('/catalogo?amadito=1');
   assert.deepEqual(si.cargados, ['/amadito.js']); assert.match(si.cookie, /^amadito=1; path=\/; max-age=2592000; secure/);
+  assert.deepEqual(ver('/catalogo?tulio=1').cargados, ['/amadito.js']);
   assert.deepEqual(ver('/catalogo', 'x=1; amadito=1').cargados, ['/amadito.js']);
   const no = ver('/?amadito=0', 'amadito=1');
-  assert.deepEqual(no.cargados, []); assert.match(no.cookie, /max-age=0/);
+  assert.deepEqual(no.cargados, []); assert.match(no.cookie, /^amadito=0; path=\/; max-age=2592000/);
+  assert.deepEqual(ver('/catalogo', 'amadito=0').cargados, []);
+  assert.deepEqual(ver('/panel/busquedas').cargados, []);
   assert.deepEqual(ver('/carrito', 'amadito=1').cargados, []);
 });
 
@@ -134,6 +137,14 @@ test('las reglas no nombran proveedores ni cuentas y las herramientas son estric
   // Los datos de la tienda salen de store-facts.js: si cambian ahí, cambian acá.
   for (const dato of [STORE_COPY.delivery, STORE_COPY.freeShipping, STORE_COPY.pickup, STORE_COPY.installments, STORE_COPY.transfer]) assert.ok(SISTEMA.includes(dato));
   for (const [, n] of LIBRERIA.matchAll(/\$(\d[\d.]*\d|\d)/g)) assert.ok(IMPORTES_LIBRERIA.includes(Number(n.replace(/\./g, ''))), `importe sin declarar: ${n}`);
+  assert.match(SISTEMA, /^Sos Tulio,/); assert.doesNotMatch(SISTEMA, /Amadito\b/);
   for (const h of HERRAMIENTAS) { assert.equal(h.strict, true); assert.deepEqual(h.input_schema.required.sort(), Object.keys(h.input_schema.properties).sort()); }
   assert.deepEqual(revisarTexto('Envío gratis desde $1.500 y 12% menos. Sale 800 pesos.', new Set([1500])), { texto: 'Envío gratis desde $1.500 y 12% menos. Sale lo que figura en la ficha.', ajustes: 1 });
+});
+
+test('no nombra otras tiendas, aunque la persona las traiga', () => {
+  const ver = t => revisarTexto(t, new Set()).texto;
+  assert.equal(ver('En Amazon.com o en Buscalibre, y en Mercado Libre también.'), 'En otra tienda o en otra tienda, y en otra tienda también.');
+  assert.equal(ver('Pagás con Mercado Pago. Leyendas del Amazonas.'), 'Pagás con Mercado Pago. Leyendas del Amazonas.');
+  assert.doesNotMatch(SISTEMA, /amazon|buscalibre|mercado libre|cuenta propia/i);
 });

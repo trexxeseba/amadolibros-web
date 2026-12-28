@@ -12,10 +12,8 @@ name: Vintage publicador (nube)
 # Cada hora: con las dos llaves, publica una tanda (hasta "minutos" y el tope del día); si no, sólo mantiene vivo el token
 # de Vintage (lo usa Precio Ganador). Nunca toca precios: eso es de Precio Ganador.
 on:
-  schedule:
-    - cron: '37 * * * *'
-    # Fechas de las fichas de catálogo (14/12/2026): de madrugada, solo lecturas, para ordenar la cola por novedad.
-    - cron: '7 4-10 * * *'
+  # Sin horario: la subida y las fechas corren en el servidor (servidor/systemd/vintage-sbs*.timer). Acá queda sólo a mano, como
+  # respaldo. Volver a GitHub: servidor/README.md, "Volver atrás".
   workflow_dispatch:
     inputs:
       accion:

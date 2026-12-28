@@ -23,8 +23,8 @@ function book(overrides = {}) {
   };
 }
 
-test('las doce oportunidades GSC tienen title y description curados', () => {
-  assert.equal(Object.keys(PRODUCT_SEO_OVERRIDES).length, 12);
+test('las catorce oportunidades tienen title y description curados', () => {
+  assert.equal(Object.keys(PRODUCT_SEO_OVERRIDES).length, 14);
   for (const [id, override] of Object.entries(PRODUCT_SEO_OVERRIDES)) {
     assert.match(id, /^MLU\d+$/);
     assert.ok(override.title.length >= 20 && override.title.length <= 70);
@@ -47,6 +47,39 @@ test('Murdoku conserva indexación aunque esté pausado y muestra intención Uru
   assert.match(html, /ISBN 9791387869380/);
   assert.match(html, /Ver otros libros Murdoku/);
   assert.doesNotMatch(html, /data-action="add-to-cart"/);
+});
+
+test('Astrofísica para chicos apurados también responde por su título de España', () => {
+  const html = renderPage(book({
+    id: 'MLU688195626',
+    title: 'Astrofisica Para Chicos Apurados   Degrasse Tyson Neil',
+    author: 'Neil deGrasse Tyson / Gregory Mone',
+    isbn: '9789501298536',
+    status: 'paused',
+    available_quantity: 0,
+  }), 'astrofisica-para-chicos-apurados-degrasse-tyson-neil', false, '');
+
+  assert.match(html, /<title>Astrofísica para chicos apurados \(o jóvenes con prisas\), de Tyson \| Amado Libros<\/title>/);
+  assert.match(html, /<meta name="robots" content="index, follow">/);
+  assert.match(html, /"alternateName":"Astrofísica para jóvenes con prisas"/);
+  assert.match(html, /href="\/catalogo\?q=degrasse">Ver otros libros de Neil deGrasse Tyson</);
+  assert.doesNotMatch(html, /Murdoku/i);
+});
+
+test('Astrofísica para gente con prisas se muestra en Google y entra al sitemap aunque esté pausada', () => {
+  const item = book({
+    id: 'MLU625100948',
+    title: 'Astrofísica Para Gente Con Prisas - Neil Degrasse Tyson',
+    author: 'Tyson, Neil deGrasse',
+    isbn: '9788408247487',
+    status: 'paused',
+    available_quantity: 0,
+  });
+  const html = renderPage(item, 'astrofisica-para-gente-con-prisas-neil-degrasse-tyson', false, '');
+  assert.match(html, /<meta name="robots" content="index, follow">/);
+  assert.deepEqual(pausedBookSitemapEntries({ items: [item] }), [
+    { loc: 'https://www.amadolibros.com/libro/MLU625100948/astrofisica-para-gente-con-prisas-neil-degrasse-tyson' },
+  ]);
 });
 
 test('una ficha pausada común sigue noindex', () => {
@@ -80,6 +113,7 @@ test('el duplicado de Murdoku apunta a la URL histórica consolidada', () => {
 test('Murdoku sale de sitemap-pages y entra en la cohorte pausada', () => {
   assert.deepEqual(INDEXABLE_PAUSED_PRODUCT_PATHS, [
     '/libro/MLU1416777650/libro-murdoku-80-acertijos-de-logica-y-asesinatos-de-garand-',
+    '/libro/MLU625100948/astrofisica-para-gente-con-prisas-neil-degrasse-tyson',
   ]);
   assert.ok(!STATIC_SITEMAP_PAGES.some(value => value.includes('MLU1416777650')));
   assert.ok(PAUSED_SEO_COHORT.some(value => value.id === 'MLU1416777650'));

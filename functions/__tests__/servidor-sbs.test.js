@@ -18,13 +18,16 @@ function mundo(t,{hermes=true,modo='real',falla=false}={}){
  escribir('scripts/vintage-cloud/ritmo-auto.mjs','');
  escribir('scripts/vintage-cloud/key.mjs',`import fs from 'node:fs';if(process.argv[2]==='crear'){console.log('::add-mask::${CLAVE}');fs.appendFileSync(process.env.GITHUB_ENV,'VINTAGE_RENEW_SECRET=${CLAVE}\\n');}else fs.appendFileSync(process.env.ANOTAR,'borrar '+process.env.VINTAGE_RENEW_SECRET+'\\n');`);
  escribir('scripts/vintage-cloud/run.mjs',`import fs from 'node:fs';const a=process.argv,d=a[a.indexOf('--dir')+1];fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+(process.env.VINTAGE_RENEW_SECRET==='${CLAVE}')+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');fs.writeFileSync(d+'/connection.json','x');fs.writeFileSync(d+'/publisher.sqlite','x');${falla?'process.exitCode=1;':''}`);
+ escribir('scripts/vintage-cloud/d1.mjs',`export const d1Client=()=>async()=>{if(process.env.CANDADO==='falla')throw new Error('x');return process.env.CANDADO==='ocupado'?[{dueno:'x'}]:[];};`);
  escribir('scripts/vintage-cloud/aviso.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
  git(repo,'add','-A');git(repo,'commit','-q','-m','x');
  if(hermes){git(repo,'checkout','-q','-b','hermes-datos');escribir('publicadas-vintage.json','{}');git(repo,'add','-A');git(repo,'commit','-q','-m','d');git(repo,'checkout','-q','main');}
+ const marca=path.join(dir,'instalada');fs.writeFileSync(marca,spawnSync('git',['rev-parse','main'],{cwd:repo,encoding:'utf8'}).stdout);
  const anotar=path.join(dir,'pasos'),base=path.join(dir,'base');
- const correr=(accion='publicar',extra={})=>{const r=spawnSync('bash',[SCRIPT,accion],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_BASE:base,VINTAGE_REPO_URL:'file://'+repo,CLOUDFLARE_ACCOUNT_ID:'a',CLOUDFLARE_ADMIN_API_TOKEN:'b',IP_RISK_LISTS_TOKEN:'c',SBS_EMAIL:'d',SBS_PASSWORD:'e',...extra}});
+ const correr=(accion='publicar',extra={})=>{const r=spawnSync('bash',[SCRIPT,accion],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_BASE:base,VINTAGE_VERSION_MARCA:marca,VINTAGE_REPO_URL:'file://'+repo,CLOUDFLARE_ACCOUNT_ID:'a',CLOUDFLARE_ADMIN_API_TOKEN:'b',IP_RISK_LISTS_TOKEN:'c',SBS_EMAIL:'d',SBS_PASSWORD:'e',...extra}});
   return {rc:r.status,salida:r.stdout+r.stderr,pasos:fs.existsSync(anotar)?fs.readFileSync(anotar,'utf8').trim().split('\n'):[]};};
- return {base,correr};
+ const enMain=(f,x)=>{escribir(f,x);git(repo,'add','-A');git(repo,'commit','-q','-m','nuevo');};
+ return {base,marca,correr,enMain};
 }
 
 test('corrida normal: publica, borra la clave, no la muestra y no deja la conexión en el disco',t=>{
@@ -44,14 +47,32 @@ test('con la campaña en prueba sólo cuida el token, y una falla sale como fall
  assert.equal(mundo(t,{modo:'prueba'}).correr().pasos[0],'run keepalive true true');
  const r=mundo(t,{falla:true}).correr();assert.equal(r.rc,1);assert.deepEqual(r.pasos,['run publicar true true','aviso true','borrar '+CLAVE]);
 });
+test('corre la versión aprobada aunque main haya avanzado, y sin versión anotada no corre nada',t=>{
+ const m=mundo(t);m.enMain('scripts/vintage-cloud/run.mjs',"throw new Error('código sin aprobar')");
+ for(let i=0;i<2;i++){const r=m.correr();assert.equal(r.rc,0,r.salida);}
+ fs.writeFileSync(m.marca,'main');const r=m.correr();assert.equal(r.rc,1);assert.match(r.salida,/no tiene anotada una versión aprobada/);
+});
+test('los publicadores y el lector tienen usuarios distintos, y las claves las lee sólo root',()=>{
+ const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8'),usuario=f=>leer('systemd/'+f).match(/^User=(.+)$/m)[1];
+ assert.notEqual(usuario('vintage-sbs.service'),usuario('vintage-librerias.service'));
+ assert.match(leer('instalar.sh'),/install -d -m 700 -o root -g root \/etc\/vintage\n/);assert.doesNotMatch(leer('instalar.sh')+leer('cargar-llave.sh')+leer('recibir-claves.sh'),/root:vintage|640/);
+});
+test('la prueba y las fechas no corren si otro está publicando o la base no contesta: le pausarían la subida',t=>{
+ const m=mundo(t);
+ for(const accion of ['prueba','fechas'])for(const CANDADO of ['ocupado','falla']){const r=m.correr(accion,{CANDADO});assert.equal(r.rc,75,r.salida);assert.deepEqual(r.pasos,[]);}
+ assert.deepEqual(m.correr('keepalive',{CANDADO:'ocupado'}).pasos.slice(0,1),['run keepalive true true']);
+ const r=m.correr('prueba');assert.equal(r.rc,0,r.salida);assert.ok(r.pasos.includes('run prueba true true'));
+});
 test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
  const r=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Ya hay una corrida en curso/);
+ const c=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT,'keepalive'],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});assert.equal(c.status,75,'una comprobación que no corrió no pasa por buena');
 });
 test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
  for(const f of fs.readdirSync(new URL('systemd/',RAIZ)).filter(f=>/^vintage-sbs.*\.service$/.test(f)))assert.match(leer('systemd/'+f),/^ConditionPathExists=\/etc\/vintage\/sbs-encendido$/m);
- assert.doesNotMatch(leer('instalar.sh'),/systemctl (enable|start)[^\n]*vintage|touch [^\n]*encendido/);
+ assert.match(leer('systemd/vintage-sbs.timer'),/^OnUnitActiveSec=60min$/m);assert.doesNotMatch(leer('systemd/vintage-sbs.timer'),/^OnCalendar/m,'una subida de más de una hora no pierde la siguiente');
+ assert.doesNotMatch(leer('instalar.sh'),/systemctl (enable|start)[^\n]*vintage-(sbs|librerias)|touch [^\n]*encendido/);
  for(const l of leer('publicadores.secret.example').split('\n').filter(l=>/(TOKEN|KEY|PASSWORD|EMAIL|EMAIL_TO|ACCOUNT_ID)=/.test(l)))assert.match(l,/=$/,'el ejemplo no trae valores');
 });

@@ -16,7 +16,7 @@ PAUSA=${VINTAGE_LLAVE_PAUSA:-5}
 
 case "${1:-}" in
   listo)
-    id vintage >/dev/null 2>&1 && [ -d "$DIR" ] && command -v jq >/dev/null && command -v curl >/dev/null || { echo "falta_instalar"; exit 1; }
+    id librerias >/dev/null 2>&1 && [ -d "$DIR" ] && command -v jq >/dev/null && command -v curl >/dev/null || { echo "falta_instalar"; exit 1; }
     echo "listo"
     ;;
   preparar)
@@ -43,8 +43,8 @@ case "${1:-}" in
       R=$(printf 'header = "Authorization: Bearer %s"\n' "$LLAVE" \
         | curl -sS -m 20 --proto '=https' -K - -H 'Content-Type: application/json' -d '{"op":"resumen","args":{"fuente":"gestalt"}}' "$URL/op" 2>/dev/null || true)
       if [ "$(jq -r '.ok' <<<"$R" 2>/dev/null || true)" = true ]; then
-        chown root:vintage "$APARTE"
-        chmod 640 "$APARTE"
+        chown root:root "$APARTE"
+        chmod 600 "$APARTE"
         mv -f "$APARTE" "$FINAL"
         touch "$DIR/librerias-encendido"
         systemctl enable vintage-librerias.service >/dev/null 2>&1

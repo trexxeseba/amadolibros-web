@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {evaluar, pendientes, armarMail, ejecutar, describirFiltro, UMBRALES} from '../../scripts/guardian/guardian.mjs';
+import {evaluar, leerRegistro, pendientes, armarMail, ejecutar, describirFiltro, UMBRALES} from '../../scripts/guardian/guardian.mjs';
 
 const AHORA = Date.parse('2026-11-19T12:00:00Z');
 const hace = min => new Date(AHORA - min * 60000).toISOString();
@@ -41,12 +41,11 @@ test('una corrida caída se reintenta una vez; si cae de nuevo, es grave y se av
   assert.deepEqual(claves(evaluar(base({runs: {'deploy-worker-sync.yml': [{id: 8, conclusion: 'failure', created_at: hace(UMBRALES.ventanaFallosMin + 30), run_attempt: 1}]}}), AHORA)), []);
 });
 
-test('SBS: sin corridas buenas pide una; tres fallas seguidas es grave', () => {
-  const viejas = {'vintage-nube.yml': [{status: 'completed', conclusion: 'success', created_at: hace(200)}]};
-  assert.ok(claves(evaluar(base({runs: viejas}), AHORA)).includes('sbs_atrasado'));
-  const mal = {'vintage-nube.yml': [1, 2, 3].map(i => ({status: 'completed', conclusion: 'failure', created_at: hace(i * 60)})).concat([{conclusion: 'success', created_at: hace(300)}])};
-  const h = evaluar(base({runs: mal}), AHORA);
-  assert.equal(h.find(x => x.clave === 'sbs_fallando').nivel, 'grave');
+test('SBS corre en el servidor: el Guardián no lo mira ni lo relanza en GitHub', async () => {
+  const runs = {'vintage-nube.yml': [{status: 'completed', conclusion: 'failure', created_at: hace(500)}]};
+  assert.deepEqual(claves(evaluar(base({runs}), AHORA)), []);
+  const {readFile} = await import('node:fs/promises'), leer = f => readFile(new URL('../../' + f, import.meta.url), 'utf8');
+  for (const f of ['scripts/guardian/guardian.mjs', 'scripts/vintage-cloud/vigilancia.mjs']) assert.doesNotMatch(await leer(f), /vintage-nube\.yml/, f);
 });
 
 test('publicaciones: pausadas por Mercado Libre es grave; fotos cargando es normal hasta 3 horas', () => {
@@ -153,4 +152,14 @@ test('si son demasiadas de golpe (más de 10) no borra: avisa grave para que se 
 test('las ya eliminadas no vuelven a avisarse', () => {
   const ya = conEtiqueta('MLU4', {status: 'inactive', sub_status: 'waiting_for_patch,deleted'});
   assert.deepEqual(claves(evaluar(base({items: [ya], muestra: 40}), AHORA)).filter(c => /eliminadas_|pausadas_/.test(c)), []);
+});
+
+test('si algo no se pudo leer, no se pide ninguna tanda', () => {
+  const caido = {publicadas: {}, restantesArnoia: 4000, cupo: 800};
+  assert.ok(claves(evaluar(base(caido), AHORA)).includes('arnoia_atrasada'), 'sin el aviso de lectura caída pediría una tanda falsa');
+  for (const que of ['registro', 'corridas', 'freno', 'altas_sbs']) assert.deepEqual(claves(evaluar(base({...caido, sinLeer: [que]}), AHORA)), [], que);
+});
+test('un registro ilegible o vacío no cuenta como leído', () => {
+  for (const t of ['', '{}', '[]', 'null', '{"a":', '<html>']) assert.equal(leerRegistro(t), null, t);
+  assert.deepEqual(leerRegistro('{"a":{"item_id":"MLU1"}}'), {a: {item_id: 'MLU1'}});
 });

@@ -143,13 +143,24 @@ test('7. dos corridas a la vez: la segunda no publica; si la primera muere, el c
 });
 
 // Corrida de la nube con los pasos de afuera simulados.
-async function nube(t,query,{motor,sleep,latidoMs},id='c1'){
+async function nube(t,query,{motor,sleep,latidoMs,accion='publicar',extra={}},id='c1'){
  const dir=await carpeta();let renov=0;
  const conexion={version:1,endpoint:'https://www.amadolibros.com/operations/vintage-local',key:'b'.repeat(64),expires_at:Date.now()+86400000,seller_id:SELLER,app_id:'4741021817925208',run_id:BULK_RUN,policy,policy_hash:await policyHash(policy),receipts:[]};
- const deps={vigia:async()=>({nuevas_pi:0}),renewClient:()=>async()=>({}),renew:async({connection})=>{renov++;await fs.writeFile(connection,JSON.stringify(conexion));return {state:'renewed'};},inspect:async()=>({rows:[]}),sync:async()=>({state:'synced'}),cargarFechas:async()=>({}),engine:motor,broker:()=>async()=>({daily_created:0}),quienSoy:{id,manual:false},...(sleep?{sleep}:{}),...(latidoMs?{latidoMs}:{})};
+ const deps={vigia:async()=>({nuevas_pi:0}),renewClient:()=>async()=>({}),renew:async({connection})=>{renov++;await fs.writeFile(connection,JSON.stringify(conexion));return {state:'renewed'};},inspect:async()=>({rows:[]}),sync:async()=>({state:'synced'}),cargarFechas:async()=>({}),engine:motor,broker:()=>async()=>({daily_created:0}),quienSoy:{id,manual:false},...(sleep?{sleep}:{}),...(latidoMs?{latidoMs}:{}),...extra};
  const campaign={ejecutor:'nube',nube:{modo:'real',robusto:true,tanda:5,tope_diario:800,minutos:50}};
- return {renovaciones:()=>renov,correr:()=>cloudRun({action:'publicar',directory:dir,campaign,env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps})};
+ return {renovaciones:()=>renov,correr:()=>cloudRun({action:accion,directory:dir,campaign,env:{VINTAGE_RENEW_SECRET:'r'.repeat(40),SBS_EMAIL:'a@b.c',SBS_PASSWORD:'x'},query,deps})};
 }
+
+test('la prueba también aguanta un corte pasajero, no toma el candado y dice en qué paso de la lista fue',async t=>{
+ const {query}=d1(t);let n=0;const lento=()=>Object.assign(new Error('x'),{name:'TimeoutError',code:23});
+ const caida=hasta=>({renew:async({connection,log})=>{log({step:'login'});log({step:'descarga'});if(++n<=hasta)throw lento();await fs.writeFile(connection,JSON.stringify({version:1,endpoint:'https://www.amadolibros.com/operations/vintage-local',key:'b'.repeat(64),expires_at:Date.now()+86400000,seller_id:SELLER,app_id:'4741021817925208',run_id:BULK_RUN,policy,policy_hash:await policyHash(policy),receipts:[]}));return {state:'renewed'};}});
+ const opciones=hasta=>({accion:'prueba',motor:async()=>({state:'validated'}),sleep:async()=>{},extra:caida(hasta)});
+ const r=await (await nube(t,query,opciones(1))).correr();
+ assert.equal(r.estado,'prueba_lista');assert.deepEqual(r.fallas_pasajeras,[{motivo:'tiempo_agotado',fase:'lista',paso:'descarga'}]);
+ n=0;const mal=await (await nube(t,query,opciones(9))).correr();
+ assert.deepEqual([mal.estado,mal.motivo,mal.fase,mal.paso,n],['reprogramado','tiempo_agotado','lista','descarga',4]);
+ assert.deepEqual(await query("SELECT name FROM sqlite_master WHERE name='vintage_candado'"),[]);
+});
 
 test('altas rechazadas por exceso de pedidos que habían quedado sin confirmar vuelven a la cola y se publican una vez',async t=>{
  const isbn=isbnN(300);const m=await mundo(t,{libros:2,crear:(i,vez)=>i===isbn&&vez===1?new MercadoLibreError('ml_http_429',429,500):null});
@@ -229,6 +240,14 @@ test('vigilancia: relanza y avisa en el momento, y no repite el mail',async t=>{
  await ir();await ir();assert.equal(lanzadas,1);assert.equal(mails.length,1);assert.match(mails[0].asunto,/^AVISO.*atrasada/);
  ahora+=2*H+1;await ir();assert.equal(lanzadas,2);assert.equal(mails.length,1);
  ahora+=2*H+1;await ir();assert.equal(mails.filter(m=>/atrasada/.test(m.asunto)).length,1);
+});
+
+test('vigilancia con la subida en el servidor: frena a Precio Ganador y avisa, sin relanzar nada',async t=>{
+ const {query}=d1(t),mails=[],ahora=Date.parse('2026-12-24T20:00:00Z');
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-4*H,ahora-3.5*H]);
+ const r=await vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,enviar:async m=>{mails.push(m);return 'enviado';}});
+ assert.ok(r.hecho.includes('precio_ganador_en_pausa'));assert.ok(!r.hecho.some(h=>/relanz/.test(h)));assert.match(mails[0].texto,/servidor de Hetzner/);
 });
 
 test('la cuenta de 7 días: un día con falla, reinicio a mano, trabados o duplicados la vuelve a cero',async t=>{

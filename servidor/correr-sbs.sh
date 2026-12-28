@@ -11,7 +11,8 @@ mkdir -p "$BASE/motor"
 
 # Una sola a la vez en esta máquina. Entre máquinas decide el candado de D1 (scripts/vintage-cloud/corridas.mjs).
 exec 9>"$BASE/corrida.lock"
-flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 0; }
+# La subida que encuentra otra en curso no es una falla; una comprobación sí tiene que saber que no corrió (75 = ocupado).
+flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; case "$PEDIDA" in keepalive|prueba) exit 75;; *) exit 0;; esac; }
 
 faltan=()
 for v in VINTAGE_REPO_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN IP_RISK_LISTS_TOKEN SBS_EMAIL SBS_PASSWORD; do
@@ -26,13 +27,23 @@ al_salir() {
 }
 trap al_salir EXIT
 
-# Siempre el código de main. Si GitHub no contesta se corta: no se publica con código de fecha desconocida.
-[ -d "$REPO/.git" ] || git clone -q --depth=1 --branch main "$VINTAGE_REPO_URL" "$REPO"
+# Siempre la versión aprobada que tiene instalada el servidor (seguir-version.sh), nunca lo recién mergeado en main.
+# Si no está anotada o GitHub no contesta, se corta: no se publica con código de origen desconocido.
+VERSION=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
+[[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "El servidor no tiene anotada una versión aprobada: no se corre nada."; exit 1; }
+[ -d "$REPO/.git" ] || git clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
 cd "$REPO"
-if ! { git fetch -q --depth=1 origin main && git checkout -q --force --detach FETCH_HEAD; }; then
-  echo "No se pudo traer el código de main."; exit 1
+if ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
+  echo "No se pudo traer la versión aprobada."; exit 1
 fi
 echo "Código: $(git rev-parse --short HEAD)"
+
+# La conexión de SBS es una sola: pedir una nueva le saca la suya a quien esté publicando y le pausa la subida. La prueba y
+# las fechas la piden sin tomar el candado, así que no corren mientras otro (GitHub, por ejemplo) lo tenga.
+if [ "$PEDIDA" = prueba ] || [ "$PEDIDA" = fechas ]; then
+  CANDADO=$(node --input-type=module -e "import {d1Client} from './scripts/vintage-cloud/d1.mjs';const r=await d1Client()('SELECT dueno FROM vintage_candado WHERE id=1 AND hasta>?',[Date.now()]);console.log(r.length?'ocupado':'libre');" 2>/dev/null) || CANDADO=sin_respuesta
+  [ "$CANDADO" = libre ] || { echo "Hay una subida en curso en otro lado, o la base no contesta ($CANDADO): no se corre $PEDIDA."; exit 75; }
+fi
 
 ACCION=$PEDIDA
 if [ "$PEDIDA" = publicar ]; then

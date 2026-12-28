@@ -329,7 +329,7 @@ test('vuelta atrás y separación: GitHub saltea sólo lo mudado, y el servidor 
   assert.equal(w.match(/\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/g), null, 'el acceso no tiene consultas propias: usa las del catálogo');
   const servicioSd = leerArchivo('servidor/systemd/vintage-librerias.service');
   assert.match(servicioSd, /^ConditionPathExists=\/etc\/vintage\/librerias-encendido$/m, 'nace apagado');
-  assert.match(servicioSd, /^User=vintage$/m); assert.match(servicioSd, /^RuntimeMaxSec=/m);
+  assert.match(servicioSd, /^User=librerias$/m, 'el lector no comparte usuario con los publicadores'); assert.match(servicioSd, /^RuntimeMaxSec=/m);
 });
 
 test('arranque del servidor y scripts de Windows: sigue la versión aprobada, nace apagado y la llave nunca se muestra', () => {
@@ -337,7 +337,7 @@ test('arranque del servidor y scripts de Windows: sigue la versión aprobada, na
   assert.match(arranque, /^ssh_pwauth: false$/m);
   assert.match(arranque, /git clone -q --depth=1 --branch servidor-aprobado /, 'no sigue main');
   assert.doesNotMatch(arranque, /ufw allow|http\.server|librerias-encendido|sbs-encendido|vintage-librerias|vintage-sbs/, 'no abre puertos ni enciende lectores o publicadores');
-  for (const f of ['1-llave-ssh.ps1', '2-llave-librerias.ps1', '3-estado.ps1']) {
+  for (const f of ['1-llave-ssh.ps1', '2-llave-librerias.ps1', '3-estado.ps1', '4-claves-publicadores.ps1']) {
     const ps = leerArchivo('servidor/windows/' + f);
     // Windows PowerShell 5 lee el archivo sin acentos seguros: fuera de los comentarios, solo letras simples.
     for (const l of ps.split('\n')) if (!/^\s*#/.test(l)) assert.doesNotMatch(l, /[^\x00-\x7F]/, f + ': ' + l);
