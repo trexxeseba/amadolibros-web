@@ -9,7 +9,7 @@ Sólo Amado Vintage. `instalar.sh` deja todo instalado y **apagado**.
 | --- | --- |
 | `instalar.sh` | Paquetes, Node con suma fija, firewall (sólo SSH con llave), usuarios separados (`librerias` para el lector, `vintage` para los publicadores), servicios. Se puede repetir. |
 | `correr-sbs.sh` | Una corrida de SBS, igual a la de `vintage-nube.yml`, siempre con la versión aprobada que tiene instalada el servidor, no con `main`. |
-| `systemd/` | Servicio y horario de la subida (minuto 37) y de las fechas de madrugada. |
+| `systemd/` | Servicio y horario de la subida (una por hora, o apenas termina la anterior) y de las fechas de madrugada. |
 | `recibir-claves.sh` | Pase de las claves de GitHub al servidor con un candado de un solo uso. Lo maneja `windows/4-claves-publicadores.ps1`. |
 | `publicadores.secret.example` | Nombres de las variables. Las claves se cargan sólo en el servidor. |
 
@@ -33,7 +33,8 @@ Un cambio de `main` (también en `campaign.json`) llega a SBS recién cuando ava
 
 Si algo se superpone, el candado de D1 deja publicar a uno solo.
 
-**Volver atrás:** `sudo rm /etc/vintage/sbs-encendido`, esperar la corrida en curso y revertir el PR del paso 2.
+**Volver atrás:** `sudo systemctl disable --now vintage-sbs.timer vintage-sbs-fechas.timer && sudo rm /etc/vintage/sbs-encendido`,
+esperar la corrida en curso y revertir el PR del paso 2. Una subida suelta por GitHub: Actions, **Vintage publicador (nube)**, `publicar`.
 
 ## Mirar qué pasó
 

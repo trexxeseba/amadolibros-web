@@ -1,8 +1,12 @@
 [Unit]
-Description=Subida de SBS, cada hora al minuto 37
+Description=Subida de SBS, una por hora
 
 [Timer]
-OnCalendar=*-*-* *:37:00 UTC
+# Una hora después de que arrancó la anterior o, si ésta duró más, apenas termina. Con una hora fija del reloj, una subida de
+# 61 minutos perdería la vuelta siguiente entera.
+OnActiveSec=1min
+OnUnitActiveSec=60min
+AccuracySec=30s
 
 [Install]
 WantedBy=timers.target
