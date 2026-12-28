@@ -7,7 +7,7 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {DatabaseSync} from 'node:sqlite';
 import {preparar} from '../../scripts/librerias/catalogo.mjs';
-import {anotar,leer,librerias} from '../../scripts/vintage-cloud/servidor-estado.mjs';
+import {anotar,leer,librerias,subidas} from '../../scripts/vintage-cloud/servidor-estado.mjs';
 
 const SCRIPT=new URL('../../servidor/estrenar-sbs.sh',import.meta.url).pathname;
 function mundo(t){
@@ -75,4 +75,11 @@ test('informa cuántas fichas guardó cada librería mudada',async()=>{
  assert.deepEqual(await librerias(q,['desvan','kier'],ahora),[
   {libreria:'desvan',lector:'servidor',leyendo:true,fichas_24h:2,fichas_1h:1,ultima:new Date(ahora-H/2).toISOString(),corte:null},
   {libreria:'kier',lector:null,leyendo:false,fichas_24h:0,fichas_1h:0,ultima:null,corte:null}]);
+});
+
+test('informa las últimas subidas de SBS y desde dónde corrieron, sin texto libre',async()=>{
+ const db=new DatabaseSync(':memory:'),q=async(sql,p=[])=>db.prepare(sql).all(...p);
+ assert.deepEqual(await subidas(q),[],'sin corridas no falla');
+ for(const f of [['123.1',1000,2000,'tope_diario_alcanzado',null,0],['local-5',5000,6000,'fallo','Algo con detalle',7],['local-9',9000,null,null,null,null]])await q('INSERT INTO vintage_corridas(id,inicio,fin,estado,motivo,altas) VALUES(?,?,?,?,?,?)',f);
+ assert.deepEqual((await subidas(q)).map(c=>[c.subida_sbs,c.fin,c.estado,c.motivo,c.altas]),[['servidor',null,null,null,null],['servidor','1970-01-01T00:00:06.000Z','fallo','otro',7],['github','1970-01-01T00:00:02.000Z','tope_diario_alcanzado',null,0]]);
 });
