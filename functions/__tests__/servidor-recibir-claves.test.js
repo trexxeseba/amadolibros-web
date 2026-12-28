@@ -18,7 +18,7 @@ test('pase de claves: sólo las abre el servidor, una vez, y nunca muestra un va
   const correr = (orden, input = '') => { const r = spawnSync('bash', [SCRIPT, orden], {input, encoding: 'utf8', env}); return [r.status, r.stdout.trim(), r.stderr]; };
   // El mismo comando que corre GitHub, sacado del workflow.
   const comando = FLUJO.slice(FLUJO.indexOf('          jq -n '), FLUJO.indexOf('          test -s'));
-  const claves = {CLOUDFLARE_ACCOUNT_ID: 'cuenta', CLOUDFLARE_ADMIN_API_TOKEN: 'ficticio-admin', CLOUDFLARE_API_TOKEN: '', SBS_EMAIL: 'a@b.c', SBS_PASSWORD: 'P#$ "\\ ñ=1', IP_RISK_LISTS_TOKEN: 'ficticio-ip', RESEND_API_KEY: 'ficticio-mail', PRECIO_GANADOR_EMAIL_TO: 'x@y.z'};
+  const claves = {CLOUDFLARE_ACCOUNT_ID: 'cuenta', CLOUDFLARE_ADMIN_API_TOKEN: 'ficticio-admin', CLOUDFLARE_API_TOKEN: '', SBS_EMAIL: 'a@b.c', SBS_PASSWORD: 'P#$ "\\ ñ=1', IP_RISK_LISTS_TOKEN: 'ficticio-ip', RESEND_API_KEY: 'ficticio-mail\r\n', PRECIO_GANADOR_EMAIL_TO: 'x@y.z'};
   const cerrar = (candado, valores = claves) => {
     fs.writeFileSync(path.join(dir, 'cierra'), Buffer.from(candado, 'base64'));
     const r = spawnSync('bash', ['-euo', 'pipefail', '-c', comando], {encoding: 'utf8', env: {...process.env, ...valores, RUNNER_TEMP: dir}});
@@ -38,7 +38,7 @@ test('pase de claves: sólo las abre el servidor, una vez, y nunca muestra un va
   assert.deepEqual(correr('recibir', viejo), [1, 'no_abre', '']);
   assert.deepEqual(correr('recibir', cerrar(c2) + '\r\n'), [0, 'guardadas', '']);
   const txt = fs.readFileSync(final, 'utf8');
-  assert.ok(txt.includes(`SBS_PASSWORD='${claves.SBS_PASSWORD}'\n`)); assert.doesNotMatch(txt, /CLOUDFLARE_API_TOKEN|ANTERIOR/);
+  assert.ok(txt.includes(`SBS_PASSWORD='${claves.SBS_PASSWORD}'\n`)); assert.ok(txt.includes("RESEND_API_KEY='ficticio-mail'\n"), 'el salto pegado al final se saca'); assert.doesNotMatch(txt, /CLOUDFLARE_API_TOKEN|ANTERIOR/);
   assert.equal(fs.statSync(final).mode & 0o777, 0o600);
   assert.deepEqual(fs.readdirSync(etc), ['publicadores.secret'], 'el candado se destruye al usarlo');
   // Candado vencido, y cancelar.
@@ -52,4 +52,14 @@ test('pase de claves: el workflow sólo corre a mano en main y no imprime nada',
   assert.match(FLUJO, /if: github\.ref == 'refs\/heads\/main'/); assert.doesNotMatch(FLUJO, /set -x|cat |\$\{\{ inputs\.[a-z]+ \}\}"/);
   const ps = leer('servidor/windows/4-claves-publicadores.ps1');
   assert.match(ps, /StrictHostKeyChecking=yes/); assert.doesNotMatch(ps, /secrets\.|encendido/);
+});
+
+test('revisar la forma: dice qué clave está mal y por qué, sin el valor', () => {
+  const revisar = FLUJO.slice(FLUJO.indexOf('          MAL='), FLUJO.indexOf("          printf '%s' \"$CANDADO\""));
+  const bien = {CLOUDFLARE_ACCOUNT_ID: 'a', CLOUDFLARE_ADMIN_API_TOKEN: 'a', CLOUDFLARE_API_TOKEN: '', SBS_EMAIL: 'a', SBS_PASSWORD: 'a', IP_RISK_LISTS_TOKEN: 'a', RESEND_API_KEY: 'a\r\n', PRECIO_GANADOR_EMAIL_TO: 'a', CANDADO: 'revisar'};
+  const ver = x => { const r = spawnSync('bash', ['-euo', 'pipefail', '-c', revisar], {encoding: 'utf8', env: {...process.env, ...bien, ...x}}); return [r.status, r.stdout.trim(), r.stderr]; };
+  assert.deepEqual(ver({}), [0, 'La forma de las claves está bien.', '']);
+  assert.deepEqual(ver({RESEND_API_KEY: 'secreto\nsecreto'}), [1, 'RESEND_API_KEY: trae un salto de línea u otro control en el medio', '']);
+  assert.deepEqual(ver({SBS_PASSWORD: "secreto'"}), [1, 'SBS_PASSWORD: trae una comilla simple', '']);
+  assert.deepEqual(ver({SBS_EMAIL: '\n'}), [1, 'SBS_EMAIL: falta', '']);
 });
