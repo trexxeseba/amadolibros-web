@@ -13,7 +13,7 @@ import {FUENTES} from '../../scripts/librerias/fuentes.mjs';
 import {EN_SERVIDOR} from '../../scripts/librerias/corre-en.mjs';
 import {correr} from '../../scripts/librerias/leer.mjs';
 import {catalogoRemoto} from '../../scripts/librerias/catalogo-remoto.mjs';
-import {RITMO, vuelta, atenderTienda, servicio} from '../../scripts/librerias/servidor.mjs';
+import {RITMO, SEPARACION_MIN, vuelta, atenderTienda, servicio} from '../../scripts/librerias/servidor.mjs';
 import * as acceso from '../../worker-librerias/index.js';
 
 const leerArchivo = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
@@ -220,28 +220,35 @@ test('el turno del servidor es corto y se renueva con la señal de vida; cada ar
 });
 
 test('las vueltas salen del reloj: un reinicio retoma la misma vuelta y nunca arranca una de más', () => {
-  assert.deepEqual(RITMO, {ES: {minutos: 320, cada_min: 360}, AR: {minutos: 100, cada_min: 480}}, 'el ritmo que tenían en GitHub antes de acortarlo');
+  assert.deepEqual(RITMO, {ES: {minutos: 80, cada_min: 360}, AR: {minutos: 25, cada_min: 480}}, 'el mismo ritmo que tienen en GitHub');
   const a = vuelta(undefined, T0 + 10 * MIN), b = vuelta(undefined, T0 + 200 * MIN);
   assert.deepEqual(a, b, 'misma vuelta antes y después del reinicio');
-  assert.equal(a.fin - a.inicio, 320 * MIN); assert.equal(a.proxima - a.inicio, 360 * MIN);
+  assert.equal(a.fin - a.inicio, 80 * MIN); assert.equal(a.proxima - a.inicio, 360 * MIN);
   const ar = vuelta('AR', T0);
-  assert.equal(ar.fin - ar.inicio, 100 * MIN); assert.equal(ar.proxima - ar.inicio, 480 * MIN);
+  assert.equal(ar.fin - ar.inicio, 25 * MIN); assert.equal(ar.proxima - ar.inicio, 480 * MIN);
   assert.equal(vuelta('AR', T0, 4 * MIN).inicio - vuelta('AR', T0 + 4 * MIN).inicio, 4 * MIN, 'cada tienda arranca corrida');
 });
+test('nunca leen más de tres argentinas a la vez, ni al dar la vuelta', () => {
+  const ar = EN_SERVIDOR.map((id, i) => [id, i]).filter(([id]) => FUENTES[id].pais === 'AR');
+  for (let m = 0; m < 960; m++) {
+    const leyendo = ar.filter(([, i]) => T0 + m * MIN < vuelta('AR', T0 + m * MIN, i * SEPARACION_MIN * MIN).fin);
+    assert.ok(leyendo.length <= 3, `minuto ${m}: ${leyendo.length}`);
+  }
+});
 test('el servicio lee una vez por vuelta con el tiempo que queda, y espera fuera de la ventana', async () => {
-  let reloj = vuelta(undefined, T0).inicio + 300 * MIN; const corridas = [], esperas = [];
+  let reloj = vuelta(undefined, T0).inicio + 60 * MIN; const corridas = [], esperas = [];
   const esperar = async ms => { esperas.push(Math.round(ms / MIN)); reloj += ms; };
   const correrFalso = async ({id, minutos, dueno}) => { corridas.push([id, minutos, dueno]); reloj += 2 * MIN; if (corridas.length === 2) throw Object.assign(new Error('x'), {code: 'acceso_503_apagado'}); return {corte: 'al_dia'}; };
   const logs = [];
   const fin = await atenderTienda({id: 'gestalt', catalogo: {}, dueno: 'servidor-gestalt', ahora: () => reloj, esperar, correr: correrFalso, log: l => logs.push(l), seguir: () => corridas.length < 3});
   assert.equal(fin, 'fin');
-  assert.deepEqual(corridas.map(c => c[1]), [20, 320, 320], 'arrancó tarde: sólo los 20 minutos que quedaban de esa vuelta');
-  assert.deepEqual(esperas, [58, 358, 358], 'después de cada lectura espera hasta la vuelta siguiente');
+  assert.deepEqual(corridas.map(c => c[1]), [20, 80, 80], 'arrancó tarde: sólo los 20 minutos que quedaban de esa vuelta');
+  assert.deepEqual(esperas, [298, 358, 358], 'después de cada lectura espera hasta la vuelta siguiente');
   assert.match(logs.join(''), /fallo_acceso_503_apagado/, 'un fallo queda anotado y el servicio sigue');
   // Fuera de la ventana de lectura no lee: espera a la vuelta siguiente.
-  reloj = vuelta(undefined, T0).inicio + 330 * MIN; corridas.length = 0; esperas.length = 0; let vueltas = 0;
+  reloj = vuelta(undefined, T0).inicio + 85 * MIN; corridas.length = 0; esperas.length = 0; let vueltas = 0;
   await atenderTienda({id: 'gestalt', catalogo: {}, dueno: 'd', ahora: () => reloj, esperar, correr: correrFalso, log: () => {}, seguir: () => vueltas++ < 1});
-  assert.deepEqual([corridas.length, esperas], [0, [30]]);
+  assert.deepEqual([corridas.length, esperas], [0, [275]]);
 });
 
 test('una tienda colgada termina el servicio entero, suelta los turnos y el arranque siguiente retoma todas', async t => {

@@ -1,7 +1,7 @@
 // Lector de librerías en el servidor: un solo servicio para todas las tiendas mudadas (corre-en.mjs).
 //   node scripts/librerias/servidor.mjs
 //
-// Mismo ritmo que tenían en GitHub: España lee hasta 320 minutos cada 6 horas; Argentina, hasta 100 cada 8. La pausa
+// Mismo ritmo que tenían en GitHub: España lee hasta 80 minutos cada 6 horas; Argentina, hasta 25 cada 8. La pausa
 // entre pedidos a cada web no cambia (fuentes.mjs y su robots.txt). Cada tienda tiene un solo lector: el turno lo da
 // la base, así que tampoco se pisa con una corrida de GitHub. El avance vive en la base: si el servidor se reinicia,
 // sigue donde iba. Solo lee: no publica ni toca Mercado Libre. Guarda por el acceso limitado (catalogo-remoto.mjs).
@@ -13,6 +13,8 @@ import {catalogoRemoto} from './catalogo-remoto.mjs';
 import {RITMO, ritmoDe} from './ritmo.mjs';
 
 export {RITMO};
+// Una tienda arranca 10 minutos después de la otra: con 25 minutos de lectura, nunca hay más de tres argentinas juntas.
+export const SEPARACION_MIN = 10;
 const MIN = 60000, pausa = ms => new Promise(r => setTimeout(r, ms));
 
 // Las vueltas salen del reloj, no de la memoria del proceso: un reinicio a mitad de vuelta retoma esa misma vuelta
@@ -56,7 +58,7 @@ export async function servicio({tiendas = EN_SERVIDOR.filter(id => FUENTES[id]?.
   const seguir = () => vivo && (resto.seguir?.() ?? true);
   const fin = await new Promise(listo => {
     let quedan = tiendas.length;
-    tiendas.forEach((id, i) => atenderTienda({id, catalogo, dueno: dueno(id), corrimiento: i * 2 * MIN, log, ...resto, seguir})
+    tiendas.forEach((id, i) => atenderTienda({id, catalogo, dueno: dueno(id), corrimiento: i * SEPARACION_MIN * MIN, log, ...resto, seguir})
       .catch(() => 'colgada')
       .then(f => { if (f === 'colgada') { colgada ??= id; listo('colgada'); } else if (--quedan === 0) listo('fin'); }));
     parar.then(() => listo('parado'));

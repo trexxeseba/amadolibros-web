@@ -12,7 +12,7 @@ publicado pero sin llave, y el servidor está apagado.
 | Pieza | Qué hace |
 | --- | --- |
 | `scripts/librerias/corre-en.mjs` | Lista de tiendas que lee el servidor. Las demás siguen en GitHub. |
-| `scripts/librerias/servidor.mjs` | Un solo servicio para todas las tiendas mudadas. España: hasta 320 min cada 6 h. Argentina: hasta 100 cada 8 h. La pausa entre pedidos a cada web no cambia. |
+| `scripts/librerias/servidor.mjs` | Un solo servicio para todas las tiendas mudadas. España: hasta 80 min cada 6 h. Argentina: hasta 25 cada 8 h, con 10 minutos entre una y otra (tres a la vez como máximo). La pausa entre pedidos a cada web no cambia. |
 | `worker-librerias/` | Acceso limitado en Cloudflare. El servidor solo puede hacer lo que hace el lector; no puede mandar consultas propias ni tocar otra tabla. |
 | `scripts/librerias/catalogo-remoto.mjs` | El lector guardando por ese acceso en vez de ir directo a la base. |
 | `servidor/systemd/vintage-librerias.service` | El servicio. No arranca sin `/etc/vintage/librerias-encendido`. Se reinicia una vez por semana. |
