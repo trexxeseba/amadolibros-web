@@ -302,7 +302,8 @@ function analyzeSitemapBody(body, kind) {
 
   if (kind === 'sitemap-categories') {
     if (locs.length === 0) return { ok: false, reason: 'category sitemap is empty' };
-    if (!locs.every(value => value.startsWith(BASE_URL + '/libros/'))) {
+    // Dos familias: categorías del catálogo y temas de libros por encargo (functions/sitemap-categories.xml.js).
+    if (!locs.every(value => ['/libros/', '/libros-por-encargo/'].some(base => value.startsWith(BASE_URL + base) && value.length > (BASE_URL + base).length))) {
       return { ok: false, reason: 'category sitemap contains non-category URL' };
     }
     return { ok: true };
