@@ -451,7 +451,7 @@ function notFound() {
 // Render HTML completo de la ficha
 // ---------------------------------------------------------------------------
 
-export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null, permanentSources = null) {
+export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null, permanentSources = null, opciones = {}) {
     const canonicalUrl = `${BASE}/libro/${item.id}/${slug}`;
     const safeTitle    = escapeHtml(item.title);
     // Título para leer en pantalla (h1 y miga): conectores en minúscula.
@@ -852,6 +852,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
                  placeholder="099 123 456 o tu@email.com">
           <button class="btn btn-waitlist" type="submit">Avisame cuando llegue</button>
         </div>
+        ${opciones.avisoBaja ? `<p class="waitlist-consent" style="font-size:.78rem;color:#64748b;margin-top:.5rem">Guardamos tu contacto para avisarte cuando vuelva este libro. Si dejás tu correo, el aviso trae un enlace para darte de baja y borrar tu dato cuando quieras.</p>` : ''}
         <div class="waitlist-hp" aria-hidden="true">
           <label>Empresa <input name="company" type="text" tabindex="-1" autocomplete="off"></label>
         </div>
@@ -1460,7 +1461,9 @@ export async function onRequest(context) {
                 navigationBase).toString());
     }
     const renderStartedAt = perfNow();
-    const html = renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc || '', relatedBooks, googleImages, permanentSources);
+    // AVISO-AGOTADOS-BAJA: el texto de consentimiento aparece con la misma bandera que habilita la baja.
+    const html = renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc || '', relatedBooks, googleImages, permanentSources,
+        { avisoBaja: String(context.env?.AVISO_AGOTADOS_BAJA || '').trim() === '1' });
     recordPerf(context, 'render', renderStartedAt);
 
     const totalDuration = Math.round((perfNow() - requestStartedAt) * 100) / 100;

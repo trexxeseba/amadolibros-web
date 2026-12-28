@@ -70,6 +70,65 @@ async function ensurePreviewSchema(db) {
   }
 }
 
+// ── AVISO-AGOTADOS-BAJA ─────────────────────────────────────────────────────
+// Todo lo de este bloque queda apagado salvo que AVISO_AGOTADOS_BAJA valga "1"
+// (y la tabla tenga aplicado docs/aviso-agotados/0031_stock_waitlist_baja.sql).
+// Con la bandera apagada el endpoint se comporta igual que antes.
+export const BAJA_FLAG = 'AVISO_AGOTADOS_BAJA';
+export const BAJA_PATH = '/api/stock-waitlist-baja';
+export const BAJA_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+export const RATE_LIMIT_PER_DAY = 10;
+const RATE_RETENTION_DAYS = 3;
+
+export function bajaEnabled(env) {
+  return cleanString(env?.[BAJA_FLAG]) === '1';
+}
+
+/** Token de baja: 32 bytes al azar en base64url (43 caracteres). */
+export function newUnsubscribeToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function uruguayDay(now, offsetDays = 0) {
+  return new Date(now.getTime() - 3 * 3600000 - offsetDays * 86400000).toISOString().slice(0, 10);
+}
+
+/** Firma del día y la IP: sirve para contar, no para volver a la IP. */
+async function rateIdentity(secret, ip, day) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const signature = await crypto.subtle.sign('HMAC', key, enc.encode(`stock-waitlist|${day}|${ip}`));
+  return [...new Uint8Array(signature)].slice(0, 8).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Cuenta un pedido más para esta conexión y dice si pasó el tope del día.
+ * Si la tabla no existe o D1 falla deja pasar: Turnstile sigue protegiendo y
+ * el aviso no depende de este contador.
+ */
+export async function overDailyLimit(db, { secret, ip, now, limit = RATE_LIMIT_PER_DAY }) {
+  try {
+    const day = uruguayDay(now);
+    const quien = await rateIdentity(secret, ip, day);
+    const row = await db.prepare(
+      'INSERT INTO stock_waitlist_rate (quien,dia,n) VALUES (?,?,1) ' +
+      'ON CONFLICT(quien,dia) DO UPDATE SET n=n+1 RETURNING n'
+    ).bind(quien, day).first();
+    const count = Number(row?.n) || 0;
+    if (count === 1) {
+      await db.prepare('DELETE FROM stock_waitlist_rate WHERE dia<?')
+        .bind(uruguayDay(now, RATE_RETENTION_DAYS)).run();
+    }
+    return count > limit;
+  } catch (error) {
+    console.error('[stock-waitlist] rate limit error', safeErrorName(error));
+    return false;
+  }
+}
+
 function normalizeEmail(value) {
   const email = cleanString(value).toLowerCase();
   if (email.length < 5 || email.length > 254) return null;
@@ -335,6 +394,24 @@ export function createStockWaitlistHandler({
       );
     }
 
+    // AVISO-AGOTADOS-BAJA: tope diario por conexión, después de Turnstile para
+    // que sólo cuenten pedidos de navegadores reales.
+    const baja = bajaEnabled(env);
+    if (baja) {
+      const clock = getNow();
+      const limited = clock instanceof Date && !Number.isNaN(clock.getTime()) && await overDailyLimit(db, {
+        secret: tsSecret,
+        ip: request.headers.get('CF-Connecting-IP') || '',
+        now: clock,
+      });
+      if (limited) {
+        return json({
+          error: 'Hoy ya recibimos varios pedidos de aviso desde esta conexión. Escribinos por WhatsApp y te anotamos enseguida.',
+          code: 'RATE_LIMITED',
+        }, 429);
+      }
+    }
+
     const catalog = await fetchCatalog(context).catch(() => null);
     const activeCatalogAvailable = catalog && Array.isArray(catalog.items);
     let product = activeCatalogAvailable
@@ -383,27 +460,47 @@ export function createStockWaitlistHandler({
     const sourceUrl = new URL(request.url).origin + sourcePath;
 
     const table = whatsapp ? 'stock_waitlist_whatsapp' : 'stock_waitlist';
+    const contactColumn = whatsapp ? 'whatsapp' : 'email';
+    const values = [
+      waitlistId,
+      product.id,
+      cleanString(product.title).slice(0, 500) || product.id,
+      whatsapp || email,
+      sourceUrl,
+      now.toISOString(),
+      now.toISOString(),
+    ];
+    const insertRow = withToken => db.prepare(
+      `INSERT OR IGNORE INTO ${table} ` +
+      `(id,product_id,product_title,${contactColumn},status,source_url,internal_notification_status,created_at,updated_at` +
+      `${withToken ? ',unsubscribe_token' : ''}) ` +
+      `VALUES (?,?,?,?,'waiting',?,'pending',?,?${withToken ? ',?' : ''})`
+    ).bind(...values, ...(withToken ? [newUnsubscribeToken()] : [])).run();
+
     let inserted;
     try {
-      inserted = await db.prepare(
-        `INSERT OR IGNORE INTO ${table} ` +
-        `(id,product_id,product_title,${whatsapp ? 'whatsapp' : 'email'},status,source_url,internal_notification_status,created_at,updated_at) ` +
-        "VALUES (?,?,?,?,'waiting',?,'pending',?,?)"
-      ).bind(
-        waitlistId,
-        product.id,
-        cleanString(product.title).slice(0, 500) || product.id,
-        whatsapp || email,
-        sourceUrl,
-        now.toISOString(),
-        now.toISOString()
-      ).run();
+      // El token de baja se guarda sólo para correos: a un WhatsApp le escribe
+      // una persona. Si la columna todavía no existe, el pedido se guarda igual
+      // y el notificador le pone el token al mandar el aviso.
+      if (baja && !whatsapp) {
+        try {
+          inserted = await insertRow(true);
+        } catch (error) {
+          console.error('[stock-waitlist] D1 insert con token falló', safeErrorName(error));
+          inserted = await insertRow(false);
+        }
+      } else {
+        inserted = await insertRow(false);
+      }
     } catch (error) {
       console.error('[stock-waitlist] D1 insert error', safeErrorName(error));
       return json({ error: 'No pudimos guardar el aviso. Intentá nuevamente.' }, 503);
     }
 
     if (Number(inserted?.meta?.changes) === 0) {
+      // Con la bandera encendida un pedido repetido responde igual que uno
+      // nuevo: el endpoint no sirve para averiguar si un correo ya estaba.
+      if (baja) return json({ ok: true, registered: true }, 201);
       return json({ ok: true, registered: true, already_registered: true }, 200);
     }
 
@@ -426,6 +523,7 @@ export function createStockWaitlistHandler({
     if (typeof context.waitUntil === 'function') context.waitUntil(notificationPromise);
     else await notificationPromise;
 
+    if (baja) return json({ ok: true, registered: true }, 201);
     return json({ ok: true, registered: true, already_registered: false }, 201);
   };
 }
