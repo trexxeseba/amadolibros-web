@@ -58,12 +58,14 @@ $archivo = Join-Path $carpeta 'claves-cerradas.txt'
 if ($codigo -ne 0 -or -not (Test-Path $archivo)) { Fallar 'No se pudo bajar el paquete. No se paso nada.' }
 $paquete = (Get-Content -Raw $archivo).Trim()
 Remove-Item -Recurse -Force $carpeta
+# El paquete cerrado se borra de GitHub antes de seguir: si el servidor lo rechaza, tampoco queda.
+$art = (& cmd /d /c "gh api repos/$repo/actions/runs/$id/artifacts --jq .artifacts[0].id 2>nul" | Out-String).Trim()
+if ($art -match '^[0-9]+$') { & cmd /d /c "gh api -X DELETE repos/$repo/actions/artifacts/$art 2>&1" | Out-Null }
+
+Write-Host '4 de 4. El servidor abre y guarda las claves...'
 $r = Servidor 'recibir' $paquete
 if ($r.codigo -ne 0 -or $r.texto -ne 'guardadas') { $motivo = $r.texto; Fallar "El servidor no guardo las claves ($motivo). Avisarle a Claude." }
 
-Write-Host '4 de 4. Borrando el paquete cerrado de GitHub...'
-$art = (& cmd /d /c "gh api repos/$repo/actions/runs/$id/artifacts --jq .artifacts[0].id 2>nul" | Out-String).Trim()
-if ($art -match '^[0-9]+$') { & cmd /d /c "gh api -X DELETE repos/$repo/actions/artifacts/$art 2>&1" | Out-Null }
 Write-Host ''
 Write-Host 'LISTO. Las claves de los publicadores quedaron en el servidor.' -ForegroundColor Green
 Write-Host 'Ningun publicador quedo prendido. Avisale a Claude que el paso 4 termino bien.'

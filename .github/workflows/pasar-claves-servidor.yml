@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       candado:
-        description: 'Parte pública del candado (la da el servidor)'
+        description: 'Parte pública del candado (la da el servidor), o "revisar" para mirar sólo la forma de las claves'
         required: true
       pase:
         description: 'Nombre de este pase'
@@ -47,13 +47,25 @@ jobs:
           # La dirección de los avisos es la misma que usa la corrida de GitHub.
           PRECIO_GANADOR_EMAIL_TO=$(sed -n 's/^ *PRECIO_GANADOR_EMAIL_TO: *//p' .github/workflows/vintage-nube.yml | head -1)
           export PRECIO_GANADOR_EMAIL_TO
+          # Un salto de línea al final viene de haber pegado la clave: se saca al cerrar. Cualquier otra rareza corta acá,
+          # diciendo sólo el nombre y el motivo, nunca el valor.
+          MAL=$(jq -nr '$ENV | {CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ADMIN_API_TOKEN, CLOUDFLARE_API_TOKEN, SBS_EMAIL, SBS_PASSWORD, IP_RISK_LISTS_TOKEN, RESEND_API_KEY, PRECIO_GANADOR_EMAIL_TO}
+            | to_entries[] as {key: $k, value: $x} | (($x // "") | sub("[\r\n]+$"; "")) as $v
+            | if $v == "" and $k != "CLOUDFLARE_API_TOKEN" then $k + ": falta"
+              elif ($v | explode | any(. < 32 or . == 127)) then $k + ": trae un salto de línea u otro control en el medio"
+              elif ($v | contains("\u0027")) then $k + ": trae una comilla simple"
+              else empty end')
+          [ -z "$MAL" ] || { echo "$MAL"; exit 1; }
+          echo "La forma de las claves está bien."
+          if [ "$CANDADO" = revisar ]; then exit 0; fi
           printf '%s' "$CANDADO" | base64 -d > "$RUNNER_TEMP/cierra"
           openssl x509 -in "$RUNNER_TEMP/cierra" -noout -checkend 0 >/dev/null
-          jq -n '$ENV | {CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ADMIN_API_TOKEN, CLOUDFLARE_API_TOKEN, SBS_EMAIL, SBS_PASSWORD, IP_RISK_LISTS_TOKEN, RESEND_API_KEY, PRECIO_GANADOR_EMAIL_TO}' \
+          jq -n '$ENV | {CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ADMIN_API_TOKEN, CLOUDFLARE_API_TOKEN, SBS_EMAIL, SBS_PASSWORD, IP_RISK_LISTS_TOKEN, RESEND_API_KEY, PRECIO_GANADOR_EMAIL_TO} | map_values(sub("[\r\n]+$"; ""))' \
             | openssl cms -encrypt -binary -aes-256-gcm -outform DER -recip "$RUNNER_TEMP/cierra" -keyopt rsa_padding_mode:oaep \
             | base64 -w0 > "$RUNNER_TEMP/claves-cerradas.txt"
           test -s "$RUNNER_TEMP/claves-cerradas.txt"
       - uses: actions/upload-artifact@v4
+        if: inputs.candado != 'revisar'
         with:
           name: claves-cerradas
           path: ${{ runner.temp }}/claves-cerradas.txt

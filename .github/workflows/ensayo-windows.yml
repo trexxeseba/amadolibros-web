@@ -46,5 +46,6 @@ jobs:
           cd "$RUNNER_TEMP/ensayo"
           grep -Fqx "SBS_PASSWORD='P#\$ \"ficticia\"=1'" etc/publicadores.*
           grep -Fqx "CLOUDFLARE_API_TOKEN='ficticio-api'" etc/publicadores.*
+          grep -Fqx "RESEND_API_KEY='ficticio-mail'" etc/publicadores.*
           test -f borrado
           test ! -e etc/.pase-claves

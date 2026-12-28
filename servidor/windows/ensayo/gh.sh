@@ -10,7 +10,7 @@ case "$*" in
     dato pase "$@" > "$ENSAYO/pase"
     dato candado "$@" | base64 -d > "$ENSAYO/cierra"
     export CLOUDFLARE_ACCOUNT_ID=cuenta CLOUDFLARE_ADMIN_API_TOKEN=ficticio-admin CLOUDFLARE_API_TOKEN=ficticio-api SBS_EMAIL=a@b.c \
-      SBS_PASSWORD='P#$ "ficticia"=1' IP_RISK_LISTS_TOKEN=ficticio-ip RESEND_API_KEY=ficticio-mail PRECIO_GANADOR_EMAIL_TO=x@y.z
+      SBS_PASSWORD='P#$ "ficticia"=1' IP_RISK_LISTS_TOKEN=ficticio-ip RESEND_API_KEY=$'ficticio-mail\n' PRECIO_GANADOR_EMAIL_TO=x@y.z
     eval "$(tr -d '\r' < "$D/../../../.github/workflows/pasar-claves-servidor.yml" | sed -n '/^ *jq -n /,/claves-cerradas.txt"$/p')"
     ;;
   "run list"*) echo "[{\"databaseId\":77,\"displayTitle\":\"Pasar claves al servidor $(cat "$ENSAYO/pase")\",\"status\":\"completed\",\"conclusion\":\"success\"},{\"databaseId\":76,\"displayTitle\":\"otro\",\"status\":\"completed\",\"conclusion\":\"failure\"}]" ;;
