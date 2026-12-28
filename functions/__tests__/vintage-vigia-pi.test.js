@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PENDIENTE_MS,watch,watchSignals,isSerious,brakeOn,releaseBrake,isIp,similarTo,makeReact,blockedIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
+import {PENDIENTE_MS,MAX_INTENTOS,sinAtender,watch,watchSignals,isSerious,brakeOn,releaseBrake,isIp,similarTo,makeReact,blockedIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';
 import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
 cargarListasFicticias();
@@ -286,4 +286,44 @@ test('28/12/2026: una tabla de vistas anterior al cambio no hace reaccionar a na
  await query("INSERT INTO ml_vintage_cloud_infractions_seen VALUES('v1','MLU9','COPIAS_REPLICAS',1,null,1)");
  const r=await watch({query,getInfractions:async()=>[],react:async i=>{reacciones.push(i);return {};},send:async()=>'enviado',now});
  assert.equal(r.nuevas_pi,0);assert.equal(reacciones.length,0);
+});
+
+test('28/12/2026: si la reacción falla (entera o en una publicación), la denuncia sigue pendiente y se reintenta hasta el máximo',async t=>{
+ const query=d1(t),mails=[];const send=async m=>{mails.push(m);return 'enviado';};let now=Date.parse('2026-12-28T12:00:00Z'),llamadas=0;
+ const getInfractions=async o=>o?[]:[inf('n1','COPIAS_REPLICAS','propiedad intelectual','MLU1')];
+ await watch({query,getInfractions:async()=>[],send,now});
+ // 1: la reacción revienta. 2: no pudo pausar una parecida. 3: sale bien.
+ const react=async()=>{llamadas++;if(llamadas===1)throw Object.assign(new Error('ml_caido'),{code:'ml_caido'});if(llamadas===2)return {eliminadas:[{id:'MLU1'}],pausadas:[],errores:[{id:'MLU7',error:'timeout'}]};return {eliminadas:[],pausadas:[{id:'MLU7'}],errores:[]};};
+ let r=await watch({query,getInfractions,react,send,now});assert.equal(r.sin_atender,1);assert.equal(r.freno.motivo,'infraccion_pi','el freno se pone aunque la reacción falle');
+ now+=PENDIENTE_MS+1;r=await watch({query,getInfractions,react,send,now});assert.equal(r.sin_atender,1,'una pausa fallida no la da por atendida');
+ assert.match(mails.at(-1).texto,/lo vuelve a intentar/);
+ now+=PENDIENTE_MS+1;r=await watch({query,getInfractions,react,send,now});assert.equal(r.sin_atender,0);assert.equal(llamadas,3);
+ now+=PENDIENTE_MS+1;await watch({query,getInfractions,react,send,now});assert.equal(llamadas,3,'atendida: no se repite');
+ assert.deepEqual(await sinAtender(query,now),[]);
+});
+test('28/12/2026: una reacción que nunca sale bien se intenta 4 veces y queda a la vista como sin atender',async t=>{
+ const query=d1(t);let now=Date.parse('2026-12-28T12:00:00Z'),llamadas=0;const send=async()=>'enviado';
+ const getInfractions=async o=>o?[]:[inf('n1','COPIAS_REPLICAS','propiedad intelectual','MLU1')],react=async()=>{llamadas++;return {eliminadas:[],pausadas:[],errores:[{id:'MLU1',error:'x'}]};};
+ await watch({query,getInfractions:async()=>[],send,now});
+ for(let i=0;i<8;i++){await watch({query,getInfractions,react,send,now});now+=PENDIENTE_MS+1;}
+ assert.equal(llamadas,MAX_INTENTOS);
+ now+=4*PENDIENTE_MS;assert.deepEqual(await sinAtender(query,now),[{id:'n1',item:'MLU1',intentos:MAX_INTENTOS}]);
+});
+test('28/12/2026: GitHub, SBS y el servidor leen la misma denuncia a la vez: reacciona uno solo, también al retomarla',async t=>{
+ const query=d1(t);let now=Date.parse('2026-12-28T12:00:00Z');const quien=[],send=async()=>'enviado';
+ const getInfractions=async o=>o?[]:[inf('n1','COPIAS_REPLICAS','propiedad intelectual','MLU1')];
+ const vigia=(nombre,falla)=>watch({query,getInfractions,send,now,corrida:nombre+'-'+now,react:async()=>{quien.push(nombre);if(falla)throw new Error('corte');return {eliminadas:[],pausadas:[],errores:[]};}});
+ await watch({query,getInfractions:async()=>[],send,now});
+ await Promise.all([vigia('github',true),vigia('sbs',true),vigia('servidor',true)]);
+ assert.equal(quien.length,1,'la denuncia nueva la toma una sola corrida');
+ now+=5*60000;await Promise.all([vigia('github'),vigia('sbs'),vigia('servidor')]);assert.equal(quien.length,1,'dentro del margen nadie se la saca al responsable');
+ now+=PENDIENTE_MS;await Promise.all([vigia('github'),vigia('sbs'),vigia('servidor')]);
+ assert.equal(quien.length,2,'pasado el margen la retoma una sola');
+ now+=PENDIENTE_MS+1;await Promise.all([vigia('github'),vigia('sbs'),vigia('servidor')]);assert.equal(quien.length,2);
+});
+test('28/12/2026: la reacción real anota como error no poder leer la denunciada ni las parecidas; un 404 no es error',async()=>{
+ const src=(await import('node:fs')).readFileSync(new URL('../../scripts/vintage-cloud/vigia-pi.mjs',import.meta.url),'utf8');
+ const cuerpo=src.slice(src.indexOf('const eliminar=async it=>'),src.indexOf('return {eliminadas:borradas'));
+ assert.doesNotMatch(cuerpo,/catch\{(continue|break);\}/,'ninguna falla de lectura se traga en silencio');
+ assert.match(cuerpo,/e\?\.status!==404/);
 });
