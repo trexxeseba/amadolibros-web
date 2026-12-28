@@ -4,6 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';
 import * as cat from '../../scripts/librerias/catalogo.mjs';
 import {FUENTES} from '../../scripts/librerias/fuentes.mjs';
@@ -340,4 +343,37 @@ test('arranque del servidor y scripts de Windows: sigue la versión aprobada, na
   assert.doesNotMatch(carga, /Set-Content|Out-File|Set-Clipboard|Add-Content/, 'la llave no se guarda en la computadora');
   assert.match(carga, /\$llave \| & cmd \/c "\$wrangler secret put LIBRERIAS_TOKEN/, 'a Cloudflare va por la entrada del comando, no como argumento');
   assert.doesNotMatch(leerArchivo('servidor/windows/3-estado.ps1'), /cat [^\n]*secret|LIBRERIAS_TOKEN=\$|printenv|systemctl (start|stop|enable|restart)/, 'el estado solo mira');
+});
+
+test('seguir la versión aprobada: si la instalación falla, no se da por instalada, vuelve a la anterior y reintenta', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'version-')); t.after(() => fs.rmSync(dir, {recursive: true, force: true}));
+  const git = (donde, ...a) => execFileSync('git', ['-c', 'user.name=prueba', '-c', 'user.email=prueba@example.invalid', '-c', 'commit.gpgsign=false', ...a], {cwd: donde, encoding: 'utf8'}).trim();
+  const origen = path.join(dir, 'origen'), repo = path.join(dir, 'repo'), bin = path.join(dir, 'bin'), marca = path.join(dir, 'estado', 'instalada'), registro = path.join(dir, 'registro');
+  fs.mkdirSync(path.join(origen, 'servidor'), {recursive: true}); fs.mkdirSync(bin);
+  // Un instalador de mentira: anota que corrió y falla si existe el archivo "romper".
+  const instalador = v => `echo "instala ${v}" >> "${registro}"\n[ ! -e "${path.join(dir, 'romper')}" ] || exit 7\n`;
+  const publicar = v => { fs.writeFileSync(path.join(origen, 'servidor', 'instalar.sh'), instalador(v)); git(origen, 'add', '-A'); git(origen, 'commit', '-q', '-m', v); return git(origen, 'rev-parse', 'HEAD'); };
+  git(origen, 'init', '-q', '-b', 'servidor-aprobado');
+  const v1 = publicar('v1');
+  git(dir, 'clone', '-q', '--branch', 'servidor-aprobado', 'file://' + origen, repo);
+  fs.writeFileSync(path.join(bin, 'systemctl'), `#!/bin/bash\necho "systemctl $*" >> "${registro}"\n`, {mode: 0o755});
+  const correr = () => spawnSync('bash', [new URL('../../servidor/seguir-version.sh', import.meta.url).pathname], {encoding: 'utf8', env: {...process.env, PATH: bin + ':' + process.env.PATH, VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: path.join(dir, 'no-existe'), VINTAGE_VERSION_LOCK: path.join(dir, 'candado'), VINTAGE_VERSION_MARCA: marca}});
+  const leido = () => fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').trim().split('\n') : [];
+  const instalada = () => fs.existsSync(marca) ? fs.readFileSync(marca, 'utf8').trim() : null;
+  // Primera vez: instala y anota. Segunda, sin cambios: no hace nada.
+  assert.equal(correr().status, 0); assert.equal(instalada(), v1);
+  assert.deepEqual(leido(), ['instala v1', 'systemctl try-restart vintage-librerias.service']);
+  assert.equal(correr().status, 0); assert.equal(leido().length, 2, 'sin versión nueva no reinstala');
+  // Versión nueva cuya instalación falla: no se anota, el código vuelve a v1 y no se reinicia el lector.
+  const v2 = publicar('v2'); fs.writeFileSync(path.join(dir, 'romper'), '');
+  const falla = correr();
+  assert.equal(falla.status, 1); assert.match(falla.stdout, /La instalación falló/);
+  assert.equal(instalada(), v1); assert.equal(git(repo, 'rev-parse', 'HEAD'), v1);
+  assert.deepEqual(leido().slice(2), ['instala v2']);
+  // A la hora siguiente se intenta de nuevo (antes veía "ya estoy en esa versión" y salía sin reparar).
+  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(2), ['instala v2', 'instala v2']);
+  fs.rmSync(path.join(dir, 'romper'));
+  assert.equal(correr().status, 0);
+  assert.equal(instalada(), v2); assert.equal(git(repo, 'rev-parse', 'HEAD'), v2);
+  assert.deepEqual(leido().slice(4), ['instala v2', 'systemctl try-restart vintage-librerias.service']);
 });
