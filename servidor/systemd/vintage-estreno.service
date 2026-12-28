@@ -1,0 +1,9 @@
+[Unit]
+Description=Comprobar SBS en el servidor y encenderlo si está aprobado
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/vintage/estrenar-sbs.sh
+TimeoutStartSec=200min
