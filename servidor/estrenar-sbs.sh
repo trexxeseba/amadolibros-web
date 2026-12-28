@@ -54,7 +54,12 @@ if [ "$(cat "$ESTADO/keepalive" 2>/dev/null || true)" != "$VERSION" ]; then
   # Se anota antes de correr: si falla, no se insiste cada diez minutos.
   echo "$VERSION" > "$ESTADO/keepalive"
   rm -f "$ESTADO/keepalive-bien"
-  if paso keepalive token_vigente 1500; then echo "$VERSION" > "$ESTADO/keepalive-bien"; fi
+  rc=0
+  paso keepalive token_vigente 1500 || rc=$?
+  case "$rc" in
+    0) echo "$VERSION" > "$ESTADO/keepalive-bien";;
+    75) rm -f "$ESTADO/keepalive"; anotar sbs_keepalive esperando_turno;; # Otra corrida en esta máquina: se reintenta.
+  esac
 fi
 
 [ "$PEDIDO" = si ] && [ ! -e "$ETC/sbs-encendido" ] || exit 0

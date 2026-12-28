@@ -45,6 +45,10 @@ test('ocupado espera y reintenta; una falla no enciende ni insiste, y no se filt
  m.version('b'.repeat(40));m.sale('prueba','prueba_lista');m.sale('keepalive','frenado_por_infraccion_pi');r=m.correr();
  assert.deepEqual([r.pasos,r.encendido],[['keepalive'],false],'con el freno puesto no se estrena');
 });
+test('si la comprobación encuentra otra corrida en la máquina, espera y la repite',t=>{
+ const m=mundo(t);m.sale('keepalive','x',75);let r=m.correr();assert.deepEqual([r.pasos,r.estados,r.encendido],[['keepalive'],['sbs_keepalive=esperando_turno'],false]);
+ m.sale('keepalive','token_vigente');r=m.correr();assert.deepEqual([r.pasos,r.encendido],[['keepalive','prueba'],true]);
+});
 test('una salida sin resumen es falla, no un corte del guion',t=>{
  const m=mundo(t);fs.writeFileSync(m.p('salida-keepalive'),'algo raro\n');assert.deepEqual(m.correr().estados,['sbs_keepalive=fallo codigo:0 sin_detalle']);
 });

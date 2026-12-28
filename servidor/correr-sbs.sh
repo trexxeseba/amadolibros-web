@@ -11,7 +11,8 @@ mkdir -p "$BASE/motor"
 
 # Una sola a la vez en esta máquina. Entre máquinas decide el candado de D1 (scripts/vintage-cloud/corridas.mjs).
 exec 9>"$BASE/corrida.lock"
-flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 0; }
+# La subida que encuentra otra en curso no es una falla; una comprobación sí tiene que saber que no corrió (75 = ocupado).
+flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; case "$PEDIDA" in keepalive|prueba) exit 75;; *) exit 0;; esac; }
 
 faltan=()
 for v in VINTAGE_REPO_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN IP_RISK_LISTS_TOKEN SBS_EMAIL SBS_PASSWORD; do

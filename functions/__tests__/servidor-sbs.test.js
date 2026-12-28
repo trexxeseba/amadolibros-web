@@ -67,6 +67,7 @@ test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
  const r=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});
  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Ya hay una corrida en curso/);
+ const c=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT,'keepalive'],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});assert.equal(c.status,75,'una comprobación que no corrió no pasa por buena');
 });
 test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
