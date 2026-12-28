@@ -6,6 +6,8 @@
  * clic de anuncio (gclid/gbraid/wbraid) trajeron a esa persona. Gaby copia el
  * código en Airtable (campo "Código web") y así una venta por WhatsApp se puede
  * atribuir a la campaña que la trajo. No guarda nombre, teléfono ni email.
+ * Sin clic de anuncio, avisa de dónde vino la visita: la marca del enlace o el
+ * sitio anterior, el último de los últimos 30 días. /api/wa-ref le pone nombre.
  */
 (function () {
   'use strict';
@@ -37,6 +39,34 @@
         }
       }
     } catch (_e) { /* sin almacenamiento: el código igual se agrega */ }
+  }
+
+  var ORIGIN_KEY = 'amado_origen';
+  var ORIGIN_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+  // Pasos de la propia compra o del ingreso: no son de dónde vino la persona.
+  var NOT_ORIGIN = /(?:^|\.)(?:amadolibros\.com|mercadopago\.[a-z.]+|accounts\.google\.[a-z.]+)$/;
+
+  function rememberOrigin() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      var utm = (params.get('utm_source') || '').slice(0, 40);
+      var source = utm;
+      if (!source && document.referrer) {
+        source = new URL(document.referrer).hostname.toLowerCase().slice(0, 40);
+        if (NOT_ORIGIN.test(source)) return;
+      }
+      if (!source) return;
+      if (/^(?:cpc|ppc|paid.*|ads?)$/i.test(params.get('utm_medium') || '')) source += '_ads';
+      var s = storage();
+      if (s) s.setItem(ORIGIN_KEY, JSON.stringify({ source: source, campaign: (params.get('utm_campaign') || '').slice(0, 80), ts: Date.now() }));
+    } catch (_e) { /* sin origen: el código igual se agrega */ }
+  }
+
+  function storedOrigin() {
+    try {
+      var data = JSON.parse(storage().getItem(ORIGIN_KEY) || 'null');
+      return data && Date.now() - Number(data.ts) <= ORIGIN_AGE_MS ? data : null;
+    } catch (_e) { return null; }
   }
 
   function storedClickId() {
@@ -80,14 +110,15 @@
 
   function report(code, anchor) {
     var click = storedClickId();
+    var from = click || storedOrigin();
     var payload = JSON.stringify({
       ref: code,
       page: window.location.pathname.slice(0, 300),
       product_id: productId(anchor),
       click_id: click ? click.value : '',
       click_id_type: click ? click.type : '',
-      utm_source: click ? click.source : '',
-      utm_campaign: click ? click.campaign : '',
+      utm_source: from ? from.source : '',
+      utm_campaign: from ? from.campaign : '',
     });
     try {
       if (navigator.sendBeacon) {
@@ -112,6 +143,7 @@
   }
 
   rememberClickId();
+  rememberOrigin();
   document.addEventListener('click', onClick, true);
   window.AmadoWaRef = { withCode: withCode, newCode: newCode };
 })();

@@ -8,8 +8,7 @@ import { faviconHeadHtml } from '../_shared/brand.js';
 
 const script = readFileSync(new URL('../../astro-front/public/wa-ref.js', import.meta.url), 'utf8');
 
-function browser(search = '', pathname = '/libro/MLU123/x') {
-  const store = new Map();
+function browser(search = '', pathname = '/libro/MLU123/x', referrer = '', store = new Map()) {
   const listeners = {};
   const beacons = [];
   const window = {
@@ -17,7 +16,7 @@ function browser(search = '', pathname = '/libro/MLU123/x') {
     localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) },
     crypto: { getRandomValues: a => { for (let i = 0; i < a.length; i++) a[i] = i * 7; return a; } },
   };
-  const document = { addEventListener: (n, h) => { listeners[n] = h; } };
+  const document = { referrer, addEventListener: (n, h) => { listeners[n] = h; } };
   const navigator = { sendBeacon: (url, blob) => { beacons.push({ url, blob }); return true; } };
   runInNewContext(script, { window, document, navigator, URL, URLSearchParams, Uint8Array, JSON, Date, Math, Blob, String, Number });
   return { window, listeners, beacons, store };
@@ -74,4 +73,24 @@ test('wa-ref API: guarda en D1 una vez por código', async () => {
 
 test('wa-ref: el script se carga en las páginas del servidor', () => {
   assert.match(faviconHeadHtml(), /\/wa-ref\.js/);
+});
+
+test('wa-ref: guarda si la visita vino de Instagram, ChatGPT o un buscador', async () => {
+  const origen = async (search, referrer, store) => {
+    const b = browser(search, '/', referrer, store);
+    b.listeners.click({ target: { closest: () => ({ href: 'https://wa.me/59899841325?text=Hola', getAttribute: () => '' }) } });
+    return parseWaRef(JSON.parse(await b.beacons[0].blob.text())).utm_source;
+  };
+  assert.equal(await origen('?utm_source=ig&utm_medium=social'), 'instagram');
+  assert.equal(await origen('?utm_source=ig&utm_medium=paid'), 'instagram_ads');
+  assert.equal(await origen('', 'https://l.instagram.com/?u=x'), 'instagram');
+  assert.equal(await origen('?utm_source=chatgpt.com'), 'chatgpt');
+  assert.equal(await origen('', 'https://www.google.com.uy/'), 'google');
+  assert.equal(await origen('', 'https://accounts.google.com/'), '');
+  assert.equal(await origen('', 'https://www.amadolibros.com/catalogo'), '');
+  assert.equal(await origen('', 'https://www.mercadopago.com.uy/'), '');
+  const store = new Map();
+  await origen('?utm_source=ig', '', store);
+  assert.equal(await origen('', 'https://www.amadolibros.com/', store), 'instagram', 'sigue al navegar por el sitio');
+  assert.equal(await origen('?gclid=Cj0KCQiA_prueba-123&utm_source=google', '', store), 'google', 'el clic de anuncio manda');
 });
