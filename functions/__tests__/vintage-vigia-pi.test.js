@@ -250,3 +250,14 @@ test('18/12/2026: 2 horas sin lectura frenan las altas (freno de lectura) y la p
  await watch({query,getInfractions:pages([]),getCases:async()=>[],send,now:t0+3*3600000+1});
  assert.equal(await brakeOn(query,{now:t0+3*3600000+2}),null,'la lectura válida levanta el freno de lectura');
 });
+
+test('28/12/2026: una denuncia sobre un libro que no es de SBS lo bloquea por su ISBN, y se reconocen los bloqueos viejos con el SKU entero',async t=>{
+ const query=d1(t),I=['9788861826885','9788861826892'];
+ const items={MLU1:{id:'MLU1',title:'Uno',status:'active',seller_id:2341378249,seller_custom_field:'NOYHA-'+I[0],attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc'}]},
+  MLU2:{id:'MLU2',title:'Dos',status:'active',seller_id:2341378249,seller_custom_field:'VJRO-MLU12345678',attributes:[{id:'BOOK_PUBLISHER',value_name:'Abc'}]}};
+ const ml={get:async p=>{if(p.includes('/items/search'))return {results:Object.keys(items)};const one=p.match(/^\/items\/(MLU\d+)/);if(one)return items[one[1]];return new URL('https://x'+p).searchParams.get('ids').split(',').map(id=>({code:200,body:items[id]}));},put:async()=>{}};
+ const r=await makeReact(ml,query)([{item:'MLU1'}]);
+ assert.equal(r.eliminadas[0].isbn,I[0]);assert.equal(r.pausadas[0].isbn,'VJRO-MLU12345678','una ficha no se toma por ISBN');
+ await query("INSERT INTO ml_vintage_cloud_ip_blocked(item_id,isbn,motivo,at) VALUES('MLU9',?,'x',1)",['XNZTRYC-'+I[1]]);
+ const b=await blockedIsbns(query);assert.ok(b.has(I[0])&&b.has(I[1]));assert.ok(!b.has('12345678'));
+});

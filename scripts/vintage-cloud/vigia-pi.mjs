@@ -8,7 +8,7 @@
 //  - manda un mail de ALARMA con la publicación y el motivo.
 // La primera vez toma como vistas las infracciones que ya existen (no salta por las viejas).
 // Sólo lee de Mercado Libre; escribe sólo en sus tablas de D1.
-import {isbnDeSku} from '../vintage-local/sku.mjs';
+import {isbnDeSku,isbnFinal} from '../vintage-local/sku.mjs';
 import '../lib/ip-risk-auto.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
@@ -32,7 +32,8 @@ export async function blockedSchema(query){
 export async function blockItems(query,rows,now=Date.now()){await blockedSchema(query);for(const r of rows)await query(`INSERT INTO ${BLOCKED}(item_id,isbn,motivo,at,catalog_id) VALUES(?,?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET motivo=excluded.motivo,catalog_id=COALESCE(excluded.catalog_id,${BLOCKED}.catalog_id)`,[r.item_id,r.isbn??null,r.motivo??'',now,r.catalog_id??null]);}
 export async function blockedIds(query){await blockedSchema(query);return new Set((await query(`SELECT item_id FROM ${BLOCKED}`)).map(r=>String(r.item_id)));}
 export async function blockedCatalogIds(query){await blockedSchema(query);return new Set((await query(`SELECT catalog_id FROM ${BLOCKED} WHERE catalog_id IS NOT NULL AND catalog_id<>''`)).map(r=>String(r.catalog_id)));}
-export async function blockedIsbns(query){await blockedSchema(query);return new Set((await query(`SELECT isbn FROM ${BLOCKED} WHERE isbn IS NOT NULL AND isbn<>''`)).map(r=>String(r.isbn)));}
+// Hasta el 28/12/2026 los libros que no eran de SBS se bloquearon con el SKU entero (NOYHA-978…): se reconocen también por su ISBN.
+export async function blockedIsbns(query){await blockedSchema(query);return new Set((await query(`SELECT isbn FROM ${BLOCKED} WHERE isbn IS NOT NULL AND isbn<>''`)).flatMap(r=>[String(r.isbn),isbnFinal(r.isbn)]).filter(Boolean));}
 
 // Qué publicaciones activas se parecen a una denunciada: misma editorial, o mismo patrón del filtro
 // de propiedad intelectual. Decisión de Seba (08/11/2026): ante una denuncia no se defiende, se
@@ -223,7 +224,7 @@ const publisherOf=it=>(it?.attributes??[]).find(a=>['BOOK_PUBLISHER','PUBLISHER'
 export function makeReact(ml,query){
  return async items=>{
   const pausadas=[],eliminadas=[],errores=[];
-  const datos=it=>({id:it.id,title:it.title,isbn:isbnDeSku(it.seller_custom_field),catalog_id:it.catalog_product_id??null});
+  const datos=it=>({id:it.id,title:it.title,isbn:isbnFinal(it.seller_custom_field)??isbnDeSku(it.seller_custom_field),catalog_id:it.catalog_product_id??null});
   const pause=async it=>{try{if(String(it.seller_id)!==SELLER)return;if(it.status==='active')await ml.put(`/items/${it.id}`,{status:'paused'});pausadas.push(datos(it));}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
   // 13/12/2026 (Seba): la publicación que Mercado Libre marca se ELIMINA directamente (cerrar y borrar), sin reactivarla nunca.
   // Las parecidas siguen pausadas: no las marcó Mercado Libre y borrarlas por patrón sería irreversible.
