@@ -13,6 +13,8 @@ import * as cat from './catalogo.mjs';
 
 const execFileP = promisify(execFile);
 const pausa = ms => new Promise(r => setTimeout(r, ms));
+// Diez "no existe" seguidos en fichas que la librería ofrece en su mapa: la web está contestando mal, no se agotaron todas juntas.
+export const MAX_NO_EXISTE = 10;
 export const AGENTE = 'AmadoCatalogo/1.0'; // nombre propio y corto: el cortafuegos de varias librerías rechaza nombres largos
 
 export async function bajar(url) {
@@ -78,7 +80,7 @@ export async function correr({id, fuente = FUENTES[id], query, catalogo = null, 
     if (fuente.max_mapa) urls = urls.sort((a, b) => String(b.lastmod).localeCompare(String(a.lastmod))).slice(0, fuente.max_mapa);
     res.descubiertas = await C.guardarUrls(query, id, urls, ahora());
   }
-  let seguidas = 0;
+  let seguidas = 0, noExiste = 0;
   bucle: while (ahora() < fin && res.leidas + res.sin_ficha + res.sin_isbn + res.ilegibles < max) {
     if (dueno && !await C.latido(query, id, dueno, ahora())) { res.corte = 'turno_perdido'; break; }
     const tanda = await C.proximas(query, id, 40, ahora());
@@ -96,6 +98,9 @@ export async function correr({id, fuente = FUENTES[id], query, catalogo = null, 
       await C.guardarFicha(query, url, sirve ? ficha : null, ahora());
       if (ficha?.estado) res[ficha.estado]++; else if (sirve) res.leidas++; else res.ilegibles++;
       seguidas = sirve ? 0 : seguidas + 1;
+      // Las numeradas (fuente.serie) saltean números: ahí un 404 es normal. En las demás se corta, para no dar por agotado lo publicado.
+      noExiste = ficha?.estado === 'sin_ficha' ? noExiste + 1 : 0;
+      if (!fuente.serie && noExiste >= MAX_NO_EXISTE) { res.corte = 'la_web_dijo_404'; break bucle; }
       if (seguidas >= 5) { res.corte = 'cinco_fallas_seguidas'; break bucle; }
     }
   }

@@ -129,12 +129,23 @@ test('el lector no lee si otro tiene el turno, y lo suelta aunque la web lo cort
   assert.equal(corte.corte, 'robots_403');
   assert.equal(await cat.tomarTurno(m.query, 'sanz', 'github-3', MIN, T0 + 1000), true, 'el turno quedó libre');
 });
-test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy, las que no se publican', async t => {
+test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy, todas las activas', async t => {
   const m = mundo(t, {mudadas: null}); await cat.preparar(m.query);
-  // Pasan primero las que no se publican en Mercado Libre. Las que sí (marcialpons, sanz, gestalt, libromotor) van con OK aparte.
-  assert.deepEqual([...EN_SERVIDOR].sort(), Object.keys(FUENTES).filter(f => FUENTES[f].activa && !FUENTES[f].publica).sort());
+  assert.deepEqual([...EN_SERVIDOR].sort(), Object.keys(FUENTES).filter(f => FUENTES[f].activa).sort());
+  assert.equal((await mundo(t, {mudadas: ['gestalt']}).op('tomarTurno', {fuente: 'sanz', dueno: 'servidor-sanz', ms: 30 * MIN})).resultado, false, 'una sin mudar no recibe turno');
   for (const fuente of Object.keys(FUENTES)) assert.equal((await m.op('tomarTurno', {fuente, dueno: 'servidor-' + fuente, ms: 30 * MIN})).resultado, EN_SERVIDOR.includes(fuente), fuente);
   assert.equal(await servicio({tiendas: [], catalogo: m.remoto(), log: () => {}}), 'sin_tiendas');
+});
+
+test('una web que contesta "no existe" a todo corta la lectura y no agota el catálogo; en las numeradas es normal', async t => {
+  const m = mundo(t); await cat.preparar(m.query);
+  for (const id of ['gestalt', 'desvan']) await cat.guardarUrls(m.query, id, Array.from({length: 30}, (_, i) => ({url: `https://${FUENTES[id].host}/libro/DV${i}`, lastmod: String(i)})), T0);
+  const leer = async u => u.endsWith('/robots.txt') ? {status: 200, html: ''} : {status: 404, html: ''};
+  const correrId = id => correr({id, query: m.query, leer, esperar: async () => {}, minutos: 30, ahora: () => T0 + MIN, log: () => {}});
+  const g = await correrId('gestalt');
+  assert.deepEqual([g.corte, g.sin_ficha], ['la_web_dijo_404', 10]);
+  const d = await correrId('desvan');
+  assert.deepEqual([d.corte, d.sin_ficha], ['al_dia', 30]);
 });
 
 test('una lectura cuenta una sola vez aunque el pedido se repita, y una vieja no pisa a una nueva', async t => {
