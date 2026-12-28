@@ -23,6 +23,7 @@ import { BASE, fetchCatalog, fetchPausedItem } from './_shared/catalog.js';
 import { promoBannerScript, promoEndGuardScript, promoUiAllowed, webPromoActive } from './_shared/web-promo.js';
 import { slugify } from './_shared/slug.js';
 import { goneResponse } from './_shared/gone.js';
+import { conAmadito } from './_shared/amadito.js';
 import { scheduleCrawlAnalytics } from './_shared/crawl-analytics.js';
 
 const LEGACY_ROOT_REDIRECTS = [
@@ -318,11 +319,11 @@ export async function onRequest(context) {
                 ? 'public, max-age=31536000, immutable'
                 : 'no-store',
         );
-        return finish(new Response(response.body, {
+        return finish(conAmadito(new Response(response.body, {
             status:     response.status,
             statusText: response.statusText,
             headers:    newHeaders,
-        }));
+        }), context.request, url));
     }
 
     if (isHashedAstroAsset) {
@@ -349,7 +350,7 @@ export async function onRequest(context) {
         statusText: response.statusText,
         headers: newHeaders,
     });
-    return finish(withPromoEndGuard(finalResponse, context.env, url.pathname));
+    return finish(conAmadito(withPromoEndGuard(finalResponse, context.env, url.pathname), context.request, url));
 }
 
 // Páginas HTML generadas mientras la promo web está vigente reciben un guard que
