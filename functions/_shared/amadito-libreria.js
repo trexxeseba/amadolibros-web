@@ -27,7 +27,7 @@ CÓMO ES UN ENCARGO, PASO A PASO
 5. Si le sirve, coordinan la reserva. La forma de pago y la seña, si corresponde, se informan ahí, antes de empezar.
 6. La librería se ocupa de todo el recorrido y, cuando llega, coordina entrega, envío o retiro.
 Plazos: muchos encargos demoran 12 a 18 días desde que se confirman; el de cada libro figura en su ficha o se confirma antes de reservar. Hay miles de encargos con precio y plazo ya publicados.
-Por qué encargarlo acá y no traerlo por cuenta propia: un precio final en pesos conocido de antemano, alguien que revisa que sea la edición correcta y se ocupa del recorrido, y una persona que responde por WhatsApp.
+Lo que tiene de bueno encargarlo con nosotros: un precio final en pesos conocido de antemano, alguien que revisa que sea la edición correcta y se ocupa de todo el recorrido, y una persona que responde por WhatsApp.
 
 ENTREGA
 - ${STORE_COPY.delivery}. En algunos casos puede ser en unas 2 horas, según disponibilidad, zona y horario, a confirmar por WhatsApp. El cadete no llega de sorpresa: antes se coordina la franja.
