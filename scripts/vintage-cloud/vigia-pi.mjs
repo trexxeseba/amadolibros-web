@@ -60,6 +60,14 @@ export function isIp(infraction){
 async function schema(query){
  await query(`CREATE TABLE IF NOT EXISTS ${SEEN} (id TEXT PRIMARY KEY,item_id TEXT,subgroup TEXT,ip INTEGER NOT NULL,created TEXT,seen_at INTEGER NOT NULL)`);
  await query(`CREATE TABLE IF NOT EXISTS ${FLAGS} (key TEXT PRIMARY KEY,value TEXT NOT NULL,at INTEGER NOT NULL)`);
+ // pendiente=1: denuncia anotada cuya reacción todavía no terminó bien (28/12/2026). Antes quedaba como vista apenas se anotaba: si la
+ // corrida se cortaba o la reacción fallaba, no se atendía nunca. "tomada" es la corrida responsable: una sola a la vez.
+ // Las filas viejas quedan sin marca: ya se atendieron.
+ const cols=async()=>new Set((await query(`SELECT name FROM pragma_table_info('${SEEN}')`)).map(c=>c.name));
+ let hay=await cols();
+ for(const [c,tipo] of [['pendiente','INTEGER'],['tomada','TEXT'],['tomada_at','INTEGER'],['intentos','INTEGER']])if(!hay.has(c)){
+  try{await query(`ALTER TABLE ${SEEN} ADD COLUMN ${c} ${tipo}`);}catch(e){hay=await cols();if(!hay.has(c))throw e;}// otra corrida la agregó a la vez
+ }
 }
 // Frenos (13/12/2026, Seba): queda UN solo freno, el de DENUNCIA (clave freno_pi): una infracción, denuncia, aviso grave, reputación o un
 // cierre que no se pudo comprobar. Sólo lo levanta Seba (liberar_freno). Una lectura limpia nunca lo toca.
@@ -94,6 +102,16 @@ const CAB_VIGIA=['APP: AMADO VINTAGE (VIGÍA DE MERCADO LIBRE)','PROYECTO: FILTR
 const PIE_VIGIA=['','Cómo desactivarlo o modificarlo:','- Este aviso sale de scripts/vintage-cloud/vigia-pi.mjs (función failClosed); el workflow "Vintage vigía" corre cada ~7 minutos.','- Cambiar cuántas fallas avisan o cuántas horas frenan: FALLAS_PARA_AVISAR y MS_PARA_FRENAR en ese mismo archivo.','- Apagar el vigía entero: desactivar el workflow "Vintage vigía" en Actions.'];
 // El vigía no pudo leer o recibió datos incompletos. Cuenta las fallas seguidas (se reinician con una lectura válida):
 // mail a la 3.ª falla y mail cuando pasan 2 horas desde la primera (ahí brakeOn frena las altas). Devuelve qué mail mandó, o null.
+// Una reacción tarda menos que el corte de la tarea (8 minutos). Pasado este tiempo, una denuncia que sigue pendiente es de una
+// corrida que se cortó: la retoma la siguiente. Antes no, para no reaccionar dos veces si hay otro vigía corriendo.
+export const PENDIENTE_MS=15*60000;
+// Veces que se intenta atender una denuncia. Después queda pendiente para revisarla a mano y la vigilancia avisa (sinAtender).
+export const MAX_INTENTOS=4;
+// Denuncias que siguen sin atender pasada una hora: o se agotaron los intentos, o ningún vigía corre.
+export async function sinAtender(query,now=Date.now()){
+ try{return (await query(`SELECT id,item_id,intentos FROM ${SEEN} WHERE pendiente=1 AND COALESCE(tomada_at,seen_at)<?`,[now-4*PENDIENTE_MS])).map(f=>({id:String(f.id),item:f.item_id??null,intentos:Number(f.intentos??0)}));}
+ catch{return [];}// tabla anterior al cambio: nada pendiente
+}
 export async function failClosed(query,{fuente='denuncias',que,detalle,send=sendMail,now=Date.now(),runUrl=null}){
  let enviar=null,v=null,desde=now;
  try{
@@ -137,7 +155,7 @@ export async function registrarCierreFallido(query,{itemId,isbn=null,catalogId=n
 }
 
 // Revisa las infracciones. getInfractions(offset) devuelve una página (10) de las más nuevas primero.
-async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCases=async()=>[],react=null,send=sendMail,now=Date.now(),runUrl=null,maxPages=80}){
+async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCases=async()=>[],react=null,send=sendMail,now=Date.now(),runUrl=null,maxPages=80,corrida=`${process.env.VIGIA_EJECUTOR??'vigia'}-${process.env.GITHUB_RUN_ID??process.pid}-${now}-${Math.random().toString(36).slice(2,10)}`}){
  await schema(query);
  // Primera corrida: se aprende lo que hay y no se avisa. Se marca con una bandera, no contando
  // filas: en una cuenta sin infracciones la primera corrida no guarda nada y la siguiente volvería
@@ -146,6 +164,14 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
  const baseline=!armed;
  if(baseline)await query(`INSERT OR IGNORE INTO ${FLAGS}(key,value,at) VALUES('vigia_armado','1',?)`,[now]);
  const fresh=[];
+ // Anota la denuncia a nombre de esta corrida. Si otra corrida la anotó en el mismo instante, la atiende esa: acá se saltea.
+ // Si no se pudo anotar, se atiende igual (una denuncia leída se atiende primero) y la lectura queda como no válida.
+ const anotar=async(fila,reacciona)=>{
+  try{
+   await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at,pendiente,tomada,tomada_at,intentos) VALUES(?,?,?,?,?,?,?,?,?,?)`,[...fila,now,reacciona?1:null,reacciona?corrida:null,reacciona?now:null,reacciona?1:null]);
+   return !reacciona||(await query(`SELECT tomada FROM ${SEEN} WHERE id=?`,[fila[0]]))[0]?.tomada===corrida;
+  }catch{falla('registro_fallido');return true;}
+ };
  // Fallas de lectura o de registro: no cortan la reacción a lo ya leído (una denuncia leída se atiende primero) pero la corrida
  // termina como lectura NO válida (freno de lectura) en finish().
  let lectura=null;const falla=c=>{lectura??=c;};
@@ -159,9 +185,7 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
     const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
     if(seen)continue;
     const ip=isSerious(inf)?1:0;
-    try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,inf.element_id??inf.related_item_id??null,inf.filter_subgroup??null,ip,inf.date_created??null,now]);}
-    catch{falla('registro_fallido');}
-    if(ip&&!baseline)fresh.push(inf);
+    if(await anotar([id,inf.element_id??inf.related_item_id??null,inf.filter_subgroup??null,ip,inf.date_created??null],Boolean(ip&&!baseline))&&ip&&!baseline)fresh.push(inf);
    }
    // Se recorren todas las páginas (no se confía en el orden): son pocas llamadas por hora.
    if(list.length<10)break;
@@ -176,11 +200,19 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
   const id='case:'+String(c.id??c.case_id??'');if(id==='case:')continue;
   const seen=(await query(`SELECT id FROM ${SEEN} WHERE id=?`,[id]))[0];
   if(seen)continue;
-  try{await query(`INSERT OR IGNORE INTO ${SEEN}(id,item_id,subgroup,ip,created,seen_at) VALUES(?,?,?,?,?,?)`,[id,c.item_id??c.element_id??null,'BPP_'+String(c.current_status??c.status??''),1,c.date_created??c.due_date??null,now]);}catch{falla('registro_fallido');}
   // Una denuncia vieja que recién ahora se alcanza a leer se anota sin alarma: sólo reaccionan las de los últimos 3 días.
-  const edad=now-Date.parse(c.date_created??'');
-  if(!baseline&&!(edad>3*86400000))fresh.push({id,element_id:c.item_id??c.element_id??null,filter_subgroup:'DENUNCIA_BPP',reason:`Denuncia del Brand Protection Program (${c.current_status??c.status??''}). Vence: ${c.due_date??'sin dato'}.`,date_created:c.date_created??null});
+  const edad=now-Date.parse(c.date_created??''),reacciona=!baseline&&!(edad>3*86400000);
+  if(await anotar([id,c.item_id??c.element_id??null,'BPP_'+String(c.current_status??c.status??''),1,c.date_created??c.due_date??null],reacciona)&&reacciona)fresh.push({id,element_id:c.item_id??c.element_id??null,filter_subgroup:'DENUNCIA_BPP',reason:`Denuncia del Brand Protection Program (${c.current_status??c.status??''}). Vence: ${c.due_date??'sin dato'}.`,date_created:c.date_created??null});
  }
+ // Denuncias que otra corrida anotó y no terminó de atender (se cortó o la reacción falló). Tomarlas es una sola operación de la
+ // base por denuncia: si dos vigías corren a la vez, la toma uno solo, y el otro recién puede tomarla pasado el margen.
+ // Una corrida que no puede reaccionar no las toma: se las deja a una que sí.
+ if(react)try{
+  const ya=new Set(fresh.map(x=>String(x.id)));
+  await query(`UPDATE ${SEEN} SET tomada=?,tomada_at=?,intentos=COALESCE(intentos,0)+1 WHERE pendiente=1 AND COALESCE(tomada_at,seen_at)<? AND COALESCE(intentos,0)<?`,[corrida,now,now-PENDIENTE_MS,MAX_INTENTOS]);
+  for(const p of await query(`SELECT id,item_id,subgroup,created,intentos FROM ${SEEN} WHERE pendiente=1 AND tomada=?`,[corrida]))if(!ya.has(String(p.id)))
+   fresh.push({id:p.id,element_id:p.item_id,filter_subgroup:p.subgroup,reason:`Quedó sin atender en una corrida anterior; se atiende ahora (intento ${p.intentos} de ${MAX_INTENTOS}).`,date_created:p.created});
+ }catch{falla('registro_fallido');}
  // Cierre de la corrida: sólo una lectura completa y bien registrada cuenta como válida y levanta el freno de lectura.
  const finish=async result=>{if(lectura)throw problem(lectura);await markReadOk(query,now,'denuncias');return {...result,freno:await brakeOn(query,{now})};};
  if(!fresh.length)return finish({baseline,nuevas_pi:0,denuncias_abiertas:cases===null?null:openCases.length});
@@ -194,11 +226,15 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
  const lines=items.map(i=>`- ${i.title??i.item??'(sin publicación)'}${i.item?` (${i.item})`:''}\n  ${i.subgroup??''}: ${i.reason}\n  ${i.fecha??''}`).join('\n');
  const pausadas=reaccion?.pausadas??[],eliminadas=reaccion?.eliminadas??[];
  const lista=(arr)=>arr.length?'\n'+arr.slice(0,40).map(p=>`- ${p.title??p.id} (${p.id})`).join('\n')+(arr.length>40?`\n… y ${arr.length-40} más`:''):'';
- const reaccionTexto=reaccion?.error?`No se pudo reaccionar (${reaccion.error}): revisá las publicaciones a mano.`:`Se eliminaron ${eliminadas.length} publicaciones marcadas por Mercado Libre (sin reactivarlas) y se pausaron ${pausadas.length} parecidas por editorial o patrón. Todas quedaron bloqueadas: no se reactivan ni se vuelven a publicar.${eliminadas.length?'\n\nELIMINADAS:'+lista(eliminadas):''}${pausadas.length?'\n\nPAUSADAS (parecidas):'+lista(pausadas):''}${reaccion?.errores?.length?`\n\nNo se pudieron tocar ${reaccion.errores.length}: revisalas a mano.`:''}`;
+ const reaccionTexto=reaccion?.error?`No se pudo reaccionar (${reaccion.error}): revisá las publicaciones a mano.`:`Se eliminaron ${eliminadas.length} publicaciones marcadas por Mercado Libre (sin reactivarlas) y se pausaron ${pausadas.length} parecidas por editorial o patrón. Todas quedaron bloqueadas: no se reactivan ni se vuelven a publicar.${eliminadas.length?'\n\nELIMINADAS:'+lista(eliminadas):''}${pausadas.length?'\n\nPAUSADAS (parecidas):'+lista(pausadas):''}${reaccion?.errores?.length?`\n\nNo se pudieron tocar ${reaccion.errores.length}: el vigía lo vuelve a intentar en la próxima corrida. Si querés, revisalas a mano.`:''}`;
  // 09/12/2026: guía para responder la denuncia a tiempo (toolkit del Brand Protection Program: 3 a 4 días; si el titular la retira, se borra del historial).
  const guia=items.some(i=>i.subgroup==='DENUNCIA_BPP')?'\n\nCÓMO RESPONDER LA DENUNCIA (antes de 72 horas):\n1. La publicación denunciada ya se eliminó. Si querés responder igual, abrí la denuncia desde Denuncias del Brand Protection Program.\n2. Respondé con la factura de la distribuidora (SBS, Arnoia o Celesa) que prueba que el libro es original y nuevo.\n3. Escribile al titular pidiéndole que retire la denuncia: si la retira, la sanción se borra del historial.\nSi no se responde a tiempo, Mercado Libre la da de baja sola y cuenta como infracción.':'';
  const mail=await send({asunto:`ALARMA: ${items.length} infracción${items.length>1?'es':''} de propiedad intelectual. Publicador FRENADO`,texto:`Mercado Libre marcó ${items.length===1?'una publicación':`${items.length} publicaciones`} de Amado Vintage por propiedad intelectual.\n\n${lines}\n\n${reaccionTexto}${guia}\n\nEl publicador quedó frenado y no publica más hasta que lo liberes: pedíselo a Claude o corré el workflow "Vintage publicador (nube)" con la acción liberar_freno.${runUrl?`\n\nCorrida: ${runUrl}`:''}`});
- const done=await finish({baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,reaccion,mail});
+ // Quedan atendidas sólo si la reacción terminó sin ningún error. Si falló entera o no pudo tocar alguna publicación, siguen
+ // pendientes a nombre de esta corrida y otra las retoma pasado el margen. Sólo esta corrida puede darlas por atendidas.
+ const completa=!react||Boolean(reaccion&&!reaccion.error&&!reaccion.errores?.length);
+ if(completa)for(const i of items)await query(`UPDATE ${SEEN} SET pendiente=NULL WHERE id=? AND (tomada=? OR tomada IS NULL)`,[String(i.id),corrida]);
+ const done=await finish({baseline,nuevas_pi:items.length,denuncias_abiertas:cases===null?null:openCases.length,reaccion,mail,sin_atender:completa?0:items.length});
  return {...done,freno:value};
 }
 
@@ -231,12 +267,12 @@ export function makeReact(ml,query){
   const eliminar=async it=>{try{if(String(it.seller_id)!==SELLER)return;await eliminarItem(ml,it.id);eliminadas.push(datos(it));}catch(e){errores.push({id:it.id,error:e.code??String(e)});}};
   for(const i of items){
    if(!i.item)continue;
-   let den;try{den=await ml.get(`/items/${i.item}?attributes=${ITEM_FIELDS}`);}catch{continue;}
+   let den;try{den=await ml.get(`/items/${i.item}?attributes=${ITEM_FIELDS}`);}catch(e){if(e?.status!==404)errores.push({id:i.item,error:e?.code??String(e)});continue;}// 404: Mercado Libre ya la sacó, no hay nada que eliminar
    await eliminar(den);
    // Parecidas: todas las activas de la cuenta (scan) con misma editorial o mismo patrón.
    const all=[];let scroll=null;
-   for(let page=0;page<400;page++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);let r;try{r=await ml.get(`/users/${SELLER}/items/search?${q}`);}catch{break;}if(!Array.isArray(r?.results)||!r.results.length)break;all.push(...r.results);scroll=r.scroll_id??null;if(!scroll)break;}
-   for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(bulkItemsPath(group,ITEM_FIELDS));}catch{continue;}const cands=(Array.isArray(r)?r:[]).map(bulkEntryItem).filter(Boolean).map(b=>({...b,publisher:publisherOf(b)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
+   for(let page=0;page<400;page++){const q=new URLSearchParams({search_type:'scan',limit:'100',status:'active'});if(scroll)q.set('scroll_id',scroll);let r;try{r=await ml.get(`/users/${SELLER}/items/search?${q}`);}catch(e){errores.push({id:'parecidas',error:e?.code??String(e)});break;}if(!Array.isArray(r?.results)||!r.results.length)break;all.push(...r.results);scroll=r.scroll_id??null;if(!scroll)break;}
+   for(let k=0;k<all.length;k+=20){const group=all.slice(k,k+20);let r;try{r=await ml.get(bulkItemsPath(group,ITEM_FIELDS));}catch(e){errores.push({id:'parecidas',error:e?.code??String(e)});continue;}const cands=(Array.isArray(r)?r:[]).map(bulkEntryItem).filter(Boolean).map(b=>({...b,publisher:publisherOf(b)}));for(const sim of similarTo({...den,publisher:publisherOf(den)},cands))await pause(sim);}
   }
   const unique=[...new Map(pausadas.map(p=>[p.id,p])).values()],borradas=[...new Map(eliminadas.map(p=>[p.id,p])).values()];
   await blockItems(query,[...borradas.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia_eliminada',catalog_id:p.catalog_id})),...unique.map(p=>({item_id:p.id,isbn:p.isbn,motivo:'reaccion_denuncia',catalog_id:p.catalog_id}))]);
