@@ -206,7 +206,8 @@ async function watchInner({query,getInfractions,getItemTitle=async()=>null,getCa
  }
  // Denuncias que otra corrida anotó y no terminó de atender (se cortó o la reacción falló). Tomarlas es una sola operación de la
  // base por denuncia: si dos vigías corren a la vez, la toma uno solo, y el otro recién puede tomarla pasado el margen.
- try{
+ // Una corrida que no puede reaccionar no las toma: se las deja a una que sí.
+ if(react)try{
   const ya=new Set(fresh.map(x=>String(x.id)));
   await query(`UPDATE ${SEEN} SET tomada=?,tomada_at=?,intentos=COALESCE(intentos,0)+1 WHERE pendiente=1 AND COALESCE(tomada_at,seen_at)<? AND COALESCE(intentos,0)<?`,[corrida,now,now-PENDIENTE_MS,MAX_INTENTOS]);
   for(const p of await query(`SELECT id,item_id,subgroup,created,intentos FROM ${SEEN} WHERE pendiente=1 AND tomada=?`,[corrida]))if(!ya.has(String(p.id)))
