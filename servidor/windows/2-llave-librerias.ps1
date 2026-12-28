@@ -15,6 +15,8 @@ param(
 $ErrorActionPreference = 'Stop'
 # Texto simple y sin marca inicial (BOM) hacia los programas, sin depender del perfil de Windows.
 $OutputEncoding = [System.Text.Encoding]::ASCII
+# Si la consola esta en UTF-8, Windows PowerShell 5 agrega esa marca igual, por su cuenta: hay que cambiarle la entrada.
+try { [Console]::InputEncoding = [System.Text.Encoding]::ASCII } catch { }
 # Que wrangler tape los datos sensibles en su registro, aunque la computadora tuviera puesto lo contrario.
 $env:WRANGLER_LOG_SANITIZE = 'true'
 $llaveSsh = Join-Path (Join-Path $HOME '.ssh') 'amado_servidor'
@@ -37,6 +39,10 @@ if ($Acceso -notmatch '^https://amado-librerias\.[a-z0-9-]+\.workers\.dev$') { C
 if (-not (Test-Path $llaveSsh)) { Cortar 'Falta la llave del servidor: primero va el paso 1 (1-llave-ssh.ps1).' }
 if (-not (Test-Path (Join-Path 'worker-librerias' 'wrangler.toml'))) { Cortar 'Hay que correrlo parado en la carpeta del proyecto (amadolibros-web).' }
 if (-not (Get-Command npx -ErrorAction SilentlyContinue)) { Cortar 'Falta Node.js (npx).' }
+
+# Prueba con un texto cualquiera que a los programas les llega exacto lo que se les manda, antes de crear la llave.
+'prueba-de-envio' | & cmd /d /c 'findstr /x prueba-de-envio' | Out-Null
+if ($LASTEXITCODE -ne 0) { Cortar 'Esta consola le agrega algo a lo que se manda. No se creo ninguna llave. Avisarle a Claude.' }
 
 Write-Host '1 de 5. Probando la entrada al servidor...'
 $r = Servidor 'listo'
