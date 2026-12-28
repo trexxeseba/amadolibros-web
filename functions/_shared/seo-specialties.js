@@ -92,6 +92,40 @@ export const SEO_SPECIALTIES = Object.freeze([
     keywords: ['aceptacion y compromiso', 'act terapia', 'terapia act', 'act clinica', 'guia act', 'act en la', 'dialectico comportamental', 'dbt', 'mbsr', 'mindfulness integrado', 'cognitivo conductual con mindfulness', 'analitico funcional', 'terapia contextual', 'terapias contextuales'],
     excludeKeywords: ['homestuck'],
   },
+  {
+    id: 'trauma-y-apego',
+    name: 'Trauma, disociación y apego',
+    title: 'Libros de Trauma, Disociación y Apego | Amado',
+    h1: 'Libros de trauma, disociación y apego: EMDR y teoría polivagal',
+    description: 'Libros de trauma psicológico, disociación, EMDR, teoría polivagal y teoría del apego para profesionales. Títulos en stock en Uruguay y búsqueda por encargo.',
+    audience: 'psicólogos clínicos, psiquiatras, psicoterapeutas, residentes, docentes y estudiantes de posgrado',
+    intro: 'Reunimos bibliografía sobre trauma psicológico, disociación, EMDR, teoría polivagal y teoría del apego. Los títulos en stock están debajo de esta presentación y, si necesitás otro, lo buscamos por encargo con el autor, el ISBN o una foto de la tapa.',
+    presentation: [
+      'Las experiencias traumáticas y los vínculos de los primeros años dejan huellas que la clínica estudia desde hace décadas. Esta página reúne libros sobre trauma psicológico y trauma complejo, disociación, EMDR, teoría polivagal y teoría del apego, con textos fundacionales como los de John Bowlby y obras actuales de aplicación en el consultorio.',
+      'La selección está pensada para psicólogas y psicólogos clínicos, psiquiatras, psicoterapeutas, residentes, docentes y estudiantes de posgrado. Vas a encontrar manuales de intervención, guías para evaluar el apego y el trauma en la infancia, textos sobre el abordaje de la disociación y del trastorno límite de la personalidad, y libros que explican la regulación del sistema nervioso para llevar al trabajo con pacientes.',
+      'Antes de elegir, conviene mirar el nivel de cada libro: un tratado teórico cumple una función distinta a la de un manual de técnicas o una guía de divulgación bien fundamentada. Cada título enlaza con su ficha en Amado Libros, donde podés revisar la edición. Si el libro que necesitás no figura en la lista, escribinos por WhatsApp y lo buscamos por encargo.',
+    ],
+    topics: ['trauma complejo y trauma infantil', 'disociación y trastorno límite de la personalidad', 'EMDR y procesamiento del trauma', 'teoría polivagal y regulación del sistema nervioso', 'teoría del apego y evaluación del vínculo', 'intervención con niños, adolescentes y familias'],
+    keywords: ['emdr', 'trauma complejo', 'trauma infantil', 'trauma precoz', 'trauma psicologico', 'evaluacion del trauma', 'curar el trauma', 'lo traumatico', 'disociacion', 'polivagal', 'bowlby', 'entender apego', 'entender el apego', 'evaluar el apego', 'vinculos del apego', 'neurobiologia del apego'],
+    excludeKeywords: ['monstruo', 'mama lastima', 'criar con apego', 'crianza respetuosa'],
+  },
+  {
+    id: 'veterinaria',
+    name: 'Veterinaria',
+    title: 'Libros de Veterinaria: Clínica y Producción Animal | Amado',
+    h1: 'Libros de veterinaria: clínica, medicina equina y producción animal',
+    description: 'Libros de veterinaria, medicina equina, producción bovina y farmacología veterinaria. Títulos en stock en Uruguay y búsqueda de bibliografía profesional por encargo.',
+    audience: 'veterinarias y veterinarios, estudiantes de la carrera, técnicos de campo, productores ganaderos y criadores de caballos',
+    intro: 'Reunimos libros de veterinaria disponibles en Uruguay y buscamos por encargo bibliografía publicada en España, Argentina y otros mercados editoriales. Trabajamos con el autor, el ISBN, la editorial y la edición para distinguir un manual clínico de una guía de campo, y una obra vigente de una simple reimpresión.',
+    presentation: [
+      'La medicina veterinaria abarca la clínica de animales de compañía, la medicina equina y la sanidad de los rodeos y majadas de producción. Esta página reúne en un mismo lugar los libros del área que tenemos en stock: manuales de farmacología, atlas ilustrados, guías de diagnóstico, textos de reproducción y obras sobre el manejo de explotaciones bovinas y ovinas.',
+      'La selección está pensada para veterinarias y veterinarios en ejercicio, estudiantes de la carrera, técnicos de campo, productores ganaderos y criadores de caballos que buscan una fuente confiable de consulta. Vas a encontrar títulos sobre suturas, enfermedades infecciosas de los rumiantes, parasitología, ecografía reproductiva, rehabilitación de lesiones equinas y gestión de una clínica veterinaria.',
+      'Antes de elegir, conviene revisar la especie y el nivel de cada libro: una guía práctica resulta ideal para la consulta diaria y un atlas o un tratado acompaña el estudio más profundo. Cada título enlaza con su ficha en Amado Libros, donde podés revisar la edición. Si el libro de veterinaria que necesitás no figura en la lista, escribinos por WhatsApp y lo buscamos por encargo con el autor, el ISBN o una foto de la tapa.',
+    ],
+    topics: ['clínica y cirugía veterinaria', 'farmacología y parasitología', 'medicina y reproducción equina', 'producción y sanidad bovina', 'enfermedades de rumiantes y porcinos', 'gestión de clínicas e inspección animal'],
+    keywords: ['veterinaria', 'veterinarias', 'veterinario', 'veterinarios', 'bovina', 'bovino', 'bovinos', 'equina', 'equino', 'rumiantes', 'lesiones del caballo', 'masaje del caballo', 'ante mortem'],
+    excludeKeywords: ['infantil', 'infantiles', 'superstar', 'jeringa', 'antigua', 'patrulla', 'moruchina', 'maletin', 'dentista', 'libro negro'],
+  },
 ]);
 
 export const SEO_SPECIALTY_IDS = new Set(SEO_SPECIALTIES.map(item => item.id));

@@ -1,0 +1,20 @@
+[Unit]
+Description=Publicador de SBS en Amado Vintage
+Wants=network-online.target
+After=network-online.target
+# Encendido a propósito: sin este archivo la corrida no arranca aunque el horario esté activo.
+ConditionPathExists=/etc/vintage/sbs-encendido
+
+[Service]
+Type=oneshot
+User=vintage
+Group=vintage
+EnvironmentFile=/etc/vintage/publicadores.secret
+ExecStart=/usr/local/lib/vintage/correr-sbs.sh publicar
+TimeoutStartSec=170min
+MemoryMax=80%
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/vintage

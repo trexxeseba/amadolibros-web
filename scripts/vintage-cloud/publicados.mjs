@@ -51,3 +51,18 @@ export async function importarLote(query,filas,{ahora=Date.now(),paralelo=6}={})
  }}));
  return {enviadas:validas.length,descartadas};
 }
+// Anota una publicación ya creada aunque la reserva sea de otra corrida del mismo origen o no exista (un alta que se
+// reconcilia más tarde). No pisa la de otro origen ni una ya publicada. true = el registro quedó con esta publicación.
+export async function anotarPublicado(query,{isbn,origen,dueno,itemId,ahora=Date.now()}){
+ const i=limpio(isbn),o=texto(origen,'falta_origen'),id=texto(itemId,'falta_publicacion');
+ await query(`INSERT INTO ${PUBLICADOS}(seller_id,isbn,estado,origen,item_id,dueno,vence,creado,actualizado) VALUES(?,?,'publicado',?,?,?,0,?,?) ON CONFLICT(seller_id,isbn) DO UPDATE SET estado='publicado',item_id=excluded.item_id,dueno=excluded.dueno,vence=0,actualizado=excluded.actualizado WHERE ${PUBLICADOS}.estado='reservado' AND ${PUBLICADOS}.origen=excluded.origen`,[SELLER,i,o,id,texto(dueno,'falta_dueno'),ahora,ahora]);
+ return (await fila(query,i))?.item_id===id;
+}
+// Lo que usa el motor de SBS (scripts/vintage-local/engine.mjs). SBS puede retomar sus reservas vencidas: además de esta
+// tabla tiene su propio recibo por ISBN en el servidor, que no deja crear dos veces el mismo libro.
+export const registroSbs=(query,dueno)=>({
+ abrir:()=>esquema(query),
+ reservar:isbn=>reservar(query,{isbn,origen:'sbs',dueno,retomar:true}),
+ publicado:(isbn,itemId)=>anotarPublicado(query,{isbn,origen:'sbs',dueno,itemId}),
+ soltar:isbn=>soltar(query,{isbn,dueno}),
+});

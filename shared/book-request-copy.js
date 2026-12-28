@@ -1,6 +1,10 @@
 /** Textos de la búsqueda de libros que comparten la página y los correos. */
 export const RESPONSE_TIME_TEXT =
-  'Te respondemos dentro de las 24 horas de lunes a jueves. Si tu pedido llega un viernes o durante el fin de semana, dentro de las 72 horas.';
+  'Te pasamos precio y plazo en menos de 48 horas. Si es urgente, marcalo y lo vemos primero.';
+
+/** En el correo de confirmación el pedido ya salió: la urgencia se avisa respondiendo. */
+export const CONFIRMATION_TIME_TEXT =
+  'Te pasamos precio y plazo en menos de 48 horas. Si es urgente, respondé este correo y lo vemos primero.';
 
 const SITE = 'https://www.amadolibros.com';
 

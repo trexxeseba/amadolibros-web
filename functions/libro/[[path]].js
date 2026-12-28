@@ -27,6 +27,8 @@ import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_FONTS_HEAD } from '../_shared/
 import { isGenericAuthor, realAuthor, stripGenericAuthorMention } from '../_shared/generic-author.js';
 import { BASE, fetchCatalog, fetchPausedItem } from '../_shared/catalog.js';
 import { delMismoAutor, esEncargoConPrecio, fetchVintageIndex } from '../_shared/vintage-web.js';
+import { TEMAS_ENCARGO, temaEncargoPath, temaFrase } from '../_shared/encargo-temas.js';
+import { directosDelAutor, ID_DIRECTO } from '../_shared/libros-directos.js';
 import { promoAwareCacheControl, promoWasHtml } from '../_shared/web-promo.js';
 import { transferDisplayPrice } from '../_shared/descuentos.js';
 // QW3A: misma validación de ISBN→GTIN que ya usa el feed de Merchant — nunca
@@ -64,7 +66,7 @@ import {
 } from '../../shared/whatsapp-messages.js';
 import { isPausedProductInSeoCohort } from '../_shared/paused-seo-cohort.js';
 import { deliveryBadgeHtml, DELIVERY_BADGE_STYLES } from '../../shared/delivery-badge.js';
-import { googleReviewsHtml } from '../../shared/google-reviews.js';
+import { googleRatingHtml, googleReviewsHtml } from '../../shared/google-reviews.js';
 import { purchaseTrustHtml } from '../../shared/purchase-trust.js';
 import { pruebaSocialHtml } from '../../shared/prueba-social.js';
 import { familyCrossHtml, familyThemeForBook } from '../../shared/amado-family-cross.js';
@@ -474,9 +476,11 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         ? item._amadoSchema
         : null;
     const seoOverride  = PRODUCT_SEO_OVERRIDES[item.id] || null;
-    const documentTitle = escapeHtml(seoOverride?.title || editorial?.seo_title || item.title);
     // Libro que traemos por encargo con precio publicado (vintage-web.js).
     const encargo = esEncargoConPrecio(item);
+    const autorTitulo = encargo && displayAuthor && item.title.length + displayAuthor.length <= 70 ? `, ${displayAuthor}` : '';
+    const documentTitle = escapeHtml(seoOverride?.title || editorial?.seo_title || (encargo ? `${item.title}${autorTitulo} | Por encargo en Uruguay` : item.title));
+    const temaEncargo = encargo ? (item.categorias || []).map(ruta => ruta[0]).find(t => TEMAS_ENCARGO.has(t)) || '' : '';
     const plazoEncargo = encargo && Number(item.plazo_dias) > 0 ? Number(item.plazo_dias) : null;
     const indexWhenPaused = seoOverride?.indexWhenPaused === true ||
         isPausedProductInSeoCohort(item.id) || (encargo && item.indexable === true);
@@ -524,7 +528,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         ? rawDescription.replace('universidadá Morrieá Schwartz', 'universidad, Morrie Schwartz')
             .replace(/\bdespues\b/g, 'después').replace(/\btraves\b/g, 'través')
         : rawDescription;
-    const descriptionHtml = description && !editorial
+    const descriptionHtml = description && (!editorial || editorial.show_original_description)
         ? `<div class="book-description"><h2>Descripción</h2><p>${escapeHtml(description)}</p></div>`
         : '';
     const waMessage = buildBookWhatsAppMessage({
@@ -681,6 +685,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
             'price': String(price),
             'availability': 'https://schema.org/BackOrder',
             'itemCondition': 'https://schema.org/NewCondition',
+            'eligibleRegion': { '@type': 'Country', 'name': 'UY' },
+            ...(plazoEncargo ? { 'deliveryLeadTime': { '@type': 'QuantitativeValue', 'value': plazoEncargo, 'unitCode': 'DAY' } } : {}),
             'seller': { '@type': 'OnlineStore', '@id': `${BASE}/#bookstore`, 'name': 'Amado Libros', 'url': `${BASE}/` },
         };
     }
@@ -853,12 +859,22 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         <p class="waitlist-status" id="waitlist-status" role="status" aria-live="polite"></p>
       </form>` : ''}`;
 
+    // Por encargo con precio: respuesta corta y verificable a «¿cómo consigo este libro en Uruguay?», con la reputación de la librería.
+    const encargoHtml = encargo ? `<section class="encargo-como" aria-labelledby="encargo-como">
+      <h2 id="encargo-como">Cómo conseguir este libro en Uruguay</h2>
+      <p>En Amado Libros traemos «${safeVisibleTitle}» a Uruguay por encargo. Cuesta $${priceUY}${plazoEncargo ? ` y lo recibimos en unos ${plazoEncargo} días` : ''}. Nos escribís por WhatsApp, te confirmamos la disponibilidad y la fecha antes de reservar, y coordinamos la entrega en Montevideo o el envío a todo el país.</p>
+      ${googleRatingHtml()}
+      <p><a href="${temaEncargo ? temaEncargoPath(temaEncargo) : '/libros-por-encargo'}">${temaEncargo ? `Más libros de ${escapeHtml(temaFrase(temaEncargo))} por encargo` : 'Más libros por encargo'}</a></p>
+    </section>` : '';
+
     const schemaBreadcrumb = {
         '@context': 'https://schema.org',
         '@type':    'BreadcrumbList',
         'itemListElement': [
             { '@type': 'ListItem', 'position': 1, 'name': 'Inicio', 'item': `${BASE}/` },
-            { '@type': 'ListItem', 'position': 2, 'name': item.title.substring(0, 80) },
+            // Mismo camino que se ve en la página. En las fichas sin precio lo suma el middleware.
+            ...(encargo ? [{ '@type': 'ListItem', 'position': 2, 'name': 'Libros por encargo', 'item': `${BASE}/libros-por-encargo` }] : []),
+            { '@type': 'ListItem', 'position': encargo ? 3 : 2, 'name': item.title.substring(0, 80) },
         ],
     };
 
@@ -1092,6 +1108,8 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     .trust-box li{font-size:.84rem;color:#334155;padding-left:1.25rem;position:relative}
     .trust-box li::before{content:"\\2713";position:absolute;left:0;color:#15803d;font-weight:700}
     .trust-box a{color:#9a3412;font-weight:600}
+    .encargo-como{margin-top:1.25rem;display:grid;gap:.75rem;justify-items:start}
+    .encargo-como h2{font-size:1.1rem}
     .shipping{font-size:.82rem;color:#64748b;margin-top:1rem;padding:.75rem 1rem;
               background:white;border:1px solid #e2e8f0;border-radius:.5rem}
     .seo-opportunity{margin-top:1rem;padding:1rem;background:#fff7ed;
@@ -1142,6 +1160,7 @@ ${siteHeaderHtml()}
     ${essentialHtml}
     ${inStock ? moreDetailsHtml : ''}
     ${inStock ? googleReviewsHtml({ limit: 3, seed: item.id, columns: 1, title: 'Lo que cuentan quienes ya compraron' }) : ''}
+    ${encargoHtml}
     ${editorialHtml}
     ${!inStock ? moreDetailsHtml : ''}
     ${seoOpportunityHtml}
@@ -1309,7 +1328,7 @@ export async function onRequest(context) {
     const providedSlug = pathParts[1] || null;
 
     // Validar formato ID
-    if (!id || !/^MLU\d+$/.test(id)) {
+    if (!id || !(/^MLU\d+$/.test(id) || ID_DIRECTO.test(id))) {
         return notFound();
     }
 
@@ -1408,6 +1427,7 @@ export async function onRequest(context) {
     // Se completa con libros por encargo del mismo autor: enlaces entre fichas para el lector y para Google.
     if (realAuthor(item.author) && relatedBooks.length < 4) {
         relatedBooks.push(...delMismoAutor(await fetchVintageIndex(context), item, 4 - relatedBooks.length));
+        if (relatedBooks.length < 4) relatedBooks.push(...await directosDelAutor(context, item, 4 - relatedBooks.length));
     }
 
     const positions = originalImages.map(source => coverSources(item).indexOf(source));

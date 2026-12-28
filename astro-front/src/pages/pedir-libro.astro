@@ -52,7 +52,7 @@ const jsonLd = {
         <h1 id="request-title">Contanos qué libro querés encontrar</h1>
         <p>
           Con un título incompleto, el autor, el ISBN o una foto de la tapa podemos empezar.
-          Te respondemos en 24 a 72 horas.
+          Te pasamos precio y plazo en menos de 48 horas.
         </p>
         <div class="request-rating"><Fragment set:html={googleRatingHtml({ dark: true })} /></div>
         <div class="request-direct">
@@ -106,6 +106,11 @@ const jsonLd = {
           <small id="contact-help">Lo usamos para responderte sobre esta búsqueda.</small>
           <small id="contact-error" class="contact-error" role="alert" hidden></small>
         </div>
+
+        <label class="urgent-field field-wide">
+          <input type="checkbox" id="request-urgent" name="urgent" value="1">
+          <span>Es urgente, lo necesito cuanto antes</span>
+        </label>
 
         <div class="form-actions field-wide">
           <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp-field">
@@ -201,6 +206,7 @@ const jsonLd = {
         <p id="request-result-message"></p>
         <a id="request-wa" href="https://wa.me/59899841325" target="_blank" rel="noopener noreferrer"
           data-cta-location="book_request_form">Si preferís, continuar por WhatsApp</a>
+        <a id="request-save" href="https://wa.me/" target="_blank" rel="noopener noreferrer" hidden>Guardar mi pedido en mi WhatsApp</a>
         <a id="request-another" href="/pedir-libro/" hidden>Hacer otra consulta</a>
       </section>
       <section class="request-more" aria-labelledby="request-more-title">
@@ -208,7 +214,7 @@ const jsonLd = {
         <ol>
           <li><strong>1.</strong> Completás lo que sabés.</li>
           <li><strong>2.</strong> Recibimos tu solicitud y cómo contactarte.</li>
-          <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde en un plazo de 24 a 72 horas.</li>
+          <li><strong>3.</strong> Nuestro equipo hace la búsqueda y te responde en menos de 48 horas.</li>
         </ol>
         <p class="request-more-note">{RESPONSE_TIME_TEXT} Te confirmamos la edición, el estado, el precio y el plazo estimado antes de que decidas reservar.</p>
         <div class="request-more-links">
@@ -352,6 +358,16 @@ const jsonLd = {
     }
   }
 
+  // Con su propio número se abre el chat consigo mismo; con correo, elige dónde guardarlo.
+  function saveHref(contact, code, query) {
+    let digits = contact.includes('@') ? '' : contact.replace(/\D/g, '');
+    if (/^0?9\d{7}$/.test(digits)) digits = `598${digits.replace(/^0/, '')}`;
+    else if (/^00/.test(digits)) digits = digits.slice(2);
+    if (!/^[1-9]\d{9,14}$/.test(digits)) digits = '';
+    const message = `Mi pedido en Amado Libros\nLibro: ${query}\nCódigo: ${code}\nMe pasan precio y plazo en menos de 48 horas.\nWhatsApp de Amado Libros: https://wa.me/${WA_NUMBER}`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+  }
+
   function trackSubmitted(type, code) {
     return new Promise(resolve => {
       if (typeof window.gtag !== 'function') { resolve(); return; }
@@ -383,6 +399,7 @@ const jsonLd = {
 
     const result = await registerRequest({
       request_type: type,
+      urgent: Boolean(data.get('urgent')),
       reply_contact: String(data.get('reply_contact') || '').trim(),
       contact_name: String(data.get('contact_name') || '').trim(),
       query,
@@ -422,7 +439,12 @@ const jsonLd = {
     if (result.confirmed) {
       if (code) await trackSubmitted(type, code);
       form.hidden = true;
-      if (resultMessage) resultMessage.textContent = `Recibimos tu solicitud. Código: ${code}. ${result.copySent ? 'Te enviamos una copia a tu correo. ' : ''}Te respondemos al contacto que indicaste dentro de las 24 horas de lunes a jueves, y dentro de las 72 horas si tu pedido llega un viernes o durante el fin de semana.`;
+      if (resultMessage) resultMessage.textContent = `Recibimos tu solicitud. Código: ${code}. ${result.copySent ? 'Te enviamos una copia a tu correo. ' : ''}Te respondemos al contacto que indicaste en menos de 48 horas.`;
+      const save = document.querySelector('#request-save');
+      if (save && code) {
+        save.href = saveHref(String(data.get('reply_contact') || '').trim(), code, query);
+        save.hidden = false;
+      }
       const another = document.querySelector('#request-another');
       if (another) another.hidden = false;
     } else {
@@ -440,6 +462,8 @@ const jsonLd = {
   .contact-error { color: #a52a20; font-weight: 600; }
   .contact-error[hidden] { display: none; }
   #reply-contact[aria-invalid="true"] { border-color: #a52a20; }
+  .urgent-field { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 600; cursor: pointer; }
+  .urgent-field input { width: 22px; height: 22px; flex: none; accent-color: var(--salmon-hover); }
   .request-options { border: 0; padding: 0; }
   .request-options summary { cursor: pointer; font-weight: 700; font-size: .82rem; color: var(--salmon-hover); min-height: 28px; padding: .25rem 0; text-decoration: underline; text-underline-offset: .15em; }
   .request-options summary:focus-visible { outline: 3px solid #b4442a; outline-offset: 4px; }

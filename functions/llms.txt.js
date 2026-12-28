@@ -10,12 +10,14 @@ import { BRAND, CONTACT } from './_shared/brand.js';
 import { SEO_SPECIALTIES, specialtyPath } from './_shared/seo-specialties.js';
 import { SEO_AUTHORS } from './_shared/seo-authors.js';
 import { STORE_COPY } from '../shared/store-facts.js';
+import { GOOGLE_RATING, GOOGLE_REVIEWS_URL } from '../shared/google-reviews.js';
+import { TEMAS_ENCARGO, temaEncargoPath, temasConPrecio } from './_shared/encargo-temas.js';
 import { SEO_GUIDES } from './_shared/seo-guides.js';
 
 const oneLine = value => String(value ?? '').replace(/\s+/g, ' ').trim();
 const link = (path, label, note) => `- [${oneLine(label)}](${BASE}${path})${note ? `: ${oneLine(note)}` : ''}`;
 
-export function llmsTxt() {
+export function llmsTxt({ temas = [...TEMAS_ENCARGO.keys()] } = {}) {
   const lines = [
     `# ${BRAND.name}`,
     '',
@@ -36,10 +38,17 @@ export function llmsTxt() {
     link('/catalogo', 'Catálogo', 'buscador de todos los libros en stock, por título, autor o ISBN. La búsqueda acepta /catalogo?q=texto'),
     link('/temas', 'Temas', 'el catálogo ordenado por materia'),
     link('/pedir-libro/', 'Pedir un libro', 'formulario para encargar un título que no figura en el catálogo'),
-    link('/libros-por-encargo', 'Libros por encargo', 'títulos que la librería consigue a pedido'),
+    link('/libros-por-encargo', 'Libros por encargo', 'títulos que la librería trae a pedido; miles tienen precio en pesos y plazo publicados en su ficha'),
     link('/libros-agotados-importados-uruguay', 'Libros agotados e importados en Uruguay', 'cómo trabaja la búsqueda de ediciones difíciles de encontrar y la impresión a pedido de títulos descatalogados de libre circulación'),
     link('/regalos', 'Regalos', 'libros en stock elegidos para regalar'),
     link('/liquidacion', 'Liquidación', 'libros en stock con precio rebajado'),
+    '',
+    '## Libros por encargo',
+    '',
+    'Amado Libros trae a Uruguay libros importados y difíciles de conseguir. Las fichas por encargo con precio muestran el valor en pesos uruguayos, el ISBN y el plazo estimado. Una persona de la librería confirma por WhatsApp la disponibilidad y la fecha antes de reservar, y coordina la entrega en Montevideo, el envío a todo el país o el retiro.',
+    '',
+    `- Reputación: ${GOOGLE_RATING.rating} de 5 en Google, con ${GOOGLE_RATING.count} reseñas al ${GOOGLE_RATING.asOf.split('-').reverse().join('/')} (${GOOGLE_REVIEWS_URL})`,
+    ...temas.map(id => link(temaEncargoPath(id), `${TEMAS_ENCARGO.get(id)} por encargo`)),
     '',
     '## Guías',
     '',
@@ -76,8 +85,9 @@ export function llmsTxt() {
   return lines.join('\n');
 }
 
-export function onRequest() {
-  return new Response(llmsTxt(), {
+export async function onRequest(ctx) {
+  const temas = (await temasConPrecio(ctx).catch(() => [])).map(t => t.id);
+  return new Response(llmsTxt({ temas }), {
     headers: {
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': 'public, max-age=3600',

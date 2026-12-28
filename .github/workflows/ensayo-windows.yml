@@ -1,0 +1,35 @@
+name: Ensayo del paso 2 en Windows
+
+# Corre servidor/windows/2-llave-librerias.ps1 en Windows PowerShell 5.1 real, con ssh y Cloudflare de mentira
+# (servidor/windows/ensayo). No usa secretos ni toca el servidor.
+on:
+  pull_request:
+    paths: ['servidor/windows/**', 'servidor/cargar-llave.sh', '.github/workflows/ensayo-windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  ensayo:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        consola: ['65001', '850']
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: cmd
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Paso 2 con la consola en ${{ matrix.consola }}
+        shell: cmd
+        run: |
+          chcp ${{ matrix.consola }}
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "PATH=%CD%\servidor\windows\ensayo;%PATH%"
+          mkdir "%ENSAYO%" "%USERPROFILE%\.ssh"
+          type nul > "%USERPROFILE%\.ssh\amado_servidor"
+          powershell -NoProfile -Command "'PowerShell ' + $PSVersionTable.PSVersion + ', consola ' + [Console]::InputEncoding.WebName + ', marca inicial de ' + [Console]::InputEncoding.GetPreamble().Length + ' bytes'"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\2-llave-librerias.ps1 -Servidor 203.0.113.9 -Acceso https://amado-librerias.prueba.workers.dev

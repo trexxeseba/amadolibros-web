@@ -15,6 +15,9 @@ export const EXTERIOR_TYPES = Object.freeze([
     'exterior-musica', 'exterior-moda', 'exterior-otro',
 ]);
 
+/** Comienzo de los datos de un pedido que el cliente marcó como urgente. */
+export const URGENT_MARK = 'URGENTE: el cliente lo necesita cuanto antes.';
+
 export const REQUEST_TYPES = Object.freeze([
     'exacto', 'agotado', 'sin-resultados', 'novedades-tecnicas', 'digital',
     'antiguo', 'tapa', 'bibliografia', 'regalo',
@@ -78,7 +81,10 @@ export function validateBookRequest(body) {
         return { ok: false, error: EXTERIOR_TYPES.includes(requestType) ? 'Contanos qué estás buscando.' : 'Contanos qué libro buscás.' };
     }
     const authorIsbn = text(body.author_isbn ?? '', 200);
-    const details = text(body.details ?? '', 1500);
+    const urgent = body.urgent === true;
+    const rawDetails = text(body.details ?? '', 1500);
+    // Va dentro de los datos del pedido para que se vea en el panel y en los avisos.
+    const details = urgent && rawDetails !== null ? `${URGENT_MARK} ${rawDetails}`.trim() : rawDetails;
     if (authorIsbn === null || details === null) return { ok: false, error: 'Algún dato es demasiado largo.' };
     const format = text(body.format ?? '', 60);
     const language = text(body.language ?? '', 60);
@@ -103,6 +109,7 @@ export function validateBookRequest(body) {
             language: LANGUAGES.has(language) ? language : null,
             budget_uyu: rawBudget === null ? null : Math.round(rawBudget),
             details: details || null,
+            urgent,
             source_url: sourceUrl && /^https:\/\/[^/]*amadolibros/.test(sourceUrl) ? sourceUrl.split('#')[0] : null,
         },
     };

@@ -8,6 +8,7 @@
  *
  * A Claude va el libro pedido, nunca el nombre ni el contacto del cliente.
  */
+import { fotosDeOpciones } from './tapa-referencia.js';
 import { normalizeSearchMiss } from './search-misses.js';
 import { WHATSAPP_NUMBER } from '../../shared/whatsapp-messages.js';
 
@@ -170,14 +171,17 @@ export function opcionesParaCliente({ identified_json, options_json }, { query, 
   const leer = (t, d) => { try { return JSON.parse(t || '') ?? d; } catch { return d; } };
   const libro = leer(identified_json, {});
   const opciones = leer(options_json, []);
-  return (Array.isArray(opciones) ? opciones : []).filter(o => o && typeof o === 'object').map((o, i) => {
+  const lista = (Array.isArray(opciones) ? opciones : []).filter(o => o && typeof o === 'object');
+  const fotos = fotosDeOpciones(lista.map(o => ({ image_url: urlHttps(o.image_url) })), urlHttps(libro.cover_url));
+  return lista.map((o, i) => {
     const titulo = texto(o.title || libro.title || query, 160);
     const mensaje = `Hola, quiero la opción ${i + 1} de mi búsqueda "${query}" (código ${code}): ${titulo}${o.condition ? `, ${texto(o.condition, 120)}` : ''}. ¿Me confirman el precio?`;
     return {
       title: titulo,
       details: [o.edition, o.binding, o.language].filter(Boolean).map(v => texto(v, 120)).join(' · '),
       condition: texto(o.condition, 120),
-      image: urlHttps(o.image_url) || urlHttps(libro.cover_url),
+      image: fotos[i].image,
+      reference: fotos[i].reference,
       whatsapp: `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(mensaje)}`,
     };
   });

@@ -1,0 +1,8 @@
+[Unit]
+Description=Subida de SBS, cada hora al minuto 37
+
+[Timer]
+OnCalendar=*-*-* *:37:00 UTC
+
+[Install]
+WantedBy=timers.target

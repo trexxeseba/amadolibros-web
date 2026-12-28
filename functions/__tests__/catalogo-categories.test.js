@@ -517,7 +517,7 @@ function searchMissContext(url, { userAgent = 'Mozilla/5.0 (iPhone) Safari/604.1
 test('una búsqueda sin resultados se anota normalizada; con resultados, filtro o robot no', async () => {
   const miss = searchMissContext('https://amadolibros.com/catalogo?q=Zzxqv%20Inexistente');
   const response = await catalogRequest(miss.ctx);
-  assert.match(await response.text(), /En stock no tenemos &ldquo;/);
+  assert.match(await response.text(), /<h1>Te lo conseguimos<\/h1>/);
   await Promise.all(miss.pending);
   const writes = miss.writes.filter(w => w.sql.includes('search_misses'));
   assert.equal(writes.length, 1);
@@ -553,4 +553,33 @@ test('topic, subtopic and availability links retain query and sort, resetting pa
       assert.equal(url.searchParams.has('page'), false);
     }
   }
+});
+
+test('los libros directos de proveedor aparecen en Todos, en su tema y en la búsqueda, con los contadores correctos', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { ESQUEMA_DIRECTOS, textoBusca } = await import('../_shared/libros-directos.js');
+  const db = new DatabaseSync(':memory:');
+  for (const s of ESQUEMA_DIRECTOS) db.exec(s);
+  const ahora = Date.now();
+  for (let n = 0; n < 60; n++) {
+    const isbn = `978${String(n).padStart(10, '0')}`, t = `Crónica marina ${n}`;
+    db.prepare('INSERT INTO web_directo VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(`LIB${isbn}`, isbn, t, 'Ana Mar', 'ana mar', textoBusca(t, 'Ana Mar'), 'literatura-ficcion', null, 2000 + n, 18, '{}', 0, ahora, ahora);
+  }
+  const con = url => ({ ...context(url), env: { APP_ENV: 'preview', ORDERS_DB: { prepare: s => ({ bind: (...p) => ({ all: async () => ({ results: db.prepare(s).all(...p) }), first: async () => db.prepare(s).get(...p) ?? null }) }) } } });
+  const pedir = async q => { const r = await catalogRequest(con(`https://preview.example/catalogo${q}`)); return { status: r.status, html: await r.text() }; };
+  const antes = await (await catalogRequest(context('https://preview.example/catalogo'))).text();
+  const cuenta = (html, etiqueta) => Number(new RegExp(`${etiqueta} <span>(\\d+)</span>`).exec(html)[1]);
+  const todos = await pedir('');
+  assert.equal(cuenta(todos.html, 'Todos'), cuenta(antes, 'Todos') + 60);
+  assert.equal(cuenta(todos.html, 'Disponibles ahora'), cuenta(antes, 'Disponibles ahora'));
+  assert.match(todos.html, /Literatura y ficción \(62\)/);
+  const p2 = await pedir('?page=2');
+  assert.equal(p2.status, 200); assert.match(p2.html, /Crónica marina/); assert.match(p2.html, /name="robots" content="noindex, follow"/);
+  assert.equal((await pedir('?page=3')).status, 404);
+  const tema = await pedir('?categoria=literatura-ficcion&page=2');
+  assert.match(tema.html, /Crónica marina 59/);
+  const busca = await pedir('?q=cronica%20mar%2059');
+  assert.match(busca.html, /Crónica marina 59/); assert.match(busca.html, /2\.059/); assert.match(busca.html, /Literatura y ficción \(62\)/);
+  assert.doesNotMatch((await pedir('?disponibilidad=disponibles')).html, /Crónica marina/);
+  assert.match((await pedir('?categoria=esoterismo-tarot')).html, /Tarot/); assert.doesNotMatch((await pedir('?categoria=esoterismo-tarot')).html, /Crónica marina/);
 });

@@ -36,9 +36,11 @@
  * garantizado.
  */
 
+import { buscarDirectos, conTemasDirectos, cuantosDirectos, paginaConDirectos, resumenDirectos } from './_shared/libros-directos.js';
 import { conTemasDeVintage, esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
+import { tituloEnEspanol } from './_shared/titulos-ingles.js';
 import { slugify } from './_shared/slug.js';
 import { promoAwareCacheControl, promoWasHtml } from './_shared/web-promo.js';
 import { transferDisplayPrice } from './_shared/descuentos.js';
@@ -774,11 +776,15 @@ async function renderCatalogo(ctx) {
     // búsqueda, en Preview y en producción — se piden siempre que la
     // funcionalidad de categorías esté habilitada, no solo cuando hay ?q=.
     const needPausedIndex = categoryFeaturesEnabled || useCompactSearch;
-    const [activeIndex, pausedIndex, vintageItems] = await Promise.all([
+    const [activeIndex, pausedIndex, vintageBase, directosHallados, directosResumen] = await Promise.all([
         useCompactSearch ? fetchActiveIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchPausedIndex(ctx) : Promise.resolve(null),
         needPausedIndex ? fetchVintageIndex(ctx) : Promise.resolve([]),
+        // Directos de proveedor: con búsqueda entran los que coinciden; sin búsqueda se piden por página, más abajo.
+        needPausedIndex && rawQ ? buscarDirectos(ctx, rawQ) : Promise.resolve([]),
+        needPausedIndex ? resumenDirectos(ctx) : Promise.resolve({ total: 0, temas: {}, subtemas: {} }),
     ]);
+    const vintageItems = directosHallados.length ? [...vintageBase, ...sinRepetir(directosHallados, vintageBase)] : vintageBase;
     // El catálogo completo sólo se necesita para el índice sin compactar,
     // producción o fallback de una versión compacta ausente/corrupta. Una
     // búsqueda que ya resolvió por completo con el índice activo compacto
@@ -816,8 +822,9 @@ async function renderCatalogo(ctx) {
     // Los de Vintage traen su tema guardado: entran a los filtros por tema y a sus contadores.
     if (vintageVisibles.length && categories.length) {
         ({ categories, categoryItems } = conTemasDeVintage(categories, categoryItems, vintageVisibles));
-        if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
     }
+    categories = conTemasDirectos(categories, directosResumen);
+    if (categoria) selectedCategory = categories.find(c => c.id === categoria) || selectedCategory;
     // "Todos" (CF-CATEGORÍAS-2C/2D) = activas visibles + pausadas visibles,
     // exactamente — ninguna exclusión por confianza, ninguna cerrada o
     // eliminada (esas nunca llegan a activeIndex/pausedIndex).
@@ -842,7 +849,13 @@ async function renderCatalogo(ctx) {
     const searchStartedAt = perfNow();
     // Búsqueda estricta y, solo si no encontró nada, tolerante a errores de
     // tipeo e iniciales: las reglas viven en _shared/catalog-search.js.
-    const { matches: strictMatches, usedFuzzy, context: rankCtx } = matchCatalogQuery(eligibleItems, rawQ);
+    let catalogMatch = matchCatalogQuery(eligibleItems, rawQ);
+    // Buscó en inglés un libro que tenemos en español: se muestra el nuestro.
+    const spanishTitle = rawQ && catalogMatch.matches.length === 0 ? tituloEnEspanol(rawQ) : '';
+    const spanishMatch = spanishTitle ? matchCatalogQuery(eligibleItems, spanishTitle) : null;
+    const translated = Boolean(spanishMatch && spanishMatch.matches.length > 0 && !spanishMatch.usedFuzzy);
+    if (translated) catalogMatch = spanishMatch;
+    const { matches: strictMatches, usedFuzzy, context: rankCtx } = catalogMatch;
     const scopedMatches = strictMatches
         .filter(b => (categoria ? matchesCategoryPath(categoryItems[b.id], categoria, subcategoria) : true));
     // Los contadores de pestañas deben medir el mismo universo visible que
@@ -852,7 +865,8 @@ async function renderCatalogo(ctx) {
     const availableCount = dedupedScopedMatches.filter(b =>
         b.status === 'active' && Number(b.available_quantity) > 0
     ).length;
-    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length;
+    const directosNav = rawQ ? 0 : cuantosDirectos(directosResumen, { tema: categoria, subtema: subcategoria });
+    const orderCount = dedupedScopedMatches.filter(b => b.status === 'paused').length + directosNav;
     const availabilityMatches = dedupedScopedMatches.filter(b => {
         if (disponibilidad === 'disponibles') {
             return b.status === 'active' && Number(b.available_quantity) > 0;
@@ -891,7 +905,8 @@ async function renderCatalogo(ctx) {
     const filtered = dedupeCatalogResults(ranked);
     recordPerf(ctx, 'search', searchStartedAt);
 
-    const totalResults = filtered.length;
+    const directosEnLista = disponibilidad === 'disponibles' ? 0 : directosNav;
+    const totalResults = filtered.length + directosEnLista;
     const totalPages   = Math.max(1, Math.ceil(totalResults / MAX_RESULTS));
     // Página inexistente: 404 real. No redirigimos a la última página porque
     // el tamaño del catálogo cambia y esa normalización convertiría una URL
@@ -917,7 +932,9 @@ async function renderCatalogo(ctx) {
         ctx.waitUntil(recordSearchMiss({ db: ctx.env.ORDERS_DB, query: rawQ }));
     }
     const offset    = (page - 1) * MAX_RESULTS;
-    const limited   = filtered.slice(offset, offset + MAX_RESULTS);
+    const limited   = directosEnLista
+        ? await paginaConDirectos(ctx, filtered, { tema: categoria, subtema: subcategoria, orden, desde: offset, limite: MAX_RESULTS, precioDe: numericPrice })
+        : filtered.slice(offset, offset + MAX_RESULTS);
     const rangeFrom = totalResults === 0 ? 0 : offset + 1;
     const rangeTo   = offset + limited.length;
 
@@ -1052,24 +1069,31 @@ async function renderCatalogo(ctx) {
                 : page > 1
                     ? `Catálogo de libros — Página ${page} | Amado Libros`
                     : 'Comprar libros disponibles y por encargo | Amado Libros';
+    // Búsqueda sin filtros y sin resultados: lo primero que se lee es que lo conseguimos.
+    const rescueView = Boolean(rawQ) && totalResults === 0 && !categoria && !disponibilidad;
+    const translatedNote = translated && totalResults > 0
+        ? `<p class="translated-note">Esta es la edición en español de &ldquo;${safeQ}&rdquo;. ¿Lo querés en su idioma original? <a href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Te lo conseguimos por encargo</a>.</p>`
+        : '';
     const emptyMessage = rawQ
         ? `<section class="manual-request" id="lo-buscamos" aria-label="Pedir que lo busquemos">
-      <h2 class="manual-request-title">En stock no tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}, pero podemos conseguirlo.</h2>
-      <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Lo traemos por encargo: todas las semanas nos llegan libros nuevos y te confirmamos precio y demora antes de que decidas.</p>
+      ${rescueView ? '' : `<h2 class="manual-request-title">En stock no tenemos &ldquo;${safeQ}&rdquo;${filterLabel ? ` en ${filterLabel}` : ''}, pero podemos conseguirlo.</h2>`}
       <div class="abroad" data-query="${escapeHtml(rawQ)}" hidden>
-        <p class="abroad-wait"><span class="abroad-spinner" aria-hidden="true"></span>Lo vemos juntos: dame unos segundos que te muestro opciones de &ldquo;${safeQ}&rdquo;.</p>
+        <p class="abroad-wait"><span class="abroad-spinner" aria-hidden="true"></span>Dame unos segundos que te muestro opciones de &ldquo;${safeQ}&rdquo;.</p>
+        <div class="ours" hidden><p class="ours-title"></p><ul class="ours-list"></ul></div>
         <p class="abroad-title" hidden>Estas son opciones que podemos conseguirte por encargo. Tocá la que te interesa.</p>
         <ul class="abroad-list" aria-live="polite"></ul>
       </div>
       <p class="abroad-picked" role="status" aria-live="polite" hidden></p>
+      <p class="manual-request-lead">${rescueIsbnLine(rawQ)}Lo traemos por encargo. Te pasamos precio y plazo en menos de 48 horas, antes de que decidas.</p>
       <form class="rescue-form" data-query="${escapeHtml(rawQ)}" novalidate>
-        <label class="rescue-field"><span>Tu nombre</span><input name="contact_name" type="text" maxlength="80" autocomplete="given-name" placeholder="Opcional"></label>
+        <label class="rescue-field"><span>¿Cómo te llamás?</span><input name="contact_name" type="text" maxlength="80" required autocomplete="given-name" placeholder="Tu nombre"></label>
         <label class="rescue-field"><span>WhatsApp o correo</span><input name="reply_contact" type="text" maxlength="254" required autocomplete="tel" inputmode="email" placeholder="099 123 456"></label>
         <input class="rescue-trap" name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="rescue-urgent"><input name="urgent" type="checkbox" value="1"><span>Es urgente, lo necesito cuanto antes</span></label>
         <button class="manual-request-primary" type="submit">Buscámelo</button>
         <p class="rescue-status" role="status" aria-live="polite"></p>
       </form>
-      <p class="manual-request-note">Sin compromiso. Te escribimos con fotos de cada ejemplar y, si entra en stock, también te avisamos.</p>
+      <p class="manual-request-note">Sin compromiso. Te escribimos con las opciones que encontremos y, si entra en stock, también te avisamos.</p>
       <div class="manual-request-actions">
         <a class="manual-request-secondary" href="/pedir-libro/?tipo=sin-resultados&amp;q=${encodeURIComponent(rawQ)}">Hacer un pedido con más detalles</a>
         <a class="wa-link" href="${escapeHtml(whatsappHref(buildWhatsAppMessage({
@@ -1102,12 +1126,14 @@ async function renderCatalogo(ctx) {
     const metaDescription = isIndex
         ? page > 1
             ? `Página ${page} de ${totalPages} del catálogo de Amado Libros: títulos disponibles y por encargo, con envíos a todo Uruguay.`
-            : `${activeItems.length} libros disponibles y ${pausedItems.length} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
+            : `${activeItems.length} libros disponibles y ${pausedItems.length + directosEnLista} por encargo en Uruguay; ediciones agotadas e importadas de Europa; envío gratis desde $1.500.`
         : 'Resultados en Amado Libros.';
     // Las búsquedas internas no se indexan, pero sí se siguen: `follow` deja
     // que el crawler descubra las fichas enlazadas desde los resultados.
+    // Las páginas que solo tienen directos de proveedor se navegan pero no se ofrecen a Google.
+    const soloDirectos = directosEnLista > 0 && page > Math.max(1, Math.ceil(filtered.length / MAX_RESULTS));
     const robotsMeta = isIndex
-        ? 'index, follow'
+        ? (soloDirectos ? 'noindex, follow' : 'index, follow')
         : (rawQ || disponibilidad || orden) ? 'noindex, follow' : 'noindex';
     // La secuencia limpia /catalogo?page=N tiene canonical propio. Las vistas
     // con búsqueda/categoría/subcategoría siguen noindex y canonicalizan al
@@ -1247,12 +1273,24 @@ async function renderCatalogo(ctx) {
     .manual-request-primary{background:#9c3d24;color:#fff}
     .manual-request-primary:hover,.manual-request-primary:focus-visible{background:#7f3019}
     .manual-request-secondary{border:1px solid #cdb3a3;background:#fff;color:#1f1b18}
-    .rescue-form{display:grid;grid-template-columns:1fr 1fr auto;gap:.6rem;align-items:end;margin-top:1rem}
+    .rescue-form{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;align-items:end;margin-top:1rem}
     .rescue-field{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;font-weight:700;color:#1f1b18}
     .rescue-field span{margin:0;color:#1f1b18;font-size:.85rem}
     .rescue-field input{min-height:46px;padding:.6rem .75rem;border:1px solid #a8907f;border-radius:.6rem;font:inherit;font-weight:400;background:#fff}
-    .rescue-form button{min-height:46px;padding:.7rem 1.1rem;border:0;border-radius:.65rem;font:inherit;font-weight:800;cursor:pointer}
+    .rescue-form button{grid-column:1/-1;min-height:46px;padding:.7rem 1.1rem;border:0;border-radius:.65rem;font:inherit;font-weight:800;cursor:pointer}
     .rescue-form button[disabled]{opacity:.7;cursor:wait}
+    .rescue-urgent{grid-column:1/-1;display:flex;align-items:center;gap:.6rem;min-height:44px;font-weight:600;color:#1f1b18;cursor:pointer}
+    .rescue-urgent input{width:22px;height:22px;accent-color:#9c3d24;flex:none}
+    .rescue-save{display:inline-flex;align-items:center;justify-content:center;min-height:46px;margin-top:.8rem;padding:.7rem 1rem;border-radius:.65rem;background:#1a7a48;color:#fff;font-weight:800;text-decoration:none}
+    .rescue-form.is-done .rescue-urgent{display:none}
+    .translated-note{max-width:720px;margin:.2rem 0 1rem;padding:.8rem 1rem;border:1px solid #e2cbbd;border-radius:.7rem;background:#fffaf6;color:#1f1b18}
+    .ours{margin-bottom:1.1rem}
+    .ours-title{margin:0 0 .6rem;font-weight:800;color:#1e1a16}
+    .ours-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:.6rem}
+    .ours-list a{display:flex;flex-direction:column;gap:.35rem;height:100%;padding:.6rem;border:1px solid #1a7a48;border-radius:.65rem;background:#fff;color:#1e1a16;text-decoration:none}
+    .ours-list img{width:100%;aspect-ratio:2/3;object-fit:contain;background:#f3ede6;border-radius:.4rem}
+    .ours-list strong{font-size:.88rem;line-height:1.25}
+    .ours-list span{margin-top:auto;font-weight:800;color:#1a7a48}
     .rescue-trap{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
     .rescue-status{grid-column:1/-1;margin:0;font-size:.9rem;color:#117a37;font-weight:700}
     .rescue-status.is-error{color:#b4442a}
@@ -1276,6 +1314,7 @@ async function renderCatalogo(ctx) {
     .live-info{display:flex;flex-direction:column;gap:.3rem;padding:.65rem;flex:1}
     .live-name{font-size:.95rem;color:#1f1b18;line-height:1.25}
     .live-meta{font-size:.85rem;color:#4a413a}
+    .live-ref{padding:.3rem .65rem 0;font-size:.8rem;color:#4a413a}
     .live-want{margin-top:auto;display:block;text-align:center;padding:.55rem .6rem;border-radius:.5rem;background:#1a7a48;color:#fff;font-weight:700;text-decoration:none}
     .live-want:hover{background:#14603a}
     .live-note{margin:.8rem 0 .3rem;color:#2b2622}
@@ -1306,18 +1345,19 @@ async function renderCatalogo(ctx) {
 <body>
 ${siteHeaderHtml({ current: 'libros', showSearch: false })}
 <main class="wrap">
-  ${topicNavHtml({ categories, categoria, subcategoria, disponibilidad, q: rawQ, orden })}
+  ${rescueView ? '' : topicNavHtml({ categories, categoria, subcategoria, disponibilidad, q: rawQ, orden })}
   ${filtersBarHtml({ categories, categoria, subcategoria, disponibilidad, orden, rawQ, safeQ, selectedCategory })}
-  ${availabilityTabsHtml({ disponibilidad, orden, rawQ, categoria, subcategoria, availableCount, orderCount })}
+  ${rescueView ? '' : availabilityTabsHtml({ disponibilidad, orden, rawQ, categoria, subcategoria, availableCount, orderCount })}
   ${chipsHtml}
-  <h1>${heading}</h1>
+  <h1>${rescueView ? 'Te lo conseguimos' : heading}</h1>
   <div class="results-bar">
-    <p class="sub">${subText}</p>
+    <p class="sub">${rescueView ? `Hoy &ldquo;${safeQ}&rdquo; no está en nuestra estantería. Lo buscamos afuera para vos.` : subText}</p>
     ${totalResults > 1 ? sortSelectHtml({ q: rawQ, categoria, subcategoria, disponibilidad, orden }) : ''}
   </div>
+  ${translatedNote}
   ${totalResults > 0
     ? `<div class="grid">\n${cards}\n</div>\n${paginationBlock}`
-    : `<div class="empty">${emptyMessage}</div>`
+    : `<div class="empty"${rescueView ? ' style="padding-top:0"' : ''}>${emptyMessage}</div>`
   }
 </main>
 ${footerHtml(undefined, ctx.request.url)}

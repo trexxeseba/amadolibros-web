@@ -3,10 +3,7 @@ const OFFSET = 3 * 3600000;
 const HOUR = 3600000;
 
 export function responseDeadline(createdAt) {
-  const created = new Date(createdAt);
-  const day = new Date(created.getTime() - OFFSET).getUTCDay();
-  const hours = day === 5 || day === 6 || day === 0 ? 72 : 24;
-  return new Date(created.getTime() + hours * HOUR);
+  return new Date(new Date(createdAt).getTime() + 48 * HOUR);
 }
 
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
