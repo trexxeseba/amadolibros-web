@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Comprueba SBS en el servidor y, si servidor/encendidos lo pide, lo enciende. Lo llama vintage-estreno.timer, como root.
+# Enciende lo que pide servidor/encendidos (el vigía de denuncias y SBS), cada uno después de probarlo. Lo llama vintage-estreno.timer, como root.
 # Con cada versión aprobada nueva hace una comprobación liviana (keepalive: no publica ni corta la subida de otro).
 # Si "sbs" está en la lista: espera que nadie esté publicando, corre la prueba completa (no publica) y enciende sólo si salió
 # bien. Una falla se anota y no se repite hasta la próxima versión. Si se saca "sbs" de la lista, lo apaga sin cortar la
@@ -43,6 +43,25 @@ paso() {
   anotar "sbs_$1" "fallo codigo:$rc ${visto:-sin_detalle}"
   return 1
 }
+
+# El vigía de denuncias va primero y no espera a SBS: es lo que cuida la cuenta. Su prueba es una vuelta normal; si falla, queda
+# como estaba y se reintenta con la versión siguiente.
+if grep -qx vigia "$REPO/servidor/encendidos"; then
+  if [ ! -e "$ETC/vigia-encendido" ] && [ "$(cat "$ESTADO/vigia" 2>/dev/null || true)" != "$VERSION" ]; then
+    echo "$VERSION" > "$ESTADO/vigia"
+    if como_vintage 480 /usr/bin/env VINTAGE_RITMO=seguridad "NODE_OPTIONS=--import=$REPO/scripts/vintage-cloud/ritmo-auto.mjs" /usr/local/bin/node "$REPO/scripts/vintage-cloud/vigia.mjs"; then
+      touch "$ETC/vigia-encendido"
+      systemctl enable --now vintage-vigia.timer
+      anotar vigia encendido
+    else
+      anotar vigia fallo
+    fi
+  fi
+elif [ -e "$ETC/vigia-encendido" ]; then
+  systemctl disable --now vintage-vigia.timer
+  rm -f "$ETC/vigia-encendido"
+  anotar vigia apagado
+fi
 
 if [ "$PEDIDO" = no ] && [ -e "$ETC/sbs-encendido" ]; then
   systemctl disable --now "${RELOJES[@]}"

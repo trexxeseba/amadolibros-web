@@ -82,6 +82,11 @@ export async function brakeOn(query,{now=Date.now()}={}){
 }
 export async function releaseBrake(query){await schema(query);await query(`DELETE FROM ${FLAGS} WHERE key=?`,[FLAG]);}
 // Lectura válida y completa de `fuente` ('denuncias' o 'senales'): anota la hora y borra el aviso de lectura de esa fuente (y la marca vieja de freno de lectura).
+// Cuándo fue la última lectura completa de denuncias, la haga quien la haga. null: todavía no hubo.
+export async function ultimaLectura(query){
+ await schema(query);
+ return Number((await query(`SELECT at FROM ${FLAGS} WHERE key=?`,[OK_FLAG]))[0]?.at)||null;
+}
 export async function markReadOk(query,now=Date.now(),fuente='denuncias'){
  await schema(query);
  if(fuente==='denuncias')await query(`INSERT INTO ${FLAGS}(key,value,at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,at=excluded.at`,[OK_FLAG,'1',now]);

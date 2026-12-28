@@ -12,14 +12,14 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {d1Client} from './d1.mjs';
 import {sendMail,uyDate,uyDayStart} from './aviso.mjs';
-import {brakeOn} from './vigia-pi.mjs';
+import {brakeOn,ultimaLectura} from './vigia-pi.mjs';
 import {cloudSettings} from './run.mjs';
 import {CORRIDAS,CANDADO,altasDesde} from './corridas.mjs';
 import {esquema,pausar} from '../../precio-ganador/src/turno.mjs';
 
 const H=3600000;
 // La subida sale cada hora. Medido del 12 al 23/12: entre un arranque y el siguiente nunca pasaron más de 82 minutos estando sana.
-export const CADA_MS=H,ATRASO_MS=H/2,SIN_TERMINAR_MS=2*H,SIN_ALTAS_MS=4*H,SIN_ALTAS_LISTA_MS=14*H,RELANZAR_CADA_MS=2*H,AVISAR_CADA_MS=12*H;
+export const CADA_MS=H,ATRASO_MS=H/2,SIN_TERMINAR_MS=2*H,SIN_ALTAS_MS=4*H,SIN_ALTAS_LISTA_MS=14*H,RELANZAR_CADA_MS=2*H,VIGIA_CALLADO_MS=45*60000,AVISAR_CADA_MS=12*H;
 const horas=ms=>`${Math.floor(ms/H)} horas`,duracion=ms=>ms<2*H?`${Math.round(ms/60000)} minutos`:horas(ms);
 
 // Pura. corridas: de la más nueva a la más vieja, {inicio,fin,estado,motivo}. viva: la última todavía renueva su candado.
@@ -70,7 +70,17 @@ export async function vigilar({query,campaign,relanzar=null,enviar=sendMail,runU
   if(mail==='enviado')await anotar('vigilancia-'+p.id);
   hecho.push(`${p.id}:${mail}`);
  }
- return {estado:r.estado,problemas:r.problemas.map(p=>p.id),hecho};
+ // El vigía de denuncias corre en el servidor: si no puede leer avisa él, pero si dejó de correr no avisa nadie. No frena ni toca nada.
+ const leyo=await ultimaLectura(query),problemas=r.problemas.map(p=>p.id);
+ if(leyo&&ahora-leyo>VIGIA_CALLADO_MS){
+  problemas.push('vigia_callado');
+  if(ahora-await cuando('vigilancia-vigia_callado')>=AVISAR_CADA_MS){
+   const mail=await enviar({asunto:'AVISO: el vigía de denuncias no da señales',texto:`La última lectura buena de denuncias de Amado Vintage fue hace ${duracion(ahora-leyo)}; tendría que ser cada 10 minutos. Mientras tanto una denuncia nueva puede pasar sin que se pause nada.\nCorre en el servidor de Hetzner. Pasale este mail a Claude.`+(runUrl?`\n\nDetalle: ${runUrl}`:''),prefijo:'Vintage vigía',inmediato:true});
+   if(mail==='enviado')await anotar('vigilancia-vigia_callado');
+   hecho.push(`vigia_callado:${mail}`);
+  }
+ }
+ return {estado:problemas.length?'con_problemas':r.estado,problemas,hecho};
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
