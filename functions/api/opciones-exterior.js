@@ -9,9 +9,18 @@
  * - GET same-origin con ?q= (texto libre, recortado a 100 caracteres).
  * - Nunca precio ni stock: son libros a buscar, no ofertas.
  * - No recibe ni guarda datos personales; respuesta cacheable en el borde.
+ * - `ours`: libros nuestros que corresponden a lo buscado aunque el título
+ *   esté en otro idioma («The Girl on the Train» → «La chica del tren») o que
+ *   son del mismo autor. Salen del índice del catálogo.
  * - Si la fuente falla o tarda, responde { options: [] } y la página sigue
  *   mostrando el formulario de siempre.
  */
+
+import { fetchActiveIndex } from '../_shared/catalog.js';
+import { bookCoverUrl } from '../_shared/cloudflare-images.js';
+import { itemMatchesQuery, tokenize } from '../_shared/catalog-search.js';
+import { deriveBookDisplayTitle } from '../_shared/book-display-title.js';
+import { slugify } from '../_shared/slug.js';
 
 const SOURCE_URL = 'https://openlibrary.org/search.json';
 const COVER_BASE = 'https://covers.openlibrary.org/b/id/';
@@ -73,6 +82,81 @@ export function pickOptions(docs, limit = MAX_OPTIONS, query = '') {
     return scored.sort((a, b) => a.score - b.score).slice(0, limit).map(s => s.option);
 }
 
+const VACIAS = new Set(['the', 'and', 'of', 'a', 'an', 'to', 'in', 'on', 'el', 'la', 'los', 'las', 'de', 'del', 'y', 'en', 'un', 'una']);
+const palabras = value => tokenize(value).filter(t => t.length > 1 && !VACIAS.has(t));
+
+/** ¿Este resultado es lo que la persona buscó? Todas sus palabras están en título o autor. */
+function esLoBuscado(doc, query) {
+    const own = new Set(tokenize(`${doc?.title || ''} ${(doc?.author_name || []).join(' ')}`));
+    const asked = palabras(query);
+    return asked.length > 0 && asked.every(t => own.has(t));
+}
+
+/** El primer resultado también vale si su título completo está en la búsqueda («sapiens a brief history»). */
+function tituloIncluido(doc, query) {
+    const asked = new Set(tokenize(query));
+    const title = palabras(doc?.title);
+    return title.length > 0 && title.every(t => asked.has(t));
+}
+
+/** El libro buscado dentro de los resultados de la fuente, o null. */
+export function elegirObra(docs, query) {
+    const list = Array.isArray(docs) ? docs : [];
+    const exact = list.find(doc => esLoBuscado(doc, query));
+    if (exact) return { doc: exact, exact: true };
+    return list[0] && tituloIncluido(list[0], query) ? { doc: list[0], exact: false } : null;
+}
+
+/**
+ * Libros nuestros en stock para lo buscado: primero el mismo libro con su
+ * título en español (`spanishTitles`), después otros del mismo autor.
+ */
+export function pickOurs(items, { doc, exact }, spanishTitles, limit = 4) {
+    const stock = (Array.isArray(items) ? items : []).filter(b => b.status === 'active' && Number(b.available_quantity) > 0);
+    const out = new Map();
+    const add = (list, same) => list.forEach(b => { if (out.size < limit && !out.has(b.id)) out.set(b.id, { book: b, same }); });
+    // Un autor escrito en otro alfabeto queda sin palabras: ahí decide el título.
+    const author = tokenize(String(doc.author_name?.[0] || '')).filter(t => t.length > 2);
+    for (const spanish of spanishTitles) {
+        const title = palabras(String(spanish).split(/[(:/.]/)[0]);
+        if (author.length ? title.length : title.length > 1) {
+            add(stock.filter(b => itemMatchesQuery(b, [...title, ...author.slice(-1)], '')), true);
+        }
+    }
+    if (exact && author.length > 1) add(stock.filter(b => itemMatchesQuery(b, author, '')), false);
+    return [...out.values()].map(({ book, same }) => ({
+        title: deriveBookDisplayTitle(book).title || book.title,
+        price: Number(book.price) || null,
+        href: `/libro/${book.id}/${slugify(book.title)}`,
+        cover: bookCoverUrl(book.id),
+        same,
+    }));
+}
+
+/** Títulos de las ediciones en español de una obra. */
+async function titulosEnEspanol(key, signal) {
+    if (!/^\/works\/OL\d+W$/.test(String(key || ''))) return [];
+    const response = await fetch(`https://openlibrary.org${key}/editions.json?limit=300`, {
+        signal,
+        headers: { 'User-Agent': 'AmadoLibros/1.0 (+https://amadolibros.com)', Accept: 'application/json' },
+        cf: { cacheTtl: 604800, cacheEverything: true },
+    });
+    const entries = response.ok ? (await response.json())?.entries : [];
+    return [...new Set((Array.isArray(entries) ? entries : [])
+        .filter(e => (e.languages || []).some(l => l?.key === '/languages/spa'))
+        .map(e => String(e.title || '').trim()).filter(Boolean))].slice(0, 12);
+}
+
+/** Nunca frena las opciones por encargo: ante cualquier falla, lista vacía. */
+async function nuestros(ctx, query, signal, docs) {
+    const obra = elegirObra(docs, query);
+    if (!obra) return [];
+    try {
+        const [index, titles] = await Promise.all([fetchActiveIndex(ctx), titulosEnEspanol(obra.doc.key, signal).catch(() => [])]);
+        return pickOurs(index?.items, obra, titles);
+    } catch { return []; }
+}
+
 export async function onRequest(ctx) {
     if (ctx.request.method !== 'GET') return json({ error: 'Método no permitido' }, 405);
     const url = new URL(ctx.request.url);
@@ -83,7 +167,7 @@ export async function onRequest(ctx) {
     sourceUrl.searchParams.set('q', query);
     sourceUrl.searchParams.set('lang', 'es');
     sourceUrl.searchParams.set('limit', '20');
-    sourceUrl.searchParams.set('fields', 'title,author_name,first_publish_year,cover_i,language');
+    sourceUrl.searchParams.set('fields', 'key,title,author_name,first_publish_year,cover_i,language');
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -95,7 +179,10 @@ export async function onRequest(ctx) {
         });
         if (!response.ok) return json({ options: [] }, 200, 60);
         const body = await response.json();
-        return json({ options: pickOptions(body?.docs, MAX_OPTIONS, query) }, 200, 86400);
+        const options = pickOptions(body?.docs, MAX_OPTIONS, query);
+        const ours = ctx.env ? await nuestros(ctx, query, controller.signal, body?.docs) : [];
+        // El stock cambia: con libros nuestros la respuesta dura una hora.
+        return json({ options, ours }, 200, ours.length ? 3600 : 86400);
     } catch {
         return json({ options: [] }, 200, 60);
     } finally {

@@ -7,6 +7,7 @@
   var status = form.querySelector('.rescue-status');
   var button = form.querySelector('button[type="submit"]');
   var contact = form.querySelector('input[name="reply_contact"]');
+  var nameField = form.querySelector('input[name="contact_name"]');
   var sending = false;
   var picked = '';
 
@@ -32,10 +33,37 @@
       return node;
     }
 
-    function render(options) {
+    // Libros nuestros en stock: el mismo título en español u otros del autor.
+    function renderOurs(ours) {
+      var block = box.querySelector('.ours');
+      if (!block || !ours.length) return;
+      var same = ours.some(function (book) { return book.same; });
+      block.querySelector('.ours-title').textContent = same
+        ? 'Lo tenemos en español, listo para entregar'
+        : 'De este autor tenemos en stock';
+      ours.filter(function (book) { return !same || book.same; }).forEach(function (book) {
+        var item = el('li');
+        var link = el('a');
+        link.href = book.href;
+        var img = document.createElement('img');
+        img.src = book.cover;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
+        link.appendChild(img);
+        link.appendChild(el('strong', '', book.title));
+        if (book.price) link.appendChild(el('span', '', '$ ' + Number(book.price).toLocaleString('es-UY')));
+        item.appendChild(link);
+        block.querySelector('.ours-list').appendChild(item);
+      });
+      block.hidden = false;
+    }
+
+    function render(options, ours) {
       wait.hidden = true;
-      if (!options.length) { box.hidden = true; return; }
-      title.hidden = false;
+      if (!options.length && !ours.length) { box.hidden = true; return; }
+      renderOurs(ours);
+      title.hidden = !options.length;
       options.forEach(function (option) {
         var item = el('li');
         var cover = el('div', 'abroad-cover');
@@ -66,24 +94,24 @@
           picked = (option.title + (option.author ? ' — ' + option.author : '') + (option.year ? ' (' + option.year + ')' : '')).slice(0, 290);
           if (pickedNote) {
             pickedNote.hidden = false;
-            pickedNote.textContent = 'Elegiste «' + option.title + '». Dejanos tu WhatsApp o correo y te confirmamos precio y demora del encargo.';
+            pickedNote.textContent = 'Elegiste «' + option.title + '». Dejanos tu WhatsApp o correo y te pasamos precio y plazo en menos de 48 horas.';
           }
-          contact.focus();
+          (nameField && !nameField.value.trim() ? nameField : contact).focus();
         });
         item.appendChild(button);
         list.appendChild(item);
       });
     }
 
-    function finish(options) {
+    function finish(options, ours) {
       var left = MIN_WAIT_MS - (Date.now() - startedAt);
-      setTimeout(function () { render(options); }, left > 0 ? left : 0);
+      setTimeout(function () { render(options, ours); }, left > 0 ? left : 0);
     }
 
     fetch('/api/opciones-exterior?q=' + encodeURIComponent(query), { headers: { Accept: 'application/json' } })
       .then(function (response) { return response.ok ? response.json() : { options: [] }; })
-      .then(function (body) { finish(Array.isArray(body && body.options) ? body.options.slice(0, 5) : []); })
-      .catch(function () { finish([]); });
+      .then(function (body) { finish(Array.isArray(body && body.options) ? body.options.slice(0, 5) : [], Array.isArray(body && body.ours) ? body.ours : []); })
+      .catch(function () { finish([], []); });
   })();
 
 
@@ -114,7 +142,7 @@
     wait.appendChild(spinner);
     wait.appendChild(waitText);
     box.appendChild(wait);
-    show('Tu código es ' + code + '.', false);
+    show('Recibimos tu pedido. Tu código es ' + code + '. Te pasamos precio y plazo en menos de 48 horas.', false);
     var ticker = setInterval(function () {
       step = Math.min(step + 1, steps.length - 1);
       waitText.textContent = steps[step];
@@ -183,6 +211,7 @@
         img.referrerPolicy = 'no-referrer';
         img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img); };
         item.appendChild(img);
+        if (option.reference) item.appendChild(text('span', 'live-ref', 'Imagen de referencia'));
       }
       var info = document.createElement('div');
       info.className = 'live-info';
@@ -217,14 +246,41 @@
     return /^\+?[\d ().-]+$/.test(v) && digits.length >= 8 && digits.length <= 15;
   }
 
+  // El cliente guarda su pedido en su propio WhatsApp: con su número se abre el
+  // chat consigo mismo; si dejó correo, elige él dónde guardarlo.
+  function saveLink(value, code) {
+    var digits = value.indexOf('@') >= 0 ? '' : value.replace(/\D/g, '');
+    if (/^0?9\d{7}$/.test(digits)) digits = '598' + digits.replace(/^0/, '');
+    else if (/^00/.test(digits)) digits = digits.slice(2);
+    if (!/^[1-9]\d{9,14}$/.test(digits)) digits = '';
+    var message = 'Mi pedido en Amado Libros\nLibro: ' + (picked || form.getAttribute('data-query') || '') +
+      '\nCódigo: ' + code + '\nMe pasan precio y plazo en menos de 48 horas.\nWhatsApp de Amado Libros: https://wa.me/59899841325';
+    var link = document.createElement('a');
+    link.className = 'rescue-save';
+    link.href = 'https://wa.me/' + digits + '?text=' + encodeURIComponent(message);
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Guardar mi pedido en mi WhatsApp';
+    form.parentNode.insertBefore(link, form.nextSibling);
+  }
+
   function show(message, isError) {
     status.textContent = message;
     status.classList.toggle('is-error', Boolean(isError));
   }
 
+  form.addEventListener('input', function () {
+    if (status.classList.contains('is-error')) show('', false);
+  });
+
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     if (sending) return;
+    if (nameField && nameField.value.trim().length < 2) {
+      show('Decinos tu nombre, así sabemos a quién le escribimos.', true);
+      nameField.focus();
+      return;
+    }
     if (!validContact(contact.value)) {
       show('Escribí un WhatsApp (por ejemplo 099 123 456) o un correo.', true);
       contact.focus();
@@ -241,6 +297,7 @@
       body: JSON.stringify({
         request_type: 'sin-resultados',
         query: picked || form.getAttribute('data-query') || '',
+        urgent: Boolean(data.get('urgent')),
         reply_contact: String(data.get('reply_contact') || '').trim(),
         contact_name: String(data.get('contact_name') || '').trim(),
         details: picked
@@ -258,9 +315,10 @@
       if (body.received) {
         form.classList.add('is-done');
         if (body.request_code) {
+          saveLink(contact.value.trim(), body.request_code);
           searchLive(body.request_code);
         } else {
-          show('Listo, ya lo estamos buscando. Te escribimos con las opciones.', false);
+          show('Listo, ya lo estamos buscando. Te pasamos precio y plazo en menos de 48 horas.', false);
         }
         return;
       }

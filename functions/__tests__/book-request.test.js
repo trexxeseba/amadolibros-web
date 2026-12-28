@@ -276,7 +276,7 @@ test('el cliente que deja correo recibe una copia con código, plazo y todo lo q
     const email = buildCustomerConfirmationEmail({ value, code: 'PL-261214-ABCD' });
     assert.match(email.subject, /Recibimos tu búsqueda · PL-261214-ABCD/);
     assert.match(email.text, /Hola Marta/);
-    assert.match(email.text, /24 horas de lunes a jueves.*72 horas/);
+    assert.match(email.text, /menos de 48 horas.*urgente/);
     assert.match(email.html, /Libro &lt;A&gt;/);
     for (const page of ['/catalogo', '/libros-por-encargo', '/encargos-del-exterior/', '/envios']) assert.ok(email.html.includes(page), page);
     assert.match(email.html, /wa\.me\/59899841325/);
