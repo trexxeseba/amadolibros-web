@@ -23,8 +23,8 @@ function book(overrides = {}) {
   };
 }
 
-test('las doce oportunidades GSC tienen title y description curados', () => {
-  assert.equal(Object.keys(PRODUCT_SEO_OVERRIDES).length, 12);
+test('las trece oportunidades tienen title y description curados', () => {
+  assert.equal(Object.keys(PRODUCT_SEO_OVERRIDES).length, 13);
   for (const [id, override] of Object.entries(PRODUCT_SEO_OVERRIDES)) {
     assert.match(id, /^MLU\d+$/);
     assert.ok(override.title.length >= 20 && override.title.length <= 70);
@@ -47,6 +47,23 @@ test('Murdoku conserva indexación aunque esté pausado y muestra intención Uru
   assert.match(html, /ISBN 9791387869380/);
   assert.match(html, /Ver otros libros Murdoku/);
   assert.doesNotMatch(html, /data-action="add-to-cart"/);
+});
+
+test('Astrofísica para chicos apurados también responde por su título de España', () => {
+  const html = renderPage(book({
+    id: 'MLU688195626',
+    title: 'Astrofisica Para Chicos Apurados   Degrasse Tyson Neil',
+    author: 'Neil deGrasse Tyson / Gregory Mone',
+    isbn: '9789501298536',
+    status: 'paused',
+    available_quantity: 0,
+  }), 'astrofisica-para-chicos-apurados-degrasse-tyson-neil', false, '');
+
+  assert.match(html, /<title>Astrofísica para chicos apurados \(o jóvenes con prisas\), de Tyson \| Amado Libros<\/title>/);
+  assert.match(html, /<meta name="robots" content="index, follow">/);
+  assert.match(html, /"alternateName":"Astrofísica para jóvenes con prisas"/);
+  assert.match(html, /href="\/catalogo\?q=degrasse">Ver otros libros de Neil deGrasse Tyson</);
+  assert.doesNotMatch(html, /Murdoku/i);
 });
 
 test('una ficha pausada común sigue noindex', () => {

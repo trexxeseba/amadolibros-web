@@ -18,6 +18,16 @@ export const PRODUCT_SEO_OVERRIDES = Object.freeze({
     sitemapPath: MURDOKU_CANONICAL_PATH,
     heading: 'Murdoku en Uruguay: verificamos la edición exacta',
     copy: 'Esta ficha corresponde a Murdoku: 80 acertijos de lógica y asesinatos, de Manuel Garand (ISBN 9791387869380). Si no está disponible, consultanos: verificamos esta edición exacta o la buscamos por encargo, con envíos en Montevideo y todo Uruguay.',
+    link: Object.freeze({ query: 'murdoku', text: 'Ver otros libros Murdoku' }),
+  }),
+  // La misma obra se vende en España con otro título, y así la buscan en Google.
+  MLU688195626: Object.freeze({
+    title: 'Astrofísica para chicos apurados (o jóvenes con prisas), de Tyson',
+    description: 'Astrofísica para chicos apurados, de Neil deGrasse Tyson, en Uruguay. En España se llama Astrofísica para jóvenes con prisas. Consultá disponibilidad y precio.',
+    alternateName: 'Astrofísica para jóvenes con prisas',
+    heading: '¿Buscás «Astrofísica para jóvenes con prisas»?',
+    copy: 'Es la misma obra: la adaptación para jóvenes lectores de Neil deGrasse Tyson y Gregory Mone. En Argentina se publicó como Astrofísica para chicos apurados (ISBN 9789501298536) y en España como Astrofísica para jóvenes con prisas. Escribinos y te confirmamos qué edición podemos conseguirte, con precio y plazo.',
+    link: Object.freeze({ query: 'degrasse', text: 'Ver otros libros de Neil deGrasse Tyson' }),
   }),
   MLU633557235: Object.freeze({
     title: 'Padres fuertes, hijas felices — Meg Meeker',
