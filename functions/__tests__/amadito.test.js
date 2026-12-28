@@ -137,3 +137,10 @@ test('las reglas no nombran proveedores ni cuentas y las herramientas son estric
   for (const h of HERRAMIENTAS) { assert.equal(h.strict, true); assert.deepEqual(h.input_schema.required.sort(), Object.keys(h.input_schema.properties).sort()); }
   assert.deepEqual(revisarTexto('Envío gratis desde $1.500 y 12% menos. Sale 800 pesos.', new Set([1500])), { texto: 'Envío gratis desde $1.500 y 12% menos. Sale lo que figura en la ficha.', ajustes: 1 });
 });
+
+test('no nombra otras tiendas, aunque la persona las traiga', () => {
+  const ver = t => revisarTexto(t, new Set()).texto;
+  assert.equal(ver('En Amazon.com o en Buscalibre, y en Mercado Libre también.'), 'En otra tienda o en otra tienda, y en otra tienda también.');
+  assert.equal(ver('Pagás con Mercado Pago. Leyendas del Amazonas.'), 'Pagás con Mercado Pago. Leyendas del Amazonas.');
+  assert.doesNotMatch(SISTEMA, /amazon|buscalibre|mercado libre|cuenta propia/i);
+});
