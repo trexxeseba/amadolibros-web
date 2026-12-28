@@ -17,8 +17,8 @@ import { buildWhatsAppMessage, whatsappHref } from '../../shared/whatsapp-messag
 
 export const MODELO = 'claude-opus-5-6';
 export const COOKIE = 'amadito';
-// 'prueba': lo ve quien entra con ?amadito=1. Abrirlo al público es otro cambio, con OK de Seba.
-export const MODO = 'prueba';
+// 'publico': conversa con todos (OK de Seba, 28/12/2026). 'prueba' pide la cookie. Se apaga del todo con AMADITO=0.
+export const MODO = 'publico';
 export const TOPES = Object.freeze({ mesUsd: 30, diaUsd: 3, porPersonaDia: 40, reservaUsd: 0.3 });
 const API_URL = 'https://api.anthropic.com/v1/messages';
 const VUELTAS = 5;
@@ -319,5 +319,5 @@ export async function reservar(db, { id, quien, ahora, topes = TOPES }) {
 export const cerrar = (db, { id, usd, libros = 0, aWhatsapp = 0, estado }) => db
   .prepare('UPDATE amadito_uso SET usd=?,libros=?,a_whatsapp=?,estado=? WHERE id=?').bind(usd, libros, aWhatsapp, estado, id).run();
 
-/** La prueba se prende con ?amadito=1 desde astro-front/public/wa-ref.js, que deja esta cookie y carga la ventanita. */
+/** En modo 'prueba' hace falta esta cookie, que deja ?tulio=1 desde astro-front/public/wa-ref.js. */
 export const tieneCookie = request => new RegExp(`(?:^|;\\s*)${COOKIE}=1(?:;|$)`).test(request.headers.get('cookie') || '');

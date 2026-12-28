@@ -59,7 +59,7 @@ test('los publicadores y el lector tienen usuarios distintos, y las claves las l
 });
 test('la prueba y las fechas no corren si otro está publicando o la base no contesta: le pausarían la subida',t=>{
  const m=mundo(t);
- for(const accion of ['prueba','fechas'])for(const CANDADO of ['ocupado','falla']){const r=m.correr(accion,{CANDADO});assert.equal(r.rc,1,r.salida);assert.deepEqual(r.pasos,[]);}
+ for(const accion of ['prueba','fechas'])for(const CANDADO of ['ocupado','falla']){const r=m.correr(accion,{CANDADO});assert.equal(r.rc,75,r.salida);assert.deepEqual(r.pasos,[]);}
  assert.deepEqual(m.correr('keepalive',{CANDADO:'ocupado'}).pasos.slice(0,1),['run keepalive true true']);
  const r=m.correr('prueba');assert.equal(r.rc,0,r.salida);assert.ok(r.pasos.includes('run prueba true true'));
 });
@@ -72,6 +72,6 @@ test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
  for(const f of fs.readdirSync(new URL('systemd/',RAIZ)).filter(f=>/^vintage-sbs.*\.service$/.test(f)))assert.match(leer('systemd/'+f),/^ConditionPathExists=\/etc\/vintage\/sbs-encendido$/m);
  assert.match(leer('systemd/vintage-sbs.timer'),/^OnUnitActiveSec=60min$/m);assert.doesNotMatch(leer('systemd/vintage-sbs.timer'),/^OnCalendar/m,'una subida de más de una hora no pierde la siguiente');
- assert.doesNotMatch(leer('instalar.sh'),/systemctl (enable|start)[^\n]*vintage|touch [^\n]*encendido/);
+ assert.doesNotMatch(leer('instalar.sh'),/systemctl (enable|start)[^\n]*vintage-(sbs|librerias)|touch [^\n]*encendido/);
  for(const l of leer('publicadores.secret.example').split('\n').filter(l=>/(TOKEN|KEY|PASSWORD|EMAIL|EMAIL_TO|ACCOUNT_ID)=/.test(l)))assert.match(l,/=$/,'el ejemplo no trae valores');
 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepara el servidor de los publicadores de Amado Vintage (Ubuntu 24.04, x64). Se puede correr más de una vez.
-# Deja todo instalado y APAGADO: cada publicador se enciende aparte, con su corte (servidor/README.md).
+# No enciende publicadores: eso lo hace estrenar-sbs.sh, sólo con lo que figura en servidor/encendidos y después de probarlo.
 #   sudo bash servidor/instalar.sh
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Correr como root."; exit 1; }
@@ -44,6 +44,7 @@ install -d -m 700 -o root -g root /etc/vintage
 
 install -d -m 755 /usr/local/lib/vintage
 install -m 755 "$AQUI/correr-sbs.sh" /usr/local/lib/vintage/correr-sbs.sh
+install -m 755 "$AQUI/estrenar-sbs.sh" /usr/local/lib/vintage/estrenar-sbs.sh
 install -m 755 "$AQUI/seguir-version.sh" /usr/local/lib/vintage/seguir-version.sh
 # Acceso del lector de librerías: una llave que sólo sirve para eso. Se carga en el servidor, nunca en el repositorio.
 [ -e /etc/vintage/librerias.secret ] || install -m 600 "$AQUI/librerias.secret.example" /etc/vintage/librerias.secret
@@ -51,4 +52,7 @@ chown root:root /etc/vintage/publicadores.secret /etc/vintage/librerias.secret
 chmod 600 /etc/vintage/publicadores.secret /etc/vintage/librerias.secret
 install -m 644 "$AQUI"/systemd/*.service "$AQUI"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
-echo "Listo. Publicadores instalados y apagados. Para encender: servidor/README.md."
+# Comprueba cada versión nueva y enciende sólo lo que figura en servidor/encendidos.
+systemctl enable vintage-estreno.timer
+systemctl restart vintage-estreno.timer
+echo "Listo. Se encienden sólo los publicadores de servidor/encendidos, después de probarlos."

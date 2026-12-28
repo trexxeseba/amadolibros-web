@@ -1,0 +1,9 @@
+[Unit]
+Description=Cada diez minutos: ver si hay algo para comprobar o encender
+
+[Timer]
+OnActiveSec=3min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

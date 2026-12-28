@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { SEO_GUIDES, guidePlainText, isSpanishEdition } from '../_shared/seo-guides.js';
+import { SEO_GUIDES, guidePlainText, isSpanishEdition, isPsychologyBook, isClassicTarot } from '../_shared/seo-guides.js';
 import {
   renderGuidePage, renderGuideRoute, selectGuideBooks, guideStockBooks, featuredGuideBooks, guideSchemas, GUIDE_BOOK_LIMIT,
 } from '../_shared/guide-page.js';
@@ -166,4 +166,16 @@ test('la guía en inglés se sirve marcada en inglés y las demás siguen en esp
   assert.match(spanish, /Preguntas frecuentes/);
   const spanishMain = spanish.slice(spanish.indexOf('<main>'), spanish.indexOf('</main>'));
   assert.doesNotMatch(spanishMain, /where-to-buy-imported-books-uruguay/);
+});
+
+test('las guías de psicología y tarot muestran libros de su tema', () => {
+  const psychology = ['Psicología Del Desarrollo', 'Retorno A Lacan', 'Manual De Terapia Dialéctico Conductual', 'Hacia Un Feminismo Freudiano'];
+  for (const title of psychology) assert.equal(isPsychologyBook({ title }), true, title);
+  for (const title of ['Grandes Clásicos, Arteterapia - Disney', 'El Poder De Las Gemas, Gemoterapia', 'La Dialéctica De La Agroecología', 'Misery - Novela De Suspenso Psicológico']) {
+    assert.equal(isPsychologyBook({ title }), false, title);
+  }
+  for (const title of ['Radiant Rider-waite Tarot', 'Marteau Tarot De Marsella Mazo Con Guía', 'Le Tarot De Marseille']) {
+    assert.equal(isClassicTarot({ title }), true, title);
+  }
+  for (const title of ['Cuadernos Simone Weil Marsella', 'Oráculo De Las Hadas']) assert.equal(isClassicTarot({ title }), false, title);
 });

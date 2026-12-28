@@ -37,13 +37,30 @@ export function agrupar(sesiones, eventos) {
 const celda = v => String(v).replace(/[|\n\r]/g, ' ').slice(0, 90);
 const tabla = (cab, filas) => [`| ${cab.join(' | ')} |`, `| ${cab.map(() => '---').join(' | ')} |`, ...filas.map(f => `| ${f.map(celda).join(' | ')} |`)].join('\n');
 
-export function informe({ uruguay, resto, campanas, fuentes, dias }) {
+/** A qué páginas llega la gente que manda un asistente de IA, y cuánta toca WhatsApp. */
+export function paginasIa(entradas, clics) {
+  const paginas = new Map();
+  const sumar = (filas, campo) => {
+    for (const [s, m, pagina, n] of filas) {
+      if (canal(s, m) !== 'Asistentes de IA') continue;
+      const ruta = String(pagina || '').split('?')[0] || '(sin dato)';
+      if (!paginas.has(ruta)) paginas.set(ruta, { visitas: 0, whatsapp: 0 });
+      paginas.get(ruta)[campo] += Number(n);
+    }
+  };
+  sumar(entradas, 'visitas');
+  sumar(clics, 'whatsapp');
+  return [...paginas].map(([ruta, f]) => [ruta, f.visitas, f.whatsapp]).sort((a, b) => b[1] - a[1]);
+}
+
+export function informe({ uruguay, resto, campanas, fuentes, ia = [], dias }) {
   const cab = ['De dónde', 'Visitas', 'Se quedaron mirando', 'WhatsApp', 'Pidieron un libro', 'Al carrito', 'Empezaron a pagar', 'Compraron'];
   return [
     '# De dónde viene la gente a amadolibros.com', '', `Últimos ${dias} días completos, visitas desde Uruguay.`, '',
     tabla(cab, uruguay.map(f => [f.canal, f.visitas, f.interesadas, ...ACCIONES.map(a => f[a])])), '',
     `Desde otros países hubo ${resto} visitas más; van aparte porque muchas son robots.`, '',
     '## Campañas y enlaces marcados', '', campanas.length ? tabla(['Fuente', 'Medio', 'Campaña', 'Visitas'], campanas) : 'Ninguno.', '',
+    '## A qué páginas llega la gente de ChatGPT y otros asistentes', '', ia.length ? tabla(['Página', 'Visitas', 'WhatsApp'], ia) : 'Ninguna.', '',
     '## Detalle de fuentes', '', tabla(['Fuente', 'Medio', 'Visitas'], fuentes), '',
     '_Cuenta lo que registra Google Analytics: quien bloquea la medición no aparece. Un aviso que abre WhatsApp directo, sin pasar por la web, tampoco._',
   ].join('\n');
@@ -63,15 +80,17 @@ async function main() {
     if (!r.ok) throw new Error(`GA4 respondió ${r.status}`);
     return ((await r.json()).rows || []).map(f => [...(f.dimensionValues || []), ...(f.metricValues || [])].map(v => v.value));
   };
-  const [ses, ev, camp, otros] = await Promise.all([
+  const [ses, ev, camp, otros, entradas, clics] = await Promise.all([
     pedir(['sessionSource', 'sessionMedium'], ['sessions', 'engagedSessions'], { filter: uy }),
     pedir(['sessionSource', 'sessionMedium', 'eventName'], ['eventCount'], { andGroup: { expressions: [{ filter: uy }, { filter: { fieldName: 'eventName', inListFilter: { values: ACCIONES } } }] } }),
     pedir(['sessionSource', 'sessionMedium', 'sessionCampaignName'], ['sessions'], { filter: uy }, 60),
     pedir([], ['sessions'], { notExpression: { filter: uy } }),
+    pedir(['sessionSource', 'sessionMedium', 'landingPage'], ['sessions'], { filter: uy }, 5000),
+    pedir(['sessionSource', 'sessionMedium', 'landingPage'], ['eventCount'], { andGroup: { expressions: [{ filter: uy }, { filter: { fieldName: 'eventName', stringFilter: { value: 'whatsapp_click' } } }] } }, 5000),
   ]);
   await writeFile(salida, informe({
     dias, uruguay: agrupar(ses, ev), resto: Number(otros[0]?.[0] || 0),
-    campanas: camp.filter(f => !/^\(/.test(f[2])).slice(0, 25), fuentes: ses.slice(0, 25).map(f => f.slice(0, 3)),
+    campanas: camp.filter(f => !/^\(/.test(f[2])).slice(0, 25), ia: paginasIa(entradas, clics).slice(0, 60), fuentes: ses.slice(0, 25).map(f => f.slice(0, 3)),
   }));
   console.log('Informe armado; los números van por correo.');
 }

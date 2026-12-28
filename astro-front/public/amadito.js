@@ -1,4 +1,4 @@
-// Tulio, el asistente virtual de la librería. Se carga para quien está en la prueba (functions/_shared/amadito.js).
+// Tulio, el asistente virtual de la librería. Lo carga wa-ref.js en todas las páginas menos panel, carrito, pedido y cuenta.
 // El gato se llama Tulio (Seba, 28/12/2026); "amadito" quedó como nombre interno de archivos, cookie y tabla.
 (function () {
   'use strict';
