@@ -317,7 +317,7 @@ test('vuelta atrás y separación: GitHub saltea sólo lo mudado, y el servidor 
   const toml = leerArchivo('worker-librerias/wrangler.toml');
   assert.doesNotMatch(toml, /\[vars\]|TOKEN *=|AVISO_URL *=/, 'el acceso no tiene llaves escritas');
   const w = leerArchivo('worker-librerias/index.js');
-  assert.doesNotMatch(w, /api\.mercadolibre|(await|return|=) fetch\(|env\.(?!DB\b|LIBRERIAS_TOKEN\b)/, 'el acceso no sale a internet ni usa otra cosa que la base y su llave');
+  assert.doesNotMatch(w, /api\.mercadolibre|(await|return|=) fetch\(|env\.(?!DB\b|LIBRERIAS_TOKEN\b|LIBRERIAS_AVISO_URL\b)/, 'el acceso usa la base, su llave y la dirección del monitor; a internet sale sólo ese aviso');
   assert.equal(w.match(/\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/g), null, 'el acceso no tiene consultas propias: usa las del catálogo');
   const servicioSd = leerArchivo('servidor/systemd/vintage-librerias.service');
   assert.match(servicioSd, /^ConditionPathExists=\/etc\/vintage\/librerias-encendido$/m, 'nace apagado');
