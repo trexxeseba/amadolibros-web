@@ -13,14 +13,16 @@
   host.id = 'amadito';
   document.body.appendChild(host);
   var raiz = host.attachShadow({ mode: 'open' });
+  // Velocidad: el globo va posicionado fuera del flujo para que al aparecer no mueva nada (sin salto de página),
+  // y la foto de la cabecera se pide recién cuando se abre la conversación (loading="lazy").
   raiz.innerHTML = '<style>' +
     '*{box-sizing:border-box}[hidden]{display:none!important}' +
     '.gato,.caja{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#18120e}' +
-    '.gato{position:fixed;right:1rem;bottom:calc(1rem + 68px + var(--sube,0px) + env(safe-area-inset-bottom,0px));z-index:55;display:flex;align-items:flex-end;gap:.5rem}' +
-    '.cara{position:relative;flex:none;width:76px;height:92px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(24,18,14,.28))}.cara svg{display:block;margin:0 auto;overflow:visible;transform-origin:50% 100%;animation:saluda 7s ease-in-out 2s infinite}' +
+    '.gato{position:fixed;right:1rem;bottom:calc(1rem + 68px + var(--sube,0px) + env(safe-area-inset-bottom,0px));z-index:55}' +
+    '.cara{position:relative;display:block;width:76px;height:92px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 4px 8px rgba(24,18,14,.28))}.cara svg{display:block;margin:0 auto;overflow:visible;transform-origin:50% 100%;animation:saluda 7s ease-in-out 2s infinite}' +
     '.cara span{position:absolute;left:0;right:0;bottom:0;padding:.12rem 0;border-radius:999px;background:#b4442b;color:#fff;font:700 .82rem/1.35 Inter,system-ui,sans-serif;text-align:center}' +
     '@keyframes saluda{0%,86%,100%{transform:none}89%{transform:translateY(-7px) rotate(-5deg)}92%{transform:none}95%{transform:translateY(-4px) rotate(5deg)}}@keyframes asoma{from{opacity:0;transform:translateY(8px)}}' +
-    '.globo{position:relative;max-width:min(230px,calc(100vw - 8rem));margin-bottom:34px;border:2px solid #b4442b;border-radius:1rem 1rem .2rem 1rem;background:#fff;box-shadow:0 6px 18px rgba(24,18,14,.2);animation:asoma .3s ease-out}' +
+    '.globo{position:absolute;right:calc(100% + .5rem);bottom:34px;width:max-content;max-width:min(230px,calc(100vw - 8rem));border:2px solid #b4442b;border-radius:1rem 1rem .2rem 1rem;background:#fff;box-shadow:0 6px 18px rgba(24,18,14,.2);animation:asoma .3s ease-out}' +
     '.globo .ir{display:block;padding:.6rem 2.2rem .6rem .8rem;border:0;background:none;color:#18120e;font:800 1rem/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}.globo .ir small{display:block;margin-top:.15rem;color:#a03a24;font-size:.84rem;font-weight:700}' +
     '.globo .no{position:absolute;top:0;right:0;width:36px;height:36px;border:0;background:none;color:#5d5248;font-size:1.2rem;line-height:1;cursor:pointer}' +
     '@media(prefers-reduced-motion:reduce){.cara svg,.globo{animation:none}}' +
@@ -41,7 +43,7 @@
     '</style>' +
     '<div class="gato"><div class="globo" hidden><button class="ir" type="button"><b></b><small>Preguntale a Tulio</small></button><button class="no" type="button" aria-label="Cerrar el mensaje">×</button></div>' +
     '<button class="cara" type="button" aria-haspopup="dialog" aria-label="Preguntale a Tulio, el asistente de la librería"><svg viewBox="2 0 56 65" width="66" height="76" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="4.2"><path d="M28 57C14 62 5 55 8 45c1-3.5 4-4 5-2" stroke="#1b1714"/></g><g transform="translate(37)"><path d="M-9 33C-13 43-13 53-11 61a2.4 2.4 0 0 0 2.4 2H-2.4a2 2 0 0 0 2-2v-3h.8v3a2 2 0 0 0 2 2H8.600a2.4 2.4 0 0 0 2.4-2C13 53 13 43 9 33Z" fill="#1b1714"/><path d="M-15 21-16.5 2.500Q-16.4 1-15 1.800L-5 9.500Q0 8.3 5 9.500L15 1.800Q16.4 1 16.5 2.500L15 21l4 1.5-3.6 1.7 2.6 3-4.3-.2C11 33.5 6 36 0 36S-11 33.5-13.7 27l-4.3.2 2.6-3-3.6-1.700Z" fill="#1b1714"/><path d="M-13.6 13-14 6l5.2 4.200ZM13.6 13 14 6 8.8 10.200Z" fill="#f4a789"/><ellipse cx="-6.3" cy="21.5" rx="4.5" ry="4.3" fill="#fff"/><ellipse cx="6.3" cy="21.5" rx="4.5" ry="4.3" fill="#fff"/><circle cx="-5.3" cy="21.8" r="2.5" fill="#15110f"/><circle cx="5.3" cy="21.8" r="2.5" fill="#15110f"/><circle cx="-4.5" cy="20.9" r=".9" fill="#fff"/><circle cx="6.1" cy="20.9" r=".9" fill="#fff"/><path d="M-1.5 27h3L0 28.800Z" fill="#f4a789"/><path d="M-2.6 30.200Q-1.2 31.4 0 29.8 1.2 31.4 2.6 30.2" fill="none" stroke="#f7e4d6" stroke-width=".9" stroke-linecap="round"/></g><path d="M20 41.5 31 39v14l-11 2.500Z" fill="#f4a789" stroke="#fff6ec" stroke-width="1"/><path d="M23 44.4 28.5 43.200M23 47.4 28.5 46.2" stroke="#b4442a" stroke-width="1" stroke-linecap="round"/><path d="M30 38Q25 42 27 49" fill="none" stroke="#1b1714" stroke-width="4.6" stroke-linecap="round"/></svg><span>Tulio</span></button></div>' +
-    '<section class="caja" role="dialog" aria-label="Conversación con Tulio" hidden><header class="cab"><img src="/icon-192.png" alt="" width="46" height="46"><div><strong>Tulio</strong><span>Asistente virtual de Amado Libros</span></div><button class="x" type="button" aria-label="Cerrar">×</button></header>' +
+    '<section class="caja" role="dialog" aria-label="Conversación con Tulio" hidden><header class="cab"><img src="/icon-192.png" alt="" width="46" height="46" loading="lazy"><div><strong>Tulio</strong><span>Asistente virtual de Amado Libros</span></div><button class="x" type="button" aria-label="Cerrar">×</button></header>' +
     '<div class="lista" role="log" aria-live="polite" aria-label="Mensajes" tabindex="0"></div>' +
     '<div class="atajos" role="group" aria-label="Preguntas rápidas"></div>' +
     '<form><textarea rows="1" maxlength="600" aria-label="Escribile a Tulio" placeholder="Preguntame lo que quieras"></textarea><button type="submit">Enviar</button></form>' +
