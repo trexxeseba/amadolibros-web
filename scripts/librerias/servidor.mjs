@@ -10,14 +10,15 @@ import {FUENTES} from './fuentes.mjs';
 import {EN_SERVIDOR} from './corre-en.mjs';
 import {correr as leerTienda} from './leer.mjs';
 import {catalogoRemoto} from './catalogo-remoto.mjs';
+import {RITMO, ritmoDe} from './ritmo.mjs';
 
-export const RITMO = {ES: {minutos: 320, cada_min: 360}, AR: {minutos: 100, cada_min: 480}};
+export {RITMO};
 const MIN = 60000, pausa = ms => new Promise(r => setTimeout(r, ms));
 
 // Las vueltas salen del reloj, no de la memoria del proceso: un reinicio a mitad de vuelta retoma esa misma vuelta
 // con el tiempo que le queda, y nunca arranca una de más. `corrimiento` reparte las tiendas para que no arranquen juntas.
 export function vuelta(pais, ahora, corrimiento = 0) {
-  const r = RITMO[pais] ?? RITMO.ES, largo = r.cada_min * MIN, inicio = Math.floor((ahora - corrimiento) / largo) * largo + corrimiento;
+  const r = ritmoDe(pais), largo = r.cada_min * MIN, inicio = Math.floor((ahora - corrimiento) / largo) * largo + corrimiento;
   return {inicio, fin: inicio + r.minutos * MIN, proxima: inicio + largo};
 }
 

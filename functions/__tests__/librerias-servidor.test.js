@@ -79,7 +79,7 @@ test('sin la llave no se entra, y sin llave configurada el acceso está apagado'
 test('el acceso sólo deja hacer lo del lector: ni consultas propias, ni otras tablas, ni webs ajenas', async t => {
   const m = mundo(t), D = 'servidor-gestalt-a1';
   await cat.preparar(m.query);
-  assert.deepEqual(Object.keys(acceso.OPERACIONES).sort(), ['guardarFicha', 'guardarUrls', 'hayQueDescubrir', 'latido', 'proximas', 'resumen', 'soltarTurno', 'tomarTurno'], 'sin crear ni cambiar tablas');
+  assert.deepEqual(Object.keys(acceso.OPERACIONES).sort(), ['estado', 'guardarFicha', 'guardarUrls', 'hayQueDescubrir', 'latido', 'proximas', 'resumen', 'soltarTurno', 'tomarTurno'], 'sin crear ni cambiar tablas');
   assert.equal((await m.op('tomarTurno', {fuente: 'gestalt', dueno: D, ms: 30 * MIN})).resultado, true);
   const rechaza = async (op, args, error) => { const r = await m.op(op, args); assert.equal(r.ok, false, op); assert.equal(r.error, error); };
   await rechaza('query', {sql: 'SELECT * FROM orders'}, 'operacion_desconocida');
@@ -240,16 +240,44 @@ test('el servicio lee una vez por vuelta con el tiempo que queda, y espera fuera
   assert.deepEqual([corridas.length, esperas], [0, [30]]);
 });
 
-test('señal de vida: dice qué tienda mudada está callada, sin llave y sin datos de libros', async t => {
-  const m = mundo(t); await cat.preparar(m.query);
-  assert.deepEqual(await acceso.salud(m.query, T0), {status: 200, json: {mudadas: 0}});
-  assert.equal((await acceso.salud(m.query, T0, ['gestalt'])).status, 503, 'mudada y sin ninguna señal');
-  await cat.tomarTurno(m.query, 'gestalt', 'servidor-gestalt', MIN, T0);
-  const viva = await acceso.salud(m.query, T0 + 60 * MIN, ['gestalt']);
-  assert.deepEqual(viva, {status: 200, json: {mudadas: 1, calladas: [], tiendas: [{fuente: 'gestalt', minutos_sin_senal: 60}]}});
-  assert.deepEqual((await acceso.salud(m.query, T0 + 541 * MIN, ['gestalt'])).json.calladas, ['gestalt']);
-  const r = await acceso.default.fetch(new Request('https://acceso.test/salud'), m.env);
-  assert.equal(r.status, 200);
+test('señal de vida: sólo da verde si el servidor leyó bien cada tienda mudada, y no publica el detalle', async t => {
+  const m = mundo(t), D = 'servidor-gestalt-a1'; await cat.preparar(m.query);
+  const de = async (ahora, mudadas = ['gestalt']) => (await acceso.estado(m.query, ahora, mudadas))[0].estado;
+  const verde = async (ahora, mudadas = ['gestalt'], esperadas = null) => (await acceso.salud(m.query, ahora, mudadas, esperadas)).status === 200;
+  // Sin tiendas mudadas no hay nada que vigilar... salvo que el monitor esperara alguna.
+  assert.deepEqual(await acceso.salud(m.query, T0, []), {status: 200, json: {ok: true, mudadas: 0, con_problema: 0}});
+  assert.deepEqual(await acceso.salud(m.query, T0, [], ['gestalt']), {status: 503, json: {ok: false, mudadas: 0, con_problema: 1}});
+  assert.equal(await de(T0), 'sin_senal'); assert.equal(await verde(T0), false);
+  // El caso de la revisión: el último turno fue de GitHub y la web lo cortó con cero lecturas. Antes daba verde.
+  await cat.tomarTurno(m.query, 'gestalt', 'github-123-gestalt', 30 * MIN, T0);
+  await cat.soltarTurno(m.query, 'gestalt', 'github-123-gestalt', {corte: 'robots_403', leidas: 0, ilegibles: 0}, T0 + MIN);
+  assert.equal(await de(T0 + 60 * MIN), 'lee_otro'); assert.equal(await verde(T0 + 60 * MIN), false);
+  // El servidor leyendo ahora: bien.
+  await cat.tomarTurno(m.query, 'gestalt', D, 90 * MIN, T0 + 2 * MIN);
+  assert.equal(await de(T0 + 30 * MIN), 'leyendo'); assert.equal(await verde(T0 + 30 * MIN), true);
+  // Murió sin cerrar: el turno venció y no hay resumen de esa lectura (el de la anterior se borró al tomar el turno).
+  assert.equal(await de(T0 + 100 * MIN), 'sin_cerrar'); assert.equal(await verde(T0 + 100 * MIN), false);
+  // Terminó bien, también con cero pendientes; pasada una vuelta y una hora sin otra lectura, está atrasada.
+  const cierra = async (corte, cuando) => { await cat.tomarTurno(m.query, 'gestalt', D, 90 * MIN, cuando - MIN); await cat.soltarTurno(m.query, 'gestalt', D, {corte, leidas: 0, ilegibles: 0}, cuando); };
+  await cierra('al_dia', T0 + 200 * MIN);
+  assert.equal(await de(T0 + 201 * MIN), 'bien'); assert.equal(await verde(T0 + 201 * MIN), true);
+  assert.equal(await de(T0 + (200 + 420) * MIN), 'bien', 'España: 6 horas de vuelta más una de margen');
+  assert.equal(await de(T0 + (200 + 421) * MIN), 'atrasada');
+  // La web cortó, o el servicio falló: problema aunque la señal sea reciente.
+  for (const corte of ['la_web_dijo_403', 'robots_403', 'cinco_fallas_seguidas', 'colgada', 'turno_perdido']) { await cierra(corte, T0 + 700 * MIN); assert.equal(await de(T0 + 701 * MIN), 'corte_malo', corte); }
+  await cierra('tiempo', T0 + 800 * MIN);
+  // Dos tiendas: una mal alcanza para avisar. La señal pública no nombra tiendas ni da minutos; el detalle, con llave.
+  const dos = await acceso.salud(m.query, T0 + 801 * MIN, ['gestalt', 'paidos']);
+  assert.deepEqual(dos, {status: 503, json: {ok: false, mudadas: 2, con_problema: 1}});
+  m.reloj.ahora = T0 + 801 * MIN;
+  const publica = await acceso.responder(new Request('https://acceso.test/salud?esperadas=gestalt,sanz'), m.env, {mudadas: ['gestalt'], ahora: T0 + 801 * MIN});
+  assert.deepEqual([publica.status, await publica.json()], [503, {ok: false, mudadas: 1, con_problema: 1}], 'esperaba sanz y no está mudada');
+  assert.equal((await acceso.responder(new Request('https://acceso.test/salud?esperadas=gestalt'), m.env, {mudadas: ['gestalt'], ahora: T0 + 801 * MIN})).status, 200);
+  const detalle = (await m.op('estado', {})).resultado;
+  assert.deepEqual(detalle, [{fuente: 'gestalt', minutos_sin_senal: 1, corte: 'tiempo', leidas: 0, estado: 'bien', bien: true}]);
+  assert.equal((await m.op('estado', {}, {token: 'otra'})).status, 401);
+  // Sin base, no hay verde.
+  assert.equal((await acceso.salud(async () => { throw new Error('caida'); }, T0, ['gestalt'])).status, 503);
 });
 
 test('vuelta atrás y separación: GitHub saltea sólo lo mudado, y el servidor no recibe la clave de la base', () => {
@@ -261,7 +289,7 @@ test('vuelta atrás y separación: GitHub saltea sólo lo mudado, y el servidor 
   assert.doesNotMatch(toml, /crons|\[vars\]|TOKEN *=/, 'el acceso no tiene horarios ni llaves escritas');
   const w = leerArchivo('worker-librerias/index.js');
   assert.doesNotMatch(w, /api\.mercadolibre|(await|return|=) fetch\(|env\.(?!DB\b|LIBRERIAS_TOKEN\b)/, 'el acceso no sale a internet ni usa otra cosa que la base y su llave');
-  assert.deepEqual(w.match(/\b(SELECT|INSERT|UPDATE|DELETE|DROP)\b[^`]*/g), [`SELECT fuente,latido_at FROM ${'$'}{cat.TABLA_TURNOS}`], 'la única consulta propia es la de la señal de vida');
+  assert.equal(w.match(/\b(SELECT|INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b/g), null, 'el acceso no tiene consultas propias: usa las del catálogo');
   const servicioSd = leerArchivo('servidor/systemd/vintage-librerias.service');
   assert.match(servicioSd, /^ConditionPathExists=\/etc\/vintage\/librerias-encendido$/m, 'nace apagado');
   assert.match(servicioSd, /^User=vintage$/m); assert.match(servicioSd, /^RuntimeMaxSec=/m);
