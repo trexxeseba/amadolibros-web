@@ -26,11 +26,15 @@ import { amaditosParaPedido, sentenciasClubPedido } from '../_shared/club-pedido
 import { transferTotalWithAmaditos } from '../_shared/descuentos.js';
 import { resolveConfig, checkoutDisabledResponse } from './_env_config.js';
 import {
+  addUnits,
+  earlierLineUnits,
   heldMessage,
   loadFirmSold,
   loadHeldByOthers,
+  loadMlSold,
   reduceAvailability,
   stockGuardStatements,
+  stockPools,
   stockWindows,
   supersedeStatements,
   loadOwnOpen,
@@ -171,20 +175,25 @@ export function createOrdersHandler({
     // figura agotado; un pedido abierto de otra persona sólo frena el alta.
     const buyerKey = { email: normalizeBuyerEmail(body.buyer.email), phone: body.buyer.phone.trim() };
     const productIds = consolidatedItems.map(item => item.product_id);
+    // Las publicaciones gemelas del mismo libro comparten el ejemplar.
+    const pools = stockPools(catalog.items, productIds);
     const stockCheck = async () => {
       const windows = stockWindows({ now, catalogUpdatedAt: catalog.updated_at });
+      // Vendido en Mercado Libre después de la foto del catálogo.
+      const mlSold = await loadMlSold(db, productIds, windows, pools);
       let firm = new Map();
       let held = new Map();
       let ownOpen = [];
       try {
-        firm = await loadFirmSold(db, productIds, windows);
-        held = await loadHeldByOthers(db, productIds, windows, buyerKey);
-        ownOpen = await loadOwnOpen(db, productIds, windows, buyerKey);
+        firm = await loadFirmSold(db, productIds, windows, pools);
+        held = await loadHeldByOthers(db, productIds, windows, buyerKey, pools);
+        ownOpen = await loadOwnOpen(db, productIds, windows, buyerKey, pools);
       } catch (error) {
         // Sin esta lectura se sigue como antes: el candado del lote de alta
         // igual impide que dos pedidos se lleven el mismo ejemplar.
         console.error('[orders] stock reservation lookup error', safeErrorName(error));
       }
+      firm = addUnits(firm, mlSold, earlierLineUnits(consolidatedItems, pools));
       const built = buildSnapshot(consolidatedItems, reduceAvailability(catalog.items, firm));
       const heldTitles = built.errors.length > 0 ? [] : built.snapshot
         .filter(item => item.quantity > item.observed_available_quantity - (held.get(item.product_id) || 0))
@@ -201,7 +210,7 @@ export function createOrdersHandler({
         })),
         firm, heldByOthers: held, ownOpen,
       });
-      return { ...built, windows, heldTitles, ownBlocked: own.blocked };
+      return { ...built, windows, mlSold, heldTitles, ownBlocked: own.blocked };
     };
     const stockResponse = check => {
       if (check.errors.length > 0) {
@@ -223,7 +232,7 @@ export function createOrdersHandler({
     const firstCheck = await stockCheck();
     const stockBlocked = stockResponse(firstCheck);
     if (stockBlocked) return stockBlocked;
-    const { snapshot, windows: stockWindow } = firstCheck;
+    const { snapshot, windows: stockWindow, mlSold } = firstCheck;
 
     const catalogAvailable = new Map(catalog.items
       .filter(item => item && typeof item.id === 'string')
@@ -408,7 +417,8 @@ export function createOrdersHandler({
       // El candado va último: cuenta también los libros de este pedido.
       const guardLines = snapshot.map(item => ({
         product_id: item.product_id,
-        catalog_available: catalogAvailable.get(item.product_id),
+        pool: pools.get(item.product_id),
+        catalog_available: catalogAvailable.get(item.product_id) - (mlSold.get(item.product_id) || 0),
       }));
       // Primero se reemplazan los pedidos propios sin nada en marcha que
       // compiten por un ejemplar que no alcanza; después el candado cuenta

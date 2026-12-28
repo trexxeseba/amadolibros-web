@@ -26,6 +26,8 @@ import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_FONTS_HEAD } from '../_shared/
 // FICHAS-QUALITY-GUARD-1: fuente única sobre autoría genérica/ausente.
 import { isGenericAuthor, realAuthor, stripGenericAuthorMention } from '../_shared/generic-author.js';
 import { BASE, fetchCatalog, fetchPausedItem } from '../_shared/catalog.js';
+import { stockPools } from '../_shared/stock-reservations.js';
+import { stockLiveHtml } from '../_shared/stock-live.js';
 import { delMismoAutor, esEncargoConPrecio, fetchVintageIndex } from '../_shared/vintage-web.js';
 import { TEMAS_ENCARGO, temaEncargoPath, temaFrase } from '../_shared/encargo-temas.js';
 import { directosDelAutor, ID_DIRECTO } from '../_shared/libros-directos.js';
@@ -451,7 +453,7 @@ function notFound() {
 // Render HTML completo de la ficha
 // ---------------------------------------------------------------------------
 
-export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null, permanentSources = null) {
+export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc = '', relatedBooks = [], googleImages = null, permanentSources = null, stockLive = null) {
     const canonicalUrl = `${BASE}/libro/${item.id}/${slug}`;
     const safeTitle    = escapeHtml(item.title);
     // Título para leer en pantalla (h1 y miga): conectores en minúscula.
@@ -1189,6 +1191,7 @@ ${sellableInCheckout ? `<div class="buy-bar" id="buy-bar" role="region" aria-lab
   <button type="button" class="buy-bar-btn" data-buy-bar>Agregar al carrito</button>
 </div>` : ''}
 ${sellableInCheckout ? '' : waFloatHtml(waMessage, canonicalUrl)}
+${sellableInCheckout ? stockLiveHtml(stockLive) : ''}
 
 <script>(function(){
   // Barra de compra fija en el celular: aparece cuando el botón principal
@@ -1199,7 +1202,7 @@ ${sellableInCheckout ? '' : waFloatHtml(waMessage, canonicalUrl)}
   var mq=window.matchMedia('(max-width:760px)');
   var mainVisible=true;
   function sync(){
-    var show=mq.matches&&!mainVisible;
+    var show=mq.matches&&!mainVisible&&main.isConnected;
     bar.hidden=!show;
     document.body.classList.toggle('has-buy-bar',show);
   }
@@ -1385,6 +1388,12 @@ export async function onRequest(context) {
         });
     }
 
+    // La ficha queda guardada en Cloudflare hasta 4 horas: al abrirse consulta
+    // si el ejemplar se vendió después de esta foto (_shared/stock-live.js).
+    const stockLive = item.status === 'active' && activeCatalogAvailable
+        ? { ids: stockPools(catalog.items, [item.id]).get(item.id), desde: catalog.updated_at, stock: Number(item.available_quantity) || 0 }
+        : null;
+
     // El enriquecimiento sólo agrega datos bibliográficos verificados. El
     // título permanece intacto, por lo que el slug/canonical conserva la URL
     // comercial existente.
@@ -1459,7 +1468,7 @@ export async function onRequest(context) {
                 navigationBase).toString());
     }
     const renderStartedAt = perfNow();
-    const html = renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc || '', relatedBooks, googleImages, permanentSources);
+    const html = renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverSrc || '', relatedBooks, googleImages, permanentSources, stockLive);
     recordPerf(context, 'render', renderStartedAt);
 
     const totalDuration = Math.round((perfNow() - requestStartedAt) * 100) / 100;
