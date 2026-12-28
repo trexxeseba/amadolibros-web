@@ -1,10 +1,10 @@
-name: Ensayo del paso 2 en Windows
+name: Ensayo de los pasos de Windows
 
-# Corre servidor/windows/2-llave-librerias.ps1 en Windows PowerShell 5.1 real, con ssh y Cloudflare de mentira
+# Corre los pasos 2 y 4 de servidor/windows en Windows PowerShell 5.1 real, con ssh, GitHub y Cloudflare de mentira
 # (servidor/windows/ensayo). No usa secretos ni toca el servidor.
 on:
   pull_request:
-    paths: ['servidor/windows/**', 'servidor/cargar-llave.sh', '.github/workflows/ensayo-windows.yml']
+    paths: ['servidor/windows/**', 'servidor/cargar-llave.sh', 'servidor/recibir-claves.sh', '.github/workflows/pasar-claves-servidor.yml', '.github/workflows/ensayo-windows.yml']
 
 permissions:
   contents: read
@@ -33,3 +33,18 @@ jobs:
           type nul > "%USERPROFILE%\.ssh\amado_servidor"
           powershell -NoProfile -Command "'PowerShell ' + $PSVersionTable.PSVersion + ', consola ' + [Console]::InputEncoding.WebName + ', marca inicial de ' + [Console]::InputEncoding.GetPreamble().Length + ' bytes'"
           powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\2-llave-librerias.ps1 -Servidor 203.0.113.9 -Acceso https://amado-librerias.prueba.workers.dev
+      - name: Paso 4 con la consola en ${{ matrix.consola }}
+        shell: cmd
+        run: |
+          chcp ${{ matrix.consola }}
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "PATH=%CD%\servidor\windows\ensayo;%PATH%"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\4-claves-publicadores.ps1 -Servidor 203.0.113.9
+      - name: Las claves ficticias llegaron enteras y no quedaron restos
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ensayo"
+          grep -Fqx "SBS_PASSWORD='P#\$ \"ficticia\"=1'" etc/publicadores.*
+          grep -Fqx "CLOUDFLARE_API_TOKEN='ficticio-api'" etc/publicadores.*
+          test -f borrado
+          test ! -e etc/.pase-claves
