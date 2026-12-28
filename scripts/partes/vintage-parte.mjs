@@ -2,7 +2,7 @@
 // Reemplaza a la tarea programada de Claude "Parte corto de Vintage" (Seba, 18/11/2026).
 //
 // Sólo lee la API de GitHub: la última corrida del vigía (vintage-vigia.yml) y las últimas del
-// publicador (vintage-nube.yml). No llama a Mercado Libre ni a D1, no cambia nada y no publica.
+// publicador (D1, corre en el servidor). No llama a Mercado Libre, no cambia nada y no publica.
 // Si hay freno, infracción o aviso, el freno ya lo puso el vigía: acá sólo se avisa fuerte.
 // El mail lleva conteos y estados, nunca claves ni montos.
 //
@@ -175,9 +175,18 @@ export async function guardarMemoria(query, memoria, ahora = Date.now()) {
   await query("INSERT INTO ml_vintage_parte_memoria (clave, valor, actualizado_at) VALUES ('parte', ?, ?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor, actualizado_at=excluded.actualizado_at", [JSON.stringify(memoria), ahora]);
 }
 
-export async function leer({ gh, repo }) {
+// Las últimas corridas de la subida, que corre en el servidor y las anota en D1. Una sin final de hace más de 3 horas murió.
+export async function leerCorridas(query, ahora = Date.now()) {
+  const filas = await query('SELECT id,inicio,fin,estado FROM vintage_corridas ORDER BY inicio DESC LIMIT 7');
+  const corridas = filas.filter(f => f.fin || ahora - f.inicio > 3 * 3600e3).slice(0, 6).map(f => ({ id: f.id, estado: f.estado, conclusion: f.fin && f.estado !== 'fallo' ? 'success' : 'failure', updated_at: new Date(Number(f.fin || f.inicio)).toISOString() }));
+  const ultimaOk = corridas.find(c => c.conclusion === 'success') ?? null;
+  return { corridas, ultimaOk, reporte: ultimaOk ? { estado: ultimaOk.estado } : null };
+}
+
+export async function leer({ gh, repo, query = null }) {
   const [corridaVigia] = await gh.corridas(repo, 'vintage-vigia.yml', 1);
   const salida = corridaVigia ? ultimoJson(await gh.registro(repo, corridaVigia.id), '{"ok":') : null;
+  if (query) return { vigia: { corrida: corridaVigia ?? null, salida }, nube: await leerCorridas(query) };
   const corridas = await gh.corridas(repo, 'vintage-nube.yml', 6);
   const ultimaOk = corridas.find(c => c.conclusion === 'success') ?? null;
   const reporte = ultimaOk ? jsonDespuesDe(await gh.registro(repo, ultimaOk.id), '=== REPORTE ===') : null;
@@ -188,7 +197,7 @@ async function main() {
   const repo = process.env.GITHUB_REPOSITORY;
   let parte, query = null;
   try {
-    const gh = cliente(), leido = await leer({ gh, repo });
+    const gh = cliente(), leido = await leer({ gh, repo, query: d1Client() });
     let dia = null, memoria = null;
     try { query = d1Client(); memoria = await leerMemoria(query); } catch { memoria = null; }
     try {

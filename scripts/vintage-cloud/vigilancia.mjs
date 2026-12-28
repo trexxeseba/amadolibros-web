@@ -2,7 +2,8 @@
 // Reemplaza al latido, que miraba un estado que en la nube queda siempre "pausado" y por eso nunca avisó.
 //
 // Mira lo que dejó la subida en D1 (corridas y recibos) y contesta tres preguntas: ¿arrancó?, ¿terminó?, ¿publicó?
-//  - Si se atrasa 30 minutos o no terminó: frena Precio Ganador, la vuelve a lanzar (como mucho una vez cada 2 horas) y avisa.
+//  - Si se atrasa 30 minutos o no terminó: frena Precio Ganador y avisa. La subida corre en el servidor y acá no se relanza nada: si
+//    GitHub la lanzara, competiría con la del servidor.
 //  - También avisa si lleva 4 horas sin altas con cupo libre. Un mail cada 12 horas por motivo.
 //  - La pausa de Precio Ganador dura una hora y se renueva mientras siga el problema: cuando la subida anda, vence sola.
 // No consulta a Mercado Libre, no publica y no libera frenos: del freno por infracciones ya avisa el vigía.
@@ -41,7 +42,7 @@ export function evaluar({corridas=[],ultimaAlta=0,altasHoy=0,tope=0,freno=null,p
  return {estado:problemas.length?'con_problemas':'bien',problemas};
 }
 
-export async function vigilar({query,campaign,relanzar,enviar=sendMail,runUrl=null,ahora=Date.now()}){
+export async function vigilar({query,campaign,relanzar=null,enviar=sendMail,runUrl=null,ahora=Date.now()}){
  const s=cloudSettings(campaign);
  await esquema(query);
  await query('CREATE TABLE IF NOT EXISTS ml_vintage_cloud_alerts (key TEXT PRIMARY KEY,at INTEGER NOT NULL)');
@@ -55,7 +56,8 @@ export async function vigilar({query,campaign,relanzar,enviar=sendMail,runUrl=nu
  if(r.problemas.length){await pausar(query,ahora+H,r.problemas[0].id);hecho.push('precio_ganador_en_pausa');}
  for(const p of r.problemas){
   let relanzada='';
-  if(p.relanzar){
+  if(p.relanzar&&!relanzar)relanzada=' Corre en el servidor de Hetzner: hay que mirarlo ahí.';
+  else if(p.relanzar){
    const ultimo=await cuando('vigilancia-relanzar');
    relanzada=' Ya la relancé antes y no alcanzó.';
    if(ahora-ultimo>=RELANZAR_CADA_MS)try{
@@ -71,20 +73,7 @@ export async function vigilar({query,campaign,relanzar,enviar=sendMail,runUrl=nu
  return {estado:r.estado,problemas:r.problemas.map(p=>p.id),hecho};
 }
 
-// Lanza la subida igual que la hora programada. Si ya hay una en curso o en espera, no lanza otra.
-export async function relanzarEnGithub({repo=process.env.GITHUB_REPOSITORY,token=process.env.GITHUB_TOKEN,fetcher=fetch}={}){
- const base=`https://api.github.com/repos/${repo}/actions/workflows/vintage-nube.yml`,headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'};
- for(const status of ['in_progress','queued']){
-  const r=await fetcher(`${base}/runs?status=${status}&per_page=1`,{headers,signal:AbortSignal.timeout(20000)});
-  if(!r.ok)throw new Error(`github_http_${r.status}`);
-  if((await r.json()).total_count>0)return 'ya_hay_una';
- }
- const r=await fetcher(`${base}/dispatches`,{method:'POST',headers,body:JSON.stringify({ref:'main',inputs:{accion:'auto'}}),signal:AbortSignal.timeout(20000)});
- if(!r.ok)throw new Error(`github_http_${r.status}`);
- return 'lanzada';
-}
-
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const campaign=JSON.parse(await fs.readFile(new URL('../vintage-local/campaign.json',import.meta.url),'utf8'));
- console.log(JSON.stringify(await vigilar({query:d1Client(),campaign,relanzar:relanzarEnGithub,runUrl:process.env.RUN_URL??null})));
+ console.log(JSON.stringify(await vigilar({query:d1Client(),campaign,runUrl:process.env.RUN_URL??null})));
 }

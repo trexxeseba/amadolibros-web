@@ -231,6 +231,14 @@ test('vigilancia: relanza y avisa en el momento, y no repite el mail',async t=>{
  ahora+=2*H+1;await ir();assert.equal(mails.filter(m=>/atrasada/.test(m.asunto)).length,1);
 });
 
+test('vigilancia con la subida en el servidor: frena a Precio Ganador y avisa, sin relanzar nada',async t=>{
+ const {query}=d1(t),mails=[],ahora=Date.parse('2026-12-24T20:00:00Z');
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-4*H,ahora-3.5*H]);
+ const r=await vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,enviar:async m=>{mails.push(m);return 'enviado';}});
+ assert.ok(r.hecho.includes('precio_ganador_en_pausa'));assert.ok(!r.hecho.some(h=>/relanz/.test(h)));assert.match(mails[0].texto,/servidor de Hetzner/);
+});
+
 test('la cuenta de 7 días: un día con falla, reinicio a mano, trabados o duplicados la vuelve a cero',async t=>{
  const bien={corridas:[{fin:1,estado:'time_slice_done'}],trabados:0,duplicados:0};
  assert.deepEqual(motivosDelDia(bien),[]);assert.equal(motivosDelDia({...bien,corridas:[]}).length,1);

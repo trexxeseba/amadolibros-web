@@ -11,7 +11,7 @@ Sólo Amado Vintage. `instalar.sh` no enciende publicadores: sólo se encienden 
 | `correr-sbs.sh` | Una corrida de SBS, igual a la de `vintage-nube.yml`, siempre con la versión aprobada que tiene instalada el servidor, no con `main`. |
 | `encendidos` | Qué publicadores están encendidos en el servidor. |
 | `estrenar-sbs.sh` | Comprueba cada versión nueva y enciende o apaga según `encendidos`. |
-| `systemd/` | Servicio y horario de la subida (minuto 37) y de las fechas de madrugada. |
+| `systemd/` | Servicio y horario de la subida (una por hora, o apenas termina la anterior) y de las fechas de madrugada. |
 | `recibir-claves.sh` | Pase de las claves de GitHub al servidor con un candado de un solo uso. Lo maneja `windows/4-claves-publicadores.ps1`. |
 | `publicadores.secret.example` | Nombres de las variables. Las claves se cargan sólo en el servidor. |
 
