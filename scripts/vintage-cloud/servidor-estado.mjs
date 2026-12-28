@@ -4,6 +4,8 @@
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {d1Client} from './d1.mjs';
+import {TABLA as FICHAS,turnos} from '../librerias/catalogo.mjs';
+import {EN_SERVIDOR} from '../librerias/corre-en.mjs';
 
 export const TABLA='servidor_estado';
 const ESQUEMA=`CREATE TABLE IF NOT EXISTS ${TABLA} (clave TEXT PRIMARY KEY,valor TEXT NOT NULL,version TEXT,cuando INTEGER NOT NULL)`;
@@ -17,9 +19,20 @@ export async function leer(query){
  await query(ESQUEMA);
  return (await query(`SELECT clave,valor,version,cuando FROM ${TABLA} ORDER BY clave`)).map(f=>({clave:f.clave,valor:f.valor,version:f.version,cuando:new Date(Number(f.cuando)).toISOString()}));
 }
+// Fichas que guardó cada librería mudada. "Está leyendo" no alcanza para pasar la siguiente: tiene que haber libros guardados.
+// Usa el índice (fuente,estado,leido_at): sólo recorre lo leído en el último día.
+export async function librerias(query,ids=EN_SERVIDOR,ahora=Date.now()){
+ const t=new Map((await turnos(query)).map(x=>[x.fuente,x])),H=3600000,out=[];
+ for(const fuente of ids){
+  const [r]=await query(`SELECT COUNT(*) dia,COALESCE(SUM(leido_at>=?),0) hora,MAX(leido_at) ultima FROM ${FICHAS} WHERE fuente=? AND estado='leido' AND leido_at>=?`,[ahora-H,fuente,ahora-24*H]);
+  const x=t.get(fuente);
+  out.push({libreria:fuente,lector:x?.dueno?.split('-')[0]??null,leyendo:Boolean(x&&x.vence>=ahora),fichas_24h:r.dia,fichas_1h:r.hora,ultima:r.ultima?new Date(Number(r.ultima)).toISOString():null,corte:x?.ultimo?.corte??null});
+ }
+ return out;
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const [,,orden,...resto]=process.argv;
  if(orden==='anotar')await anotar(d1Client(),...resto);
- else if(orden==='leer')for(const f of await leer(d1Client()))console.log(JSON.stringify(f));
+ else if(orden==='leer'){const q=d1Client();for(const f of [...await leer(q),...await librerias(q)])console.log(JSON.stringify(f));}
  else process.exitCode=2;
 }
