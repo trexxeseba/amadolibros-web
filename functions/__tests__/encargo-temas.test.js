@@ -30,7 +30,11 @@ test('la página de un tema enlaza todos sus libros con precio y plazo', async (
     assert.match(h1, /content="index, follow"/); assert.match(h2, /rel="canonical" href="[^"]*historia\?page=2"/);
     assert.doesNotMatch(h1, /únicamente|sólo|garantizad|AggregateRating|undefined|Vintage<\/h/);
     for (const m of h1.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) JSON.parse(m[1]);
-    assert.equal((await onTema(ctxDe(`${U}?page=3`), 'historia')).status, 404);
+    const completo = ctxDe(`${U}?page=3`); completo.data.__vintageWeb = Promise.resolve([{ id: 'MLU1', title: 'Otro', price: 900, categorias: [['derecho']] }]);
+    assert.equal((await onTema(completo, 'historia')).status, 404);
+    const cortado = await onTema(ctxDe(`${U}?page=3`), 'historia');
+    assert.equal(cortado.status, 503, 'si una fuente no contestó, la página no se da por inexistente'); assert.equal(cortado.headers.get('retry-after'), '60');
+    assert.match(await (await onTema(ctxDe(U, 1), 'historia')).text(), /Reunimos 1 libro de historia/);
     assert.equal((await onTema(ctxDe(U), 'inventado')).status, 404);
     assert.equal((await onTema(ctxDe(`${U}?page=1`), 'historia')).status, 301);
     assert.equal((await onTema(ctxDe(U, 0), 'historia')).status, 503);

@@ -197,14 +197,16 @@ export async function onTema(ctx, tema) {
   if (parsed.present && parsed.page === 1) return Response.redirect(new URL(temaEncargoPath(tema), url.origin).toString(), 301);
   const [resumen, memoria, temas] = await Promise.all([resumenDirectos(ctx), encargoEnMemoria(ctx), temasConPrecio(ctx)]);
   const propios = memoria.filter(b => enTema(b, tema)), total = propios.length + cuantosDirectos(resumen, { tema });
-  if (!total) return noindexPage({ status: 503, heading: 'El catálogo por encargo está actualizándose', message: 'Probá nuevamente en unos minutos.', retryAfter: '60' });
   const page = parsed.page, totalPages = Math.ceil(total / ORDER_HUB_PAGE_SIZE), desde = (page - 1) * ORDER_HUB_PAGE_SIZE;
+  // Una fuente vacía suele ser la base que no contestó: el total queda corto y una página que existe parecería inexistente. Es pasajero, nunca 404.
+  const incompleto = !resumen.total || !memoria.length;
+  if (!total || (page > totalPages && incompleto)) return noindexPage({ status: 503, heading: 'El catálogo por encargo está actualizándose', message: 'Probá nuevamente en unos minutos.', retryAfter: '60' });
   if (page > totalPages) return noindexPage({ status: 404, heading: 'Página no encontrada', message: 'La página de libros por encargo que buscás no existe.' });
   const libros = (await paginaConDirectos(ctx, propios, { tema, desde, limite: ORDER_HUB_PAGE_SIZE, precioDe: b => Number(b.price) || null }))
     .map(b => ({ ...b, slug: slugify(b.title) }));
-  const camino = n => temaEncargoPath(tema, n), canonicalUrl = `${BASE}${camino(page)}`, cantidad = total.toLocaleString('es-UY');
+  const camino = n => temaEncargoPath(tema, n), canonicalUrl = `${BASE}${camino(page)}`, cantidad = `${total.toLocaleString('es-UY')} ${total === 1 ? 'libro' : 'libros'}`;
   const h1 = `Libros de ${temaFrase(tema)} por encargo en Uruguay`, title = `${h1}${page > 1 ? ` — Página ${page}` : ''} | Amado Libros`;
-  const description = `${page > 1 ? `Página ${page}. ` : ''}${cantidad} libros de ${temaFrase(tema)} por encargo, con precio en pesos y plazo estimado. Los traemos a Uruguay y coordinamos la entrega con vos.`;
+  const description = `${page > 1 ? `Página ${page}. ` : ''}${cantidad} de ${temaFrase(tema)} por encargo, con precio en pesos y plazo estimado. Los traemos a Uruguay y coordinamos la entrega con vos.`;
   const schema = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'CollectionPage', '@id': `${canonicalUrl}#webpage`, url: canonicalUrl, name: title, description, inLanguage: 'es-UY', mainEntity: { '@id': `${canonicalUrl}#item-list` } },
     { '@type': 'ItemList', '@id': `${canonicalUrl}#item-list`, name: h1, numberOfItems: libros.length, itemListElement: libros.map((b, i) => ({ '@type': 'ListItem', position: desde + i + 1, url: `${BASE}/libro/${b.id}/${b.slug}`, name: b.title })) },
@@ -217,7 +219,7 @@ export async function onTema(ctx, tema) {
   const html = `<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><meta name="description" content="${escapeHtml(description)}"><meta name="robots" content="${ctx.env?.APP_ENV === 'production' ? 'index, follow' : 'noindex, nofollow'}"><link rel="canonical" href="${canonicalUrl}">${faviconHeadHtml()}<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script><style>${styles}</style></head><body>
     <header class="site-header"><div class="header-inner"><a class="brand-link" href="/"><img src="${BRAND.logoSmall}" alt="" width="48" height="48"><span>Amado Libros</span></a><nav class="header-links" aria-label="Navegación principal"><a href="/catalogo">Catálogo</a><a href="/pedir-libro/">Pedir un libro</a></nav></div></header>
     <nav class="crumbs" aria-label="Migas de pan"><a href="/">Inicio</a> › <a href="${ORDER_HUB_PATH}">Libros por encargo</a> › ${page > 1 ? `<a href="${camino(1)}">${escapeHtml(name)}</a> › Página ${page}` : escapeHtml(name)}</nav>
-    <main><section class="hero"><p class="eyebrow">Con precio y plazo publicados</p><h1>${escapeHtml(h1)}</h1><p class="lead">${page === 1 ? `Reunimos ${cantidad} libros de ${escapeHtml(temaFrase(tema))} que traemos a Uruguay por encargo. Cada ficha tiene su precio en pesos, el ISBN y el plazo estimado. Te confirmamos la disponibilidad y la fecha antes de reservar.` : `Libros ${desde + 1} a ${desde + libros.length} de ${cantidad}.`}</p>${page === 1 ? googleRatingHtml() : ''}</section>
+    <main><section class="hero"><p class="eyebrow">Con precio y plazo publicados</p><h1>${escapeHtml(h1)}</h1><p class="lead">${page === 1 ? `Reunimos ${cantidad} de ${escapeHtml(temaFrase(tema))} que traemos a Uruguay por encargo. Cada ficha tiene su precio en pesos, el ISBN y el plazo estimado. Te confirmamos la disponibilidad y la fecha antes de reservar.` : `Libros ${desde + 1} a ${desde + libros.length} de ${cantidad}.`}</p>${page === 1 ? googleRatingHtml() : ''}</section>
       ${pager}<section class="book-grid" aria-label="${escapeHtml(h1)}">${libros.map(cardHtml).join('\n')}</section>${pager}
       ${page === 1 ? PASOS_HTML : ''}${temasHtml(temas, tema)}
     </main>${footerHtml(undefined, canonicalUrl)}${waFloatHtml(message, canonicalUrl)}</body></html>`;
