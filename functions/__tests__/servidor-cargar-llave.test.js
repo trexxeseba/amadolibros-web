@@ -22,6 +22,7 @@ test('cargar la llave en el servidor: la usa recién cuando el acceso la reconoc
     const r = spawnSync('bash', [SCRIPT, orden], {input, encoding: 'utf8', env: {...process.env, PATH: bin + ':' + process.env.PATH, VINTAGE_ETC: etc, VINTAGE_LLAVE_INTENTOS: '2', VINTAGE_LLAVE_PAUSA: '0'}});
     return [r.status, r.stdout.trim(), r.stderr];
   };
+  const llaves = () => fs.readdirSync(etc).filter(f => f !== 'librerias-encendido'), encendido = () => fs.existsSync(path.join(etc, 'librerias-encendido'));
   const texto = k => `LIBRERIAS_URL=https://amado-librerias.prueba.workers.dev\nLIBRERIAS_TOKEN=${k}\n`;
   const envio = k => texto(k).trimEnd() + '\r\n'; // como lo manda Windows
   const A = 'a'.repeat(64), B = 'b'.repeat(64), VIEJA = '0'.repeat(64), solo = ['librerias.secret'];
@@ -40,15 +41,16 @@ test('cargar la llave en el servidor: la usa recién cuando el acceso la reconoc
   assert.equal(correr('preparar', envio(A))[1], 'preparada');
   assert.equal(correr('descartar')[1], 'descartada');
   assert.deepEqual(fs.readdirSync(etc), solo);
-  // Reconocida: pasa a ser la que se usa, sin saltos de línea de Windows, y el lector se reinicia sólo si corría.
+  assert.equal(encendido(), false, 'sin llave reconocida, el lector no se prende');
+  // Reconocida: pasa a ser la que se usa, sin saltos de línea de Windows, y el lector queda prendido.
   fs.writeFileSync(path.join(dir, 'cloudflare'), B);
   correr('preparar', envio(B));
   assert.deepEqual(correr('activar'), [0, 'activada', '']);
   assert.equal(fs.readFileSync(usada, 'utf8'), texto(B));
   assert.equal(fs.statSync(usada).mode & 0o777, 0o640);
-  assert.deepEqual(fs.readdirSync(etc), solo);
+  assert.deepEqual(llaves(), solo); assert.equal(encendido(), true);
   const dicho = fs.readFileSync(registro, 'utf8');
-  assert.match(dicho, /systemctl try-restart vintage-librerias\.service/);
+  assert.match(dicho, /systemctl enable vintage-librerias\.service\nsystemctl restart vintage-librerias\.service/);
   assert.ok(!dicho.includes(A) && !dicho.includes(B), 'la llave no va en los argumentos de otro programa');
 });
 
