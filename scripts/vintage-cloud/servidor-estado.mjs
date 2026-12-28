@@ -4,6 +4,7 @@
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {d1Client} from './d1.mjs';
+import {CORRIDAS,esquema} from './corridas.mjs';
 import {TABLA as FICHAS,turnos} from '../librerias/catalogo.mjs';
 import {EN_SERVIDOR} from '../librerias/corre-en.mjs';
 
@@ -30,9 +31,16 @@ export async function librerias(query,ids=EN_SERVIDOR,ahora=Date.now()){
  }
  return out;
 }
+// Las últimas subidas de SBS, de la más nueva a la más vieja: "encendido" no alcanza, tiene que haber subido. Las de GitHub empiezan con número.
+export async function subidas(query,n=3){
+ await esquema(query);
+ const codigo=x=>x==null?null:/^[a-z0-9_]{1,60}$/.test(x)?x:'otro';// el informe es público: nada de texto libre
+ const hora=x=>x?new Date(Number(x)).toISOString():null;
+ return (await query(`SELECT id,inicio,fin,estado,motivo,altas FROM ${CORRIDAS} ORDER BY inicio DESC LIMIT ?`,[n])).map(c=>({subida_sbs:/^\d/.test(c.id)?'github':'servidor',inicio:hora(c.inicio),fin:hora(c.fin),estado:codigo(c.estado),motivo:codigo(c.motivo),altas:c.altas}));
+}
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href){
  const [,,orden,...resto]=process.argv;
  if(orden==='anotar')await anotar(d1Client(),...resto);
- else if(orden==='leer'){const q=d1Client();for(const f of [...await leer(q),...await librerias(q)])console.log(JSON.stringify(f));}
+ else if(orden==='leer'){const q=d1Client();for(const f of [...await leer(q),...await subidas(q),...await librerias(q)])console.log(JSON.stringify(f));}
  else process.exitCode=2;
 }
