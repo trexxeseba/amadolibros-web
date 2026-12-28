@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {watch,watchSignals,isSerious,brakeOn,releaseBrake,isIp,similarTo,makeReact,blockedIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
+import {PENDIENTE_MS,watch,watchSignals,isSerious,brakeOn,releaseBrake,isIp,similarTo,makeReact,blockedIds,blockedIsbns} from '../../scripts/vintage-cloud/vigia-pi.mjs';
 import {openDatabase} from '../../scripts/vintage-local/db.mjs';
 import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
 cargarListasFicticias();
@@ -260,4 +260,30 @@ test('28/12/2026: una denuncia sobre un libro que no es de SBS lo bloquea por su
  assert.equal(r.eliminadas[0].isbn,I[0]);assert.equal(r.pausadas[0].isbn,'VJRO-MLU12345678','una ficha no se toma por ISBN');
  await query("INSERT INTO ml_vintage_cloud_ip_blocked(item_id,isbn,motivo,at) VALUES('MLU9',?,'x',1)",['XNZTRYC-'+I[1]]);
  const b=await blockedIsbns(query);assert.ok(b.has(I[0])&&b.has(I[1]));assert.ok(!b.has('12345678'));
+});
+
+test('28/12/2026: una denuncia anotada en una corrida que se cortó se atiende en la siguiente, una sola vez',async t=>{
+ const query=d1(t),mails=[],reacciones=[];const send=async m=>{mails.push(m);return 'enviado';};let now=Date.parse('2026-12-28T12:00:00Z');
+ const getInfractions=async o=>o?[]:[inf('n1','COPIAS_REPLICAS','propiedad intelectual','MLU1')],react=async items=>{reacciones.push(items.map(i=>i.item));return {eliminadas:[],pausadas:[],errores:[]};};
+ await watch({query,getInfractions:async()=>[],send,now});// baseline
+ // La corrida se corta después de anotar la denuncia y antes de reaccionar.
+ await assert.rejects(watch({query,getInfractions,getItemTitle:async()=>{throw Object.assign(new Error('corte'),{code:'corte'});},react,send,now}));
+ assert.equal(reacciones.length,0);assert.equal(await brakeOn(query,{now})?.tipo??null,null,'todavía sin freno de denuncia');
+ // Otro vigía que corre enseguida no la toma: la primera podría seguir en curso.
+ now+=5*60000;await watch({query,getInfractions,react,send,now});assert.equal(reacciones.length,0);
+ // Pasado el margen, la siguiente corrida la atiende: reacciona, frena y avisa.
+ now+=PENDIENTE_MS;const r=await watch({query,getInfractions,getItemTitle:async()=>'Libro Uno',react,send,now});
+ assert.deepEqual(reacciones,[['MLU1']]);assert.equal(r.nuevas_pi,1);assert.equal(r.freno.motivo,'infraccion_pi');
+ assert.equal(mails.filter(m=>/^ALARMA: 1 infracción/.test(m.asunto)).length,1);assert.match(mails.at(-1).texto,/sin atender en una corrida anterior/);
+ // Y no se repite.
+ now+=PENDIENTE_MS;await watch({query,getInfractions,react,send,now});assert.equal(reacciones.length,1);
+});
+test('28/12/2026: una tabla de vistas anterior al cambio no hace reaccionar a nada viejo',async t=>{
+ const query=d1(t),reacciones=[],now=Date.parse('2026-12-28T12:00:00Z');
+ await query('CREATE TABLE ml_vintage_cloud_infractions_seen (id TEXT PRIMARY KEY,item_id TEXT,subgroup TEXT,ip INTEGER NOT NULL,created TEXT,seen_at INTEGER NOT NULL)');
+ await query('CREATE TABLE ml_vintage_cloud_flags (key TEXT PRIMARY KEY,value TEXT NOT NULL,at INTEGER NOT NULL)');
+ await query("INSERT INTO ml_vintage_cloud_flags VALUES('vigia_armado','1',1)");
+ await query("INSERT INTO ml_vintage_cloud_infractions_seen VALUES('v1','MLU9','COPIAS_REPLICAS',1,null,1)");
+ const r=await watch({query,getInfractions:async()=>[],react:async i=>{reacciones.push(i);return {};},send:async()=>'enviado',now});
+ assert.equal(r.nuevas_pi,0);assert.equal(reacciones.length,0);
 });
