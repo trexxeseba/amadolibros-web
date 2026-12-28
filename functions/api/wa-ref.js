@@ -19,6 +19,23 @@ export const WA_REFS_SCHEMA = `CREATE TABLE IF NOT EXISTS wa_refs(
   utm_campaign TEXT
 )`;
 
+// Nombre único por fuente: llega la marca del enlace o el sitio anterior, y «_ads» si era un aviso pago.
+const FUENTES = [
+  ['instagram', /^(?:ig|instagram)$|(?:^|\.)instagram\.com$/],
+  ['facebook', /^(?:fb|facebook)$|(?:^|\.)facebook\.com$/],
+  ['chatgpt', /^chatgpt$|(?:^|\.)(?:chatgpt|chat\.openai)\.com$/],
+  ['gemini', /^gemini(?:\.google\.com)?$/],
+  ['perplexity', /^perplexity$|(?:^|\.)perplexity\.ai$/],
+  ['copilot', /^copilot(?:\.microsoft\.com)?$/],
+  ['google', /^google$|^(?:www\.)?google\.[a-z.]{2,6}$|^com\.google\.android\.googlequicksearchbox$/],
+  ['bing', /^bing$|^(?:www\.)?bing\.com$/],
+];
+export function nombrarFuente(valor) {
+  const [, base, ads = ''] = /^(.*?)(_ads)?$/.exec(String(valor || ''));
+  const conocida = FUENTES.find(([, re]) => re.test(base.toLowerCase()));
+  return conocida ? conocida[0] + ads : String(valor || '');
+}
+
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, max);
 
 export function parseWaRef(body) {
@@ -36,7 +53,7 @@ export function parseWaRef(body) {
     product_id: PRODUCT.test(product) ? product : '',
     click_id: validClick ? clickId : '',
     click_id_type: validClick ? clickType : '',
-    utm_source: clean(body.utm_source, 40).replace(/[^\w.\-]/g, ''),
+    utm_source: nombrarFuente(clean(body.utm_source, 44).replace(/[^\w.\-]/g, '')),
     utm_campaign: clean(body.utm_campaign, 80),
   };
 }

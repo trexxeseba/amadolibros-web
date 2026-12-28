@@ -20,7 +20,9 @@ test('codigos: separa las pruebas propias', () => {
 test('codigos: nombra el origen en palabras', () => {
   assert.equal(origen(rows[0]), 'Anuncio: Títulos en stock');
   assert.equal(origen(rows[1]), 'Anuncio de Google (Shopping o Marca)');
-  assert.equal(origen(rows[2]), 'Sin anuncio');
+  assert.equal(origen(rows[2]), 'Sin origen conocido');
+  assert.equal(origen({ utm_source: 'instagram' }), 'Instagram');
+  assert.equal(origen({ utm_source: 'constructor' }), 'Otra fuente (constructor)');
 });
 
 test('codigos: cuenta totales y últimos 7 días sin las pruebas', () => {
