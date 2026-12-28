@@ -625,7 +625,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         ? `<section class="seo-opportunity" aria-labelledby="seo-opportunity-heading">
       <h2 id="seo-opportunity-heading">${escapeHtml(seoOverride.heading)}</h2>
       <p>${escapeHtml(seoOverride.copy)}</p>
-      <a href="/catalogo?q=murdoku">Ver otros libros Murdoku</a>
+      ${seoOverride.link ? `<a href="/catalogo?q=${encodeURIComponent(seoOverride.link.query)}">${escapeHtml(seoOverride.link.text)}</a>` : ''}
     </section>`
         : '';
 
@@ -642,6 +642,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         '@context': 'https://schema.org',
         '@type':    isBook ? ['Product', 'Book'] : (sellableInCheckout ? 'Product' : 'Thing'),
         'name':     item.title,
+        ...(seoOverride?.alternateName ? { alternateName: seoOverride.alternateName } : {}),
         ...(images.length ? { image: images } : {}),
         'description': description || (displayAuthor ? `${item.title} — ${displayAuthor}` : item.title),
         'sku':      item.id,
