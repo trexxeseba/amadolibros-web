@@ -4,6 +4,12 @@
 export const SKU_SBS='VZV-',SKU_SBS_VIEJO='AMADO-AR-';
 const PREFIJO=/^(?:VZV|AMADO-AR)-/;
 export const isbnDeSku=sku=>String(sku??'').replace(PREFIJO,'');
+// ISBN de cualquier SKU de Vintage que lo lleve al final (SBS, NOYHA-, XNZTRYC-, ARNOIA-…), sólo para reconocer libros bloqueados.
+// null si no termina en un ISBN válido: VJRO-MLU… y HERMES-MLU… nombran una ficha, no un libro. No decide de quién es la publicación.
+export function isbnFinal(sku){
+ const m=String(sku??'').match(/(?:^|-)(97[89]\d{10})$/)?.[1];
+ return m&&[...m].reduce((t,c,i)=>t+Number(c)*(i%2?3:1),0)%10===0?m:null;
+}
 export const esSkuSbs=(sku,isbn)=>PREFIJO.test(String(sku??''))&&isbnDeSku(sku)===String(isbn);
 export function conSkuNeutro(payload){
  const nuevo=v=>String(v??'').startsWith(SKU_SBS_VIEJO)?SKU_SBS+isbnDeSku(v):v;
