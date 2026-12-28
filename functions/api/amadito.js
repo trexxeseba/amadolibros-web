@@ -51,7 +51,9 @@ export function createAmadito({ now = Date.now, fetchFn = (...a) => fetch(...a),
     try {
       const r = await responder({ ctx, apiKey, mensajes, pagina, fetchFn, temas, signal: AbortSignal.timeout(50000) });
       await cierre({ usd: r.usd, libros: r.respuesta.libros.length, aWhatsapp: r.respuesta.whatsapp ? 1 : 0, estado: r.ajustes ? `${r.estado}:precio_quitado` : r.estado });
-      return json(r.respuesta);
+      const salida = json(r.respuesta);
+      if (modo === 'prueba') salida.headers.set('X-Amadito-Usd', r.usd.toFixed(5)); // para medir el costo durante la prueba
+      return salida;
     } catch (error) {
       const motivo = String(error?.message || error).slice(0, 60);
       console.error(JSON.stringify({ event: 'amadito_falla', motivo }));

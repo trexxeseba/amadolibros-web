@@ -294,12 +294,13 @@ export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn =
 export async function reservar(db, { id, quien, ahora, topes = TOPES }) {
   const dia = new Date(ahora - 3 * 3600000).toISOString().slice(0, 10); // día de Uruguay
   await db.prepare(ESQUEMA).run();
+  const { reservaUsd: usd, mesUsd, diaUsd, porPersonaDia } = topes;
   const r = await db.prepare(`INSERT INTO amadito_uso(id,creado_at,dia,quien,usd,estado)
-    SELECT ?1,?2,?3,?4,?5,'en_curso'
-    WHERE (SELECT COALESCE(SUM(usd),0) FROM amadito_uso WHERE dia LIKE ?6)+?5<=?7
-      AND (SELECT COALESCE(SUM(usd),0) FROM amadito_uso WHERE dia=?3)+?5<=?8
-      AND (SELECT COUNT(*) FROM amadito_uso WHERE dia=?3 AND quien=?4)<?9`)
-    .bind(id, ahora, dia, quien, topes.reservaUsd, `${dia.slice(0, 7)}%`, topes.mesUsd, topes.diaUsd, topes.porPersonaDia).run();
+    SELECT ?,?,?,?,?,'en_curso'
+    WHERE (SELECT COALESCE(SUM(usd),0) FROM amadito_uso WHERE dia LIKE ?)+?<=?
+      AND (SELECT COALESCE(SUM(usd),0) FROM amadito_uso WHERE dia=?)+?<=?
+      AND (SELECT COUNT(*) FROM amadito_uso WHERE dia=? AND quien=?)<?`)
+    .bind(id, ahora, dia, quien, usd, `${dia.slice(0, 7)}%`, usd, mesUsd, dia, usd, diaUsd, dia, quien, porPersonaDia).run();
   return Number(r?.meta?.changes) === 1;
 }
 
