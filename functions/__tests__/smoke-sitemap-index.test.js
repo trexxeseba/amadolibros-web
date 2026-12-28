@@ -63,6 +63,13 @@ test('categorías y libros activos deben ser urlsets no vacíos y del espacio co
   assert.deepEqual(analyzeSitemapBody(books, 'sitemap-books-paused'), { ok: true });
 });
 
+test('el mapa de categorías acepta categorías y temas por encargo, y nada más', () => {
+  const mapa = (...rutas) => analyzeSitemapBody(xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${rutas.map(r => `<url>${loc(BASE + r)}</url>`).join('')}</urlset>`), 'sitemap-categories');
+  assert.deepEqual(mapa('/libros/literatura', '/libros-por-encargo/historia'), { ok: true });
+  for (const ajena of ['/libro/MLU1/x', '/libros-por-encargo', '/libros-por-encargo/', '/libros-usados/x', '/carrito'])
+    assert.equal(mapa('/libros/literatura', ajena).ok, false, ajena);
+});
+
 test('el sitemap pausado rechaza más de 3.000 URLs', () => {
   const urls = Array.from(
     { length: 3001 },
