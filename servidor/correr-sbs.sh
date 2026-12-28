@@ -26,11 +26,14 @@ al_salir() {
 }
 trap al_salir EXIT
 
-# Siempre el código de main. Si GitHub no contesta se corta: no se publica con código de fecha desconocida.
-[ -d "$REPO/.git" ] || git clone -q --depth=1 --branch main "$VINTAGE_REPO_URL" "$REPO"
+# Siempre la versión aprobada que tiene instalada el servidor (seguir-version.sh), nunca lo recién mergeado en main.
+# Si no está anotada o GitHub no contesta, se corta: no se publica con código de origen desconocido.
+VERSION=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
+[[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "El servidor no tiene anotada una versión aprobada: no se corre nada."; exit 1; }
+[ -d "$REPO/.git" ] || git clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
 cd "$REPO"
-if ! { git fetch -q --depth=1 origin main && git checkout -q --force --detach FETCH_HEAD; }; then
-  echo "No se pudo traer el código de main."; exit 1
+if ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
+  echo "No se pudo traer la versión aprobada."; exit 1
 fi
 echo "Código: $(git rev-parse --short HEAD)"
 

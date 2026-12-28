@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# El jq de Windows agrega retornos de línea que el del servidor no pone.
+exec "$(type -ap jq | grep -v /programas/ | head -1)" -b "$@"
