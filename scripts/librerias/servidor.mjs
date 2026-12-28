@@ -38,10 +38,12 @@ export async function atenderTienda({id, catalogo, dueno, corrimiento = 0, ahora
   return 'fin';
 }
 
-export async function servicio({tiendas = EN_SERVIDOR.filter(id => FUENTES[id]?.activa), catalogo = catalogoRemoto(), maquina = 'servidor', log = console.log, ...resto} = {}) {
+// `arranque`: distinto en cada arranque del servicio. Va en el nombre del lector, así lo que quede en camino de un
+// proceso anterior no puede escribir con el turno del nuevo.
+export async function servicio({tiendas = EN_SERVIDOR.filter(id => FUENTES[id]?.activa), catalogo = catalogoRemoto(), maquina = 'servidor', arranque = Date.now().toString(36), log = console.log, ...resto} = {}) {
   if (!tiendas.length) { log(JSON.stringify({librerias_servidor: 'sin_tiendas_mudadas'})); return 'sin_tiendas'; }
   log(JSON.stringify({librerias_servidor: 'arranca', tiendas}));
-  const fines = await Promise.all(tiendas.map((id, i) => atenderTienda({id, catalogo, dueno: `${maquina}-${id}`, corrimiento: i * 2 * MIN, log, ...resto})));
+  const fines = await Promise.all(tiendas.map((id, i) => atenderTienda({id, catalogo, dueno: `${maquina}-${id}-${arranque}`, corrimiento: i * 2 * MIN, log, ...resto})));
   return fines.includes('colgada') ? 'colgada' : 'fin';
 }
 

@@ -15,19 +15,28 @@ import * as acceso from '../../worker-librerias/index.js';
 
 const leerArchivo = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
 const LLAVE = 'k'.repeat(64), T0 = Date.parse('2026-12-27T12:00:00Z'), MIN = 60000;
-function mundo(t, {llave = LLAVE} = {}) {
+// mudadas: qué librerías lee el servidor en esta prueba (en el repositorio la lista real arranca vacía).
+function mundo(t, {llave = LLAVE, mudadas = ['gestalt']} = {}) {
   const db = openDatabase(':memory:'); t.after(() => db.close());
   const query = async (sql, params = []) => (await db.prepare(sql).bind(...params).all()).results ?? [];
   const env = {DB: db, LIBRERIAS_TOKEN: llave};
-  const pedidos = [];
-  // El "internet" entre el servidor y Cloudflare: cada pedido pasa por el Worker de verdad.
-  const fetcher = async (url, init) => { pedidos.push(JSON.parse(init.body).op); return acceso.default.fetch(new Request(url, init), env); };
+  const pedidos = [], reloj = {ahora: undefined};
+  const worker = req => acceso.responder(req, env, {mudadas: mudadas ?? undefined, ahora: reloj.ahora});
+  // El "internet" entre el servidor y Cloudflare: cada pedido pasa por el Worker de verdad. `red.perder` deja que el
+  // Worker atienda el próximo pedido pero pierde la respuesta, como un corte de conexión.
+  const red = {perder: 0};
+  const fetcher = async (url, init) => {
+    pedidos.push(JSON.parse(init.body).op);
+    const r = await worker(new Request(url, init));
+    if (red.perder > 0) { red.perder--; throw new Error('corte'); }
+    return r;
+  };
   const remoto = (token = LLAVE) => catalogoRemoto({url: 'https://acceso.test', token, fetcher, esperar: async () => {}});
-  const op = async (nombre, args, {token = LLAVE, mudadas = null} = {}) => {
-    const r = await acceso.default.fetch(new Request('https://acceso.test/op', {method: 'POST', headers: {authorization: 'Bearer ' + token}, body: JSON.stringify({op: nombre, args})}), env);
+  const op = async (nombre, args, {token = LLAVE} = {}) => {
+    const r = await worker(new Request('https://acceso.test/op', {method: 'POST', headers: {authorization: 'Bearer ' + token}, body: JSON.stringify({op: nombre, args})}));
     return {status: r.status, ...(await r.json())};
   };
-  return {db, query, env, pedidos, remoto, op};
+  return {db, query, env, pedidos, remoto, op, red, reloj};
 }
 const FICHA = n => `<html><h1>Libro ${n}</h1></html>`;
 // Una web de mentira para la librería de Gestalt: mapa con 3 fichas y un lector que devuelve datos fijos.
@@ -49,8 +58,8 @@ test('el lector real guarda por el acceso limitado lo mismo que guardaría direc
   const {LECTORES} = await import('../../scripts/librerias/lectores.mjs'), original = LECTORES.trevenque;
   LECTORES.trevenque = lectorFijo.trevenque; t.after(() => { LECTORES.trevenque = original; });
   let reloj = T0;
-  // Sin turno pedido (dueno null) para probar sólo el guardado: el turno tiene su prueba aparte.
-  const r = await correr({id: 'gestalt', catalogo: m.remoto(), leer: w.leer, esperar: async ms => { reloj += ms; }, minutos: 30, max: 3, ahora: () => reloj, log: () => {}});
+  await cat.preparar(m.query); // las tablas las crea el lector de GitHub; el acceso no puede
+  const r = await correr({id: 'gestalt', catalogo: m.remoto(), dueno: 'servidor-gestalt-a1', leer: w.leer, esperar: async ms => { reloj += ms; }, minutos: 30, max: 3, ahora: () => reloj, log: () => {}});
   assert.equal(r.leidas, 3); assert.equal(r.descubiertas, 3);
   const filas = await m.query(`SELECT url,estado,isbn,titulo,pvp,disponible,paginas FROM ${cat.TABLA} ORDER BY url`);
   assert.deepEqual(filas.map(f => [f.estado, f.titulo, f.pvp, f.disponible, f.paginas]), [['leido', 'T1', 20, 1, 200], ['leido', 'T2', 20, 1, 200], ['leido', 'T3', 20, 1, 200]]);
@@ -68,26 +77,27 @@ test('sin la llave no se entra, y sin llave configurada el acceso está apagado'
 });
 
 test('el acceso sólo deja hacer lo del lector: ni consultas propias, ni otras tablas, ni webs ajenas', async t => {
-  const m = mundo(t);
-  await m.op('preparar', {});
-  assert.deepEqual(Object.keys(acceso.OPERACIONES).sort(), ['guardarFicha', 'guardarUrls', 'hayQueDescubrir', 'latido', 'preparar', 'proximas', 'resumen', 'soltarTurno', 'tomarTurno']);
+  const m = mundo(t), D = 'servidor-gestalt-a1';
+  await cat.preparar(m.query);
+  assert.deepEqual(Object.keys(acceso.OPERACIONES).sort(), ['guardarFicha', 'guardarUrls', 'hayQueDescubrir', 'latido', 'proximas', 'resumen', 'soltarTurno', 'tomarTurno'], 'sin crear ni cambiar tablas');
+  assert.equal((await m.op('tomarTurno', {fuente: 'gestalt', dueno: D, ms: 30 * MIN})).resultado, true);
   const rechaza = async (op, args, error) => { const r = await m.op(op, args); assert.equal(r.ok, false, op); assert.equal(r.error, error); };
   await rechaza('query', {sql: 'SELECT * FROM orders'}, 'operacion_desconocida');
   await rechaza('__proto__', {}, 'operacion_desconocida');
   await rechaza('resumen', {fuente: 'orders'}, 'fuente_desconocida');
   await rechaza('resumen', {fuente: "gestalt' OR 1=1 --"}, 'fuente_desconocida');
-  await rechaza('guardarUrls', {fuente: 'gestalt', urls: [{url: 'https://otra-web.com/libro/x_1'}]}, 'url_de_otra_web');
-  await rechaza('guardarUrls', {fuente: 'gestalt', urls: [{url: `https://${FUENTES.sanz.host}/libro/x_1`}]}, 'url_de_otra_web');
-  await rechaza('guardarUrls', {fuente: 'gestalt', urls: [{url: `http://${FUENTES.gestalt.host}/libro/x_1`}]}, 'url_de_otra_web');
-  await rechaza('guardarUrls', {fuente: 'gestalt', urls: Array.from({length: 501}, (_, i) => ({url: `https://${FUENTES.gestalt.host}/libro/x_${i}`}))}, 'demasiadas_urls');
-  await rechaza('guardarFicha', {url: 'https://otra-web.com/a', ficha: {estado: 'sin_ficha'}}, 'url_de_otra_web');
-  await rechaza('guardarFicha', {url: `https://${FUENTES.gestalt.host}/libro/x_1`, ficha: {estado: 'publicado'}}, 'estado_invalido');
-  await rechaza('guardarFicha', {url: `https://${FUENTES.gestalt.host}/libro/x_1`, ficha: {isbn: '9788400000001', titulo: {x: 1}}}, 'ficha_invalida');
+  await rechaza('guardarUrls', {fuente: 'gestalt', dueno: D, urls: [{url: 'https://otra-web.com/libro/x_1'}]}, 'url_de_otra_web');
+  await rechaza('guardarUrls', {fuente: 'gestalt', dueno: D, urls: [{url: `https://${FUENTES.sanz.host}/libro/x_1`}]}, 'url_de_otra_web');
+  await rechaza('guardarUrls', {fuente: 'gestalt', dueno: D, urls: [{url: `http://${FUENTES.gestalt.host}/libro/x_1`}]}, 'url_de_otra_web');
+  await rechaza('guardarUrls', {fuente: 'gestalt', dueno: D, urls: Array.from({length: 501}, (_, i) => ({url: `https://${FUENTES.gestalt.host}/libro/x_${i}`}))}, 'demasiadas_urls');
+  await rechaza('guardarFicha', {dueno: D, seq: 1, url: 'https://otra-web.com/a', ficha: {estado: 'sin_ficha'}}, 'url_de_otra_web');
+  await rechaza('guardarFicha', {dueno: D, seq: 1, url: `https://${FUENTES.gestalt.host}/libro/x_1`, ficha: {estado: 'publicado'}}, 'estado_invalido');
+  await rechaza('guardarFicha', {dueno: D, seq: 1, url: `https://${FUENTES.gestalt.host}/libro/x_1`, ficha: {isbn: '9788400000001', titulo: {x: 1}}}, 'ficha_invalida');
   await rechaza('latido', {fuente: 'gestalt', dueno: 'Con Espacios; DROP'}, 'dueno_invalido');
   // Lo que no es una columna de la ficha se descarta, y el texto largo se corta.
   const u = `https://${FUENTES.gestalt.host}/libro/x_1`;
-  await m.op('guardarUrls', {fuente: 'gestalt', urls: [{url: u, lastmod: '2026-12-01'}]});
-  assert.equal((await m.op('guardarFicha', {url: u, ficha: {isbn: '9788400000001', titulo: 'T'.repeat(5000), estado_ml: 'x', fuente: 'sanz', disponible: 1}})).ok, true);
+  await m.op('guardarUrls', {fuente: 'gestalt', dueno: D, urls: [{url: u, lastmod: '2026-12-01'}]});
+  assert.equal((await m.op('guardarFicha', {url: u, dueno: D, seq: 5, ficha: {isbn: '9788400000001', titulo: 'T'.repeat(5000), estado_ml: 'x', fuente: 'sanz', disponible: 1}})).ok, true);
   const [f] = await m.query(`SELECT fuente,length(titulo) n,estado FROM ${cat.TABLA} WHERE url=?`, [u]);
   assert.deepEqual([f.fuente, f.n, f.estado], ['gestalt', 600, 'leido']);
   const r = await acceso.default.fetch(new Request('https://acceso.test/otra', {method: 'POST', headers: {authorization: 'Bearer ' + LLAVE}, body: '{}'}), m.env);
@@ -117,10 +127,92 @@ test('el lector no lee si otro tiene el turno, y lo suelta aunque la web lo cort
   assert.equal(await cat.tomarTurno(m.query, 'sanz', 'github-3', MIN, T0 + 1000), true, 'el turno quedó libre');
 });
 test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy no hay ninguna', async t => {
-  const m = mundo(t); await m.op('preparar', {});
+  const m = mundo(t, {mudadas: null}); await cat.preparar(m.query);
   assert.deepEqual(EN_SERVIDOR, [], 'la mudanza arranca apagada: se pasa una tienda por PR');
   for (const fuente of Object.keys(FUENTES)) assert.equal((await m.op('tomarTurno', {fuente, dueno: 'servidor-' + fuente, ms: 30 * MIN})).resultado, false);
   assert.equal(await servicio({catalogo: m.remoto(), log: () => {}}), 'sin_tiendas');
+});
+
+test('una lectura cuenta una sola vez aunque el pedido se repita, y una vieja no pisa a una nueva', async t => {
+  const m = mundo(t), D = 'servidor-gestalt-a1', u = `https://${FUENTES.gestalt.host}/libro/x_1`, r = m.remoto();
+  const fila = async () => (await m.query(`SELECT racha,fallos,disponible,estado,titulo FROM ${cat.TABLA} WHERE url=?`, [u]))[0];
+  const SIN_STOCK = {isbn: '9788400000001', titulo: 'T', disponible: false};
+  await cat.preparar(m.query);
+  await r.tomarTurno(null, 'gestalt', D, 30 * MIN);
+  await r.guardarUrls(null, 'gestalt', [{url: u, lastmod: null}]);
+  // El acceso guarda, la respuesta se pierde y el cliente reintenta: sigue siendo UNA lectura.
+  m.red.perder = 1; m.pedidos.length = 0;
+  await r.guardarFicha(null, u, SIN_STOCK);
+  assert.equal(m.pedidos.filter(p => p === 'guardarFicha').length, 2, 'hubo reintento');
+  assert.equal((await fila()).racha, 1, 'una observación, racha 1');
+  // Una segunda lectura independiente sí suma.
+  await r.guardarFicha(null, u, SIN_STOCK);
+  assert.equal((await fila()).racha, 2);
+  // La primera, reenviada tarde (después de la segunda), no cambia nada. Tampoco la segunda repetida.
+  const viejo = await m.op('guardarFicha', {url: u, dueno: D, seq: 1, ficha: {isbn: '9788400000001', titulo: 'VIEJO', disponible: true}});
+  assert.deepEqual([viejo.status, viejo.resultado], [200, {guardada: false}]);
+  assert.deepEqual([(await fila()).racha, (await fila()).titulo, (await fila()).disponible], [2, 'T', 0]);
+  // Lo mismo con las fichas que no se pudieron leer: un fallo repetido cuenta uno.
+  m.red.perder = 1;
+  await r.guardarFicha(null, u, null);
+  assert.equal((await fila()).fallos, 1);
+});
+
+test('sólo escribe quien tiene el turno de una tienda mudada; lo rechazado deja la fila intacta', async t => {
+  const m = mundo(t), D = 'servidor-gestalt-a1', u = `https://${FUENTES.gestalt.host}/libro/x_1`, u2 = `https://${FUENTES.gestalt.host}/libro/x_2`;
+  const fila = async url => (await m.query(`SELECT racha,fallos,estado,titulo FROM ${cat.TABLA} WHERE url=?`, [url]))[0];
+  const ficha = {isbn: '9788400000001', titulo: 'T', disponible: true};
+  await cat.preparar(m.query);
+  await cat.guardarUrls(m.query, 'gestalt', [{url: u, lastmod: null}], T0);
+  await cat.guardarUrls(m.query, 'sanz', [{url: `https://${FUENTES.sanz.host}/libro/x_1`, lastmod: null}], T0);
+  const antes = await fila(u);
+  const rechaza = async (op, args, error, status = 409) => { const r = await m.op(op, args); assert.deepEqual([r.status, r.error], [status, error], op + ' ' + error); };
+  // Sin turno tomado.
+  await rechaza('guardarFicha', {url: u, dueno: D, seq: 1, ficha}, 'sin_turno');
+  await rechaza('guardarUrls', {fuente: 'gestalt', dueno: D, urls: [{url: u2}]}, 'sin_turno');
+  // Tienda que no está mudada: ni turno ni escritura, aunque la llave sea buena.
+  await rechaza('guardarFicha', {url: `https://${FUENTES.sanz.host}/libro/x_1`, dueno: 'servidor-sanz-a1', seq: 1, ficha}, 'tienda_no_mudada');
+  await rechaza('guardarUrls', {fuente: 'sanz', dueno: 'servidor-sanz-a1', urls: []}, 'tienda_no_mudada');
+  // Sin nombre de lector, sin número de lectura o con un "disponible" que no es sí o no.
+  await rechaza('guardarFicha', {url: u, seq: 1, ficha}, 'dueno_invalido', 400);
+  await rechaza('guardarFicha', {url: u, dueno: D, ficha}, 'seq_invalido', 400);
+  await rechaza('guardarFicha', {url: u, dueno: D, seq: 1, ficha: {...ficha, disponible: 'false'}}, 'disponible_invalido', 400);
+  // El turno es de otro lector (GitHub, o un arranque anterior del servidor).
+  m.reloj.ahora = T0;
+  assert.equal((await m.op('tomarTurno', {fuente: 'gestalt', dueno: 'servidor-gestalt-viejo', ms: 30 * MIN})).resultado, true);
+  await rechaza('guardarFicha', {url: u, dueno: D, seq: 1, ficha}, 'sin_turno');
+  // Turno vencido: el que lo tenía ya no escribe.
+  m.reloj.ahora = T0 + 31 * MIN;
+  await rechaza('guardarFicha', {url: u, dueno: 'servidor-gestalt-viejo', seq: 2, ficha}, 'sin_turno');
+  await rechaza('guardarUrls', {fuente: 'gestalt', dueno: 'servidor-gestalt-viejo', urls: [{url: u2}]}, 'sin_turno');
+  assert.deepEqual(await fila(u), antes, 'nada de lo rechazado tocó la fila');
+  assert.equal(await fila(u2), undefined, 'ni anotó direcciones');
+  // Con el turno en regla, sí.
+  assert.equal((await m.op('tomarTurno', {fuente: 'gestalt', dueno: D, ms: 30 * MIN})).resultado, true);
+  assert.deepEqual((await m.op('guardarFicha', {url: u, dueno: D, seq: 3, ficha})).resultado, {guardada: true});
+  assert.equal((await fila(u)).estado, 'leido');
+});
+
+test('el turno del servidor es corto y se renueva con la señal de vida; cada arranque usa un nombre nuevo', async t => {
+  const m = mundo(t), D = 'servidor-gestalt-a1';
+  await cat.preparar(m.query);
+  m.reloj.ahora = T0;
+  await m.op('tomarTurno', {fuente: 'gestalt', dueno: D, ms: 335 * MIN});
+  const vence = async () => (await m.query(`SELECT vence FROM ${cat.TABLA_TURNOS} WHERE fuente='gestalt'`))[0].vence;
+  assert.equal(await vence(), T0 + 90 * MIN, 'aunque pida más, dura 90 minutos');
+  m.reloj.ahora = T0 + 60 * MIN;
+  assert.equal((await m.op('latido', {fuente: 'gestalt', dueno: D})).resultado, true);
+  assert.equal(await vence(), T0 + 150 * MIN, 'la señal de vida lo estira');
+  // Si el lector muere, a los 90 minutos de su última señal lo toma el arranque siguiente.
+  m.reloj.ahora = T0 + 151 * MIN;
+  assert.equal((await m.op('tomarTurno', {fuente: 'gestalt', dueno: 'servidor-gestalt-b2', ms: 30 * MIN})).resultado, true);
+  // El lector de GitHub (base directa) no cambia: su señal de vida no toca el vencimiento.
+  await cat.tomarTurno(m.query, 'sanz', 'github-1-sanz', 30 * MIN, T0);
+  await cat.latido(m.query, 'sanz', 'github-1-sanz', T0 + 10 * MIN);
+  assert.equal((await m.query(`SELECT vence FROM ${cat.TABLA_TURNOS} WHERE fuente='sanz'`))[0].vence, T0 + 30 * MIN);
+  const duenos = [];
+  for (const arranque of ['a1', 'b2']) await servicio({tiendas: ['gestalt'], catalogo: {}, arranque, correr: async ({dueno}) => { duenos.push(dueno); return {corte: 'al_dia'}; }, ahora: () => vuelta(undefined, T0).inicio, esperar: async () => {}, log: () => {}, seguir: (() => { let n = 0; return () => n++ < 1; })()});
+  assert.deepEqual(duenos, ['servidor-gestalt-a1', 'servidor-gestalt-b2']);
 });
 
 test('las vueltas salen del reloj: un reinicio retoma la misma vuelta y nunca arranca una de más', () => {

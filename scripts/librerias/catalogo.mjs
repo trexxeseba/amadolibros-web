@@ -9,7 +9,7 @@ export const TABLA_PUBLICADAS = 'librerias_publicadas';
 // latido_at es la señal de "sigo vivo" y ultimo, el resumen de la última lectura.
 export const TABLA_TURNOS = 'librerias_turnos';
 export const ESQUEMA = [
-  `CREATE TABLE IF NOT EXISTS ${TABLA} (url TEXT PRIMARY KEY,fuente TEXT NOT NULL,lastmod TEXT,estado TEXT NOT NULL DEFAULT 'pendiente',fallos INTEGER NOT NULL DEFAULT 0,visto_at INTEGER NOT NULL,leido_at INTEGER,isbn TEXT,titulo TEXT,autor TEXT,editorial TEXT,anio INTEGER,paginas INTEGER,enc TEXT,idioma TEXT,materia TEXT,pvp REAL,disponible INTEGER,cantidad INTEGER,peso_g INTEGER,tapa TEXT,racha INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS ${TABLA} (url TEXT PRIMARY KEY,fuente TEXT NOT NULL,lastmod TEXT,estado TEXT NOT NULL DEFAULT 'pendiente',fallos INTEGER NOT NULL DEFAULT 0,visto_at INTEGER NOT NULL,leido_at INTEGER,isbn TEXT,titulo TEXT,autor TEXT,editorial TEXT,anio INTEGER,paginas INTEGER,enc TEXT,idioma TEXT,materia TEXT,pvp REAL,disponible INTEGER,cantidad INTEGER,peso_g INTEGER,tapa TEXT,racha INTEGER NOT NULL DEFAULT 0,obs_dueno TEXT,obs_seq INTEGER)`,
   `CREATE TABLE IF NOT EXISTS ${TABLA_PUBLICADAS} (item_id TEXT PRIMARY KEY,isbn TEXT NOT NULL,fuente TEXT NOT NULL,precio INTEGER,alta_at INTEGER,pausada_at INTEGER,aviso_precio INTEGER)`,
   `CREATE TABLE IF NOT EXISTS ${TABLA_TURNOS} (fuente TEXT PRIMARY KEY,dueno TEXT NOT NULL,vence INTEGER NOT NULL,desde INTEGER NOT NULL,latido_at INTEGER,ultimo TEXT)`,
   `CREATE INDEX IF NOT EXISTS ${TABLA}_cola ON ${TABLA}(fuente,estado,leido_at)`,
@@ -25,6 +25,11 @@ export async function preparar(query) {
     const [ya] = await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='sinopsis'`);
     if (!ya?.n) throw e;
   });
+  // obs_dueno y obs_seq: de qué lectura salió el dato guardado. Con eso, un guardado que se manda dos veces cuenta una.
+  for (const col of ['obs_dueno TEXT', 'obs_seq INTEGER']) {
+    const nombre = col.split(' ')[0], esta = async () => (await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='${nombre}'`))[0]?.n;
+    if (!await esta()) await query(`ALTER TABLE ${TABLA} ADD COLUMN ${col}`).catch(async e => { if (!await esta()) throw e; });
+  }
   const [r] = await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='racha'`);
   if (!r?.n) await query(`ALTER TABLE ${TABLA} ADD COLUMN racha INTEGER NOT NULL DEFAULT 0`).catch(async e => {
     const [otra] = await query(`SELECT COUNT(*) n FROM pragma_table_info('${TABLA}') WHERE name='racha'`); // la pudo agregar otro carril a la vez
@@ -43,12 +48,18 @@ export function urlsDeMapa(xml, patron) {
 }
 export const mapasDeIndice = (xml, patron) => [...String(xml).matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map(m => m[1]).filter(u => patron.test(u));
 
-export async function guardarUrls(query, fuente, urls, ahora = Date.now()) {
+// turno ({dueno}): si viene, las direcciones se anotan sólo mientras ese lector tenga el turno de la librería,
+// comprobado en la misma escritura.
+export async function guardarUrls(query, fuente, urls, ahora = Date.now(), turno = null) {
   const grupos = [];
   for (let i = 0; i < urls.length; i += 24) grupos.push(urls.slice(i, i + 24));
   let sig = 0; // varias consultas a la vez: de a una, 30.000 direcciones tardaban más de diez minutos
   await Promise.all(Array.from({length: Math.min(8, grupos.length)}, async () => {
-    for (let g; (g = grupos[sig++]);) await query(`INSERT INTO ${TABLA}(url,fuente,lastmod,visto_at) VALUES ${g.map(() => '(?,?,?,?)').join(',')} ON CONFLICT(url) DO UPDATE SET lastmod=excluded.lastmod,visto_at=excluded.visto_at`, g.flatMap(u => [u.url, fuente, u.lastmod, ahora]));
+    for (let g; (g = grupos[sig++]);) {
+      const valores = g.map(() => '(?,?,?,?)').join(','), datos = g.flatMap(u => [u.url, fuente, u.lastmod, ahora]), alChocar = 'ON CONFLICT(url) DO UPDATE SET lastmod=excluded.lastmod,visto_at=excluded.visto_at';
+      if (turno) await query(`INSERT INTO ${TABLA}(url,fuente,lastmod,visto_at) SELECT column1,column2,column3,column4 FROM (VALUES ${valores}) WHERE ${CON_TURNO} ${alChocar}`, [...datos, fuente, turno.dueno, ahora]);
+      else await query(`INSERT INTO ${TABLA}(url,fuente,lastmod,visto_at) VALUES ${valores} ${alChocar}`, datos);
+    }
   }));
   return urls.length;
 }
@@ -66,11 +77,17 @@ export async function proximas(query, fuente, n, ahora = Date.now()) {
   return [...new Set([...nuestras, ...nuevas, ...viejas].map(r => r.url))];
 }
 const RACHA = 'racha=CASE WHEN disponible IS ? THEN racha+1 ELSE 1 END';
-export async function guardarFicha(query, url, ficha, ahora = Date.now()) {
-  if (!ficha) return query(`UPDATE ${TABLA} SET fallos=fallos+1 WHERE url=?`, [url]);
-  if (ficha.estado) return query(`UPDATE ${TABLA} SET ${RACHA},estado=?,disponible=0,leido_at=? WHERE url=?`, [0, ficha.estado, ahora, url]);
+const CON_TURNO = `EXISTS (SELECT 1 FROM ${TABLA_TURNOS} WHERE fuente=? AND dueno=? AND vence>=?)`;
+// obs ({fuente, dueno, seq}): la lectura de la que sale el dato. Si viene, se guarda una sola vez aunque el pedido llegue
+// repetido (un corte de red hace reintentar), una lectura vieja no pisa a una más nueva del mismo lector, y sólo se
+// guarda mientras ese lector tenga el turno. Todo en la misma escritura. Devuelve las filas tocadas (vacío = no se guardó).
+export async function guardarFicha(query, url, ficha, ahora = Date.now(), obs = null) {
+  const marca = obs ? ',obs_dueno=?,obs_seq=?' : '', pMarca = obs ? [obs.dueno, obs.seq] : [];
+  const cuando = obs ? ` AND NOT (obs_dueno IS ? AND obs_seq>=?) AND ${CON_TURNO} RETURNING url` : '', pCuando = obs ? [obs.dueno, obs.seq, obs.fuente, obs.dueno, ahora] : [];
+  if (!ficha) return query(`UPDATE ${TABLA} SET fallos=fallos+1${marca} WHERE url=?${cuando}`, [...pMarca, url, ...pCuando]);
+  if (ficha.estado) return query(`UPDATE ${TABLA} SET ${RACHA},estado=?,disponible=0,leido_at=?${marca} WHERE url=?${cuando}`, [0, ficha.estado, ahora, ...pMarca, url, ...pCuando]);
   const v = {...ficha, isbn: isbn13(ficha.isbn), disponible: ficha.disponible ? 1 : 0, peso_g: ficha.peso_fuente ?? null};
-  return query(`UPDATE ${TABLA} SET ${RACHA},estado='leido',fallos=0,leido_at=?,${DATOS.map(c => `${c}=?`).join(',')} WHERE url=?`, [v.disponible, ahora, ...DATOS.map(c => v[c] ?? null), url]);
+  return query(`UPDATE ${TABLA} SET ${RACHA},estado='leido',fallos=0,leido_at=?,${DATOS.map(c => `${c}=?`).join(',')}${marca} WHERE url=?${cuando}`, [v.disponible, ahora, ...DATOS.map(c => v[c] ?? null), ...pMarca, url, ...pCuando]);
 }
 export async function resumen(query, fuente) {
   const [r] = await query(`SELECT COUNT(*) fichas,SUM(estado='leido') leidas,SUM(estado='pendiente') pendientes,SUM(estado='leido' AND disponible=1) disponibles,SUM(estado='leido' AND disponible=1 AND peso_g>0) con_peso FROM ${TABLA} WHERE fuente=?`, [fuente]);
@@ -83,10 +100,15 @@ export async function tomarTurno(query, fuente, dueno, ms, ahora = Date.now()) {
   return r.length > 0;
 }
 // "Sigo vivo". Devuelve false si el turno ya no es nuestro: hay que dejar de leer.
-export async function latido(query, fuente, dueno, ahora = Date.now()) {
-  const r = await query(`UPDATE ${TABLA_TURNOS} SET latido_at=? WHERE fuente=? AND dueno=? AND vence>=? RETURNING dueno`, [ahora, fuente, dueno, ahora]);
+// extender (ms): si viene, el turno pasa a vencer como mínimo dentro de ese tiempo. Así un turno corto se va renovando
+// mientras el lector vive y, si el lector muere, queda libre pronto.
+export async function latido(query, fuente, dueno, ahora = Date.now(), extender = 0) {
+  const r = await query(`UPDATE ${TABLA_TURNOS} SET latido_at=?,vence=MAX(vence,?) WHERE fuente=? AND dueno=? AND vence>=? RETURNING dueno`, [ahora, extender ? ahora + extender : 0, fuente, dueno, ahora]);
   return r.length > 0;
 }
 export async function soltarTurno(query, fuente, dueno, ultimo = null, ahora = Date.now()) {
   await query(`UPDATE ${TABLA_TURNOS} SET vence=?,latido_at=?,ultimo=? WHERE fuente=? AND dueno=?`, [ahora, ahora, ultimo ? JSON.stringify(ultimo).slice(0, 2000) : null, fuente, dueno]);
+}
+export async function turnoVigente(query, fuente, dueno, ahora = Date.now()) {
+  return (await query(`SELECT 1 ok FROM ${TABLA_TURNOS} WHERE fuente=? AND dueno=? AND vence>=?`, [fuente, dueno, ahora])).length > 0;
 }

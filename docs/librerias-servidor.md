@@ -26,6 +26,14 @@ publicado pero sin llave, y el servidor está apagado.
   reinicio retoma la misma vuelta con el tiempo que le queda.
 - **El servidor no tiene la clave de la base.** Tiene una llave que solo sirve para el acceso de librerías. Si se
   pierde, lo peor que puede pasar es que alguien ensucie fichas de librerías. Se cambia con un comando.
+- **Cada lectura cuenta una vez.** Cada lectura viaja con su número. Si la red corta y el servidor reintenta, el
+  acceso la guarda una sola vez; una lectura vieja no pisa a una más nueva. El control de stock pausa con dos lecturas
+  iguales seguidas: un reintento no puede fabricar la segunda.
+- **Sólo escribe quien tiene el turno.** El acceso rechaza guardar si la tienda no está mudada o el turno no es del
+  lector que escribe, comprobado en la misma escritura. El turno del servidor dura 90 minutos y se renueva con cada
+  señal de vida; cada arranque del servicio usa un nombre nuevo.
+- **El acceso no cambia tablas.** Las crea y modifica el lector de GitHub, con la clave de la base. Después de un cambio
+  de tablas tiene que correr una lectura de GitHub antes de publicar el acceso.
 - **Sin puertos abiertos.** El servidor solo sale a buscar: a las webs de las librerías, a GitHub y al acceso.
 - **Registros sin claves.** El servicio escribe un resumen por lectura y, si falla, el motivo. Nunca la llave.
 - **Señal de vida.** `GET /salud` del acceso contesta 200 si todas las tiendas mudadas dieron señal en las últimas
