@@ -18,6 +18,7 @@ function mundo(t,{hermes=true,modo='real',falla=false}={}){
  escribir('scripts/vintage-cloud/ritmo-auto.mjs','');
  escribir('scripts/vintage-cloud/key.mjs',`import fs from 'node:fs';if(process.argv[2]==='crear'){console.log('::add-mask::${CLAVE}');fs.appendFileSync(process.env.GITHUB_ENV,'VINTAGE_RENEW_SECRET=${CLAVE}\\n');}else fs.appendFileSync(process.env.ANOTAR,'borrar '+process.env.VINTAGE_RENEW_SECRET+'\\n');`);
  escribir('scripts/vintage-cloud/run.mjs',`import fs from 'node:fs';const a=process.argv,d=a[a.indexOf('--dir')+1];fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+(process.env.VINTAGE_RENEW_SECRET==='${CLAVE}')+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');fs.writeFileSync(d+'/connection.json','x');fs.writeFileSync(d+'/publisher.sqlite','x');${falla?'process.exitCode=1;':''}`);
+ escribir('scripts/vintage-cloud/d1.mjs',`export const d1Client=()=>async()=>{if(process.env.CANDADO==='falla')throw new Error('x');return process.env.CANDADO==='ocupado'?[{dueno:'x'}]:[];};`);
  escribir('scripts/vintage-cloud/aviso.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
  git(repo,'add','-A');git(repo,'commit','-q','-m','x');
  if(hermes){git(repo,'checkout','-q','-b','hermes-datos');escribir('publicadas-vintage.json','{}');git(repo,'add','-A');git(repo,'commit','-q','-m','d');git(repo,'checkout','-q','main');}
@@ -55,6 +56,12 @@ test('los publicadores y el lector tienen usuarios distintos, y las claves las l
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8'),usuario=f=>leer('systemd/'+f).match(/^User=(.+)$/m)[1];
  assert.notEqual(usuario('vintage-sbs.service'),usuario('vintage-librerias.service'));
  assert.match(leer('instalar.sh'),/install -d -m 700 -o root -g root \/etc\/vintage\n/);assert.doesNotMatch(leer('instalar.sh')+leer('cargar-llave.sh')+leer('recibir-claves.sh'),/root:vintage|640/);
+});
+test('la prueba y las fechas no corren si otro está publicando o la base no contesta: le pausarían la subida',t=>{
+ const m=mundo(t);
+ for(const accion of ['prueba','fechas'])for(const CANDADO of ['ocupado','falla']){const r=m.correr(accion,{CANDADO});assert.equal(r.rc,1,r.salida);assert.deepEqual(r.pasos,[]);}
+ assert.deepEqual(m.correr('keepalive',{CANDADO:'ocupado'}).pasos.slice(0,1),['run keepalive true true']);
+ const r=m.correr('prueba');assert.equal(r.rc,0,r.salida);assert.ok(r.pasos.includes('run prueba true true'));
 });
 test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
