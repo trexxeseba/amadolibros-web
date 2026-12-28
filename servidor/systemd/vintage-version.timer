@@ -1,10 +1,10 @@
 [Unit]
-Description=Cada hora: poner el servidor en la versión aprobada
+Description=Cada 5 minutos: poner el servidor en la versión aprobada
 
 [Timer]
 OnBootSec=10min
-OnUnitActiveSec=60min
-RandomizedDelaySec=120
+OnUnitActiveSec=5min
+RandomizedDelaySec=20
 
 [Install]
 WantedBy=timers.target

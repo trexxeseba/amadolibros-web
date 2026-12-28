@@ -13,7 +13,7 @@ import {FUENTES} from '../../scripts/librerias/fuentes.mjs';
 import {EN_SERVIDOR} from '../../scripts/librerias/corre-en.mjs';
 import {correr} from '../../scripts/librerias/leer.mjs';
 import {catalogoRemoto} from '../../scripts/librerias/catalogo-remoto.mjs';
-import {RITMO, vuelta, atenderTienda, servicio} from '../../scripts/librerias/servidor.mjs';
+import {RITMO, SEPARACION_MIN, vuelta, atenderTienda, servicio} from '../../scripts/librerias/servidor.mjs';
 import * as acceso from '../../worker-librerias/index.js';
 
 const leerArchivo = f => fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
@@ -129,9 +129,10 @@ test('el lector no lee si otro tiene el turno, y lo suelta aunque la web lo cort
   assert.equal(corte.corte, 'robots_403');
   assert.equal(await cat.tomarTurno(m.query, 'sanz', 'github-3', MIN, T0 + 1000), true, 'el turno quedó libre');
 });
-test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy, sólo Desván', async t => {
+test('el acceso sólo da turno al servidor para las tiendas mudadas; hoy, las que no se publican', async t => {
   const m = mundo(t, {mudadas: null}); await cat.preparar(m.query);
-  assert.deepEqual(EN_SERVIDOR, ['desvan'], 'se pasa una tienda por PR, con el OK de Seba; Desván es la primera (no se publica nada de ella)');
+  // Pasan primero las que no se publican en Mercado Libre. Las que sí (marcialpons, sanz, gestalt, libromotor) van con OK aparte.
+  assert.deepEqual([...EN_SERVIDOR].sort(), Object.keys(FUENTES).filter(f => FUENTES[f].activa && !FUENTES[f].publica).sort());
   for (const fuente of Object.keys(FUENTES)) assert.equal((await m.op('tomarTurno', {fuente, dueno: 'servidor-' + fuente, ms: 30 * MIN})).resultado, EN_SERVIDOR.includes(fuente), fuente);
   assert.equal(await servicio({tiendas: [], catalogo: m.remoto(), log: () => {}}), 'sin_tiendas');
 });
@@ -219,28 +220,35 @@ test('el turno del servidor es corto y se renueva con la señal de vida; cada ar
 });
 
 test('las vueltas salen del reloj: un reinicio retoma la misma vuelta y nunca arranca una de más', () => {
-  assert.deepEqual(RITMO, {ES: {minutos: 320, cada_min: 360}, AR: {minutos: 100, cada_min: 480}}, 'el ritmo que tenían en GitHub antes de acortarlo');
+  assert.deepEqual(RITMO, {ES: {minutos: 80, cada_min: 360}, AR: {minutos: 25, cada_min: 480}}, 'el mismo ritmo que tienen en GitHub');
   const a = vuelta(undefined, T0 + 10 * MIN), b = vuelta(undefined, T0 + 200 * MIN);
   assert.deepEqual(a, b, 'misma vuelta antes y después del reinicio');
-  assert.equal(a.fin - a.inicio, 320 * MIN); assert.equal(a.proxima - a.inicio, 360 * MIN);
+  assert.equal(a.fin - a.inicio, 80 * MIN); assert.equal(a.proxima - a.inicio, 360 * MIN);
   const ar = vuelta('AR', T0);
-  assert.equal(ar.fin - ar.inicio, 100 * MIN); assert.equal(ar.proxima - ar.inicio, 480 * MIN);
+  assert.equal(ar.fin - ar.inicio, 25 * MIN); assert.equal(ar.proxima - ar.inicio, 480 * MIN);
   assert.equal(vuelta('AR', T0, 4 * MIN).inicio - vuelta('AR', T0 + 4 * MIN).inicio, 4 * MIN, 'cada tienda arranca corrida');
 });
+test('nunca leen más de tres argentinas a la vez, ni al dar la vuelta', () => {
+  const ar = EN_SERVIDOR.map((id, i) => [id, i]).filter(([id]) => FUENTES[id].pais === 'AR');
+  for (let m = 0; m < 960; m++) {
+    const leyendo = ar.filter(([, i]) => T0 + m * MIN < vuelta('AR', T0 + m * MIN, i * SEPARACION_MIN * MIN).fin);
+    assert.ok(leyendo.length <= 3, `minuto ${m}: ${leyendo.length}`);
+  }
+});
 test('el servicio lee una vez por vuelta con el tiempo que queda, y espera fuera de la ventana', async () => {
-  let reloj = vuelta(undefined, T0).inicio + 300 * MIN; const corridas = [], esperas = [];
+  let reloj = vuelta(undefined, T0).inicio + 60 * MIN; const corridas = [], esperas = [];
   const esperar = async ms => { esperas.push(Math.round(ms / MIN)); reloj += ms; };
   const correrFalso = async ({id, minutos, dueno}) => { corridas.push([id, minutos, dueno]); reloj += 2 * MIN; if (corridas.length === 2) throw Object.assign(new Error('x'), {code: 'acceso_503_apagado'}); return {corte: 'al_dia'}; };
   const logs = [];
   const fin = await atenderTienda({id: 'gestalt', catalogo: {}, dueno: 'servidor-gestalt', ahora: () => reloj, esperar, correr: correrFalso, log: l => logs.push(l), seguir: () => corridas.length < 3});
   assert.equal(fin, 'fin');
-  assert.deepEqual(corridas.map(c => c[1]), [20, 320, 320], 'arrancó tarde: sólo los 20 minutos que quedaban de esa vuelta');
-  assert.deepEqual(esperas, [58, 358, 358], 'después de cada lectura espera hasta la vuelta siguiente');
+  assert.deepEqual(corridas.map(c => c[1]), [20, 80, 80], 'arrancó tarde: sólo los 20 minutos que quedaban de esa vuelta');
+  assert.deepEqual(esperas, [298, 358, 358], 'después de cada lectura espera hasta la vuelta siguiente');
   assert.match(logs.join(''), /fallo_acceso_503_apagado/, 'un fallo queda anotado y el servicio sigue');
   // Fuera de la ventana de lectura no lee: espera a la vuelta siguiente.
-  reloj = vuelta(undefined, T0).inicio + 330 * MIN; corridas.length = 0; esperas.length = 0; let vueltas = 0;
+  reloj = vuelta(undefined, T0).inicio + 85 * MIN; corridas.length = 0; esperas.length = 0; let vueltas = 0;
   await atenderTienda({id: 'gestalt', catalogo: {}, dueno: 'd', ahora: () => reloj, esperar, correr: correrFalso, log: () => {}, seguir: () => vueltas++ < 1});
-  assert.deepEqual([corridas.length, esperas], [0, [30]]);
+  assert.deepEqual([corridas.length, esperas], [0, [275]]);
 });
 
 test('una tienda colgada termina el servicio entero, suelta los turnos y el arranque siguiente retoma todas', async t => {
@@ -259,10 +267,11 @@ test('una tienda colgada termina el servicio entero, suelta los turnos y el arra
   assert.deepEqual(turnos, {gestalt: [true, 'colgada'], sanz: [true, 'reinicio']}, 'los dos turnos quedan libres');
   assert.equal((await acceso.estado(m.query, inicio + MIN, ['gestalt']))[0].estado, 'corte_malo', 'la señal de vida lo muestra');
   // Arranque siguiente (otro nombre), un minuto después: toma los dos turnos enseguida, sin esperar a que venzan.
-  const tomados = []; m.reloj.ahora = inicio + MIN;
-  const fin2 = await servicio({...base, ahora: () => inicio + MIN, arranque: 'b2', correr: async ({id, catalogo, dueno}) => { tomados.push([id, await catalogo.tomarTurno(null, id, dueno, 90 * MIN)]); return {corte: 'al_dia'}; }, parar: new Promise(r => setTimeout(r, 50))});
+  // Se mira la primera toma de cada tienda: cuál da más vueltas antes de parar depende de la máquina.
+  const tomados = new Map(); let ya; const lasDos = new Promise(r => { ya = r; }); m.reloj.ahora = inicio + MIN;
+  const fin2 = await servicio({...base, ahora: () => inicio + MIN, arranque: 'b2', correr: async ({id, catalogo, dueno}) => { const mio = await catalogo.tomarTurno(null, id, dueno, 90 * MIN); if (!tomados.has(id)) tomados.set(id, mio); if (tomados.size === 2) ya(); return {corte: 'al_dia'}; }, parar: lasDos});
   assert.equal(fin2, 'parado', 'systemd pidió parar');
-  assert.deepEqual(tomados.slice(0, 2).sort(), [['gestalt', true], ['sanz', true]]);
+  assert.deepEqual([...tomados].sort(), [['gestalt', true], ['sanz', true]]);
   // Al parar ordenado también suelta los turnos.
   assert.ok((await cat.turnos(m.query)).every(r => r.vence <= inicio + MIN && r.ultimo?.corte === 'reinicio'));
   assert.match(leerArchivo('scripts/librerias/servidor.mjs'), /process\.exit\(fin === 'colgada' \? 1 : 0\)/);
