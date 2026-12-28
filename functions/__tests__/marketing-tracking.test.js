@@ -596,19 +596,26 @@ test('navegador: apagado, no carga el Pixel ni muestra banner', async () => {
   assert.equal(b.appended.length, 0);
 });
 
-test('navegador: sin consentimiento muestra el banner y no dispara nada', async () => {
-  const b = browser({ queue: [['ViewContent', { items: [{ id: 'MLU123456789', price: 800 }] }]] });
+test('navegador: el panel de cookies se abre desde el pie y desactivar corta la medición', async () => {
+  const b = browser();
   await tick(); await tick();
+  assert.equal(b.appended.length, 0);
+  const link = { closest: sel => (sel === '[data-cookie-preferences]' ? link : null) };
+  b.click(link);
   assert.equal(b.appended[0].id, 'amado-consent');
-  assert.equal(b.fbqCalls.length, 0);
-  assert.equal(b.posts.length, 0);
+  b.window.AmadoMeta.choose('denied');
+  assert.equal(b.local.get('amado_marketing_consent'), 'denied');
+  assert.ok(b.fbqCalls.some(c => c[0] === 'consent' && c[1] === 'revoke'));
+  const antes = b.posts.length;
+  b.window.AmadoMetaQueue.push(['AddToCart', { value: 800, items: [{ id: 'MLU123456789', price: 800 }] }]);
+  assert.equal(b.posts.length, antes);
 });
 
-test('navegador: al aceptar dispara PageView y lo encolado, con el mismo event_id en Pixel y CAPI', async () => {
+test('navegador: en la primera visita, sin aviso, dispara PageView y lo encolado, con el mismo event_id en Pixel y CAPI', async () => {
   const b = browser({ queue: [['AddToCart', { value: 800, items: [{ id: 'MLU123456789', price: 800 }] }]] });
   await tick(); await tick();
-  b.window.AmadoMeta.choose('granted');
-  assert.equal(b.local.get('amado_marketing_consent'), 'granted');
+  assert.equal(b.appended.length, 0);
+  assert.equal(b.local.has('amado_marketing_consent'), false);
   const tracks = b.fbqCalls.filter(c => c[0] === 'track');
   assert.deepEqual(tracks.map(c => c[1]), ['PageView', 'AddToCart']);
   const addToCart = tracks[1];

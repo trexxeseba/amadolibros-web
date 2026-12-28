@@ -3,9 +3,11 @@
  *
  * - No hace nada si /api/tracking/config dice que está apagado
  *   (META_TRACKING_ENABLED, apagado por defecto en producción).
- * - Nada se carga ni se envía sin el «Aceptar» del banner de cookies. El
- *   consentimiento se vuelve a mirar en CADA envío. La elección se puede
- *   cambiar desde «Cookies» en el pie: al retirarla, el Pixel recibe
+ * - Mide desde la primera visita, sin aviso (Seba, 28/12/2026). /privacidad/
+ *   lo explica. Quien rechazó antes, o lo desactiva desde «Cookies» en el
+ *   pie, queda afuera: la elección se vuelve a mirar en CADA envío. Un
+ *   'granted' sin elección guardada es ese valor inicial, no un «Aceptar».
+ * - Al desactivarla, el Pixel recibe
  *   consent revoke y el servidor marca como revocados los pedidos de este
  *   navegador, para que su compra no salga hacia Meta.
  * - Las URL que se mandan a la API de conversiones llevan sólo parámetros de
@@ -47,9 +49,10 @@
     try { storage.setItem(key, value); } catch (_e) {}
   }
 
+  // Si el navegador no deja guardar la elección, vale al menos en esta página.
+  var chosen = '';
   function consent() {
-    var value = storageGet(window.localStorage, CONSENT_KEY);
-    return value === 'granted' || value === 'denied' ? value : '';
+    return (chosen || storageGet(window.localStorage, CONSENT_KEY)) === 'denied' ? 'denied' : 'granted';
   }
 
   function cookie(name) {
@@ -249,6 +252,7 @@
 
   function choose(value) {
     var previous = consent();
+    chosen = value;
     storageSet(window.localStorage, CONSENT_KEY, value);
     hideBanner();
     if (value === 'granted') {
@@ -342,6 +346,7 @@
     track('Contact', product ? { items: [{ id: product[1], quantity: 1 }] } : {});
   }
 
+  // Sólo se abre desde «Cookies», en el pie.
   function showBanner() {
     if (document.getElementById('amado-consent')) return;
     var box = document.createElement('div');
@@ -357,10 +362,10 @@
       'display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;';
     box.innerHTML =
       '<p style="margin:0;flex:1 1 260px">Usamos cookies de Meta para medir qué anuncios funcionan. ' +
-      'No las activamos sin tu permiso. <a href="/privacidad/" style="color:inherit;text-decoration:underline">Conocé nuestra política de privacidad</a>.</p>' +
+      'Podés desactivarlas cuando quieras. <a href="/privacidad/" style="color:inherit;text-decoration:underline">Conocé nuestra política de privacidad</a>.</p>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end;flex:1 0 auto">' +
-      '<button type="button" data-consent="denied" style="min-height:44px;padding:8px 14px;border:1px solid #bbb;border-radius:8px;background:#fff;cursor:pointer">Rechazar</button>' +
-      '<button type="button" data-consent="granted" style="min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:#1f3d2b;color:#fff;cursor:pointer">Aceptar</button>' +
+      '<button type="button" data-consent="denied" style="min-height:44px;padding:8px 14px;border:1px solid #bbb;border-radius:8px;background:#fff;cursor:pointer">Desactivar</button>' +
+      '<button type="button" data-consent="granted" style="min-height:44px;padding:8px 14px;border:0;border-radius:8px;background:#1f3d2b;color:#fff;cursor:pointer">Seguir usándolas</button>' +
       '</div>';
     box.addEventListener('click', function (event) {
       var button = event.target && event.target.closest ? event.target.closest('[data-consent]') : null;
@@ -395,11 +400,8 @@
     document.addEventListener('click', onClick, true);
     if (document.body) addPreferencesLink();
     else document.addEventListener('DOMContentLoaded', addPreferencesLink, { once: true });
-    var current = consent();
-    if (current === 'granted') start();
-    else if (current === 'denied') pending = [];
-    else if (document.body) showBanner();
-    else document.addEventListener('DOMContentLoaded', showBanner, { once: true });
+    if (consent() === 'granted') start();
+    else pending = [];
   }
 
   function loadConfig() {
