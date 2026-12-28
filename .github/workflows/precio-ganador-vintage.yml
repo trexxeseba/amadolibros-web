@@ -101,6 +101,8 @@ jobs:
       # Las pruebas corren en el PR (scripts/validate-ci.sh), no acá.
 
       - name: Traer el estado
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           git config user.name "precio-ganador[bot]"
@@ -145,7 +147,7 @@ jobs:
             done
           else echo "Sin rama de costos: se cotiza sin Arnoia"; fi
           # Qué publicación de catálogo es de Arnoia (EAN por item_id): rama hermes-datos de este repo.
-          git fetch -q --depth=1 origin hermes-datos 2>/dev/null && git show FETCH_HEAD:publicadas-vintage.json > costos-proveedores/publicadas-vintage.json 2>/dev/null || rm -f costos-proveedores/publicadas-vintage.json
+          bash scripts/vintage-cloud/bajar-hermes.sh costos-proveedores/publicadas-vintage.json || echo "Sin la lista de Hermes: se cotiza sin ella"
 
       - name: Correr
         id: correr
