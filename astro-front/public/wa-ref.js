@@ -116,12 +116,12 @@
   window.AmadoWaRef = { withCode: withCode, newCode: newCode };
 })();
 
-// Amadito en prueba (functions/_shared/amadito.js): ?amadito=1 lo prende en este navegador y ?amadito=0 lo apaga.
+// Tulio, el asistente, en prueba (functions/_shared/amadito.js): ?tulio=1 lo prende en este navegador y ?tulio=0 lo apaga.
 // Va acá porque este archivo carga en todas las páginas y Cloudflare sirve copias guardadas del HTML.
 (function () {
   'use strict';
   try {
-    var pedido = /[?&]amadito=([01])(?:&|$)/.exec(location.search);
+    var pedido = /[?&](?:tulio|amadito)=([01])(?:&|$)/.exec(location.search);
     if (pedido) document.cookie = 'amadito=' + pedido[1] + '; path=/; max-age=' + (pedido[1] === '1' ? 2592000 : 0) + '; secure; samesite=lax';
     if (!/(?:^|;\s*)amadito=1(?:;|$)/.test(document.cookie) || /^\/(?:panel|carrito|pedido|mi-cuenta)/.test(location.pathname)) return;
     var s = document.createElement('script');

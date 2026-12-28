@@ -123,6 +123,7 @@ test('aparece nada más que para quien entra en la prueba', () => {
   assert.deepEqual(ver('/'), { cargados: [], cookie: '' });
   const si = ver('/catalogo?amadito=1');
   assert.deepEqual(si.cargados, ['/amadito.js']); assert.match(si.cookie, /^amadito=1; path=\/; max-age=2592000; secure/);
+  assert.deepEqual(ver('/catalogo?tulio=1').cargados, ['/amadito.js']);
   assert.deepEqual(ver('/catalogo', 'x=1; amadito=1').cargados, ['/amadito.js']);
   const no = ver('/?amadito=0', 'amadito=1');
   assert.deepEqual(no.cargados, []); assert.match(no.cookie, /max-age=0/);
@@ -134,6 +135,7 @@ test('las reglas no nombran proveedores ni cuentas y las herramientas son estric
   // Los datos de la tienda salen de store-facts.js: si cambian ahí, cambian acá.
   for (const dato of [STORE_COPY.delivery, STORE_COPY.freeShipping, STORE_COPY.pickup, STORE_COPY.installments, STORE_COPY.transfer]) assert.ok(SISTEMA.includes(dato));
   for (const [, n] of LIBRERIA.matchAll(/\$(\d[\d.]*\d|\d)/g)) assert.ok(IMPORTES_LIBRERIA.includes(Number(n.replace(/\./g, ''))), `importe sin declarar: ${n}`);
+  assert.match(SISTEMA, /^Sos Tulio,/); assert.doesNotMatch(SISTEMA, /Amadito\b/);
   for (const h of HERRAMIENTAS) { assert.equal(h.strict, true); assert.deepEqual(h.input_schema.required.sort(), Object.keys(h.input_schema.properties).sort()); }
   assert.deepEqual(revisarTexto('Envío gratis desde $1.500 y 12% menos. Sale 800 pesos.', new Set([1500])), { texto: 'Envío gratis desde $1.500 y 12% menos. Sale lo que figura en la ficha.', ajustes: 1 });
 });

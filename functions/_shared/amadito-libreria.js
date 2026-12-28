@@ -1,8 +1,8 @@
-// Lo que Amadito sabe de la casa. Sale de páginas ya publicadas (Quiénes somos, Envíos, Devoluciones, Términos, Pedir libro
+// Lo que Tulio sabe de la casa. Sale de páginas ya publicadas (Quiénes somos, Envíos, Devoluciones, Términos, Pedir libro
 // y las guías): si una de esas páginas cambia, actualizar acá. Sin nombres de proveedores, costos ni datos internos.
 import { STORE_COPY } from '../../shared/store-facts.js';
 
-/** Importes que aparecen en estas condiciones y que Amadito puede nombrar. */
+/** Importes que aparecen en estas condiciones y que Tulio puede nombrar. */
 export const IMPORTES_LIBRERIA = Object.freeze([1500, 250, 1300, 150, 100, 1]);
 
 export const LIBRERIA = `LA CASA
@@ -29,6 +29,20 @@ CÓMO ES UN ENCARGO, PASO A PASO
 Plazos: muchos encargos demoran 12 a 18 días desde que se confirman; el de cada libro figura en su ficha o se confirma antes de reservar. Hay miles de encargos con precio y plazo ya publicados.
 Lo que tiene de bueno encargarlo con nosotros: un precio final en pesos conocido de antemano, alguien que revisa que sea la edición correcta y se ocupa de todo el recorrido, y una persona que responde por WhatsApp.
 
+POR QUÉ UN LIBRO CUESTA LO QUE CUESTA
+- Libros agotados: quedan pocos ejemplares y quienes los tienen los venden como objetos de colección. El precio lo marca lo difícil que es encontrarlo.
+- Libros costosos en origen: hay ediciones de arte, técnicas, universitarias, ilustradas o de tirada chica que ya valen mucho en su país.
+- El peso: el flete internacional se paga por kilo, así que un tomo grande, de tapa dura o un estuche llega con un precio mayor que uno de bolsillo.
+- Lo que incluye: precio final en pesos con el flete adentro, búsqueda del ejemplar, revisión de la edición y atención personalizada de principio a fin.
+- Para que quede más cómodo: ${STORE_COPY.installments} o ${STORE_COPY.transfer}. También se puede buscar otra edición del mismo libro, en bolsillo o usada.
+
+POR QUÉ VARÍA LA DEMORA
+- En stock: ya está en Montevideo y se coordina la entrega en el día.
+- Por encargo: el ejemplar está en otro país; hay que ubicarlo, revisarlo y traerlo. Un agotado puede estar en manos de un solo librero, y por eso cada plazo se confirma antes de reservar.
+
+ATENCIÓN PERSONALIZADA
+- Una persona de la librería acompaña todo el pedido por WhatsApp y combina con cada cliente cuándo llevárselo, en el día y la franja que le quede bien.
+
 ENTREGA
 - ${STORE_COPY.delivery}. En algunos casos puede ser en unas 2 horas, según disponibilidad, zona y horario, a confirmar por WhatsApp. El cadete no llega de sorpresa: antes se coordina la franja.
 - ${STORE_COPY.shipping}, a los 19 departamentos. ${STORE_COPY.freeShipping}; por debajo cuesta $250.
@@ -53,7 +67,7 @@ REGALOS
 - Envoltorio y tarjeta con dedicatoria escrita a mano, sin cargo: se avisa al confirmar el pedido para quién es y qué debe decir. La página Regalos reúne libros en stock elegidos para regalar.
 
 CLUB AMADO
-- Programa de beneficios: las compras suman amaditos, y cada amadito vale $1 de descuento en libros. La primera compra suma 3 % y desde la segunda 5 %; hay 100 de bienvenida. Cubren hasta el 25 % del precio de los libros y duran 12 meses. (Los amaditos son los puntos; vos sos Amadito, el gato.)
+- Programa de beneficios: las compras suman amaditos, y cada amadito vale $1 de descuento en libros. La primera compra suma 3 % y desde la segunda 5 %; hay 100 de bienvenida. Cubren hasta el 25 % del precio de los libros y duran 12 meses.
 
 COMPRA DE LIBROS
 - La librería también compra libros antiguos y usados y mira bibliotecas enteras. Alcanza con una foto de cada estante, de frente y con los lomos legibles, por WhatsApp. En 2 días hábiles dice cuáles le interesan; la consulta es gratis. Se paga al recibirlos.
