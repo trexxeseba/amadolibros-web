@@ -85,7 +85,8 @@ export function evaluar(d, ahora = Date.now()) {
   const arn = Object.values(d.publicadas ?? {}).filter(p => p.fuente === 'arnoia' && p.item_id && p.ts);
   const ultimaArn = arn.length ? Math.max(...arn.map(p => Number(p.ts))) : 0;
   const sinArn = minutos(ahora, ultimaArn);
-  if (!d.freno && d.restantesArnoia >= UMBRALES.arnoiaPendientesMin && d.cupo >= UMBRALES.cupoMin && !activa(runs, WF_PUBLICAR, ahora) && sinArn > UMBRALES.arnoiaMin) h.push({
+  // Si el registro, las corridas, el freno o el cupo no se pudieron leer, no se pide nada: una lectura caída no es "no hay actividad".
+  if (!(d.sinLeer ?? []).length && !d.freno && d.restantesArnoia >= UMBRALES.arnoiaPendientesMin && d.cupo >= UMBRALES.cupoMin && !activa(runs, WF_PUBLICAR, ahora) && sinArn > UMBRALES.arnoiaMin) h.push({
     clave: 'arnoia_atrasada', nivel: 'aviso',
     texto: `Arnoia no creó ninguna publicación hace ${sinArn >= 100000 ? 'mucho' : sinArn + ' minutos'}, y hay cupo (${d.cupo}) y ${d.restantesArnoia} libros pendientes.`,
     accion: {tipo: 'dispatch', workflow: WF_PUBLICAR, inputs: {modo: 'publicar', cantidad: '70', rama: 'main', fuente: 'todo', tradicional: 'false'}, resumen: 'pedí una tanda de Arnoia ahora mismo'},
@@ -206,19 +207,27 @@ async function gh(path, {method = 'GET', body, raw = false} = {}) {
   return raw ? res.text() : (res.status === 204 || res.status === 201 ? null : res.json());
 }
 
+// El registro de lo publicado: null si no se pudo leer entero. Vacío también cuenta como no leído: tiene miles de publicaciones.
+export function leerRegistro(texto) {
+  let d; try { d = JSON.parse(texto); } catch { return null; }
+  return d && typeof d === 'object' && !Array.isArray(d) && Object.keys(d).length ? d : null;
+}
 export async function reunir() {
   const query = d1Client();
-  const runs = {};
+  const runs = {}, sinLeer = [];
+  const falla = (que, valor) => () => { sinLeer.push(que); return valor; };
   for (const w of [WF_PUBLICAR, WF_DEPLOY]) {
-    const j = await gh(`/actions/workflows/${w}/runs?per_page=20`).catch(() => ({workflow_runs: []}));
+    const j = await gh(`/actions/workflows/${w}/runs?per_page=20`).catch(falla('corridas', {workflow_runs: []}));
     runs[w] = (j.workflow_runs ?? []).map(r => ({id: r.id, status: r.status, conclusion: r.conclusion, created_at: r.created_at, run_attempt: r.run_attempt, html_url: r.html_url}));
   }
-  const publicadas = JSON.parse(await gh('/contents/publicadas-vintage.json?ref=hermes-datos', {raw: true}).catch(() => '{}'));
+  const registro = leerRegistro(await gh('/contents/publicadas-vintage.json?ref=hermes-datos', {raw: true}).catch(() => ''));
+  if (!registro) sinLeer.push('registro');
+  const publicadas = registro ?? {};
   const lista = JSON.parse(await fs.readFile(new URL('../../hermes-monitor/data/arnoia-catalogo-19-11.json', import.meta.url), 'utf8'));
   const restantesArnoia = lista.libros.filter(l => !publicadas['arnoia:' + l.ean]).length;
-  const freno = await brakeOn(query).catch(() => null);
+  const freno = await brakeOn(query).catch(falla('freno', null));
   const inicio = inicioDiaUy();
-  const sbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [CUENTAS[CUENTA_HERMES].sellerId, inicio]).catch(() => [{n: 0}]))[0]?.n ?? 0);
+  const sbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [CUENTAS[CUENTA_HERMES].sellerId, inicio]).catch(falla('altas_sbs', [{n: 0}])))[0]?.n ?? 0);
   const hoyHA = Object.values(publicadas).filter(p => p.item_id && Number(p.ts) >= inicio).length;
   const cupo = cupoParaOtros(sbs, hoyHA);
   // Muestra de las últimas 40 publicaciones creadas, leídas de Mercado Libre (solo lectura). De las que no están activas se lee también el motivo.
@@ -242,7 +251,7 @@ export async function reunir() {
     }
     await new Promise(r => setTimeout(r, 400));
   }
-  return {runs, publicadas, freno, cupo, restantesArnoia, items, muestra: recientes.length, query, ml};
+  return {runs, sinLeer, publicadas, freno, cupo, restantesArnoia, items, muestra: recientes.length, query, ml};
 }
 
 async function main() {
@@ -252,7 +261,7 @@ async function main() {
   await query('CREATE TABLE IF NOT EXISTS hermes_guardian_alertas (clave TEXT PRIMARY KEY, at INTEGER NOT NULL)');
   const yaAvisado = new Map((await query('SELECT clave, at FROM hermes_guardian_alertas')).map(r => [r.clave, Number(r.at)]));
   const nuevos = pendientes(evaluar(d), yaAvisado);
-  console.log(JSON.stringify({cupo: d.cupo, restantesArnoia: d.restantesArnoia, freno: Boolean(d.freno), hallazgos: nuevos.map(x => x.clave)}));
+  console.log(JSON.stringify({cupo: d.cupo, restantesArnoia: d.restantesArnoia, freno: Boolean(d.freno), sin_leer: d.sinLeer, hallazgos: nuevos.map(x => x.clave)}));
   if (!nuevos.length) return;
   const hechos = await ejecutar(nuevos, {seco,
     dispatch: (workflow, inputs) => gh(`/actions/workflows/${workflow}/dispatches`, {method: 'POST', body: {ref: 'main', inputs}}),
