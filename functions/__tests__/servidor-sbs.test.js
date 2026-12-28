@@ -21,10 +21,12 @@ function mundo(t,{hermes=true,modo='real',falla=false}={}){
  escribir('scripts/vintage-cloud/aviso.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
  git(repo,'add','-A');git(repo,'commit','-q','-m','x');
  if(hermes){git(repo,'checkout','-q','-b','hermes-datos');escribir('publicadas-vintage.json','{}');git(repo,'add','-A');git(repo,'commit','-q','-m','d');git(repo,'checkout','-q','main');}
+ const marca=path.join(dir,'instalada');fs.writeFileSync(marca,spawnSync('git',['rev-parse','main'],{cwd:repo,encoding:'utf8'}).stdout);
  const anotar=path.join(dir,'pasos'),base=path.join(dir,'base');
- const correr=(accion='publicar',extra={})=>{const r=spawnSync('bash',[SCRIPT,accion],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_BASE:base,VINTAGE_REPO_URL:'file://'+repo,CLOUDFLARE_ACCOUNT_ID:'a',CLOUDFLARE_ADMIN_API_TOKEN:'b',IP_RISK_LISTS_TOKEN:'c',SBS_EMAIL:'d',SBS_PASSWORD:'e',...extra}});
+ const correr=(accion='publicar',extra={})=>{const r=spawnSync('bash',[SCRIPT,accion],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_BASE:base,VINTAGE_VERSION_MARCA:marca,VINTAGE_REPO_URL:'file://'+repo,CLOUDFLARE_ACCOUNT_ID:'a',CLOUDFLARE_ADMIN_API_TOKEN:'b',IP_RISK_LISTS_TOKEN:'c',SBS_EMAIL:'d',SBS_PASSWORD:'e',...extra}});
   return {rc:r.status,salida:r.stdout+r.stderr,pasos:fs.existsSync(anotar)?fs.readFileSync(anotar,'utf8').trim().split('\n'):[]};};
- return {base,correr};
+ const enMain=(f,x)=>{escribir(f,x);git(repo,'add','-A');git(repo,'commit','-q','-m','nuevo');};
+ return {base,marca,correr,enMain};
 }
 
 test('corrida normal: publica, borra la clave, no la muestra y no deja la conexión en el disco',t=>{
@@ -43,6 +45,16 @@ test('sin la lista de Hermes, sin variables o sin GitHub no se corre el publicad
 test('con la campaña en prueba sólo cuida el token, y una falla sale como falla con su aviso',t=>{
  assert.equal(mundo(t,{modo:'prueba'}).correr().pasos[0],'run keepalive true true');
  const r=mundo(t,{falla:true}).correr();assert.equal(r.rc,1);assert.deepEqual(r.pasos,['run publicar true true','aviso true','borrar '+CLAVE]);
+});
+test('corre la versión aprobada aunque main haya avanzado, y sin versión anotada no corre nada',t=>{
+ const m=mundo(t);m.enMain('scripts/vintage-cloud/run.mjs',"throw new Error('código sin aprobar')");
+ for(let i=0;i<2;i++){const r=m.correr();assert.equal(r.rc,0,r.salida);}
+ fs.writeFileSync(m.marca,'main');const r=m.correr();assert.equal(r.rc,1);assert.match(r.salida,/no tiene anotada una versión aprobada/);
+});
+test('los publicadores y el lector tienen usuarios distintos, y las claves las lee sólo root',()=>{
+ const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8'),usuario=f=>leer('systemd/'+f).match(/^User=(.+)$/m)[1];
+ assert.notEqual(usuario('vintage-sbs.service'),usuario('vintage-librerias.service'));
+ assert.match(leer('instalar.sh'),/install -d -m 700 -o root -g root \/etc\/vintage\n/);assert.doesNotMatch(leer('instalar.sh')+leer('cargar-llave.sh')+leer('recibir-claves.sh'),/root:vintage|640/);
 });
 test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});

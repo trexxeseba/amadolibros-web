@@ -34,16 +34,21 @@ fi
 systemctl enable --now unattended-upgrades >/dev/null
 
 id vintage >/dev/null 2>&1 || useradd --system --create-home --home-dir /var/lib/vintage --shell /usr/sbin/nologin vintage
+# El lector abre webs ajenas: tiene usuario propio, que no puede tocar nada de los publicadores.
+id librerias >/dev/null 2>&1 || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin librerias
 install -d -m 750 -o vintage -g vintage /var/lib/vintage /var/lib/vintage/sbs
-install -d -m 750 -o root -g vintage /etc/vintage
+# Las claves las lee sólo root: systemd se las pasa a cada servicio al arrancar.
+install -d -m 700 -o root -g root /etc/vintage
 # Las claves se cargan en este archivo, en el servidor. Nunca van al repositorio.
-[ -e /etc/vintage/publicadores.secret ] || install -m 640 -o root -g vintage "$AQUI/publicadores.secret.example" /etc/vintage/publicadores.secret
+[ -e /etc/vintage/publicadores.secret ] || install -m 600 "$AQUI/publicadores.secret.example" /etc/vintage/publicadores.secret
 
 install -d -m 755 /usr/local/lib/vintage
 install -m 755 "$AQUI/correr-sbs.sh" /usr/local/lib/vintage/correr-sbs.sh
 install -m 755 "$AQUI/seguir-version.sh" /usr/local/lib/vintage/seguir-version.sh
 # Acceso del lector de librerías: una llave que sólo sirve para eso. Se carga en el servidor, nunca en el repositorio.
-[ -e /etc/vintage/librerias.secret ] || install -m 640 -o root -g vintage "$AQUI/librerias.secret.example" /etc/vintage/librerias.secret
+[ -e /etc/vintage/librerias.secret ] || install -m 600 "$AQUI/librerias.secret.example" /etc/vintage/librerias.secret
+chown root:root /etc/vintage/publicadores.secret /etc/vintage/librerias.secret
+chmod 600 /etc/vintage/publicadores.secret /etc/vintage/librerias.secret
 install -m 644 "$AQUI"/systemd/*.service "$AQUI"/systemd/*.timer /etc/systemd/system/
 systemctl daemon-reload
 echo "Listo. Publicadores instalados y apagados. Para encender: servidor/README.md."

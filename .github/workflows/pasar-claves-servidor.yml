@@ -1,0 +1,61 @@
+name: Pasar claves al servidor
+run-name: Pasar claves al servidor ${{ inputs.pase }}
+
+# Cierra las claves de los publicadores con el candado de un solo uso del servidor (servidor/recibir-claves.sh).
+# Lo que sale de acá sólo se abre en el servidor, y el candado se destruye al usarlo. A mano y sólo desde main.
+on:
+  workflow_dispatch:
+    inputs:
+      candado:
+        description: 'Parte pública del candado (la da el servidor)'
+        required: true
+      pase:
+        description: 'Nombre de este pase'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pasar-claves-servidor
+  cancel-in-progress: false
+
+jobs:
+  cerrar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cerrar las claves con el candado del servidor
+        env:
+          CANDADO: ${{ inputs.candado }}
+          PASE: ${{ inputs.pase }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SBS_EMAIL: ${{ secrets.SBS_EMAIL }}
+          SBS_PASSWORD: ${{ secrets.SBS_PASSWORD }}
+          IP_RISK_LISTS_TOKEN: ${{ secrets.ESTADO_TOKEN }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PASE" =~ ^[a-z0-9]{8,32}$ ]] || { echo "Nombre de pase inválido."; exit 1; }
+          # La dirección de los avisos es la misma que usa la corrida de GitHub.
+          PRECIO_GANADOR_EMAIL_TO=$(sed -n 's/^ *PRECIO_GANADOR_EMAIL_TO: *//p' .github/workflows/vintage-nube.yml | head -1)
+          export PRECIO_GANADOR_EMAIL_TO
+          printf '%s' "$CANDADO" | base64 -d > "$RUNNER_TEMP/cierra"
+          openssl x509 -in "$RUNNER_TEMP/cierra" -noout -checkend 0 >/dev/null
+          jq -n '$ENV | {CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ADMIN_API_TOKEN, CLOUDFLARE_API_TOKEN, SBS_EMAIL, SBS_PASSWORD, IP_RISK_LISTS_TOKEN, RESEND_API_KEY, PRECIO_GANADOR_EMAIL_TO}' \
+            | openssl cms -encrypt -binary -aes-256-gcm -outform DER -recip "$RUNNER_TEMP/cierra" -keyopt rsa_padding_mode:oaep \
+            | base64 -w0 > "$RUNNER_TEMP/claves-cerradas.txt"
+          test -s "$RUNNER_TEMP/claves-cerradas.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: claves-cerradas
+          path: ${{ runner.temp }}/claves-cerradas.txt
+          retention-days: 1
+          if-no-files-found: error

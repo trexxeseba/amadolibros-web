@@ -47,7 +47,7 @@ test('cargar la llave en el servidor: la usa recién cuando el acceso la reconoc
   correr('preparar', envio(B));
   assert.deepEqual(correr('activar'), [0, 'activada', '']);
   assert.equal(fs.readFileSync(usada, 'utf8'), texto(B));
-  assert.equal(fs.statSync(usada).mode & 0o777, 0o640);
+  assert.equal(fs.statSync(usada).mode & 0o777, 0o600);
   assert.deepEqual(llaves(), solo); assert.equal(encendido(), true);
   const dicho = fs.readFileSync(registro, 'utf8');
   assert.match(dicho, /systemctl enable vintage-librerias\.service\nsystemctl restart vintage-librerias\.service/);

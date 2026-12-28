@@ -6,8 +6,9 @@ After=network-online.target
 ConditionPathExists=/etc/vintage/librerias-encendido
 
 [Service]
-User=vintage
-Group=vintage
+# Usuario propio: abre webs ajenas y no puede leer nada de los publicadores.
+User=librerias
+Group=librerias
 EnvironmentFile=/etc/vintage/librerias.secret
 WorkingDirectory=/opt/amadolibros-web
 ExecStart=/usr/local/bin/node scripts/librerias/servidor.mjs
