@@ -106,10 +106,11 @@ async function syncWithD1State({query,directory,connection,excel,mode,intervalMs
 
 // Esperas entre intentos dentro de la misma corrida, cuando la falla es pasajera.
 export const ESPERAS_MS=[20000,60000,180000];
-const REPROGRAMABLES=['publicar','keepalive','fechas'];
+// La prueba también reintenta: un corte de un minuto no puede dar por rota una subida que lo aguanta (28/12/2026).
+const REPROGRAMABLES=['publicar','keepalive','fechas','prueba'];
 export async function cloudRun(options){
  const state={_fase:'inicio',get fase(){return this._fase;},set fase(f){this._fase=f;marcarFase(f);},arranque:Date.now()};
- const unaVez=async()=>{try{return await cloudRunInner(options,state);}catch(error){error.fase=state.fase;error.stock=state.stock??null;throw error;}};
+ const unaVez=async()=>{try{return await cloudRunInner(options,state);}catch(error){error.fase=state.fase;error.paso=state.fase==='lista'?state.paso??null:null;error.stock=state.stock??null;throw error;}};
  const settings=cloudSettings(options.campaign,options.overrides??{});
  if(!settings.robusto||!REPROGRAMABLES.includes(options.action))return unaVez();
  const sleep=options.deps?.sleep??(ms=>new Promise(r=>setTimeout(r,ms))),limite=settings.minutos*60000;
@@ -148,10 +149,10 @@ export async function cloudRun(options){
      throw error;
     }
     const pedida=(error.retryAfter||0)*1000,espera=Math.max(ESPERAS_MS[i]??0,pedida);
-    fallas.push({motivo:codigoDe(error),fase:error.fase,...(error.stock?.state?{stock:error.stock.state}:{})});
+    fallas.push({motivo:codigoDe(error),fase:error.fase,...(error.paso?{paso:error.paso}:{}),...(error.stock?.state?{stock:error.stock.state}:{})});
     console.log(JSON.stringify({falla_pasajera:fallas.at(-1),intento:i+1}));
     // Sin más intentos, sin tiempo o con una pausa larga: queda guardado y sigue la próxima hora.
-    if(i>=ESPERAS_MS.length||pedida>600000||Date.now()-state.arranque+espera>=limite)return await cerrar({accion:options.action,estado:'reprogramado',motivo:codigoDe(error),fase:error.fase,ajustes:settings});
+    if(i>=ESPERAS_MS.length||pedida>600000||Date.now()-state.arranque+espera>=limite)return await cerrar({accion:options.action,estado:'reprogramado',motivo:codigoDe(error),fase:error.fase,paso:error.paso??null,ajustes:settings});
     await sleep(espera);
    }
   }
@@ -192,7 +193,7 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
  await fs.mkdir(directory,{recursive:true});
  const excel=path.join(directory,'sbs.xlsx'),connection=path.join(directory,'connection.json');
  try{
-  state.fase='lista';report.lista=await (deps.renew??renewConnection)({excel,connection,secret,sbs,log:x=>console.log(JSON.stringify(x))});
+  state.fase='lista';report.lista=await (deps.renew??renewConnection)({excel,connection,secret,sbs,log:x=>{state.paso=x.step;console.log(JSON.stringify(x));}});
  }catch(error){
   if(['supplier_stock_stale','supplier_stock_stale_or_future'].includes(error.code))return {...report,estado:'lista_vieja',detalle:error.detail};
   throw error;
@@ -292,7 +293,7 @@ async function main(){
   const code=codigoDe(error);
   // Dónde falló: fase y primeras líneas de la pila con rutas del repo (sin valores ni claves).
   const donde=String(error.stack??'').split('\n').filter(l=>/scripts\/|functions\/|worker-sync\//.test(l)).slice(0,4).map(l=>l.trim().replace(/^at /,'').replace(/.*amadolibros-web\//,'').replace(/\)$/,''));
-  report={accion:action,estado:'fallo',error:code,fase:error.fase??null,http:error.status??error.detail?.http_status??null,donde,detalle:error.detail??{},stock:error.stock??null};
+  report={accion:action,estado:'fallo',error:code,fase:error.fase??null,paso:error.paso??null,http:error.status??error.detail?.http_status??null,donde,detalle:error.detail??{},stock:error.stock??null};
   console.error(JSON.stringify({fase:report.fase,error:code,donde}));
   process.exitCode=1;
  }
@@ -302,6 +303,7 @@ async function main(){
  if(process.env.GITHUB_STEP_SUMMARY)await fs.appendFile(process.env.GITHUB_STEP_SUMMARY,markdown(report)+'\n');
  // El reporte también va al registro (sólo conteos y estados, nunca claves).
  console.log('=== REPORTE ===\n'+JSON.stringify(report));
- console.log(JSON.stringify({estado:report.estado,error:report.error??null}));
+ const falla=report.error??(report.estado==='reprogramado'?report.motivo:null);
+ console.log(JSON.stringify({estado:report.estado,error:falla,...(falla?{fase:report.fase,paso:report.paso}:{})}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)await main();

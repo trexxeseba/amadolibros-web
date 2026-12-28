@@ -28,8 +28,8 @@ anotar() {
   echo "$1: $2"
   como_vintage 60 /usr/local/bin/node "$REPO/scripts/vintage-cloud/servidor-estado.mjs" anotar "$1" "$2" "${VERSION:0:7}" || true
 }
-# La última línea de run.mjs es {"estado":...,"error":...}: de la salida se guarda eso y nada más.
-resumen() { grep -oE '"(estado|error)":"[a-z0-9_]{1,80}"' "$1" | tail -2 | tr -d '"' | tr '\n' ' ' | sed 's/ $//' || true; }
+# La última línea de run.mjs (después habla aviso.mjs) es {"estado":...,"error":...,"fase":...,"paso":...}: de la salida se guarda eso y nada más.
+resumen() { grep '^{"estado":' "$1" | tail -1 | grep -oE '"(estado|error|fase|paso)":"[a-z0-9_]{1,40}"' | tr -d '"' | tr '\n' ' ' | sed 's/ $//' || true; }
 # paso NOMBRE ESTADO_ESPERADO SEGUNDOS: 0 = bien, 75 = ocupado (se reintenta), otro = falló.
 paso() {
   local salida rc=0 visto

@@ -52,6 +52,10 @@ test('si la comprobación encuentra otra corrida en la máquina, espera y la rep
 test('una salida sin resumen es falla, no un corte del guion',t=>{
  const m=mundo(t);fs.writeFileSync(m.p('salida-keepalive'),'algo raro\n');assert.deepEqual(m.correr().estados,['sbs_keepalive=fallo codigo:0 sin_detalle']);
 });
+test('una falla dice en qué fase y paso fue, aunque después haya otras líneas',t=>{
+ const m=mundo(t);m.sale('prueba','x',1);fs.writeFileSync(m.p('salida-prueba'),'{"step":"descarga"}\n{"fase":"vieja"}\n{"estado":"fallo","error":"tiempo_agotado","fase":"lista","paso":"descarga"}\n{"avisos":[]}\n');
+ assert.equal(m.correr().estados.at(-1),'sbs_prueba=fallo codigo:1 estado:fallo error:tiempo_agotado fase:lista paso:descarga');
+});
 test('con la instalación a medias no hace nada',t=>{
  const m=mundo(t);fs.writeFileSync(m.p('instalada'),'b'.repeat(40));assert.deepEqual(m.correr().pasos,[]);
 });
