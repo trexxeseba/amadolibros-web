@@ -62,7 +62,7 @@ test('el vigía va primero, se enciende si su vuelta salió bien, no depende de 
 });
 test('el vigía del servidor corre como el de GitHub: mismo ritmo, mismo corte y con lugar reservado',()=>{
  const f=x=>fs.readFileSync(new URL('../../'+x,import.meta.url),'utf8'),s=f('servidor/systemd/vintage-vigia.service');
- assert.match(s,/^User=vintage$/m);assert.match(s,/^Environment=VINTAGE_RITMO=seguridad$/m);assert.match(s,/^TimeoutStartSec=8min$/m);assert.match(s,/^ConditionPathExists=\/etc\/vintage\/vigia-encendido$/m);
+ assert.match(s,/^User=vintage$/m);assert.match(s,/^Environment=VINTAGE_RITMO=seguridad$/m);assert.match(s,/^Environment=VIGIA_EJECUTOR=servidor$/m);assert.match(s,/^TimeoutStartSec=8min$/m);assert.match(s,/^ConditionPathExists=\/etc\/vintage\/vigia-encendido$/m);
  assert.match(f('servidor/systemd/vintage-vigia.timer'),/^OnCalendar=\*:0\/10$/m);
 });
 test('una salida sin resumen es falla, no un corte del guion',t=>{

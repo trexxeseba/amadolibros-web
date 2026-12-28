@@ -1,5 +1,6 @@
 // Motor robusto de Amado Vintage (Seba, 23/12/2026): un límite, un corte o un error pasajero no tira abajo la subida.
-import {markReadOk} from '../../scripts/vintage-cloud/vigia-pi.mjs';
+import {markReadOk,watch,ultimaLectura} from '../../scripts/vintage-cloud/vigia-pi.mjs';
+import {anotar} from '../../scripts/vintage-cloud/servidor-estado.mjs';
 import {cargarListasFicticias} from '../../worker-sync/__tests__/fixtures/listas-ficticias.js';
 cargarListasFicticias();
 import test,{after} from 'node:test';
@@ -251,17 +252,38 @@ test('vigilancia con la subida en el servidor: frena a Precio Ganador y avisa, s
  assert.ok(r.hecho.includes('precio_ganador_en_pausa'));assert.ok(!r.hecho.some(h=>/relanz/.test(h)));assert.match(mails[0].texto,/servidor de Hetzner/);
 });
 
-test('vigilancia: avisa una vez si el vigía de denuncias dejó de dar señales, aunque la subida ande bien',async t=>{
- const {query}=d1(t),mails=[];let ahora=Date.parse('2026-12-24T20:00:00Z');const leyo=ahora;
+test('vigilancia: avisa si el vigía dejó de dar señales; encendido en el servidor cuenta sólo su señal, aunque GitHub siga leyendo',async t=>{
+ const {query}=d1(t),mails=[];let ahora=Date.parse('2026-12-24T20:00:00Z');const t0=ahora;
  await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
  await esquema(query);
  const ir=async()=>{await query("INSERT OR REPLACE INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-H/2,ahora]);await query("DELETE FROM ml_vintage_pub_receipts");await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,ahora]);
-  return vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,enviar:async m=>{mails.push(m);return 'enviado';}});};
- assert.deepEqual((await ir()).problemas,[],'sin ninguna lectura todavía no se avisa');
- await markReadOk(query,leyo);ahora=leyo+40*60000;assert.deepEqual((await ir()).problemas,[]);
- ahora=leyo+46*60000;assert.deepEqual((await ir()).problemas,['vigia_callado']);await ir();
- assert.equal(mails.length,1);assert.match(mails[0].asunto,/vigía de denuncias no da señales/);
- await markReadOk(query,ahora);assert.deepEqual((await ir()).problemas,[]);
+  return (await vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,enviar:async m=>{mails.push(m);return 'enviado';}})).problemas;};
+ const leeServidor=async()=>{process.env.VIGIA_EJECUTOR='servidor';try{await markReadOk(query,ahora);}finally{delete process.env.VIGIA_EJECUTOR;}};
+ assert.deepEqual(await ir(),[],'sin vigía en el servidor y sin ninguna lectura no hay referencia: no se avisa');
+ await markReadOk(query,t0);ahora=t0+40*60000;assert.deepEqual(await ir(),[]);
+ ahora=t0+46*60000;assert.deepEqual(await ir(),['vigia_callado']);await ir();assert.equal(mails.length,1);assert.match(mails[0].asunto,/vigía de denuncias no da señales/);
+ // Se enciende en el servidor y NUNCA llega a leer: se cuenta desde el encendido, aunque GitHub siga actualizando la señal general.
+ await query('DELETE FROM ml_vintage_cloud_alerts');
+ await anotar(query,'vigia','encendido','',ahora);const encendido=ahora;
+ ahora=encendido+40*60000;await markReadOk(query,ahora);assert.deepEqual(await ir(),[]);
+ ahora=encendido+46*60000;await markReadOk(query,ahora);assert.deepEqual(await ir(),['vigia_callado'],'la lectura de GitHub no tapa al servidor');
+ assert.match(mails.at(-1).texto,/hecha por el servidor de Hetzner/);
+ await leeServidor();assert.deepEqual(await ir(),[]);
+ ahora+=46*60000;await markReadOk(query,ahora);assert.deepEqual(await ir(),['vigia_callado']);
+});
+test('vigilancia: una denuncia que el vigía no terminó de atender dispara una alarma propia; con el freno puesto el vigía sigue leyendo',async t=>{
+ const {query}=d1(t),mails=[];let ahora=Date.parse('2026-12-24T20:00:00Z');const send=async()=>'enviado';
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await esquema(query);
+ const getInfractions=async o=>o?[]:[{id:'n1',filter_subgroup:'COPIAS_REPLICAS',reason:'propiedad intelectual',element_id:'MLU1',date_created:'2026-12-24T10:00:00-0400'}];
+ await watch({query,getInfractions:async()=>[],send,now:ahora});
+ const r=await watch({query,getInfractions,send,now:ahora,react:async()=>({eliminadas:[],pausadas:[],errores:[{id:'MLU1',error:'x'}]})});
+ assert.equal(r.freno.motivo,'infraccion_pi');
+ // Con el freno de denuncia puesto, el vigía sigue leyendo y dando señal.
+ ahora+=20*60000;await watch({query,getInfractions,send,now:ahora});assert.equal(await ultimaLectura(query),ahora);
+ ahora+=65*60000;await markReadOk(query,ahora);
+ const v=await vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,enviar:async m=>{mails.push(m);return 'enviado';}});
+ assert.ok(v.problemas.includes('denuncia_sin_atender'));assert.match(mails.find(m=>/sin terminar de atender/.test(m.asunto)).texto,/MLU1/);
 });
 
 test('la cuenta de 7 días: un día con falla, reinicio a mano, trabados o duplicados la vuelve a cero',async t=>{

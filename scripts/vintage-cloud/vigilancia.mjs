@@ -12,7 +12,8 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {d1Client} from './d1.mjs';
 import {sendMail,uyDate,uyDayStart} from './aviso.mjs';
-import {brakeOn,ultimaLectura} from './vigia-pi.mjs';
+import {brakeOn,ultimaLectura,sinAtender} from './vigia-pi.mjs';
+import {leer as estadoServidor} from './servidor-estado.mjs';
 import {cloudSettings} from './run.mjs';
 import {CORRIDAS,CANDADO,altasDesde} from './corridas.mjs';
 import {esquema,pausar} from '../../precio-ganador/src/turno.mjs';
@@ -70,16 +71,25 @@ export async function vigilar({query,campaign,relanzar=null,enviar=sendMail,runU
   if(mail==='enviado')await anotar('vigilancia-'+p.id);
   hecho.push(`${p.id}:${mail}`);
  }
- // El vigía de denuncias corre en el servidor: si no puede leer avisa él, pero si dejó de correr no avisa nadie. No frena ni toca nada.
- const leyo=await ultimaLectura(query),problemas=r.problemas.map(p=>p.id);
- if(leyo&&ahora-leyo>VIGIA_CALLADO_MS){
-  problemas.push('vigia_callado');
-  if(ahora-await cuando('vigilancia-vigia_callado')>=AVISAR_CADA_MS){
-   const mail=await enviar({asunto:'AVISO: el vigía de denuncias no da señales',texto:`La última lectura buena de denuncias de Amado Vintage fue hace ${duracion(ahora-leyo)}; tendría que ser cada 10 minutos. Mientras tanto una denuncia nueva puede pasar sin que se pause nada.\nCorre en el servidor de Hetzner. Pasale este mail a Claude.`+(runUrl?`\n\nDetalle: ${runUrl}`:''),prefijo:'Vintage vigía',inmediato:true});
-   if(mail==='enviado')await anotar('vigilancia-vigia_callado');
-   hecho.push(`vigia_callado:${mail}`);
-  }
- }
+ // Vigía de denuncias. Si no puede leer avisa él, pero si dejó de correr no avisa nadie: se mira desde acá. No frena ni toca nada.
+ // Encendido en el servidor: cuenta sólo SU señal (la general también la actualizan GitHub y SBS y taparía la caída), y si nunca
+ // llegó a leer se cuenta desde que se encendió. Sin encender en el servidor: la señal general.
+ const problemas=r.problemas.map(p=>p.id);
+ const aviso=async(id,asunto,texto)=>{
+  problemas.push(id);
+  if(ahora-await cuando('vigilancia-'+id)<AVISAR_CADA_MS)return;
+  const mail=await enviar({asunto,texto:texto+'\nPasale este mail a Claude.'+(runUrl?`\n\nDetalle: ${runUrl}`:''),prefijo:'Vintage vigía',inmediato:true});
+  if(mail==='enviado')await anotar('vigilancia-'+id);
+  hecho.push(`${id}:${mail}`);
+ };
+ const enServidor=(await estadoServidor(query).catch(()=>[])).find(e=>e.clave==='vigia'&&e.valor==='encendido');
+ const leyo=enServidor?(await ultimaLectura(query,'servidor'))??Date.parse(enServidor.cuando):await ultimaLectura(query);
+ if(leyo&&ahora-leyo>VIGIA_CALLADO_MS)await aviso('vigia_callado','AVISO: el vigía de denuncias no da señales',
+  `La última lectura buena de denuncias de Amado Vintage${enServidor?' hecha por el servidor de Hetzner':''} fue hace ${duracion(ahora-leyo)}; tendría que ser cada 10 minutos. Mientras tanto una denuncia nueva puede pasar sin que se pause nada.`);
+ // Denuncias que el vigía leyó y no terminó de atender: se le acabaron los intentos o dejó de correr.
+ const colgadas=await sinAtender(query,ahora);
+ if(colgadas.length)await aviso('denuncia_sin_atender',`ALARMA: ${colgadas.length} denuncia${colgadas.length>1?'s':''} de Vintage sin terminar de atender`,
+  `El vigía leyó ${colgadas.length===1?'una denuncia':`${colgadas.length} denuncias`} y no pudo terminar de eliminar o pausar las publicaciones:\n${colgadas.slice(0,20).map(c=>`- ${c.item??c.id} (${c.intentos} intentos)`).join('\n')}\nEl publicador ya quedó frenado. Revisá esas publicaciones a mano en Mercado Libre.`);
  return {estado:problemas.length?'con_problemas':r.estado,problemas,hecho};
 }
 
