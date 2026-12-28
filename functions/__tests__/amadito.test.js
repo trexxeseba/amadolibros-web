@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { ESQUEMA_DIRECTOS, claveAutor, textoBusca } from '../_shared/libros-directos.js';
-import { HERRAMIENTAS, SISTEMA, TOPES, buscarLibros, conAmadito, costo, leerCharla, reservar, responder, revisarTexto, verLibro } from '../_shared/amadito.js';
+import { HERRAMIENTAS, SISTEMA, TOPES, buscarLibros, costo, leerCharla, reservar, responder, revisarTexto, verLibro } from '../_shared/amadito.js';
+import { IMPORTES_LIBRERIA, LIBRERIA } from '../_shared/amadito-libreria.js';
+import { STORE_COPY } from '../../shared/store-facts.js';
 import { createAmadito } from '../api/amadito.js';
 
 globalThis.caches = { default: { match: async () => null, put: async () => {} } };
@@ -108,18 +112,28 @@ test('la charla que manda la página se limpia y termina en la persona', () => {
 });
 
 test('aparece nada más que para quien entra en la prueba', () => {
-  const html = () => new Response('<body></body>', { headers: { 'content-type': 'text/html', 'cache-control': 'public' } });
-  const ver = (ruta, cookie = '') => { const u = new URL(ruta, 'https://www.amadolibros.com'); return conAmadito(html(), new Request(u, { headers: { cookie } }), u); };
-  assert.equal(ver('/').headers.get('cache-control'), 'public'); assert.equal(ver('/').headers.get('set-cookie'), null);
-  const si = ver('/?amadito=1');
-  assert.match(si.headers.get('set-cookie'), /^amadito=1;.*Secure; HttpOnly/); assert.equal(si.headers.get('cache-control'), 'private, no-store');
-  assert.equal(ver('/', 'amadito=1').headers.get('cache-control'), 'private, no-store');
-  assert.match(ver('/?amadito=0', 'amadito=1').headers.get('set-cookie'), /Max-Age=0/);
-  assert.equal(ver('/panel/x?amadito=1').headers.get('set-cookie'), null);
+  const script = readFileSync(new URL('../../astro-front/public/wa-ref.js', import.meta.url), 'utf8');
+  const ver = (ruta, cookie = '') => {
+    const u = new URL(ruta, 'https://www.amadolibros.com'), cargados = [];
+    const document = { cookie, referrer: '', addEventListener() {}, createElement: () => ({}), head: { appendChild: x => cargados.push(x.src) } };
+    const window = { location: u, document, addEventListener() {} };
+    vm.runInNewContext(script, { window, document, location: u, URL, URLSearchParams, console, navigator: {}, sessionStorage: { getItem: () => null, setItem() {} }, localStorage: { getItem: () => null, setItem() {} } });
+    return { cargados, cookie: document.cookie };
+  };
+  assert.deepEqual(ver('/'), { cargados: [], cookie: '' });
+  const si = ver('/catalogo?amadito=1');
+  assert.deepEqual(si.cargados, ['/amadito.js']); assert.match(si.cookie, /^amadito=1; path=\/; max-age=2592000; secure/);
+  assert.deepEqual(ver('/catalogo', 'x=1; amadito=1').cargados, ['/amadito.js']);
+  const no = ver('/?amadito=0', 'amadito=1');
+  assert.deepEqual(no.cargados, []); assert.match(no.cookie, /max-age=0/);
+  assert.deepEqual(ver('/carrito', 'amadito=1').cargados, []);
 });
 
 test('las reglas no nombran proveedores ni cuentas y las herramientas son estrictas', () => {
-  assert.doesNotMatch(SISTEMA + JSON.stringify(HERRAMIENTAS), /SBS|Arnoia|Celesa|Vintage|proveedor|únicamente|sólo/i);
+  assert.doesNotMatch(SISTEMA + JSON.stringify(HERRAMIENTAS), /SBS|Arnoia|Celesa|Vintage|únicamente|sólo|undefined/i);
+  // Los datos de la tienda salen de store-facts.js: si cambian ahí, cambian acá.
+  for (const dato of [STORE_COPY.delivery, STORE_COPY.freeShipping, STORE_COPY.pickup, STORE_COPY.installments, STORE_COPY.transfer]) assert.ok(SISTEMA.includes(dato));
+  for (const [, n] of LIBRERIA.matchAll(/\$(\d[\d.]*\d|\d)/g)) assert.ok(IMPORTES_LIBRERIA.includes(Number(n.replace(/\./g, ''))), `importe sin declarar: ${n}`);
   for (const h of HERRAMIENTAS) { assert.equal(h.strict, true); assert.deepEqual(h.input_schema.required.sort(), Object.keys(h.input_schema.properties).sort()); }
   assert.deepEqual(revisarTexto('Envío gratis desde $1.500 y 12% menos. Sale 800 pesos.', new Set([1500])), { texto: 'Envío gratis desde $1.500 y 12% menos. Sale lo que figura en la ficha.', ajustes: 1 });
 });
