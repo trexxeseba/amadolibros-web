@@ -267,10 +267,11 @@ test('una tienda colgada termina el servicio entero, suelta los turnos y el arra
   assert.deepEqual(turnos, {gestalt: [true, 'colgada'], sanz: [true, 'reinicio']}, 'los dos turnos quedan libres');
   assert.equal((await acceso.estado(m.query, inicio + MIN, ['gestalt']))[0].estado, 'corte_malo', 'la señal de vida lo muestra');
   // Arranque siguiente (otro nombre), un minuto después: toma los dos turnos enseguida, sin esperar a que venzan.
-  const tomados = []; m.reloj.ahora = inicio + MIN;
-  const fin2 = await servicio({...base, ahora: () => inicio + MIN, arranque: 'b2', correr: async ({id, catalogo, dueno}) => { tomados.push([id, await catalogo.tomarTurno(null, id, dueno, 90 * MIN)]); return {corte: 'al_dia'}; }, parar: new Promise(r => setTimeout(r, 50))});
+  // Se mira la primera toma de cada tienda: cuál da más vueltas antes de parar depende de la máquina.
+  const tomados = new Map(); let ya; const lasDos = new Promise(r => { ya = r; }); m.reloj.ahora = inicio + MIN;
+  const fin2 = await servicio({...base, ahora: () => inicio + MIN, arranque: 'b2', correr: async ({id, catalogo, dueno}) => { const mio = await catalogo.tomarTurno(null, id, dueno, 90 * MIN); if (!tomados.has(id)) tomados.set(id, mio); if (tomados.size === 2) ya(); return {corte: 'al_dia'}; }, parar: lasDos});
   assert.equal(fin2, 'parado', 'systemd pidió parar');
-  assert.deepEqual(tomados.slice(0, 2).sort(), [['gestalt', true], ['sanz', true]]);
+  assert.deepEqual([...tomados].sort(), [['gestalt', true], ['sanz', true]]);
   // Al parar ordenado también suelta los turnos.
   assert.ok((await cat.turnos(m.query)).every(r => r.vence <= inicio + MIN && r.ultimo?.corte === 'reinicio'));
   assert.match(leerArchivo('scripts/librerias/servidor.mjs'), /process\.exit\(fin === 'colgada' \? 1 : 0\)/);
