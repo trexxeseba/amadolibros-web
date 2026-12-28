@@ -7,7 +7,7 @@ import { onRequest, categoryFaqHtml, categoryFaqSchema, categoryAnswerHtml } fro
 import { SEO_CATEGORIES, findSeoCategory } from '../_shared/seo-categories.js';
 import { R2_BASE, PRODUCTION_MANIFEST_URL } from '../_shared/catalog.js';
 
-const WITH_ANSWER = ['biblias/reina-valera', 'esoterismo-tarot/mazos', 'psicologia'];
+const WITH_ANSWER = ['biblias', 'biblias/reina-valera', 'esoterismo-tarot/mazos', 'psicologia'];
 
 function mockCatalog(category) {
   const active = Array.from({ length: 4 }, (_, i) => [
@@ -44,7 +44,7 @@ async function render(id, query = '') {
   return { status: response.status, html: await response.text() };
 }
 
-test('las tres categorías declaran respuesta directa y preguntas frecuentes', () => {
+test('las categorías elegidas declaran respuesta directa y preguntas frecuentes', () => {
   for (const id of WITH_ANSWER) {
     const category = findSeoCategory(id);
     assert.match(category.answer, /^En Amado Libros comprás /, id);
