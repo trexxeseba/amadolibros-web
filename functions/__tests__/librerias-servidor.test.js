@@ -240,6 +240,32 @@ test('el servicio lee una vez por vuelta con el tiempo que queda, y espera fuera
   assert.deepEqual([corridas.length, esperas], [0, [30]]);
 });
 
+test('una tienda colgada termina el servicio entero, suelta los turnos y el arranque siguiente retoma todas', async t => {
+  const m = mundo(t, {mudadas: ['gestalt', 'sanz']}); await cat.preparar(m.query);
+  const inicio = vuelta(undefined, T0).inicio + 10 * MIN; m.reloj.ahora = inicio; // diez minutos adentro de la ventana de las dos tiendas
+  const logs = [], vueltas = {gestalt: 0, sanz: 0};
+  const base = {tiendas: ['gestalt', 'sanz'], catalogo: m.remoto(), log: l => logs.push(l), ahora: () => inicio, esperar: async () => { await new Promise(r => setImmediate(r)); }};
+  // Primer arranque: gestalt toma el turno y no termina nunca; sanz lee y sigue dando vueltas.
+  const fin = await servicio({...base, arranque: 'a1',
+    correr: async ({id, catalogo, dueno}) => { await catalogo.tomarTurno(null, id, dueno, 90 * MIN); vueltas[id]++; return id === 'gestalt' ? new Promise(() => {}) : {corte: 'tiempo'}; },
+    // El tiempo máximo de gestalt se cumple cuando sanz ya dio tres vueltas.
+    alVencer: (_ms, f) => { let vivo = true; (async () => { while (vivo && vueltas.sanz < 3) await new Promise(r => setImmediate(r)); if (vivo && vueltas.gestalt) f(); })(); return () => { vivo = false; }; }});
+  assert.equal(fin, 'colgada', 'no se queda esperando a la otra tienda');
+  assert.match(logs.join('\n'), /"librerias_servidor":"colgada","tienda":"gestalt"/);
+  const turnos = Object.fromEntries((await cat.turnos(m.query)).map(r => [r.fuente, [r.vence <= inicio, r.ultimo?.corte]]));
+  assert.deepEqual(turnos, {gestalt: [true, 'colgada'], sanz: [true, 'reinicio']}, 'los dos turnos quedan libres');
+  assert.equal((await acceso.estado(m.query, inicio + MIN, ['gestalt']))[0].estado, 'corte_malo', 'la señal de vida lo muestra');
+  // Arranque siguiente (otro nombre), un minuto después: toma los dos turnos enseguida, sin esperar a que venzan.
+  const tomados = []; m.reloj.ahora = inicio + MIN;
+  const fin2 = await servicio({...base, ahora: () => inicio + MIN, arranque: 'b2', correr: async ({id, catalogo, dueno}) => { tomados.push([id, await catalogo.tomarTurno(null, id, dueno, 90 * MIN)]); return {corte: 'al_dia'}; }, parar: new Promise(r => setTimeout(r, 50))});
+  assert.equal(fin2, 'parado', 'systemd pidió parar');
+  assert.deepEqual(tomados.slice(0, 2).sort(), [['gestalt', true], ['sanz', true]]);
+  // Al parar ordenado también suelta los turnos.
+  assert.ok((await cat.turnos(m.query)).every(r => r.vence <= inicio + MIN && r.ultimo?.corte === 'reinicio'));
+  assert.match(leerArchivo('scripts/librerias/servidor.mjs'), /process\.exit\(fin === 'colgada' \? 1 : 0\)/);
+  assert.match(leerArchivo('servidor/systemd/vintage-librerias.service'), /Restart=always[\s\S]*TimeoutStopSec=45/);
+});
+
 test('señal de vida: sólo da verde si el servidor leyó bien cada tienda mudada, y no publica el detalle', async t => {
   const m = mundo(t), D = 'servidor-gestalt-a1'; await cat.preparar(m.query);
   const de = async (ahora, mudadas = ['gestalt']) => (await acceso.estado(m.query, ahora, mudadas))[0].estado;
