@@ -1,6 +1,6 @@
 import { presentAuthorName } from '../../shared/book-title-presentation.js';
 import { displayBookTitle, editorialAuthor } from '../../shared/book-editorial-identity.js';
-import { cleanBookDescription, cleanBookFormat } from '../_shared/book-display-cleanup.js';
+import { cleanBookDescription, cleanBookFormat, schemaDescription } from '../_shared/book-display-cleanup.js';
 import { coverSources } from '../book-cover/[[path]].js';
 import { googleReadyImage, googleFutureReadyImage, mlImageIdentity } from '../_shared/image-source-policy.js';
 import { NON_BOOK_IMAGE_HASHES, isBookGalleryImage, cleanBookGallery } from '../_shared/book-gallery-policy.js';
@@ -644,7 +644,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         'name':     item.title,
         ...(seoOverride?.alternateName ? { alternateName: seoOverride.alternateName } : {}),
         ...(images.length ? { image: images } : {}),
-        'description': description || (displayAuthor ? `${item.title} — ${displayAuthor}` : item.title),
+        'description': schemaDescription(description) || (displayAuthor ? `${item.title} — ${displayAuthor}` : item.title),
         'sku':      item.id,
     };
     // La calidad determina la preferencia, no la existencia de la foto.
