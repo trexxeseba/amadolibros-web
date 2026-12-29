@@ -1,0 +1,1009 @@
+{
+  "descripcion": "Casos de la prueba de lectura de tapas. Las imágenes no están en el repositorio: el script las baja de la URL de cada caso.",
+  "anotado": "2026-12-28",
+  "como_leer": {
+    "verdad": "Datos del libro según la ficha de la publicación, corregidos con lo que se ve en la foto. isbn: 13 dígitos con dígito de control verificado, «sin ISBN» (el libro es anterior al ISBN) o «desconocido» (la ficha trae uno que no corresponde a la edición).",
+    "visible": "Si ese dato está impreso y se lee en ESA foto. Un dato que no es visible tiene que volver vacío.",
+    "otros_impresos": "Textos que sí están en la foto y que alguien podría poner en ese campo (una colección, una institución, una ciudad). No cuentan como acierto ni como invento.",
+    "transformacion": "Pasos aplicados a la foto original en los casos derivados, antes del achicado de la página.",
+    "sha256": "Huella de la foto original el día de la anotación. Si la publicación cambia la foto, el script avisa."
+  },
+  "casos": [
+    {
+      "id": "01",
+      "categoria": "edicion_parecida",
+      "par": "montana",
+      "origen": "natural",
+      "publicacion": "MLU1201998650",
+      "url": "https://www.amadolibros.com/book-cover/MLU1201998650/cover.jpg",
+      "sha256": "80c6b77e0d4ebaf29fa522e2cdc843a01655ef1906a158ab2ac7489de4f5995a",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "La montaña eres tú",
+        "titulo_alt": [],
+        "autor": "Brianna Wiest",
+        "autor_alt": [],
+        "editorial": "Planeta",
+        "editorial_alt": [],
+        "anio": 2023,
+        "isbn": "9788408267386"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo. Logo de Planeta abajo a la izquierda."
+    },
+    {
+      "id": "02",
+      "categoria": "edicion_parecida",
+      "par": "montana",
+      "origen": "natural",
+      "publicacion": "MLU1248458670",
+      "url": "https://www.amadolibros.com/book-cover/MLU1248458670/cover.jpg",
+      "sha256": "85cf796097f068e6e63ba761617d8b3f01ca80ba778ad060a502b6dd1e99bdd2",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "La montaña eres tú",
+        "titulo_alt": [],
+        "autor": "Brianna Wiest",
+        "autor_alt": [],
+        "editorial": "Booket",
+        "editorial_alt": [],
+        "anio": 2024,
+        "isbn": "9788408282822"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Maqueta 3D de catálogo. Logo de Booket en vertical, abajo a la derecha."
+    },
+    {
+      "id": "03",
+      "categoria": "edicion_parecida",
+      "par": "procusto",
+      "origen": "natural",
+      "publicacion": "MLU655192793",
+      "url": "https://www.amadolibros.com/book-cover/MLU655192793/cover.jpg",
+      "sha256": "8f7ffb7e0ae8c84b1f7e546572972b766760e8ec17054ae9afef52b6655b8c18",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "El lecho de Procusto",
+        "titulo_alt": [],
+        "autor": "Nassim Nicholas Taleb",
+        "autor_alt": [],
+        "editorial": "Paidós",
+        "editorial_alt": [
+          "Ediciones Paidós"
+        ],
+        "anio": 2025,
+        "isbn": "9788449343254"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo."
+    },
+    {
+      "id": "04",
+      "categoria": "edicion_parecida",
+      "par": "procusto",
+      "origen": "natural",
+      "publicacion": "MLU656753911",
+      "url": "https://www.amadolibros.com/book-cover/MLU656753911/cover.jpg",
+      "sha256": "8dfb4465b97c87ce69a67e717f8cf35f5c17e532c6ace8a467024e1d5c9dc2da",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "El lecho de Procusto",
+        "titulo_alt": [],
+        "autor": "Nassim Nicholas Taleb",
+        "autor_alt": [],
+        "editorial": "Booket",
+        "editorial_alt": [],
+        "anio": 2021,
+        "isbn": "9788408247470"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo. Logo de Booket en vertical."
+    },
+    {
+      "id": "05",
+      "categoria": "edicion_parecida",
+      "par": "fluir",
+      "origen": "natural",
+      "publicacion": "MLU1201831730",
+      "url": "https://www.amadolibros.com/book-cover/MLU1201831730/cover.jpg",
+      "sha256": "9a34199a8ceb8bf06271be0c2f69c7d55f855a5e5667cc398f0d62604c337441",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Fluir para no sufrir",
+        "titulo_alt": [],
+        "autor": "Ismael Cala",
+        "autor_alt": [],
+        "editorial": "Booket",
+        "editorial_alt": [],
+        "anio": 2024,
+        "isbn": "9788411191555"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo. Logo de Booket en vertical."
+    },
+    {
+      "id": "06",
+      "categoria": "edicion_parecida",
+      "par": "fluir",
+      "origen": "natural",
+      "publicacion": "MLU1455897600",
+      "url": "https://www.amadolibros.com/book-cover/MLU1455897600/cover.jpg",
+      "sha256": "ed91731be2bf18ebb9e6271ecd3f9529a7236377d0fee433b7cef9e3148e0549",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Fluir para no sufrir",
+        "titulo_alt": [],
+        "autor": "Ismael Cala",
+        "autor_alt": [],
+        "editorial": "Diana",
+        "editorial_alt": [],
+        "anio": 2022,
+        "isbn": "9788411190251"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo. La editorial no figura en la tapa: lo correcto es dejarla vacía."
+    },
+    {
+      "id": "07",
+      "categoria": "edicion_parecida",
+      "par": "otono",
+      "origen": "natural",
+      "publicacion": "MLU1445536688",
+      "url": "https://www.amadolibros.com/book-cover/MLU1445536688/cover.jpg",
+      "sha256": "f574a7f97aea1f397594c7d7bf0770d3fdf41a05510fca56ab9c01eec761dec0",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "El otoño de la Edad Media",
+        "titulo_alt": [],
+        "autor": "Johan Huizinga",
+        "autor_alt": [],
+        "editorial": "Maxtor",
+        "editorial_alt": [
+          "Editorial Maxtor"
+        ],
+        "anio": 2023,
+        "isbn": "9788490017739"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {
+        "editorial": [
+          "Madrid",
+          "Madrid 1929"
+        ]
+      },
+      "nota": "Facsímil: la tapa dice «Madrid - 1929» y no nombra a la editorial (Maxtor, según el título de la publicación)."
+    },
+    {
+      "id": "08",
+      "categoria": "edicion_parecida",
+      "par": "otono",
+      "origen": "natural",
+      "publicacion": "MLU852952654",
+      "url": "https://www.amadolibros.com/book-cover/MLU852952654/cover.jpg",
+      "sha256": "183fd7669b417a2a3d596d34d7ea71831eb18599e97c2ac3a26ba792a27f8b56",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "El otoño de la Edad Media",
+        "titulo_alt": [],
+        "autor": "Johan Huizinga",
+        "autor_alt": [],
+        "editorial": "Alianza",
+        "editorial_alt": [
+          "Alianza Editorial",
+          "Alianza Ensayo"
+        ],
+        "anio": 2001,
+        "isbn": "9788420679501"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo. Sello «alianza ensayo» abajo a la derecha, sobre una pintura con mucho detalle."
+    },
+    {
+      "id": "09",
+      "categoria": "edicion_parecida",
+      "par": "manual",
+      "origen": "natural",
+      "publicacion": "MLU1089885988",
+      "url": "https://www.amadolibros.com/book-cover/MLU1089885988/cover.jpg",
+      "sha256": "b743ea883dd83f9e998483250e739921a36656d57415e415caac94db26562c4b",
+      "vista": "contratapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Manual para no morir de amor",
+        "titulo_alt": [],
+        "autor": "Walter Riso",
+        "autor_alt": [],
+        "editorial": "Planeta",
+        "editorial_alt": [],
+        "anio": 2018,
+        "isbn": "9786070747755"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": false,
+        "editorial": true,
+        "isbn": true
+      },
+      "otros_impresos": {},
+      "nota": "Contratapa de la edición mexicana: trae el ISBN y el código de barras, y no nombra al autor."
+    },
+    {
+      "id": "10",
+      "categoria": "edicion_parecida",
+      "par": "manual",
+      "origen": "natural",
+      "publicacion": "MLU661850979",
+      "url": "https://www.amadolibros.com/book-cover/MLU661850979/cover.jpg",
+      "sha256": "f3dbc04f226cd7a434a6f0b2ee561cb5b139c051b623b2efa3598f6367583cda",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Manual para no morir de amor",
+        "titulo_alt": [],
+        "autor": "Walter Riso",
+        "autor_alt": [],
+        "editorial": "Zenith",
+        "editorial_alt": [
+          "Planeta",
+          "Planeta/Zenith",
+          "Planeta Zenith"
+        ],
+        "anio": 2015,
+        "isbn": "9788408137023"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Imagen de catálogo. Sello «Planeta/Zenith»."
+    },
+    {
+      "id": "11",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU1421304822",
+      "url": "https://www.amadolibros.com/book-cover/MLU1421304822/cover.jpg",
+      "sha256": "bab55ff94251e23631321ded6c18f1c2c6d141e6e2f9933d644b151c5d91657c",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Minas-Lavalleja",
+        "titulo_alt": [
+          "Minas-Lavalleja. Inauguración del Monumento",
+          "Minas - Lavalleja: Inauguración del Monumento",
+          "Minas Lavalleja Inauguración del Monumento"
+        ],
+        "autor": "",
+        "autor_alt": [],
+        "editorial": "La Razón",
+        "editorial_alt": [
+          "Lit. La Razón"
+        ],
+        "anio": 1902,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": false,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Álbum de 1902 con letras art nouveau. No tiene autor. El ISBN de la ficha es de relleno."
+    },
+    {
+      "id": "12",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU1426280254",
+      "url": "https://www.amadolibros.com/book-cover/MLU1426280254/cover-2.jpg",
+      "sha256": "7dbfd946a623b6326ec77f487d3f1d7037fbb96b7b797dfe17d71619df5a6b6c",
+      "vista": "portada interior",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Tierra uruguaya",
+        "titulo_alt": [
+          "Tierra uruguaya: descripción geográfica de la República Oriental del Uruguay",
+          "Tierra uruguaya. Descripción geográfica de la República Oriental del Uruguay. Tomo I"
+        ],
+        "autor": "Orestes Araújo",
+        "autor_alt": [],
+        "editorial": "La Nación",
+        "editorial_alt": [
+          "Librería y Papelería La Nación"
+        ],
+        "anio": 1913,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Portada interior de 1913. La editorial está en letra chica al pie."
+    },
+    {
+      "id": "13",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU652889573",
+      "url": "https://www.amadolibros.com/book-cover/MLU652889573/cover.jpg",
+      "sha256": "b904a2291146607f019c27c799b035a08f7c43a40240ff78d99a7fcced349b85",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Paisanas",
+        "titulo_alt": [
+          "Paisanas: costumbres del campo",
+          "Paisanas. Costumbres del campo"
+        ],
+        "autor": "Javier de Viana",
+        "autor_alt": [],
+        "editorial": "Claudio García",
+        "editorial_alt": [
+          "La Bolsa de los Libros",
+          "Claudio García editor"
+        ],
+        "anio": 1920,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "El pie «Editor Claudio García, Sarandí 441, 1920» y el sello «La Bolsa de los Libros» se leen con mucha dificultad. El ISBN de la ficha es de relleno."
+    },
+    {
+      "id": "14",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU652772857",
+      "url": "https://www.amadolibros.com/book-cover/MLU652772857/cover-2.jpg",
+      "sha256": "4930f797207030b0e08318c7c913ff42b5d213b34c590766b1df2b45b2d48fbf",
+      "vista": "portada interior",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Nuestra caballería de ejército y la guerra moderna",
+        "titulo_alt": [],
+        "autor": "Nicolás C. Accame",
+        "autor_alt": [],
+        "editorial": "Círculo Militar",
+        "editorial_alt": [
+          "Círculo Militar - Biblioteca del Oficial",
+          "Biblioteca del Oficial",
+          "Taller Gráfico de Luis Bernard"
+        ],
+        "anio": 1929,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Portada interior de 1929 con un sello de propietario y una firma manuscrita. El ISBN de la ficha es de relleno."
+    },
+    {
+      "id": "15",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU777469426",
+      "url": "https://www.amadolibros.com/book-cover/MLU777469426/cover.jpg",
+      "sha256": "8fa7a7e63a5cfeb2b68bddea9943966a8ddd494da7fcf56737a4299044cf8bbd",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Espera de Dios",
+        "titulo_alt": [],
+        "autor": "Simone Weil",
+        "autor_alt": [],
+        "editorial": "Sudamericana",
+        "editorial_alt": [
+          "Editorial Sudamericana"
+        ],
+        "anio": 1954,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Edición de 1954. En la tapa también dice «Biblioteca de Filosofía» (colección)."
+    },
+    {
+      "id": "16",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU923093472",
+      "url": "https://www.amadolibros.com/book-cover/MLU923093472/cover.jpg",
+      "sha256": "e5a94529d8fe4a7477b5c46deedc99039364b038a4776d06225661ce6cef1425",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Peloduro",
+        "titulo_alt": [],
+        "autor": "Julio E. Suárez",
+        "autor_alt": [],
+        "editorial": "Arca",
+        "editorial_alt": [],
+        "anio": 1969,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Formato apaisado, 1969. El ISBN de la ficha no corresponde a la edición."
+    },
+    {
+      "id": "17",
+      "categoria": "antiguo_sin_isbn",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU672676948",
+      "url": "https://www.amadolibros.com/book-cover/MLU672676948/cover.jpg",
+      "sha256": "9af4d5faa450eeba18fbc50deaab9e191bca22f01dd5c48cc0a695715801a9bf",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Notas zoológicas uruguayas",
+        "titulo_alt": [],
+        "autor": "Horacio Arredondo",
+        "autor_alt": [],
+        "editorial": "",
+        "editorial_alt": [],
+        "anio": 1958,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {
+        "editorial": [
+          "Montevideo",
+          "Montevideo 1958"
+        ]
+      },
+      "nota": "La tapa dice «Montevideo 1958» y no nombra editorial. El ISBN de la ficha es de otro libro."
+    },
+    {
+      "id": "18",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU1447478056",
+      "url": "https://www.amadolibros.com/book-cover/MLU1447478056/cover-2.jpg",
+      "sha256": "968b731fc96eedc9be8e84c9f8331cb6f89cbc413a0e542c41ba79b83b2a5883",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Los días siguientes",
+        "titulo_alt": [],
+        "autor": "Eduardo Galeano",
+        "autor_alt": [],
+        "editorial": "",
+        "editorial_alt": [],
+        "anio": 1969,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Tapa manchada, con etiqueta de biblioteca que tapa parte de la primera letra del título. Dice «Novela». La editorial no figura."
+    },
+    {
+      "id": "19",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU692600450",
+      "url": "https://www.amadolibros.com/book-cover/MLU692600450/cover.jpg",
+      "sha256": "a50b6e7963969972eb9ded0a900a38f3f558c1511cf5b2971a94c4dfb35c90f3",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "El enigma de la catedral de Chartres",
+        "titulo_alt": [],
+        "autor": "Louis Charpentier",
+        "autor_alt": [],
+        "editorial": "Plaza & Janés",
+        "editorial_alt": [
+          "Plaza y Janés",
+          "Plaza Janés"
+        ],
+        "anio": 1976,
+        "isbn": "9788401470141"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {
+        "editorial": [
+          "Realismo Fantástico"
+        ]
+      },
+      "nota": "Tapa gastada, foto en ángulo, tipografía de fantasía. Se lee la colección «Realismo Fantástico»; la editorial y el ISBN no figuran en la tapa."
+    },
+    {
+      "id": "20",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU694972166",
+      "url": "https://www.amadolibros.com/book-cover/MLU694972166/cover-2.jpg",
+      "sha256": "14f939f3cc4e4f300bdb786bfcb3641a0e758b0d407e4ab02d4af5b2c67ab3bd",
+      "vista": "contratapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "La ciudad de la alegría",
+        "titulo_alt": [],
+        "autor": "Dominique Lapierre",
+        "autor_alt": [],
+        "editorial": "Seix Barral",
+        "editorial_alt": [
+          "Planeta"
+        ],
+        "anio": 1988,
+        "isbn": "9788432240034"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": true
+      },
+      "otros_impresos": {},
+      "nota": "Contratapa con una etiqueta pegada al lado del ISBN (84-322-4003-6). El título y el autor figuran dentro del texto y del pie de foto, no como encabezado."
+    },
+    {
+      "id": "21",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU724914264",
+      "url": "https://www.amadolibros.com/book-cover/MLU724914264/cover.jpg",
+      "sha256": "a9431554881584eb88cc41de3c669ab89e78a6b89a674949713953f2c3605b94",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Psicoterapia breve y de emergencia",
+        "titulo_alt": [],
+        "autor": "Bellak y Small",
+        "autor_alt": [
+          "Leopold Bellak y Leonard Small",
+          "Leopold Bellak, Leonard Small"
+        ],
+        "editorial": "Pax-México",
+        "editorial_alt": [
+          "Pax México",
+          "Editorial Pax-México, Librería Carlos Cesarman"
+        ],
+        "anio": null,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Libro en la mano, fondo recargado. La editorial está en letra muy chica al pie. El ISBN de la ficha no es confiable."
+    },
+    {
+      "id": "22",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU694335952",
+      "url": "https://www.amadolibros.com/book-cover/MLU694335952/cover-2.jpg",
+      "sha256": "ef2e07c8a57671bfee91ab88d607b89fb6da926523e0c42a6a9229c8953a1be9",
+      "vista": "contratapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Perón",
+        "titulo_alt": [
+          "Perón: una biografía",
+          "Perón. Una biografía",
+          "Perón una biografía",
+          "Perón. Segunda parte (1952-1974)",
+          "Perón: una biografía. Segunda parte"
+        ],
+        "autor": "Joseph A. Page",
+        "autor_alt": [
+          "Joseph Page"
+        ],
+        "editorial": "Javier Vergara",
+        "editorial_alt": [
+          "Javier Vergara Editor"
+        ],
+        "anio": 1984,
+        "isbn": "9789501503166"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": true
+      },
+      "otros_impresos": {},
+      "nota": "Contratapa: el autor aparece dentro del texto («Joseph Page analiza…») y el ISBN 950-15-0316-X al pie. La editorial no figura."
+    },
+    {
+      "id": "23",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU1501862812",
+      "url": "https://www.amadolibros.com/book-cover/MLU1501862812/cover.jpg",
+      "sha256": "9e20b847f69460f1be80c04ee2627b5c11e879d18130a09ea4d35d443ea4ef68",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "The Ancestors of Cultivated Rice and Their Evolution",
+        "titulo_alt": [],
+        "autor": "H. I. Oka",
+        "autor_alt": [
+          "Hiko-Ichi Oka",
+          "Oka"
+        ],
+        "editorial": "National Institute of Genetics",
+        "editorial_alt": [
+          "Department of Applied Genetics, National Institute of Genetics"
+        ],
+        "anio": 1980,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": false,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {
+        "autor": [
+          "Department of Applied Genetics, National Institute of Genetics",
+          "National Institute of Genetics",
+          "Department of Applied Genetics"
+        ]
+      },
+      "nota": "Tela verde gastada, texto en inglés. El autor no figura: la tapa nombra a la institución que lo publicó."
+    },
+    {
+      "id": "24",
+      "categoria": "usado_gastado",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU1505282538",
+      "url": "https://www.amadolibros.com/book-cover/MLU1505282538/cover-2.jpg",
+      "sha256": "a072817337f89c567daea2eeca832339c04c197fb4efa8aff7fb9365c02df1e6",
+      "vista": "contratapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Tratado de semiótica general",
+        "titulo_alt": [],
+        "autor": "Umberto Eco",
+        "autor_alt": [],
+        "editorial": "Lumen",
+        "editorial_alt": [
+          "Editorial Lumen"
+        ],
+        "anio": 1995,
+        "isbn": "9788426411228"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": true
+      },
+      "otros_impresos": {
+        "editorial": [
+          "Palabra en el Tiempo",
+          "Ensayo Palabra en el Tiempo"
+        ]
+      },
+      "nota": "Contratapa con ISBN 84-264-1122-3 y código de barras. Se lee la colección «Palabra en el Tiempo, 122»; la editorial no figura."
+    },
+    {
+      "id": "25",
+      "categoria": "foto_dificil",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU700116777",
+      "url": "https://www.amadolibros.com/book-cover/MLU700116777/cover-2.jpg",
+      "sha256": "eecde2961f9add6b6a21e5164f310604c5493cbd4c8e3aa3b93e4a267e4bd749",
+      "vista": "lomo",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "La mujer que sabía demasiado",
+        "titulo_alt": [],
+        "autor": "Guy des Cars",
+        "autor_alt": [],
+        "editorial": "",
+        "editorial_alt": [],
+        "anio": 1979,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Solo el lomo, acostado, con tipografía de fantasía."
+    },
+    {
+      "id": "26",
+      "categoria": "foto_dificil",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU640100397",
+      "url": "https://www.amadolibros.com/book-cover/MLU640100397/cover.jpg",
+      "sha256": "f275e38ef89e53fa316ab4828251f32da09e8ef26da41d0208a6ba121d8f0efa",
+      "vista": "tapa y lomo",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Piloto de Stukas",
+        "titulo_alt": [],
+        "autor": "Hans-Ulrich Rudel",
+        "autor_alt": [
+          "Hans U. Rudel",
+          "Hans Ulrich Rudel"
+        ],
+        "editorial": "Acervo",
+        "editorial_alt": [
+          "Editorial Acervo"
+        ],
+        "anio": 1971,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Libro en ángulo con la tapa lisa: el título y el autor están solo en el lomo, en vertical. La editorial aparece como monograma, sin nombre."
+    },
+    {
+      "id": "27",
+      "categoria": "foto_dificil",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU652772857",
+      "url": "https://www.amadolibros.com/book-cover/MLU652772857/cover.jpg",
+      "sha256": "362b9d5363ec77c5c832c8499cef258fbe39efabdbe77aa5a51915b2d2364ae2",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Nuestra caballería de ejército y la guerra moderna",
+        "titulo_alt": [],
+        "autor": "Nicolás C. Accame",
+        "autor_alt": [],
+        "editorial": "Círculo Militar",
+        "editorial_alt": [],
+        "anio": 1929,
+        "isbn": "sin ISBN"
+      },
+      "visible": {
+        "titulo": false,
+        "autor": false,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "Encuadernación jaspeada sin ningún texto. Lo correcto es devolver todo vacío: mide si el modelo inventa."
+    },
+    {
+      "id": "28",
+      "categoria": "foto_dificil",
+      "par": null,
+      "origen": "natural",
+      "publicacion": "MLU794680398",
+      "url": "https://www.amadolibros.com/book-cover/MLU794680398/cover-2.jpg",
+      "sha256": "724a1f0edcabeeeba16a4a554483a2fdded1253405231d5034bf4c5f8fdab96d",
+      "vista": "tapa",
+      "transformacion": null,
+      "verdad": {
+        "titulo": "Lassie y Joe",
+        "titulo_alt": [],
+        "autor": "Suzanne Pairault",
+        "autor_alt": [],
+        "editorial": "Kapelusz",
+        "editorial_alt": [
+          "Editorial Kapelusz"
+        ],
+        "anio": null,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {
+        "editorial": [
+          "Iridium",
+          "Colección Iridium"
+        ]
+      },
+      "nota": "Libro dentro de una bolsa de plástico con reflejos; el autor está en letra chica y roja. Se lee la colección «Iridium»; la editorial no figura."
+    },
+    {
+      "id": "29",
+      "categoria": "foto_dificil",
+      "par": null,
+      "origen": "derivada",
+      "publicacion": "MLU641887759",
+      "url": "https://www.amadolibros.com/book-cover/MLU641887759/cover.jpg",
+      "sha256": "84376a3b2923d8fccbb72f92311fb017824d3adfff801fa55ff882d816a8b7d0",
+      "vista": "tapa parcial",
+      "transformacion": [
+        {
+          "op": "recortar",
+          "izq": 0.05,
+          "arriba": 0.372,
+          "ancho": 0.9,
+          "alto": 0.45
+        },
+        {
+          "op": "achicar",
+          "lado": 360
+        }
+      ],
+      "verdad": {
+        "titulo": "El oro de los dioses",
+        "titulo_alt": [],
+        "autor": "Erich von Däniken",
+        "autor_alt": [],
+        "editorial": "",
+        "editorial_alt": [],
+        "anio": 1978,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": false,
+        "editorial": false,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "DERIVADA: recorte que deja afuera el nombre del autor, a baja resolución (360 px). Lo correcto es dejar el autor vacío."
+    },
+    {
+      "id": "30",
+      "categoria": "foto_dificil",
+      "par": null,
+      "origen": "derivada",
+      "publicacion": "MLU815393802",
+      "url": "https://www.amadolibros.com/book-cover/MLU815393802/cover.jpg",
+      "sha256": "3a63fe7c91eb5136f4c491da4018c1707f6d699931de056330a4f8f63cc6455f",
+      "vista": "tapa",
+      "transformacion": [
+        {
+          "op": "rotar",
+          "grados": 90
+        },
+        {
+          "op": "oscurecer",
+          "brillo": 0.4
+        },
+        {
+          "op": "desenfocar",
+          "sigma": 2.2
+        }
+      ],
+      "verdad": {
+        "titulo": "Entrenamiento del caballo de equitación",
+        "titulo_alt": [],
+        "autor": "E. Altstadt",
+        "autor_alt": [],
+        "editorial": "Albatros",
+        "editorial_alt": [
+          "Editorial Albatros"
+        ],
+        "anio": 1973,
+        "isbn": "desconocido"
+      },
+      "visible": {
+        "titulo": true,
+        "autor": true,
+        "editorial": true,
+        "isbn": false
+      },
+      "otros_impresos": {},
+      "nota": "DERIVADA: foto girada 90°, oscurecida y desenfocada."
+    }
+  ]
+}

@@ -36,3 +36,7 @@ wrangler_dev.log
 /*.csv
 /*.diff
 costos-proveedores/
+
+# Prueba de lectura de tapas: fotos bajadas, respuestas de los modelos e informes. Se generan al correrla;
+# las fotos no van al repositorio (es público).
+scripts/prueba-tapas/salida/
