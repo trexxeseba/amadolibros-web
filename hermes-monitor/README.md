@@ -1,4 +1,12 @@
-# Hermes: chequeo diario de fichas
+# Amado Vintage — Publicar libros de distribuidores y librerías
+
+En GitHub Actions elegí **Amado Vintage — Publicar libros de distribuidores y librerías**. La tanda automática incluye novedades, Celesa, Arnoia y librerías. SBS se ejecuta por separado. El modo manual predeterminado es `validar`.
+
+Se mantienen `hermes-publicar.yml`, la carpeta `hermes-monitor` y la rama `hermes-datos` para que el guardián y los controles de duplicados sigan encontrando el mismo registro. El campo `fuente` indica la procedencia de cada alta.
+
+**HERMES_PROMOSML** era el vendedor que se usaba como referencia. Sus fichas nuevas y su chequeo automático están desactivados desde el 18/12/2026. El apartado siguiente describe el funcionamiento anterior.
+
+## Historial del chequeo de HERMES_PROMOSML
 
 Mira todos los días las 149 fichas de catálogo de HERMES_PROMOSML (Excel `data/hermes-top149-17-11.xlsx`),
 registra el precio de Hermes y si sigue ofreciendo la ficha, y avisa por mail a adm@amadolibros.com:
@@ -7,29 +15,28 @@ fichas sin oferta de Hermes, publicaciones mías pausadas y cambios de precio de
 **Importante:** Mercado Libre no deja leer el stock ("N disponibles") de publicaciones ajenas. "Sin stock o pausada"
 se detecta porque Hermes deja de ofrecer la ficha. El precio sí se lee.
 
-## Cómo funciona
+### Cómo funcionaba
 - Una ficha por vez, 500 ms de pausa entre consultas, con la API oficial (token de Amado Vintage leído de D1; no hay credenciales en el código).
 - Historial: rama `hermes-datos`, archivo `historial.json` (fecha, ficha, precio, ofrece).
 - Pausa solo si la ficha tiene un código en la columna **"Mi publicación (MLU)"** del Excel, la publicación es de Amado Vintage y está activa. Antes de pausar vuelve a leer la ficha. Si casi todas las fichas desaparecen de golpe (falla de lectura), no pausa nada.
 - Nunca publica ni reactiva.
 
-## Cómo correrlo
+### Ejecución manual
 - Prueba (solo lee, registra y avisa): Actions > "Hermes chequeo diario" > Run workflow, con `real` sin tildar.
 - Con pausas reales a mano: mismo botón con `real` tildado.
-- Diario automático: pausa de verdad las publicaciones asignadas. Para que solo registre y avise, crear la variable del repo `HERMES_REAL` = `false` (Settings > Secrets and variables > Actions > Variables).
+- El chequeo ya no tiene horario automático.
 - Completar "Mi publicación (MLU)": en el Excel, columna I, un código por fila (por ejemplo MLU123456789).
 
-## Cómo desactivarlo
+### Configuración histórica
 - Frenar todo: variable del repo `HERMES_APAGADO` = `true`.
 - Solo frenar las pausas: variable `HERMES_REAL` = `false`.
 - Borrarlo del todo: eliminar `.github/workflows/hermes-chequeo.yml`.
 
 Tests: `node --test functions/__tests__/hermes-monitor.test.js`.
 
-## Publicar las fichas (Amado Vintage)
-Actions > "Hermes publicar (Amado Vintage)": `validar` solo pregunta a Mercado Libre si sería válida, `publicar` crea las publicaciones
-(1 unidad, a 1 % menos que el precio de Hermes, de a una con pausa). Lo publicado queda en la rama `hermes-datos` (`publicadas-vintage.json`)
-y el chequeo diario lo toma solo para las pausas. No toca las que ya existen.
+## Historial de publicación en Amado Vintage
+
+El flujo original tomaba como referencia las fichas de HERMES_PROMOSML. Los topes y los horarios que siguen son históricos. La configuración vigente está en [el flujo de publicación](../.github/workflows/hermes-publicar.yml) y [los topes por fuente](lib.mjs).
 
 **Cuenta: siempre Amado Vintage.** El 18/11/2026 se publicaron por error 149 en Amado Libros; se pausaron las 149 (no se cerraron ni borraron) y el registro quedó en `publicadas-libros-error.json`. Un test exige que Hermes apunte a Vintage.
 

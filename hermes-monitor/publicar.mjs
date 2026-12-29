@@ -1,14 +1,12 @@
-// Publica en Amado VINTAGE (nunca Amado Libros) fichas de catálogo: 1 unidad.
-//  - Hermes: a 1 % menos que el precio de Hermes.
-//  - Arnoia (--fuente=arnoia): libros de la lista de Arnoia con el precio ya calculado, por EAN, plazo "a demanda".
+// Publica en Amado Vintage libros de distribuidores y librerías.
+// El flujo programado usa novedades, Celesa, Arnoia y librerías. La referencia a HERMES_PROMOSML está desactivada.
 //
 //   node hermes-monitor/publicar.mjs <fichas.json> <publicadas.json> [--real] [--max=N]
 //
 // Sin --real sólo VALIDA con /items/validate (Mercado Libre dice si la publicación sería válida y no
 // crea nada). Con --real publica de a una, con pausa; ante cualquier error de una ficha sigue con la
 // siguiente y frena si hay 5 errores seguidos. Nunca reactiva ni toca publicaciones existentes.
-// Lo publicado queda en publicadas.json (ficha -> publicación) para que el chequeo diario las pause
-// cuando Hermes deje de ofrecer la ficha.
+// El registro compartido con las demás fuentes conserva el nombre histórico de la rama hermes-datos.
 import '../scripts/lib/ip-risk-auto.mjs';
 import fs from 'node:fs/promises';
 import {CUENTAS} from '../precio-ganador/src/config.mjs';
@@ -127,7 +125,7 @@ const inicio = inicioDiaUy();
 const hoyHermes = Object.values(publicadas).filter(p => p.item_id && Number(p.ts) >= inicio).length;
 const hoySbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [seller, inicio]))[0]?.n ?? 0);
 let cupo = cupoParaOtros(hoySbs, hoyHermes);
-console.log(`hoy: SBS ${hoySbs}, Hermes+Arnoia ${hoyHermes}, tope compartido ${TOPE_DIARIO_COMPARTIDO}, cupo ${cupo}`);
+console.log(`hoy: SBS ${hoySbs}, distribuidores y librerías ${hoyHermes}, tope compartido ${TOPE_DIARIO_COMPARTIDO}, cupo ${cupo}`);
 // El cupo solo limita publicar de verdad; validar no crea nada y se puede hacer sin cupo.
 if (real && cupo === 0) { console.log('Sin cupo diario: no se publica nada.'); process.exit(0); }
 max = real ? Math.min(maxPedido, cupo) : maxPedido;
