@@ -75,37 +75,22 @@ test('control de Precio Ganador: marca corridas fallidas, errores, resumen viejo
 });
 
 // 18/12/2026 (Seba): un solo mail de Vintage a las 07:00 con las altas de ayer de todas las fuentes, los retenidos y Hermes.
-test('parte de Vintage: suma las altas de ayer de todas las fuentes, lista los retenidos y conserva la fuente histórica', async () => {
+test('parte de Vintage: suma las altas de ayer de todas las fuentes, lista los retenidos y marca a Hermes ciego', async () => {
   const P = await import('../partes/vintage-parte.mjs');
   const ahora = Date.parse('2026-12-19T10:00:00Z'), d = P.diaAnteriorUy(ahora);
   assert.equal(d.fecha, '18/12/2026');
   const pub = { MLU1: { item_id: 'a', ts: d.desde }, 'arnoia:1': { item_id: 'b', ts: d.desde + 1, fuente: 'celesa' }, 'arnoia:2': { item_id: 'c', ts: d.hasta - 1, fuente: 'novedades' }, 'arnoia:3': { item_id: 'd', ts: d.hasta, fuente: 'arnoia' }, 'arnoia:4': { item_id: 'e', ts: d.desde + 2, fuente: 'arnoia' }, 'arnoia:9': { ts: d.desde + 9, fuente: 'celesa' } };
-  assert.deepEqual(P.contarAltasHermesDatos(pub, d), { hermes: 1, novedades: 1, celesa: 1, arnoia: 1, librerias: 0, otras: 0 });
+  assert.deepEqual(P.contarAltasHermesDatos(pub, d), { hermes: 1, novedades: 1, celesa: 1, arnoia: 1, otras: 0 });
   const hist = [{ fecha: '2026-11-23', estado: 'ofrece' }, { fecha: '2026-11-24', estado: 'error' }, { fecha: '2026-12-18', estado: 'error' }];
   assert.equal(P.estadoHermes(hist).ciegoDesde, '24/11/2026');
   const gh = { archivo: async (r, f) => JSON.stringify(f === 'historial.json' ? hist : pub) };
   const query = async sql => /pub_receipts/.test(sql) ? [{ n: 997 }] : [{ titulo: 'Libro X', editorial: 'Ed', motivo: 'ip_risk_ebook' }];
   const dia = await P.leerDia({ gh, repo: 'r', query, tope: 1000, ahora });
   const p = P.armar({ vigia: null, nube: null, dia, ahora });
-  assert.match(p.texto, /Altas del 18\/12\/2026: 1001 en total\. Tope diario: 1000\./);
-  assert.match(p.texto, /- SBS 997\n- Arnoia 1\n- Librerías 0\n- Celesa 1\n- Novedades 1\n- HERMES_PROMOSML 1/);
+  assert.match(p.texto, /Altas del 18\/12\/2026: 1001 en total \(SBS 997, novedades 1, Celesa 1, Arnoia 1, Hermes 1\)/);
   assert.match(p.texto, /Libros retenidos por el filtro el 18\/12\/2026: 1\.\n- Libro X \| Ed \| ip_risk_ebook/);
+  assert.match(p.texto, /Hermes: chequeo y fichas nuevas apagados desde el 18\/12\/2026/);
   assert.ok(!p.fuerte.some(f => /menos del 80/.test(f)), 'con el tope cumplido no marca altas bajas');
-});
-
-test('el parte separa las librerías de otras fuentes y no atribuye sus altas a Hermes', async () => {
-  const P = await import('../partes/vintage-parte.mjs');
-  const ahora = Date.parse('2026-12-30T10:00:00Z'), dia = P.diaAnteriorUy(ahora);
-  const registro = {
-    'arnoia:1': { fuente: 'arnoia', item_id: 'A', ts: dia.desde },
-    'arnoia:2': { fuente: 'librerias', item_id: 'B', ts: dia.desde },
-    'arnoia:3': { fuente: 'librerias', tradicional: true, item_id: 'C', ts: dia.desde },
-    'arnoia:4': { fuente: 'jerez', item_id: 'D', ts: dia.desde },
-  };
-  const altas = { sbs: 2, ...P.contarAltasHermesDatos(registro, dia) };
-  const p = P.armar({ vigia: null, nube: null, dia: { ...dia, altas }, ahora });
-  assert.match(p.texto, /6 en total\.[^\n]*\n- SBS 2\n- Arnoia 1\n- Librerías 2\n- Celesa 0\n- Novedades 0\n- Otras 1/);
-  assert.doesNotMatch(p.texto, /hermes/i);
 });
 
 // 18/12/2026 (Seba): la restricción se avisa una sola vez cuando cambia, y Hermes roto una vez por semana.
@@ -130,7 +115,7 @@ test('parte de Vintage: no repite todos los días los avisos que ya dio', async 
   const dia = { fecha: '17/11/2026', hermes: { fecha: '18/11/2026', ofrece: 0, sin_oferta: 0, error: 149, ciegoDesde: '24/11/2026' } };
   const h = P.armar({ ...base, dia, memoria: { restriccion: 'levantada', hermes_ciego_desde: '24/11/2026', hermes_avisado_at: 1 } });
   assert.ok(!h.fuerte.some(f => /Hermes/.test(f)));
-  assert.doesNotMatch(h.texto, /hermes/i);
+  assert.match(h.texto, /Hermes: chequeo y fichas nuevas apagados/);
   assert.equal(h.memoria.hermes_ciego_desde, undefined);
   // Memoria en D1: se crea la tabla, se lee y se guarda.
   const filas = new Map();

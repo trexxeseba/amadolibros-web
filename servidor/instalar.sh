@@ -51,10 +51,11 @@ install -m 755 "$AQUI/seguir-version.sh" /usr/local/lib/vintage/seguir-version.s
 chown root:root /etc/vintage/publicadores.secret /etc/vintage/librerias.secret
 chmod 600 /etc/vintage/publicadores.secret /etc/vintage/librerias.secret
 install -m 644 "$AQUI"/systemd/*.service "$AQUI"/systemd/*.timer /etc/systemd/system/
+# Vuelta a la versión del 28/12: la medición del servidor llegó después. Se apaga su horario y se quitan sus unidades.
+systemctl disable --now vintage-medidas.timer 2>/dev/null || true
+rm -f /etc/systemd/system/vintage-medidas.service /etc/systemd/system/vintage-medidas.timer
 systemctl daemon-reload
 # Comprueba cada versión nueva y enciende sólo lo que figura en servidor/encendidos.
 systemctl enable vintage-estreno.timer
 systemctl restart vintage-estreno.timer
-# Medida del servidor: sólo mira y anota. Va siempre encendida.
-systemctl enable --now vintage-medidas.timer
 echo "Listo. Se encienden sólo los publicadores de servidor/encendidos, después de probarlos."

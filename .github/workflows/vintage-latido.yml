@@ -39,6 +39,4 @@ jobs:
         run: node scripts/vintage-cloud/vigilancia.mjs
       - name: Estado del servidor
         if: always()
-        run: |
-          node scripts/vintage-cloud/servidor-estado.mjs leer
-          node scripts/vintage-cloud/servidor-medidas.mjs resumen || true
+        run: node scripts/vintage-cloud/servidor-estado.mjs leer

@@ -17,13 +17,9 @@ import { CUENTA, SITE_ID, fechaMontevideo, fechaCorrida } from './config.mjs';
 import { crearCliente } from './ml.mjs';
 import { texto, elegir, detalleError, forma } from './sanear.mjs';
 import { modoDeEscritura, evaluarEscritura, aplicarPedidoSeba, verificarPostEscritura, cuponVigente, evaluarGastoAds, esLibroMedico, LIMITES } from './guardas.mjs';
-import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar, precioDelTope, cubreCosto } from './promos-logica.mjs';
+import { buscarPromo, buscarCupon, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct, TIPOS_ESCRIBIBLES, TIPOS_PROHIBIDOS, evaluarCambioPrecio, TOPE_CAMBIO_PRECIO_PCT, parsearRelistar, precioDelTope } from './promos-logica.mjs';
 import { fuenteTokenD1 } from '../../precio-ganador/src/token.mjs';
 import { bulkItemsPath, bulkEntryItem } from '../../worker-sync/meli-bulk.js';
-import { gtinDe } from '../../precio-ganador/src/publicaciones.mjs';
-import { loadCostModel } from '../../functions/_shared/panel-bi.js';
-import { crearD1 } from './d1.mjs';
-import { cargarCostos } from './margen.mjs';
 
 const V2 = 'app_version=v2';
 const ADS = version => ({ headers: { 'Api-Version': String(version) } });
@@ -48,7 +44,7 @@ function imprimir(titulo, valor) { salida[titulo] = valor; console.log(`\n## ${t
 function resumen(md) { if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, md + '\n'); console.log(md); }
 const fallo = (code, extra = {}) => { imprimir('resultado', { ok: false, error: code, ...extra }); process.exitCode = 1; };
 
-const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar', 'bajar-lote', 'cupon-apagar', 'sumar-fuera'].includes(ACCION);
+const escribe = modo === 'real' && ['sumar', 'sumar-lote', 'sacar', 'cambiar-precio', 'envio-gratis', 'tope-promo', 'tope-reponer', 'barrido-tope', 'relistar', 'cupon-apagar', 'sumar-fuera'].includes(ACCION);
 const HILOS = Math.min(16, Math.max(1, Number(env.HILOS) || 4)); // el barrido largo sube a 12; un 429 pausa a todos
 const ml = crearCliente(fuenteTokenD1(CUENTA), { intentos: 4, concurrencia: HILOS, soloLectura: !escribe });
 const CAMPOS_ITEM = 'id,title,price,base_price,original_price,available_quantity,sold_quantity,status,sub_status,catalog_listing,catalog_product_id,date_created,last_updated,listing_type_id';
@@ -526,54 +522,6 @@ async function relistar() {
 // Envío gratis en una publicación (Seba, 25/11/2026: "si bajando no ganamos, probá ponerle envío gratis").
 // PRECIO=0 lo quita (deshacer). Lee el envío actual, lo deja en el registro, escribe sólo free_shipping y relee.
 // No toca precio, modo de envío ni retiro. El costo del envío pasa a cargo nuestro en cada venta.
-// bajar-lote (Seba, 28/12/2026: promo de Reyes sobre una lista que vio y aprobó): ITEMS = "MLU1=1575,MLU2=1935".
-// Baja el precio de publicaciones que ya están en la promo, hasta TOPE_PCT de descuento. Antes cruza el costo de la
-// última compra: si el precio nuevo no lo cubre después de la comisión, no la toca. Nunca sube un precio.
-// El log público no lleva precios ni costos.
-async function bajarLote() {
-  let pedidos; try { pedidos = parsearRelistar(env.ITEMS); } catch (e) { return fallo(e.message); }
-  if (!pedidos.size) return fallo('sin_items');
-  if (pedidos.size > 60) return fallo('lote_demasiado_grande', { items: pedidos.size });
-  if (modo === 'real' && !PEDIDO_SEBA) return fallo('falta_pedido_seba');
-  const b = buscarPromo(await leerPromosCuenta(), PROMOCION);
-  if (!b.promo) return fallo('promo_' + b.error, { candidatas: b.candidatas ?? [] });
-  const promo = b.promo;
-  if (TIPOS_PROHIBIDOS.has(promo.type) || !TIPOS_ESCRIBIBLES.has(promo.type)) return fallo('tipo_no_permitido', { tipo: promo.type });
-  // Costo por ISBN: el de sus ventas o, si nunca vendió, el código de barras de la publicación.
-  const db = crearD1(), ids = [...pedidos.keys()];
-  const { isbnDe, costos } = await cargarCostos(db, ids);
-  const gtins = new Map();
-  for (const id of ids) if (!costos.has(isbnDe.get(id))) gtins.set(id, gtinDe(await ml.get(`/items/${id}?attributes=id,attributes`)));
-  const extra = (await loadCostModel(db, [...new Set([...gtins.values()].filter(Boolean).map(String))])).costs;
-  const costoDe = id => costos.get(isbnDe.get(id))?.cost ?? extra.get(String(gtins.get(id)))?.cost ?? null;
-  const resultados = [];
-  for (const [id, precio] of pedidos) {
-    const anotar = (estado, detalle = null) => { resultados.push({ item: id, estado, costo_conocido: costoDe(id) !== null, ...(detalle ? { detalle } : {}) }); console.log(`- ${id} ${estado}`); };
-    try {
-      if (cubreCosto(precio, costoDe(id)) === 'no_cubre') { anotar('frenado'); continue; }
-      const ficha = await ml.get(`/items/${id}?attributes=id,status,available_quantity`);
-      if (ficha?.status !== 'active' || !(ficha?.available_quantity > 0)) { anotar('no_activa'); continue; }
-      const entrada = entradaEnPromo(await leerPromosItem(id), promo);
-      const ev = evaluarCambioPrecio(entrada, precio, { topePct: TOPE_PCT + 0.1 });
-      if (!ev.ok) { anotar(ev.motivo); continue; }
-      if (modo !== 'real') { anotar('haria'); continue; }
-      await ml.put(`/seller-promotions/items/${id}?${V2}`, cuerpoPost(promo, precio, entrada));
-      let ok = false;
-      for (const ms of [6000, 12000, 20000, 30000]) {
-        await sleep(ms);
-        if (Number(entradaEnPromo(await leerPromosItem(id), promo)?.price) === precio) { ok = true; break; }
-      }
-      const visible = ok ? Number((await leerSalePrice(id))?.amount) : null;
-      anotar(!ok ? 'sin_verificar' : visible === precio ? 'bajado' : 'bajado_visible_distinto');
-    } catch (e) { anotar('error', detalleError(e)); }
-  }
-  const porEstado = resultados.reduce((a, r) => ({ ...a, [r.estado]: (a[r.estado] ?? 0) + 1 }), {});
-  const mal = resultados.some(r => ['error', 'sin_verificar'].includes(r.estado));
-  imprimir('resultados', resultados);
-  imprimir('resultado', { ok: !mal, modo, accion: ACCION, con_costo: resultados.filter(r => r.costo_conocido).length, por_estado: porEstado });
-  if (mal) process.exitCode = 1;
-}
-
 async function envioGratis() {
   if (!ID_RE.test(ITEM)) return fallo("item_invalido");
   const quiere = !(PRECIO === 0 || String(env.PRECIO ?? "").trim() === "0");
@@ -766,7 +714,7 @@ async function main() {
   console.log(`Promos ${new Date().toISOString()} | accion=${ACCION} modo=${modo} escribe=${escribe} item=${ITEM || '-'} items=${ITEMS.length} promocion="${texto(PROMOCION)}" precio=${PRECIO ?? '-'} pedido_seba=${PEDIDO_SEBA}`);
   const yo = await ml.get('/users/me');
   if (String(yo?.id) !== CUENTA.sellerId) throw Object.assign(new Error('token_de_otra_cuenta'), { fatal: true });
-  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'bajar-lote': bajarLote, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, 'auditar-promo': auditarPromo, 'sumar-fuera': sumarFuera, seleccion, 'ads-gasto': adsGasto };
+  const acciones = { estado, sumar, 'sumar-lote': sumarLote, sacar, 'cambiar-precio': cambiarPrecio, 'envio-gratis': envioGratis, 'tope-promo': topePromo, 'tope-reponer': topePromo, 'barrido-tope': barridoTope, relistar, 'cupon-apagar': cuponApagar, 'fuera-de-promo': fueraDePromo, 'auditar-promo': auditarPromo, 'sumar-fuera': sumarFuera, seleccion, 'ads-gasto': adsGasto };
   if (!acciones[ACCION]) return fallo('accion_desconocida', { acciones: Object.keys(acciones) });
   await acciones[ACCION]();
   imprimir('estadisticas_cliente', ml.stats);

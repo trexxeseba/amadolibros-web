@@ -18,7 +18,7 @@ const APP='GitHub Actions de amadolibros-web';
 const apagar=(nombre,archivo)=>[`Apagarlo: en GitHub, repositorio amadolibros-web, pestaña Actions, "${nombre}", menú de los tres puntos, Disable workflow.`,`Cambiar horario o contenido: archivo .github/workflows/${archivo}.`];
 export const FICHAS={
  'Vintage nube':{proyecto:'Publicador de Amado Vintage en la nube',cometido:'Avisar el cierre del día y cuando el publicador se tranca',desactivar:apagar('Vintage publicador (nube)','vintage-nube.yml')},
- 'Vintage parte':{proyecto:'Parte diario de Amado Vintage (mail único)',cometido:'Resumir a las 07:00 las altas de Vintage por fuente, el estado de la publicación, los riesgos y los libros retenidos',desactivar:apagar('Vintage parte corto','vintage-parte.yml')},
+ 'Vintage parte':{proyecto:'Parte diario de Amado Vintage (mail único)',cometido:'Resumir a las 07:00 todo Vintage: publicador, riesgo, altas de ayer de todas las fuentes, libros retenidos y Hermes',desactivar:apagar('Vintage parte corto','vintage-parte.yml')},
  'Guardián':{proyecto:'Guardián de las publicaciones de Vintage',cometido:'Vigilar las publicaciones de Vintage y avisar si hay algo para mirar',desactivar:apagar('Guardián de las publicaciones de Vintage','guardian.yml')},
  'Competencia ML':{proyecto:'Competencia de catálogo en Mercado Libre',cometido:'Avisar cuando la foto de la competencia falla o trae novedades',desactivar:apagar('Competencia catálogo (foto semanal)','competencia-catalogo.yml')},
  'Stock de Jerez':{proyecto:'Control diario de stock de Agrícola Jerez',cometido:'Avisar qué libros se pausaron en Vintage porque Jerez ya no los tiene, cuáles volvieron y cuáles cambiaron de precio',desactivar:apagar('Vintage control de stock de Jerez','vintage-jerez-stock.yml')},

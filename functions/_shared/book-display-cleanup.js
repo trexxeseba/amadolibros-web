@@ -24,14 +24,3 @@ export function cleanBookDescription(value) {
         .replace(/[ \t]{2,}/g, ' ')
         .replace(/\n{3,}/g, '\n\n').trim();
 }
-
-// Google admite hasta 5.000 caracteres en la descripción de un producto y hay sinopsis de proveedor más largas.
-// El corte vale para los datos estructurados: en la página se ve el texto entero.
-export const SCHEMA_DESCRIPTION_MAX = 5000;
-export function schemaDescription(value) {
-    const text = String(value ?? '').trim();
-    if (text.length <= SCHEMA_DESCRIPTION_MAX) return text;
-    const cut = text.slice(0, SCHEMA_DESCRIPTION_MAX - 1);
-    const end = cut.search(/\s\S*$/);
-    return `${(end > 0 ? cut.slice(0, end) : cut).trimEnd()}…`;
-}
