@@ -1,0 +1,6 @@
+{
+  "name": "amado-prueba-tapas",
+  "private": true,
+  "type": "module",
+  "dependencies": { "sharp": "0.34.5" }
+}
