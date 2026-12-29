@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buscarPromo, buscarCupon, precioDelTope, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct } from '../src/promos-logica.mjs';
+import { buscarPromo, buscarCupon, precioDelTope, cubreCosto, entradaEnPromo, precioObjetivo, cuerpoPost, cuponesVigentes, unidadesPorItem, armarSeleccion, gastoDelMes, primerDiaDelMes, bucketPct } from '../src/promos-logica.mjs';
 import { LIMITES, evaluarEscritura, aplicarPedidoSeba, evaluarGastoAds } from '../src/guardas.mjs';
 
 const promos = [
@@ -160,4 +160,12 @@ test('precioDelTope: redondea hacia arriba salvo que pase el máximo de la promo
   assert.equal(precioDelTope(1750, 5, 1662.5), 1662); // el máximo de la promo manda
   assert.equal(precioDelTope(2000, 5, 1900), 1900);
   assert.equal(precioDelTope(1750, 5, 1500), 1663); // lejos del máximo: no se toca (lo rechazará la promo)
+});
+
+test('bajar-lote: no baja a un precio que no cubre el costo después de la comisión', () => {
+  assert.equal(cubreCosto(1000, 850), 'cubre');
+  assert.equal(cubreCosto(1000, 851), 'no_cubre');
+  assert.equal(cubreCosto(1000, null), 'sin_dato');
+  assert.equal(cubreCosto(1000, 0), 'sin_dato');
+  assert.equal(cubreCosto(0, 100), 'no_cubre');
 });
