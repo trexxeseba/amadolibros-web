@@ -28,12 +28,34 @@ al_salir() {
 trap al_salir EXIT
 
 # Siempre la versión aprobada que tiene instalada el servidor (seguir-version.sh), nunca lo recién mergeado en main.
-# Si no está anotada o GitHub no contesta, se corta: no se publica con código de origen desconocido.
+# Si no está anotada, o no está en esta máquina y GitHub no contesta, se corta: no se publica con código de origen desconocido.
 VERSION=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
 [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "El servidor no tiene anotada una versión aprobada: no se corre nada."; exit 1; }
-[ -d "$REPO/.git" ] || git clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
+# Todo pedido a GitHub tiene un máximo de espera: si no contesta a tiempo cuenta como caído, no deja la corrida colgada.
+ESPERA_GIT=${VINTAGE_GIT_ESPERA:-90}
+# La forma de leer el repositorio (servidor/lectura-repo.sh: con la llave de sólo lectura si está cargada, y si no sin
+# credencial) se elige recién al primer pedido de red, una sola vez. Elegirla cuesta un pedido a GitHub: una corrida que
+# no necesita la red no lo hace, y con GitHub caído no se queda esperando.
+AYUDA_LECTURA=${VINTAGE_REPO_SERVIDOR:-/opt/amadolibros-web}/servidor/lectura-repo.sh
+LECTURA_ELEGIDA=
+elegir_una_vez() {
+  [ -z "$LECTURA_ELEGIDA" ] || return 0
+  LECTURA_ELEGIDA=si
+  [ -r "$AYUDA_LECTURA" ] || return 0
+  # shellcheck source=/dev/null
+  . "$AYUDA_LECTURA"
+  elegir_lectura "${VINTAGE_LLAVE_REPO:-/var/lib/vintage/repo-lectura/llave}" "$VINTAGE_REPO_URL" || true
+  [ "${LECTURA_REPO:-anonimo}" = anonimo ] || echo "Lectura del repositorio: $LECTURA_REPO"
+}
+traer() { elegir_una_vez; timeout -k 5 "$ESPERA_GIT" git "$@"; }
+[ -d "$REPO/.git" ] || traer clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
 cd "$REPO"
-if ! { git fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
+# Si la copia local ya ES la versión aprobada y nadie tocó sus archivos, no se le pide nada a GitHub: git comprueba el contenido
+# contra el identificador del commit, así que esa copia es exactamente el código aprobado. Con GitHub caído se sigue con ella.
+# Cualquier otra cosa (otra versión, archivos cambiados, copia rota) se trae de nuevo; si no se puede, se corta.
+if [ "$(git rev-parse -q --verify HEAD 2>/dev/null || true)" = "$VERSION" ] && git diff --quiet HEAD -- 2>/dev/null && git fsck --connectivity-only >/dev/null 2>&1; then
+  echo "Versión aprobada ya instalada en esta máquina."
+elif ! { traer fetch -q --depth=1 origin "$VERSION" && git checkout -q --force --detach FETCH_HEAD; }; then
   echo "No se pudo traer la versión aprobada."; exit 1
 fi
 echo "Código: $(git rev-parse --short HEAD)"
@@ -46,16 +68,23 @@ if [ "$PEDIDA" = prueba ] || [ "$PEDIDA" = fechas ]; then
 fi
 
 ACCION=$PEDIDA
+SIN_LISTA=
 if [ "$PEDIDA" = publicar ]; then
   REAL=$(node -e "const c=require('./scripts/vintage-local/campaign.json');console.log(c.ejecutor==='nube'&&c.nube?.modo==='real'?'si':'no')")
   [ "$REAL" = si ] || ACCION=keepalive
 fi
 
-# Lo que ya publicó Hermes: sin esa lista no se publica.
-if git fetch -q --depth=1 origin hermes-datos && git show FETCH_HEAD:publicadas-vintage.json > "$TMP/hermes-publicadas.json"; then
-  export VINTAGE_HERMES_PUBLICADAS=$TMP/hermes-publicadas.json
-elif [ "$ACCION" = publicar ]; then
-  echo "No se pudo leer lo publicado por Hermes: no se publica nada en esta corrida."; exit 1
+# Lo que ya publicó Hermes: sin esa lista, recién leída, no se publica. Sólo la usa la subida (run.mjs, al llamar al motor):
+# cuidar la sesión, la prueba y las fechas no la piden, así no dependen de GitHub.
+if [ "$ACCION" = publicar ]; then
+  if traer fetch -q --depth=1 origin hermes-datos && git show FETCH_HEAD:publicadas-vintage.json > "$TMP/hermes-publicadas.json"; then
+    export VINTAGE_HERMES_PUBLICADAS=$TMP/hermes-publicadas.json
+  else
+    # Sin la lista no se publica, pero el token de Vintage se sigue cuidando (Precio Ganador lo necesita): la corrida baja a
+    # mantenimiento, queda anotada como falla y avisa. Nunca sale como una subida que anduvo.
+    echo "No se pudo leer lo publicado por Hermes: no se publica nada en esta corrida. Sólo se cuida el token."
+    SIN_LISTA=si; ACCION=keepalive
+  fi
 fi
 
 # Clave de un solo uso para renovar el token. key.mjs la muestra en su salida (GitHub la enmascara, systemd no): se descarta.
@@ -70,8 +99,16 @@ rc=0
 VINTAGE_RITMO=subida NODE_OPTIONS="--import=$REPO/scripts/vintage-cloud/ritmo-auto.mjs" \
   node --experimental-sqlite scripts/vintage-cloud/run.mjs --accion "$ACCION" --dir "$BASE/motor" --salida "$TMP/reporte" || rc=$?
 AVISO=(--reporte "$TMP/reporte/reporte.json")
+if [ -n "$SIN_LISTA" ]; then
+  # El reporte del mantenimiento no trae error: se le anota el motivo para que el aviso salga como falla de la subida.
+  node -e "const fs=require('fs'),f=process.argv[1];let r={};try{r=JSON.parse(fs.readFileSync(f,'utf8'))}catch{};fs.mkdirSync(require('path').dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify({...r,error:r.error||'lista_hermes_no_disponible',fase:r.fase||'lista_hermes',token_cuidado:$([ "$rc" = 0 ] && echo true || echo false)}))" "$TMP/reporte/reporte.json" || true
+  [ "$rc" != 0 ] || rc=1
+fi
 [ "$rc" = 0 ] || AVISO+=(--fallo)
 node scripts/vintage-cloud/aviso.mjs "${AVISO[@]}" || true
+if { [ "$ACCION" = publicar ] || [ -n "$SIN_LISTA" ]; } && [ -f scripts/vintage-cloud/servidor-estado.mjs ]; then
+  node scripts/vintage-cloud/servidor-estado.mjs anotar sbs_lista_hermes "$([ -n "$SIN_LISTA" ] && echo no_se_pudo_leer || echo leida)" "$(git rev-parse --short HEAD)" >/dev/null 2>&1 || true
+fi
 # La conexión y la planilla del proveedor no quedan en el disco. La base del motor sí, para no rehacer el recorrido.
 find "$BASE/motor" -maxdepth 1 -type f ! -name '*.sqlite' ! -name '*.sqlite-wal' ! -name '*.sqlite-shm' ! -name 'rate-limit-events.jsonl' -delete
 exit "$rc"
