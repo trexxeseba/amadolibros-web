@@ -1,23 +1,18 @@
-name: Hermes y Arnoia publicar (Amado Vintage)
+name: Amado Vintage — Publicar libros de distribuidores y librerías
 
-# Republica en Amado VINTAGE (nunca Amado Libros) las fichas de catálogo de Hermes: 1 unidad, a 1 % menos
-# que su precio (decisión de Seba, 18/11/2026), en tandas de 25 por hora (minuto :07, lejos del :37 de SBS),
-# con el freno del vigía, los ISBN bloqueados, el filtro de propiedad intelectual y un techo diario
-# compartido con la subida de SBS. A mano, por defecto solo valida y no crea nada.
-# Lo publicado queda en la rama hermes-datos (publicadas-vintage.json) y el chequeo diario lo pausa cuando
-# Hermes deja de ofrecer la ficha. Código: hermes-monitor/publicar.mjs.
+# Publica en Amado Vintage. SBS corre por separado y comparte el tope diario.
+# Se conservan el archivo, la rama y el grupo de concurrencia por compatibilidad.
+# HERMES_PROMOSML es una referencia histórica. Sus fichas están desactivadas desde el 18/12/2026.
 on:
   schedule:
-    # Un solo carril (21/11/2026): cada corrida hace GLIC y después Arnoia. Antes había tres disparos distintos compitiendo por la misma
-    # fila y GitHub descartaba las corridas que esperaban. Hasta el 27/11/2026 el Worker de Cloudflare (Amado Libros) pedía una al :17
-    # (y al :07 de 09 a 15); con el desenganche de cuentas esos horarios quedan acá, en el cron propio de este workflow.
+    # Todas las fuentes usan la misma cola para proteger el registro de publicaciones.
     - cron: '47 * * * *'
     - cron: '17 * * * *'
     - cron: '7 12-18 * * *'
   workflow_dispatch:
     inputs:
       fuente:
-        description: 'todo (novedades, Celesa, Arnoia, Arnoia ampliado y librerías), o una sola: hermes, arnoia, arnoia2, glic, celesa, neimod, novedades, librerias o jerez (jerez va solo a mano)'
+        description: 'Todo incluye novedades, Celesa, Arnoia y librerías. La opción hermes está desactivada.'
         type: choice
         options: [todo, hermes, arnoia, arnoia2, glic, celesa, neimod, novedades, jerez, librerias, librerias_tapa]
         default: todo
@@ -154,7 +149,7 @@ jobs:
           cd "$RUNNER_TEMP/datos"
           git init -q && git checkout -q -b hermes-datos
           git config user.name "hermes-monitor" && git config user.email "hermes-monitor@users.noreply.github.com"
-          git add historial.json publicadas-vintage.json publicadas-libros-error.json && git commit -q -m "Publicadas de Hermes $(date -u +%F)"
+          git add historial.json publicadas-vintage.json publicadas-libros-error.json && git commit -q -m "Vintage - Publicaciones de distribuidores y librerías $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hermes-datos
           # Copia en el repositorio privado (24/12/2026): primer paso para sacar el registro del repositorio público.
           # Todavía nadie lee de ahí; si falla se avisa y la corrida sigue.
