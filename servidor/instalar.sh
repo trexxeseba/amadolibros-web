@@ -55,4 +55,6 @@ systemctl daemon-reload
 # Comprueba cada versión nueva y enciende sólo lo que figura en servidor/encendidos.
 systemctl enable vintage-estreno.timer
 systemctl restart vintage-estreno.timer
+# Medida del servidor: sólo mira y anota. Va siempre encendida.
+systemctl enable --now vintage-medidas.timer
 echo "Listo. Se encienden sólo los publicadores de servidor/encendidos, después de probarlos."

@@ -83,13 +83,18 @@ export function armar({ vigia, nube, dia = null, subida = null, precios = null, 
     }
   }
 
-  // 5. Altas de ayer de TODAS las fuentes, retenidos por el filtro y el chequeo de Hermes (18/12/2026: un solo mail por día).
+  // 5. Altas de ayer de TODAS las fuentes, retenidos por el filtro (18/12/2026: un solo mail por día).
   const extra = [];
   if (dia) {
     const a = dia.altas;
     if (a) {
-      const total = a.sbs + a.hermes + a.novedades + a.celesa + (a.arnoia ?? 0) + a.otras;
-      extra.push(`Altas del ${dia.fecha}: ${total} en total (SBS ${a.sbs}, novedades ${a.novedades}, Celesa ${a.celesa}, Arnoia ${a.arnoia ?? 0}, Hermes ${a.hermes}${a.otras ? `, otras ${a.otras}` : ''}). Tope diario: ${dia.tope ?? 'sin dato'}.`);
+      const fuentes = [
+        ['SBS', a.sbs], ['Arnoia', a.arnoia], ['Librerías', a.librerias],
+        ['Celesa', a.celesa], ['Novedades', a.novedades], ['HERMES_PROMOSML', a.hermes || null], ['Otras', a.otras || null],
+      ].filter(([, cantidad]) => cantidad != null);
+      const total = fuentes.reduce((suma, [, cantidad]) => suma + cantidad, 0);
+      extra.push(`Altas del ${dia.fecha}: ${total} en total. Tope diario: ${dia.tope ?? 'sin dato'}.`);
+      for (const [nombre, cantidad] of fuentes) extra.push(`- ${nombre} ${cantidad}`);
       if (dia.tope && total < dia.tope * 0.8) fuerte.push(`ayer se publicaron ${total} de ${dia.tope} (menos del 80 % del tope)`);
     } else extra.push(`Altas del ${dia.fecha}: sin dato (${dia.errorAltas ?? 'no se pudo leer'}).`);
     const ret = dia.retenidos;
@@ -99,7 +104,6 @@ export function armar({ vigia, nube, dia = null, subida = null, precios = null, 
       if (ret.length > 60) extra.push(`- y ${ret.length - 60} más (lista completa: workflow "Vintage nube", acción listar_en_riesgo).`);
     } else extra.push(`Libros retenidos: sin dato (${dia.errorRetenidos ?? 'no se pudo leer'}).`);
     // 18/12/2026 (Seba, opción B): chequeo de Hermes y fichas nuevas de Hermes apagados. Ya no se avisa que está ciego.
-    extra.push('Hermes: chequeo y fichas nuevas apagados desde el 18/12/2026 (Mercado Libre no deja ver las ofertas de otros vendedores).');
     if (mem) { delete mem.hermes_ciego_desde; delete mem.hermes_avisado_at; }
   }
 
@@ -127,11 +131,11 @@ export function diaAnteriorUy(ahora = Date.now()) {
 export const fuenteDe = (clave, p = {}) => p?.fuente ? String(p.fuente) : /^MLU\d+$/.test(clave) ? 'hermes' : (String(clave).split(':')[0] || 'otras');
 
 export function contarAltasHermesDatos(publicadas, { desde, hasta }) {
-  const c = { hermes: 0, novedades: 0, celesa: 0, arnoia: 0, otras: 0 };
+  const c = { hermes: 0, novedades: 0, celesa: 0, arnoia: 0, librerias: 0, otras: 0 };
   for (const [clave, p] of Object.entries(publicadas ?? {})) {
     if (!p?.item_id || !(Number(p.ts) >= desde && Number(p.ts) < hasta)) continue;
     const f = fuenteDe(clave, p);
-    c[f in c ? f : 'otras']++;
+    c[Object.hasOwn(c, f) ? f : 'otras']++;
   }
   return c;
 }

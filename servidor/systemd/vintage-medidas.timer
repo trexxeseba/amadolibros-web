@@ -1,0 +1,9 @@
+[Unit]
+Description=Medida del servidor, cada 5 minutos
+
+[Timer]
+OnCalendar=*:2/5
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target

@@ -163,6 +163,16 @@ export function precioDelTope(original, topePct, maxPromo = null) {
   return max !== null && max > 0 && objetivo > max && objetivo - max < 1 ? Math.floor(max) : objetivo;
 }
 
+// bajar-lote: el precio aprobado tiene que cubrir el costo de la última compra después de la comisión de
+// Mercado Libre. Sin costo cargado no frena (queda marcado). Devuelve 'cubre' | 'no_cubre' | 'sin_dato'.
+export const COMISION_ML = 0.15;
+export function cubreCosto(precio, costo, comision = COMISION_ML) {
+  const p = num(precio), c = num(costo);
+  if (p === null || p <= 0) return 'no_cubre';
+  if (c === null || c <= 0) return 'sin_dato';
+  return p * (1 - comision) >= c ? 'cubre' : 'no_cubre';
+}
+
 // relistar: "MLU1=3950,MLU2=2300" -> Map id -> precio de lista pedido.
 export function parsearRelistar(texto) {
   const out = new Map();
