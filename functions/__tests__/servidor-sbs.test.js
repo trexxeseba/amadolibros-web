@@ -17,9 +17,10 @@ function mundo(t,{hermes=true,modo='real',falla=false}={}){
  escribir('scripts/vintage-local/campaign.json',JSON.stringify({ejecutor:'nube',nube:{modo}}));
  escribir('scripts/vintage-cloud/ritmo-auto.mjs','');
  escribir('scripts/vintage-cloud/key.mjs',`import fs from 'node:fs';if(process.argv[2]==='crear'){console.log('::add-mask::${CLAVE}');fs.appendFileSync(process.env.GITHUB_ENV,'VINTAGE_RENEW_SECRET=${CLAVE}\\n');}else fs.appendFileSync(process.env.ANOTAR,'borrar '+process.env.VINTAGE_RENEW_SECRET+'\\n');`);
- escribir('scripts/vintage-cloud/run.mjs',`import fs from 'node:fs';const a=process.argv,d=a[a.indexOf('--dir')+1];fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+(process.env.VINTAGE_RENEW_SECRET==='${CLAVE}')+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');fs.writeFileSync(d+'/connection.json','x');fs.writeFileSync(d+'/publisher.sqlite','x');${falla?'process.exitCode=1;':''}`);
+ escribir('scripts/vintage-cloud/run.mjs',`import fs from 'node:fs';const a=process.argv,d=a[a.indexOf('--dir')+1];if(process.env.LISTA_VISTA&&process.env.VINTAGE_HERMES_PUBLICADAS)fs.copyFileSync(process.env.VINTAGE_HERMES_PUBLICADAS,process.env.LISTA_VISTA);fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+(process.env.VINTAGE_RENEW_SECRET==='${CLAVE}')+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');fs.writeFileSync(d+'/connection.json','x');fs.writeFileSync(d+'/publisher.sqlite','x');${falla?'process.exitCode=1;':''}`);
  escribir('scripts/vintage-cloud/d1.mjs',`export const d1Client=()=>async()=>{if(process.env.CANDADO==='falla')throw new Error('x');return process.env.CANDADO==='ocupado'?[{dueno:'x'}]:[];};`);
  escribir('scripts/vintage-cloud/aviso.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
+ escribir('scripts/vintage-cloud/servidor-estado.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'estado '+process.argv.slice(3,5).join(' ')+'\\n');`);
  git(repo,'add','-A');git(repo,'commit','-q','-m','x');
  if(hermes){git(repo,'checkout','-q','-b','hermes-datos');escribir('publicadas-vintage.json','{}');git(repo,'add','-A');git(repo,'commit','-q','-m','d');git(repo,'checkout','-q','main');}
  const marca=path.join(dir,'instalada');fs.writeFileSync(marca,spawnSync('git',['rev-parse','main'],{cwd:repo,encoding:'utf8'}).stdout);
@@ -27,25 +28,28 @@ function mundo(t,{hermes=true,modo='real',falla=false}={}){
  const correr=(accion='publicar',extra={})=>{const r=spawnSync('bash',[SCRIPT,accion],{encoding:'utf8',env:{PATH:process.env.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_BASE:base,VINTAGE_VERSION_MARCA:marca,VINTAGE_REPO_URL:'file://'+repo,CLOUDFLARE_ACCOUNT_ID:'a',CLOUDFLARE_ADMIN_API_TOKEN:'b',IP_RISK_LISTS_TOKEN:'c',SBS_EMAIL:'d',SBS_PASSWORD:'e',...extra}});
   return {rc:r.status,salida:r.stdout+r.stderr,pasos:fs.existsSync(anotar)?fs.readFileSync(anotar,'utf8').trim().split('\n'):[]};};
  const enMain=(f,x)=>{escribir(f,x);git(repo,'add','-A');git(repo,'commit','-q','-m','nuevo');};
- return {base,marca,correr,enMain};
+ const enHermes=x=>{git(repo,'checkout','-q','hermes-datos');escribir('publicadas-vintage.json',x);git(repo,'add','-A');git(repo,'commit','-q','-m','lista');git(repo,'checkout','-q','main');};
+ return {base,marca,correr,enMain,enHermes,dir};
 }
 
 test('corrida normal: publica, borra la clave, no la muestra y no deja la conexión en el disco',t=>{
  const m=mundo(t),r=m.correr();
  assert.equal(r.rc,0,r.salida);
- assert.deepEqual(r.pasos,['run publicar true true','aviso false','borrar '+CLAVE]);
+ assert.deepEqual(r.pasos,['run publicar true true','aviso false','estado sbs_lista_hermes leida','borrar '+CLAVE]);
  assert.ok(!r.salida.includes(CLAVE),'la clave no aparece en el registro');
  assert.deepEqual(fs.readdirSync(path.join(m.base,'motor')),['publisher.sqlite']);
  assert.ok(!fs.readdirSync(m.base).some(f=>f.startsWith('tmp.')));
 });
 test('sin la lista de Hermes, sin variables o sin GitHub no se corre el publicador',t=>{
- const sinLista=mundo(t,{hermes:false}).correr();assert.equal(sinLista.rc,1);assert.deepEqual(sinLista.pasos,[]);
+ // Sin la lista no publica, pero cuida el token; sale como falla, avisa y lo deja anotado. Nunca como una subida que anduvo.
+ const sinLista=mundo(t,{hermes:false}).correr();assert.equal(sinLista.rc,1);assert.deepEqual(sinLista.pasos,['run keepalive true false','aviso true','estado sbs_lista_hermes no_se_pudo_leer','borrar '+CLAVE]);
+ assert.match(sinLista.salida,/no se publica nada en esta corrida/);
  const m=mundo(t),sinClave=m.correr('publicar',{SBS_PASSWORD:''});assert.equal(sinClave.rc,1);assert.match(sinClave.salida,/Faltan variables: SBS_PASSWORD/);assert.deepEqual(sinClave.pasos,[]);
  const sinRed=m.correr('publicar',{VINTAGE_REPO_URL:'file:///no/existe'});assert.notEqual(sinRed.rc,0);assert.deepEqual(sinRed.pasos,[]);
 });
 test('con la campaña en prueba sólo cuida el token, y una falla sale como falla con su aviso',t=>{
  assert.equal(mundo(t,{modo:'prueba'}).correr().pasos[0],'run keepalive true false');
- const r=mundo(t,{falla:true}).correr();assert.equal(r.rc,1);assert.deepEqual(r.pasos,['run publicar true true','aviso true','borrar '+CLAVE]);
+ const r=mundo(t,{falla:true}).correr();assert.equal(r.rc,1);assert.deepEqual(r.pasos,['run publicar true true','aviso true','estado sbs_lista_hermes leida','borrar '+CLAVE]);
 });
 test('corre la versión aprobada aunque main haya avanzado, y sin versión anotada no corre nada',t=>{
  const m=mundo(t);m.enMain('scripts/vintage-cloud/run.mjs',"throw new Error('código sin aprobar')");
@@ -57,6 +61,8 @@ test('con GitHub caído sigue con la versión aprobada ya instalada, pero no pub
  const copia=path.join(m.base,'repo');git(copia,'remote','set-url','origin','file:///no/existe');// GitHub deja de contestar
  const k=m.correr('keepalive');assert.equal(k.rc,0,k.salida);assert.match(k.salida,/Versión aprobada ya instalada/);assert.equal(k.pasos.at(-3),'run keepalive true false');
  const p=m.correr();assert.equal(p.rc,1);assert.match(p.salida,/No se pudo leer lo publicado por Hermes/);assert.ok(!p.pasos.slice(k.pasos.length).some(x=>x.startsWith('run publicar')),'sin lista fresca no se publica');
+ // La tarea horaria pide "publicar": con GitHub caído no publica, pero igual renueva el token, sale como falla, avisa y lo anota.
+ assert.deepEqual(p.pasos.slice(k.pasos.length),['run keepalive true false','aviso true','estado sbs_lista_hermes no_se_pudo_leer','borrar '+CLAVE]);
  // Alguien tocó un archivo de la copia: ya no es la versión aprobada, y sin GitHub no se puede reponer.
  fs.appendFileSync(path.join(copia,'scripts/vintage-cloud/run.mjs'),'\n// cambiado');
  const c=m.correr('keepalive');assert.equal(c.rc,1);assert.match(c.salida,/No se pudo traer la versión aprobada/);
@@ -68,16 +74,23 @@ test('GitHub no contesta a tiempo: cuidar la sesión no le pide nada, y publicar
  // Doble de git: anota cada pedido de red y, si GitHub está lento, se queda esperando. No contacta ningún servicio.
  const bin=fs.mkdtempSync(path.join(os.tmpdir(),'git-doble-')),llamadas=path.join(bin,'llamadas');t.after(()=>fs.rmSync(bin,{recursive:true,force:true}));
  const real=spawnSync('bash',['-c','command -v git'],{encoding:'utf8'}).stdout.trim();
- fs.writeFileSync(path.join(bin,'git'),`#!/usr/bin/env bash\ncase "$1" in fetch|clone) echo "$*" >> "${llamadas}"; [ -z "\${GIT_LENTO:-}" ] || sleep 60;; esac\nexec "${real}" "$@"\n`,{mode:0o755});
- const env={PATH:bin+':'+process.env.PATH,GIT_LENTO:'1',VINTAGE_GIT_ESPERA:'2'},pedidos=()=>fs.existsSync(llamadas)?fs.readFileSync(llamadas,'utf8').trim().split('\n'):[];
+ fs.writeFileSync(path.join(bin,'git'),`#!/usr/bin/env bash\ncase "$1" in fetch|clone|ls-remote) echo "$*" >> "${llamadas}"; [ -z "\${GIT_LENTO:-}" ] || sleep 60;; esac\nexec "${real}" "$@"\n`,{mode:0o755});
+ // Como la llave de sólo lectura del servidor: elegir cómo leer cuesta un pedido a GitHub (ls-remote). Sólo se hace al necesitar la red.
+ fs.mkdirSync(path.join(bin,'servidor'));fs.writeFileSync(path.join(bin,'servidor/lectura-repo.sh'),'LECTURA_REPO=anonimo\nelegir_lectura(){ timeout -k 1 2 git ls-remote "$2" HEAD >/dev/null 2>&1 || true; }\n');
+ const vista=path.join(bin,'lista-vista');
+ const env={PATH:bin+':'+process.env.PATH,GIT_LENTO:'1',VINTAGE_GIT_ESPERA:'2',VINTAGE_REPO_SERVIDOR:bin,LISTA_VISTA:vista},pedidos=()=>fs.existsSync(llamadas)?fs.readFileSync(llamadas,'utf8').trim().split('\n'):[];
  for(const accion of ['keepalive','prueba','fechas']){const antes=Date.now(),r=m.correr(accion,env);assert.equal(r.rc,0,accion+': '+r.salida);assert.ok(Date.now()-antes<5000,accion+' no espera a GitHub');}
  assert.deepEqual(pedidos(),[],'cuidar la sesión, la prueba y las fechas no le piden nada a GitHub');
  const antes=Date.now(),p=m.correr('publicar',env),tardo=Date.now()-antes;
- assert.equal(p.rc,1);assert.match(p.salida,/No se pudo leer lo publicado por Hermes/);assert.ok(tardo<12000,'se corta al vencer la espera, no a los 60 segundos: '+tardo);
- assert.equal(pedidos().length,1);assert.match(pedidos()[0],/hermes-datos/);
+ assert.equal(p.rc,1);assert.match(p.salida,/No se pudo leer lo publicado por Hermes/);assert.ok(tardo<14000,'se corta al vencer la espera, no a los 60 segundos: '+tardo);
+ assert.deepEqual(pedidos().map(x=>x.split(' ')[0]),['ls-remote','fetch'],'la credencial se elige recién al necesitar la red, una vez');assert.match(pedidos()[1],/hermes-datos/);
+ assert.deepEqual(p.pasos.slice(-4),['run keepalive true false','aviso true','estado sbs_lista_hermes no_se_pudo_leer','borrar '+CLAVE],'sin lista: sólo cuida el token y sale como falla');
  assert.equal(p.pasos.filter(x=>x.startsWith('run publicar')).length,1,'la única subida es la del principio, con GitHub andando');
  // Con GitHub de vuelta, publica con la lista recién leída.
- const ok=m.correr('publicar',{PATH:env.PATH});assert.equal(ok.rc,0,ok.salida);assert.equal(ok.pasos.filter(x=>x==='run publicar true true').length,2);
+ m.enHermes('{"recien":"actualizada"}');
+ const ok=m.correr('publicar',{...env,GIT_LENTO:''});assert.equal(ok.rc,0,ok.salida);assert.equal(ok.pasos.filter(x=>x==='run publicar true true').length,2);
+ assert.equal(fs.readFileSync(vista,'utf8'),'{"recien":"actualizada"}','publica con la lista leída en esa misma corrida, no con una vieja');
+ assert.equal(ok.pasos.at(-2),'estado sbs_lista_hermes leida');
 });
 test('los publicadores y el lector tienen usuarios distintos, y las claves las lee sólo root',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8'),usuario=f=>leer('systemd/'+f).match(/^User=(.+)$/m)[1];
