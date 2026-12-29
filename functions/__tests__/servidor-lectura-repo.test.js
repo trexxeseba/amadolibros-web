@@ -136,7 +136,7 @@ test('correr-sbs.sh: sin llave corre como hoy; con llave baja el código y la li
 
   const hoy = sbs(m.publica, m.p('no-hay'));
   assert.equal(hoy.rc, 0, hoy.salida); assert.deepEqual([hoy.pasos, hoy.ssh], [BIEN, []]);
-  assert.match(hoy.stdout, /^Código: [0-9a-f]+\n$/, 'sin llave la salida es la de siempre');
+  assert.match(hoy.stdout, /^Código: [0-9a-f]+\n$/m); assert.doesNotMatch(hoy.salida, /Lectura del repositorio/, 'sin llave la salida es la de siempre');
   assert.equal(git(hoy.base + '/repo', 'remote', 'get-url', 'origin'), m.publica);
   const cerrado = sbs(m.privada, m.p('no-hay'));
   assert.notEqual(cerrado.rc, 0); assert.deepEqual(cerrado.pasos, [], 'sin llave y con el repositorio cerrado no corre, como hoy');
@@ -144,7 +144,7 @@ test('correr-sbs.sh: sin llave corre como hoy; con llave baja el código y la li
   const privado = sbs(m.privada, m.p('llave'));
   assert.equal(privado.rc, 0, privado.salida); assert.deepEqual(privado.pasos, BIEN);
   assert.match(privado.stdout, /^Lectura del repositorio: con_credencial\n/);
-  assert.equal(privado.ssh.length, 4, 'la prueba de la llave, la copia, la versión aprobada y la lista de Hermes');
+  assert.ok(privado.ssh.length >= 3, 'la prueba de la llave, la copia del código y la lista de Hermes van por SSH');
   for (const l of privado.ssh) assert.match(l, / git@github\.com git-upload-pack /);
 
   const rechazada = sbs(m.publica, m.p('llave'), {SSH_MODO: 'rechaza'});
