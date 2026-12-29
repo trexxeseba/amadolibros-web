@@ -1,14 +1,14 @@
 name: Vigía de la Poda y la Difusión (tareas de la PC)
 
-# Seba, 2/12/2026 ("operador senior": darse cuenta solo cuando algo se frena). La Poda de anuncios por la
-# consola (12:25) y la Difusión diaria (09:30) corren como tareas de Claude en la PC. Al terminar, cada una deja
+# Seba, 2/12/2026 ("operador senior": darse cuenta solo cuando algo se frena). La poda de Mercado Ads (tarea de
+# Claude de las 9:13, desde el 8/12/2026) y la Difusión diaria (09:30) corren como tareas de Claude. Al terminar, cada una deja
 # latidos/<tarea>-fin.json en el repo privado (rama estado/diagnostico) con estado ok o bloqueada.
 # Este vigía avisa por mail si hoy no terminó, o si terminó bloqueada. Sólo lee. Máximo 1 aviso por problema y día.
 # Precios sin catálogo tiene su propio vigía (latido-sin-catalogo.yml).
 
 on:
   schedule:
-    # 11:45 y 14:45 de Montevideo: la Difusión arranca 09:30, la Poda 12:25, y cada una puede tardar hasta 50 min.
+    # 11:45 y 14:45 de Montevideo: la Difusión arranca 09:30 y la poda 09:13; cada una puede tardar hasta 50 min.
     - cron: '45 14,17 * * *'
   workflow_dispatch:
 
