@@ -28,9 +28,7 @@ concurrency:
 jobs:
   check:
     name: Comparar producción con main
-    # Prueba del ejecutor propio (servidor/ejecutor.sh): con la variable EJECUTOR_PRUEBA sin definir corre en GitHub, como siempre.
-    # Con EJECUTOR_PRUEBA=amado-servidor corre en el servidor. Volver atrás es borrar la variable.
-    runs-on: ${{ vars.EJECUTOR_PRUEBA || 'ubuntu-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 5
 
     steps:

@@ -18,7 +18,7 @@ $OutputEncoding = [System.Text.Encoding]::ASCII
 try { [Console]::InputEncoding = [System.Text.Encoding]::ASCII } catch { }
 $llaveSsh = Join-Path (Join-Path $HOME '.ssh') 'amado_servidor'
 $repo = 'trexxeseba/amadolibros-web'
-$nombre = 'amado-servidor-1'
+$nombre = 'amado-servidor-*'
 $remoto = 'bash /opt/amadolibros-web/servidor/ejecutor.sh'
 
 function Cortar([string]$mensaje) { Write-Host $mensaje -ForegroundColor Red; exit 1 }
@@ -34,12 +34,12 @@ function GitHub([string]$pedido) {
   if ($LASTEXITCODE -ne 0 -or -not $texto.Trim()) { return $null }
   try { return ($texto | ConvertFrom-Json) } catch { return $null }
 }
-# El ejecutor con nuestro nombre, tal como lo ve GitHub (o nada).
-function Ejecutor() {
+# Los ejecutores con nuestro nombre (uno por instancia), tal como los ve GitHub.
+function Ejecutores() {
   $lista = GitHub "repos/$repo/actions/runners"
-  if ($null -eq $lista) { return $null }
-  foreach ($e in $lista.runners) { if ($e.name -eq $nombre) { return $e } }
-  return $null
+  $nuestros = @()
+  if ($null -ne $lista) { foreach ($e in $lista.runners) { if ($e.name -like $nombre) { $nuestros += $e } } }
+  return ,$nuestros
 }
 
 if ($Servidor -notmatch '^[0-9a-fA-F.:]+$') { Cortar 'La direccion del servidor no tiene forma de direccion.' }
@@ -53,8 +53,8 @@ if ($Quitar) {
   $r = Servidor 'apagar'
   if ($r.codigo -ne 0 -or $r.texto -ne 'apagado') { Write-Host 'El servidor no contesto. Se sigue igual: se lo borra de GitHub para que no reciba tareas.' -ForegroundColor Yellow }
   Write-Host '2 de 2. Borrandolo de GitHub...'
-  $e = Ejecutor
-  if ($null -ne $e -and "$($e.id)" -match '^[0-9]+$') {
+  foreach ($e in (Ejecutores)) {
+    if ("$($e.id)" -notmatch '^[0-9]+$') { continue }
     & cmd /d /c "gh api -X DELETE repos/$repo/actions/runners/$($e.id) 2>&1" | Out-Null
     if ($LASTEXITCODE -ne 0) { Cortar 'GitHub no lo borro. Avisarle a Claude.' }
   }
@@ -85,8 +85,8 @@ if ($r.codigo -ne 0 -or $r.texto -ne 'encendido') { $motivo = ($r.texto -split '
 Write-Host '4 de 4. Esperando a que GitHub lo vea conectado...'
 $visto = $false
 for ($i = 0; $i -lt 12 -and -not $visto; $i++) {
-  $e = Ejecutor
-  if ($null -ne $e -and $e.status -eq 'online') { $visto = $true } else { Start-Sleep -Seconds 5 }
+  foreach ($e in (Ejecutores)) { if ($e.status -eq 'online') { $visto = $true } }
+  if (-not $visto) { Start-Sleep -Seconds 5 }
 }
 Write-Host ''
 if ($visto) {

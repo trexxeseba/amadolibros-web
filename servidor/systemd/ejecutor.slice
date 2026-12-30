@@ -1,0 +1,13 @@
+[Unit]
+Description=Techo común de todas las instancias del ejecutor de GitHub Actions
+
+[Slice]
+# Los publicadores tienen prioridad. Estos límites son para todas las instancias juntas: sumar instancias
+# (servidor/ejecutor-instancias) reparte este mismo lugar, no les saca más a los publicadores.
+# Un núcleo de los dos como máximo, poco peso cuando hay competencia y memoria con techo.
+CPUQuota=100%
+CPUWeight=20
+IOWeight=20
+MemoryHigh=1G
+MemoryMax=1200M
+TasksMax=768

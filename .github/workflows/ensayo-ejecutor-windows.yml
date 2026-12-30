@@ -55,6 +55,9 @@ jobs:
           set "ENSAYO=%RUNNER_TEMP%\ensayo"
           set "PATH=%CD%\servidor\windows\ensayo-ejecutor;%PATH%"
           powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\6-ejecutor-github.ps1 -Servidor 203.0.113.9 -Quitar
-          if errorlevel 1 exit /b 1
-          if not exist "%ENSAYO%\ejecutor-apagado" exit /b 1
-          if not exist "%ENSAYO%\ejecutor-borrado" exit /b 1
+      - name: Se pararon y borraron las instancias nuestras, y ninguna ajena
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ensayo"
+          test -f ejecutor-apagado
+          test "$(tr -d '\r' < ejecutor-borrado | sed 's#.*/##' | sort -n | tr '\n' ' ')" = "9 10 "
