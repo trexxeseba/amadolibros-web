@@ -57,4 +57,6 @@ systemctl enable vintage-estreno.timer
 systemctl restart vintage-estreno.timer
 # Medida del servidor: sólo mira y anota. Va siempre encendida.
 systemctl enable --now vintage-medidas.timer
+# Ejecutor propio de GitHub Actions: nace apagado. Sólo hace algo si "ejecutor" figura en servidor/encendidos y el dueño pasó el código.
+bash "$AQUI/ejecutor.sh" seguir || echo "AVISO: el ejecutor de GitHub no quedó como pide servidor/encendidos."
 echo "Listo. Se encienden sólo los publicadores de servidor/encendidos, después de probarlos."

@@ -1,4 +1,5 @@
 # Publicadores encendidos en el servidor, uno por línea. Vale cuando la línea llega a servidor-aprobado.
-# Sacar la línea lo apaga (sin cortar la corrida en curso). Nombres válidos: sbs, vigia
+# Sacar la línea lo apaga (sin cortar la corrida en curso). Nombres válidos: sbs, vigia, ejecutor
+# "ejecutor" (tareas de GitHub en el servidor) necesita además el código de registro: servidor/ejecutor.sh
 sbs
 vigia

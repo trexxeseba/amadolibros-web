@@ -1,0 +1,44 @@
+[Unit]
+Description=Ejecutor propio de GitHub Actions (sólo tareas que pidan la etiqueta amado-servidor)
+Wants=network-online.target
+After=network-online.target
+# Encendido a propósito: sin este archivo no arranca. Lo pone servidor/ejecutor.sh después de registrar.
+ConditionPathExists=/etc/ejecutor/encendido
+
+[Service]
+# Usuario propio: corre código de las tareas de GitHub y no puede leer nada de los publicadores ni del lector.
+User=ejecutor
+Group=ejecutor
+WorkingDirectory=/var/lib/ejecutor/runner
+ExecStart=/var/lib/ejecutor/runner/run.sh
+Restart=always
+RestartSec=60
+# Al parar, el programa cancela la tarea en curso y avisa a GitHub antes de salir.
+KillSignal=SIGTERM
+TimeoutStopSec=2min
+# Los publicadores tienen prioridad: un núcleo como máximo, poco peso cuando hay competencia y memoria con techo.
+Nice=10
+CPUWeight=20
+CPUQuota=100%
+IOWeight=20
+MemoryHigh=1G
+MemoryMax=1200M
+TasksMax=512
+OOMScoreAdjust=500
+# Sin sudo ni forma de ganar permisos, y con el resto del servidor en sólo lectura.
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadWritePaths=/var/lib/ejecutor
+# Las claves y los datos de los publicadores ni se ven desde acá.
+InaccessiblePaths=-/etc/vintage -/var/lib/vintage -/var/lib/vintage-version -/etc/ejecutor
+
+[Install]
+WantedBy=multi-user.target
