@@ -8,6 +8,9 @@ RAMA=$(cat "${VINTAGE_VERSION_ARCHIVO:-/etc/vintage/version-aprobada}" 2>/dev/nu
 [[ "$RAMA" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "Nombre de versión inválido."; exit 1; }
 exec 9>"${VINTAGE_VERSION_LOCK:-/run/vintage-version.lock}"
 flock -n 9 || exit 0
+# Con el candado tomado no hay otra revisión en curso: un candado de git que quedó de un corte (reinicio o corte de luz en medio
+# de un fetch o un checkout) no es de nadie. git no lo saca solo y, mientras esté, falla todo pedido: el servidor no recibiría más versiones.
+rm -f "$REPO/.git/index.lock" "$REPO/.git/shallow.lock"
 # La versión se da por instalada recién cuando la instalación terminó bien y queda anotada acá. Si la instalación falla
 # a mitad, no se anota: el código vuelve a la versión anterior y a los 5 minutos se intenta de nuevo.
 MARCA=${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}
