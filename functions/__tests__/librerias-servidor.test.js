@@ -377,7 +377,7 @@ test('seguir la versión aprobada: si la instalación falla, no se da por instal
   const v1 = publicar('v1');
   git(dir, 'clone', '-q', '--branch', 'servidor-aprobado', 'file://' + origen, repo);
   fs.writeFileSync(path.join(bin, 'systemctl'), `#!/bin/bash\necho "systemctl $*" >> "${registro}"\n`, {mode: 0o755});
-  const correr = () => spawnSync('bash', [new URL('../../servidor/seguir-version.sh', import.meta.url).pathname], {encoding: 'utf8', env: {...process.env, PATH: bin + ':' + process.env.PATH, VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: path.join(dir, 'no-existe'), VINTAGE_VERSION_LOCK: path.join(dir, 'candado'), VINTAGE_VERSION_MARCA: marca}});
+  const correr = () => spawnSync('bash', [new URL('../../servidor/seguir-version.sh', import.meta.url).pathname], {encoding: 'utf8', env: {...process.env, PATH: bin + ':' + process.env.PATH, VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: path.join(dir, 'no-existe'), VINTAGE_VERSION_LOCK: path.join(dir, 'candado'), VINTAGE_VERSION_MARCA: marca, VINTAGE_EJECUTABLES: path.join(dir, 'guiones'), VINTAGE_UNIDADES: path.join(dir, 'unidades'), VINTAGE_ETC: path.join(dir, 'etc')}});
   const leido = () => fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').trim().split('\n') : [];
   const instalada = () => fs.existsSync(marca) ? fs.readFileSync(marca, 'utf8').trim() : null;
   // Primera vez: instala y anota. Segunda, sin cambios: no hace nada.
@@ -389,13 +389,14 @@ test('seguir la versión aprobada: si la instalación falla, no se da por instal
   const falla = correr();
   assert.equal(falla.status, 1); assert.match(falla.stdout, /La instalación falló/);
   assert.equal(instalada(), v1); assert.equal(git(repo, 'rev-parse', 'HEAD'), v1);
-  assert.deepEqual(leido().slice(2), ['instala v2']);
+  // Además repone los guiones y unidades de antes y recarga systemd (functions/__tests__/servidor-vuelta-atras.test.js).
+  assert.deepEqual(leido().slice(2), ['instala v2', 'systemctl daemon-reload']);
   // A la hora siguiente se intenta de nuevo (antes veía "ya estoy en esa versión" y salía sin reparar).
-  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(2), ['instala v2', 'instala v2']);
+  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(2), ['instala v2', 'systemctl daemon-reload', 'instala v2', 'systemctl daemon-reload']);
   fs.rmSync(path.join(dir, 'romper'));
   assert.equal(correr().status, 0);
   assert.equal(instalada(), v2); assert.equal(git(repo, 'rev-parse', 'HEAD'), v2);
-  assert.deepEqual(leido().slice(4), ['instala v2', 'systemctl try-restart vintage-librerias.service']);
+  assert.deepEqual(leido().slice(6), ['instala v2', 'systemctl try-restart vintage-librerias.service']);
 });
 
 test('aviso automático: manda bien o falla según la señal de vida, y sin dirección cargada no manda nada', async t => {

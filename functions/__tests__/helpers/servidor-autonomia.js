@@ -20,7 +20,9 @@ export async function hasta(cond,ms=15000){const t=Date.now();while(!cond()){if(
 // Carpeta con programas de mentira que van primero en el PATH.
 //  git: con GIT_DOBLE=falla todo pedido de red termina con error enseguida (GitHub rechaza o no resuelve); con
 //       GIT_DOBLE=cuelga se queda esperando (GitHub no contesta). Lo que no usa la red pasa al git de verdad.
-//  systemctl: anota y sale bien.
+//  systemctl: anota y sale bien. Con VINTAGE_UNIDADES puesto imita "enable" y "disable" (el enlace en timers.target.wants),
+//       y con SYSTEMCTL_FALLA=<orden> esa orden falla.
+//  systemd-run: no corre nada; anota lo que se le pidió anotar en servidor_estado ("clave=valor versión").
 export function programas(t){
  const bin=fs.mkdtempSync(path.join(os.tmpdir(),'autonomia-bin-'));t.after(()=>fs.rmSync(bin,{recursive:true,force:true}));
  const pedidos=path.join(bin,'pedidos-git'),systemctl=path.join(bin,'llamadas-systemctl');
@@ -39,8 +41,24 @@ case "$orden" in fetch|clone|ls-remote|pull|push)
 esac
 exec "${GIT_REAL}" "$@"
 `,{mode:0o755});
- fs.writeFileSync(path.join(bin,'systemctl'),`#!/usr/bin/env bash\necho "$*" >> "${systemctl}"\n`,{mode:0o755});
- return {bin,PATH:bin+':'+process.env.PATH,pedidos:()=>lineas(pedidos),systemctl:()=>lineas(systemctl),olvidar:()=>{fs.rmSync(pedidos,{force:true});fs.rmSync(systemctl,{force:true});}};
+ fs.writeFileSync(path.join(bin,'systemctl'),`#!/usr/bin/env bash
+echo "$*" >> "${systemctl}"
+[ "\${SYSTEMCTL_FALLA:-}" != "$1" ] || exit 1
+[ -n "\${VINTAGE_UNIDADES:-}" ] || exit 0
+for u in "$@"; do case "$u" in vintage-*)
+  case "$1" in
+    enable) mkdir -p "$VINTAGE_UNIDADES/timers.target.wants"; ln -sf "../$u" "$VINTAGE_UNIDADES/timers.target.wants/$u";;
+    disable) rm -f "$VINTAGE_UNIDADES/timers.target.wants/$u";;
+  esac;;
+esac; done
+`,{mode:0o755});
+ const estados=path.join(bin,'estados');
+ fs.writeFileSync(path.join(bin,'systemd-run'),`#!/usr/bin/env bash
+while [[ "$1" == -* ]]; do if [ "$1" = -p ]; then shift 2; else shift; fi; done
+[[ "$1" == */node && "$3" == anotar ]] && echo "$4=$5 $6" >> "${estados}"
+exit 0
+`,{mode:0o755});
+ return {bin,estados:()=>lineas(estados),PATH:bin+':'+process.env.PATH,pedidos:()=>lineas(pedidos),systemctl:()=>lineas(systemctl),olvidar:()=>{for(const f of [pedidos,systemctl,estados])fs.rmSync(f,{force:true});}};
 }
 
 // Corre un guion como lo corre systemd: en su propio grupo de procesos, para poder cortarlo entero (guion e hijos) como
@@ -58,17 +76,37 @@ export function mundoVersion(t){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'autonomia-version-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const p=(...x)=>path.join(dir,...x),origen=p('origen'),repo=p('opt'),marca=p('var/instalada'),anotar=p('pasos'),prog=programas(t);
  fs.mkdirSync(path.join(origen,'servidor'),{recursive:true});git(origen,'init','-q','-b','servidor-aprobado');
- fs.writeFileSync(path.join(origen,'servidor/instalar.sh'),'echo "instalar $(git rev-parse HEAD)" >> "$ANOTAR"\n[ -z "${INSTALAR_CUELGA:-}" ] || sleep 600\nexit "${INSTALAR_RC:-0}"\n');
+ // instalar.sh de mentira, con los pasos del de verdad que dejan algo en la máquina: copia los guiones y las unidades de esa
+ // versión, recarga systemd y habilita sus horarios. Después puede quedarse a mitad (INSTALAR_CUELGA) o fallar (INSTALAR_RC).
+ fs.writeFileSync(path.join(origen,'servidor/instalar.sh'),`set -euo pipefail
+AQUI=$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)
+echo "instalar $(git rev-parse HEAD)" >> "$ANOTAR"
+install -d -m 755 "$VINTAGE_EJECUTABLES" "$VINTAGE_UNIDADES"
+for f in "$AQUI"/*.sh; do install -m 755 "$f" "$VINTAGE_EJECUTABLES/"; done
+if [ -d "$AQUI/systemd" ]; then
+  install -m 644 "$AQUI"/systemd/* "$VINTAGE_UNIDADES/"
+  systemctl daemon-reload
+  for u in "$AQUI"/systemd/*.timer; do [ ! -e "$u" ] || systemctl enable --now "$(basename "$u")"; done
+fi
+[ -z "\${INSTALAR_CUELGA:-}" ] || sleep 600
+exit "\${INSTALAR_RC:-0}"
+`);
  fs.writeFileSync(path.join(origen,'n'),'0');git(origen,'add','-A');git(origen,'commit','-q','-m','v0');
  git(dir,'clone','-q','--depth=1','--branch','servidor-aprobado','file://'+origen,repo);
  let n=0;
- const aprobar=()=>{fs.writeFileSync(path.join(origen,'n'),String(++n));git(origen,'commit','-q','-am','v'+n);return git(origen,'rev-parse','HEAD');};
- const env=extra=>({PATH:prog.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_REPO_SERVIDOR:repo,VINTAGE_VERSION_ARCHIVO:p('no-existe'),VINTAGE_VERSION_LOCK:p('version.lock'),VINTAGE_VERSION_MARCA:marca,...extra});
+ // aprobar(archivos): una versión nueva en la rama aprobada; archivos = {ruta: contenido} a agregar o cambiar (null = borrar).
+ const aprobar=(archivos={})=>{fs.writeFileSync(path.join(origen,'n'),String(++n));
+  for(const [f,x] of Object.entries(archivos)){const d=path.join(origen,f);if(x===null)fs.rmSync(d,{force:true});else{fs.mkdirSync(path.dirname(d),{recursive:true});fs.writeFileSync(d,x);}}
+  git(origen,'add','-A');git(origen,'commit','-q','-m','v'+n);return git(origen,'rev-parse','HEAD');};
+ // Lo que hay instalado en la máquina: {ruta: contenido} de guiones y unidades, y los horarios habilitados.
+ const arbol=d=>fs.existsSync(d)?Object.fromEntries(fs.readdirSync(d,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>[path.relative(d,path.join(e.parentPath,e.name)),fs.readFileSync(path.join(e.parentPath,e.name),'utf8')]).sort()):{};
+ const instalado=()=>({guiones:arbol(p('usr-local-lib-vintage')),unidades:arbol(p('etc-systemd-system')),habilitados:fs.existsSync(p('etc-systemd-system/timers.target.wants'))?fs.readdirSync(p('etc-systemd-system/timers.target.wants')).sort():[]});
+ const env=extra=>({PATH:prog.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_REPO_SERVIDOR:repo,VINTAGE_VERSION_ARCHIVO:p('no-existe'),VINTAGE_VERSION_LOCK:p('version.lock'),VINTAGE_VERSION_MARCA:marca,VINTAGE_EJECUTABLES:p('usr-local-lib-vintage'),VINTAGE_UNIDADES:p('etc-systemd-system'),VINTAGE_ETC:p('etc-vintage'),...extra});
  const SCRIPT=path.join(SERVIDOR,'seguir-version.sh');
  const correr=(extra={})=>{const r=spawnSync('bash',[SCRIPT],{encoding:'utf8',env:env(extra)});return {rc:r.status,salida:r.stdout+r.stderr};};
  // Muchas revisiones seguidas en un solo proceso: devuelve el código de salida de cada una.
  const ciclos=(veces,extra={})=>spawnSync('bash',['-c','for i in $(seq "$1"); do bash "$2" >/dev/null 2>&1; echo $?; done','-',String(veces),SCRIPT],{encoding:'utf8',env:env(extra)}).stdout.trim().split('\n').map(Number);
- return {dir,p,origen,repo,marca,prog,aprobar,correr,ciclos,env,SCRIPT,
+ return {dir,p,origen,repo,marca,prog,aprobar,correr,ciclos,env,SCRIPT,instalado,
   empezar:(extra={})=>lanzar([SCRIPT],env(extra)),
   cabeza:()=>git(repo,'rev-parse','HEAD'),instalada:()=>fs.existsSync(marca)?fs.readFileSync(marca,'utf8').trim():null,
   pasos:()=>lineas(anotar),limpio:()=>git(repo,'status','--porcelain')===''};

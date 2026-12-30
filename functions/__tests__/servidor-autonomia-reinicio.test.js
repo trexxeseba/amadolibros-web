@@ -179,7 +179,7 @@ test('la subida de SBS cortada a la mitad: la siguiente corre, publica y no deja
 test('si del corte queda vivo un proceso con el candado, la subida siguiente se saltea sin romper nada (systemd no deja que pase)',async t=>{
  // Fuera de systemd puede pasar: muere el guion y queda un hijo. Con systemd no: al cortar mata el grupo entero.
  const m=mundoSbs(t);fs.mkdirSync(m.base,{recursive:true});
- const dueno=lanzar(['-c','exec 9>"$1"; flock -n 9; sleep 600','-',path.join(m.base,'corrida.lock')],{PATH:process.env.PATH});t.after(()=>dueno.cortar());
+ const dueno=lanzar(['-c','exec 9>"$1"; flock 9; sleep 600','-',path.join(m.base,'corrida.lock')],{PATH:process.env.PATH});t.after(()=>dueno.cortar());
  await hasta(()=>spawnSync('flock',['-n',path.join(m.base,'corrida.lock'),'true']).status===1);
  // La subida espera su turno (45 minutos en el servidor; acá, un segundo) y después se va sin correr, que no es una falla.
  const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'1'});assert.equal(r.rc,0);assert.match(r.salida,/Sigue habiendo una corrida en curso: no se lanza otra/);assert.deepEqual(r.pasos,[]);
