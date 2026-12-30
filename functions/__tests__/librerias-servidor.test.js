@@ -382,8 +382,9 @@ test('seguir la versión aprobada: si la instalación falla, no se da por instal
   const instalada = () => fs.existsSync(marca) ? fs.readFileSync(marca, 'utf8').trim() : null;
   // Primera vez: instala y anota. Segunda, sin cambios: no hace nada.
   assert.equal(correr().status, 0); assert.equal(instalada(), v1);
-  assert.deepEqual(leido(), ['instala v1', 'systemctl try-restart vintage-librerias.service']);
-  assert.equal(correr().status, 0); assert.equal(leido().length, 2, 'sin versión nueva no reinstala');
+  // Antes de instalar mira si el lector corre, para dejarlo igual si hay que volver atrás.
+  assert.deepEqual(leido(), ['systemctl is-active vintage-librerias.service', 'instala v1', 'systemctl try-restart vintage-librerias.service']);
+  assert.equal(correr().status, 0); assert.equal(leido().length, 3, 'sin versión nueva no reinstala');
   // Versión nueva cuya instalación falla: no se anota, el código vuelve a v1 y no se reinicia el lector.
   const v2 = publicar('v2'); fs.writeFileSync(path.join(dir, 'romper'), '');
   const falla = correr();
@@ -391,13 +392,13 @@ test('seguir la versión aprobada: si la instalación falla, no se da por instal
   assert.equal(instalada(), v1); assert.equal(git(repo, 'rev-parse', 'HEAD'), v1);
   // Además repone los guiones y unidades de antes, recarga systemd y mira si el lector quedó corriendo con el código nuevo
   // (acá no corre: no hay nada que reiniciar). Ver functions/__tests__/servidor-vuelta-atras*.test.js.
-  assert.deepEqual(leido().slice(2), ['instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service']);
+  assert.deepEqual(leido().slice(3), ['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service']);
   // A la hora siguiente se intenta de nuevo (antes veía "ya estoy en esa versión" y salía sin reparar).
-  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(2), ['instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service']);
+  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(3), [...['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service'], ...['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service']]);
   fs.rmSync(path.join(dir, 'romper'));
   assert.equal(correr().status, 0);
   assert.equal(instalada(), v2); assert.equal(git(repo, 'rev-parse', 'HEAD'), v2);
-  assert.deepEqual(leido().slice(8), ['instala v2', 'systemctl try-restart vintage-librerias.service']);
+  assert.deepEqual(leido().slice(11), ['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl try-restart vintage-librerias.service']);
 });
 
 test('aviso automático: manda bien o falla según la señal de vida, y sin dirección cargada no manda nada', async t => {

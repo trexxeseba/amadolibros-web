@@ -30,8 +30,8 @@ es_version() { [[ "$1" =~ ^[0-9a-f]{40}$ ]]; }
 EJECUTABLES=${VINTAGE_EJECUTABLES:-/usr/local/lib/vintage}
 UNIDADES=${VINTAGE_UNIDADES:-/etc/systemd/system}
 ETC=${VINTAGE_ETC:-/etc/vintage}
-# En la copia: ejecutables/ y unidades/ (lo instalado), "version" (la versión buena a la que corresponden), "completa" (la
-# copia terminó) y "pendiente" (hay una instalación en curso o sin cerrar; adentro, la versión que se estaba instalando).
+# En la copia: ejecutables/ y unidades/ (lo instalado), "version" (la versión buena a la que corresponden), "lector" (si el
+# lector de librerías corría antes de instalar: activo o apagado), "completa" (la copia terminó) y "pendiente" (hay una instalación en curso o sin cerrar; adentro, la versión que se estaba instalando).
 RESPALDO=$(dirname "$MARCA")/antes-de-instalar
 # Unidades de Vintage instaladas y sus enlaces de "habilitada" (en las carpetas *.wants), con la ruta desde $UNIDADES.
 unidades_puestas() { [ ! -d "$UNIDADES" ] || (cd "$UNIDADES" && find . -name 'vintage-*' ! -type d); }
@@ -44,6 +44,12 @@ guardar_instalado() {
   # A qué commit hay que volver. Siempre: también en la primera instalación, que no tiene versión anotada.
   es_version "$1" || return 1
   echo "$1" > "$RESPALDO/version" || return 1
+  # Cómo está el lector de librerías antes de tocar nada: la vuelta atrás lo tiene que dejar igual.
+  case "$(estado_lector)" in
+    active|activating|reloading) echo activo > "$RESPALDO/lector" || return 1;;
+    inactive|failed|deactivating) echo apagado > "$RESPALDO/lector" || return 1;;
+    *) echo "No se pudo saber si el lector de librerías está corriendo."; return 1;;
+  esac
   : > "$RESPALDO/completa"
 }
 # ¿Quedó igual a la copia? Un archivo de más, de menos o distinto, y la vuelta atrás no se da por hecha.
@@ -101,21 +107,41 @@ anotar() {
 borrar_copia() { rm -f "$RESPALDO/pendiente" && rm -rf "$RESPALDO"; }
 # El lector de librerías es el único servicio que queda corriendo de una revisión a otra, con el código que había cuando
 # arrancó. Si arrancó durante la instalación fallida (lo reinicia este guion, o lo levanta systemd por su cuenta), sigue con
-# el código nuevo aunque el disco ya tenga el anterior. Por eso, con todo repuesto: si corre, se reinicia y se comprueba que
-# sea otro proceso. Si no corre, no hay nada que hacer: arranca con lo repuesto. Si systemd no contesta, no se da por hecho.
+# el código nuevo aunque el disco ya tenga el anterior. Y si la instalación lo paró y no volvió a levantar, quedan las
+# librerías sin leer. Por eso la vuelta atrás lo deja como estaba antes de instalar (anotado en la copia, en "lector"):
+#   - corría: tiene que quedar corriendo, con un proceso de verdad, arrancado ya con el código repuesto;
+#   - estaba apagado: no se enciende. Si alguien lo encendió mientras tanto, se lo reinicia para que tome lo repuesto.
+# Si no se confirma, la vuelta atrás no terminó: la revisión siguiente (a los 5 minutos) vuelve a mirar.
 LECTOR=vintage-librerias.service
+estado_lector() { systemctl is-active "$LECTOR" 2>/dev/null || true; }
+proceso_lector() { systemctl show -p MainPID --value "$LECTOR" 2>/dev/null || true; }
 lector_con_lo_repuesto() {
-  local antes despues
-  case "$(systemctl is-active "$LECTOR" 2>/dev/null || true)" in
-    inactive|failed) return 0;;
+  local previo estado antes despues
+  previo=$(cat "$RESPALDO/lector" 2>/dev/null || true)
+  case "$previo" in activo|apagado) ;; *) echo "La copia guardada no dice si el lector de librerías corría antes de instalar."; return 1;; esac
+  estado=$(estado_lector)
+  case "$estado" in
+    inactive|failed) [ "$previo" = activo ] || return 0;;
     active|activating|reloading|deactivating) ;;
     *) echo "No se pudo saber si el lector de librerías está corriendo."; return 1;;
   esac
-  antes=$(systemctl show -p MainPID --value "$LECTOR" 2>/dev/null || true)
-  systemctl restart "$LECTOR" || { echo "No se pudo reiniciar el lector de librerías con el código repuesto."; return 1; }
-  despues=$(systemctl show -p MainPID --value "$LECTOR" 2>/dev/null || true)
-  if [[ ! "$despues" =~ ^[0-9]+$ ]] || { [ "$despues" != 0 ] && [ "$despues" = "$antes" ]; }; then
-    echo "No se pudo confirmar que el lector de librerías reinició con el código repuesto."; return 1
+  # "lector-reiniciado" dice que, ya con el código repuesto, el proceso que podía tener el código nuevo dejó de existir.
+  # Desde ahí, cualquier proceso del lector arrancó con lo repuesto: si corre, no hace falta reiniciarlo de nuevo.
+  if [ ! -e "$RESPALDO/lector-reiniciado" ] || [ "$estado" != active ]; then
+    antes=$(proceso_lector)
+    systemctl restart "$LECTOR" || { echo "No se pudo reiniciar el lector de librerías con el código repuesto."; return 1; }
+    despues=$(proceso_lector)
+    if [[ ! "$despues" =~ ^[0-9]+$ ]] || { [ "$despues" != 0 ] && [ "$despues" = "$antes" ]; }; then
+      echo "No se pudo confirmar que el lector de librerías reinició con el código repuesto."; return 1
+    fi
+    : > "$RESPALDO/lector-reiniciado" || return 1
+    estado=$(estado_lector)
+  fi
+  # Estaba apagado, alguien lo encendió y al reiniciarlo no quedó corriendo: vuelve a estar como antes de instalar.
+  if [ "$previo" = apagado ]; then case "$estado" in inactive|failed) return 0;; esac; fi
+  despues=$(proceso_lector)
+  if [ "$estado" != active ] || [[ ! "$despues" =~ ^[1-9][0-9]*$ ]]; then
+    echo "El lector de librerías no quedó corriendo con el código repuesto (estado: ${estado:-sin respuesta}; proceso: ${despues:-sin respuesta})."; return 1
   fi
 }
 # Vuelve a la versión buena: su código, sus guiones y unidades, y el lector corriendo con eso. Da 0 sólo si cada cosa quedó

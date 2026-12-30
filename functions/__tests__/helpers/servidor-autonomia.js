@@ -52,10 +52,16 @@ for u in "$@"; do case "$u" in vintage-*)
     enable) mkdir -p "$VINTAGE_UNIDADES/timers.target.wants"; ln -sf "../$u" "$VINTAGE_UNIDADES/timers.target.wants/$u"; [ "$2" != --now ] || : > "$A/$u";;
     disable) rm -f "$VINTAGE_UNIDADES/timers.target.wants/$u"; [ "$2" != --now ] || rm -f "$A/$u";;
     is-enabled) if [ -L "$VINTAGE_UNIDADES/timers.target.wants/$u" ]; then echo enabled; else echo disabled; exit 1; fi;;
-    is-active) if [ -e "$A/$u" ]; then echo active; else echo inactive; exit 3; fi;;
+    is-active) if [ ! -e "$A/$u" ]; then echo inactive; exit 3; elif [ "$(cut -d' ' -f1 "$A/$u")" = 0 ]; then echo activating; exit 3; else echo active; fi;;
     # Un servicio que corre: se anota su proceso y con qué código arrancó (el commit que había en el repositorio en ese momento).
-    restart) echo "$$ $(git -C "$VINTAGE_REPO_SERVIDOR" rev-parse HEAD)" > "$A/$u";;
-    try-restart) [ ! -e "$A/$u" ] || echo "$$ $(git -C "$VINTAGE_REPO_SERVIDOR" rev-parse HEAD)" > "$A/$u";;
+    # Con LECTOR_NO_ARRANCA=1 el reinicio lo para y no logra levantarlo. Con LECTOR_SIN_PROCESO=1 systemd dice que reinició
+    # pero el proceso muere enseguida: queda esperando el rearranque, sin proceso (MainPID 0).
+    restart|try-restart)
+      if [ "$1" = restart ] || [ -e "$A/$u" ]; then
+        if [ -n "\${LECTOR_NO_ARRANCA:-}" ]; then rm -f "$A/$u"; exit 1; fi
+        pid=$$; [ -z "\${LECTOR_SIN_PROCESO:-}" ] || pid=0
+        echo "$pid $(git -C "$VINTAGE_REPO_SERVIDOR" rev-parse HEAD)" > "$A/$u"
+      fi;;
     show) if [ -s "$A/$u" ]; then cut -d' ' -f1 "$A/$u"; else echo 0; fi;;
   esac;;
 esac; done

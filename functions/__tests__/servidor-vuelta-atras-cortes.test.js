@@ -76,7 +76,7 @@ test('caso 2: instala bien pero falla el reinicio del lector: es una instalació
  assert.deepEqual(m.instalado(),antes);assert.deepEqual([m.instalada(),m.cabeza()],[v0,v0]);
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
  // El lector no estaba corriendo: se lo mira después de reponer y no hay nada que reiniciar.
- assert.deepEqual(m.prog.systemctl().filter(x=>/librerias/.test(x)),['try-restart vintage-librerias.service','is-active vintage-librerias.service']);
+ assert.deepEqual(m.prog.systemctl().filter(x=>/librerias/.test(x)),['is-active vintage-librerias.service','try-restart vintage-librerias.service','is-active vintage-librerias.service']);
  const ok=m.correr();assert.equal(ok.rc,0,ok.salida);assert.equal(m.instalada(),v1);
 });
 
@@ -180,4 +180,69 @@ test('si el código no queda en el commit de la versión buena, la vuelta atrás
  assert.equal(m.correr({GIT_DOBLE:'falla'}).rc,1);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
  fs.writeFileSync(m.p(RESPALDO,'version'),v0+'\n');m.prog.olvidar();
  assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);assert.equal(m.cabeza(),v0);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
+});
+
+// ───────────── El lector tiene que quedar como estaba antes de instalar ─────────────
+
+const corriendo=m=>fs.existsSync(m.p(LECTOR))&&Number(lector(m).pid)>0;
+const previo=m=>fs.readFileSync(m.p(RESPALDO,'lector'),'utf8').trim();
+
+test('el lector corría antes de instalar, el reinicio lo para y no lo levanta: no es una vuelta atrás completa con las librerías apagadas',t=>{
+ const {m,antes,v0}=conLector(t),v1=m.aprobar(V1);m.prog.olvidar();
+ const r=m.correr({LECTOR_NO_ARRANCA:'1'});
+ assert.equal(r.rc,1);assert.equal(corriendo(m),false,'el lector quedó apagado');
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`],'y eso no se informa como recuperado');
+ assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente'))&&fs.existsSync(m.p(RESPALDO,'completa')),'la copia y su pendiente quedan');
+ assert.equal(previo(m),'activo','en la copia quedó anotado que antes de instalar corría');
+ // Otra revisión en la que sigue sin levantar: lo anotado no se pisa con el estado de ahora (apagado).
+ m.prog.olvidar();assert.equal(m.correr({GIT_DOBLE:'falla',LECTOR_NO_ARRANCA:'1'}).rc,1);
+ assert.equal(previo(m),'activo');assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);assert.deepEqual(m.prog.pedidos(),[]);
+ // Cuando levanta, termina: corriendo, con el código repuesto.
+ m.prog.olvidar();assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.ok(corriendo(m));assert.equal(lector(m).codigo,v0);assert.deepEqual(m.instalado(),antes);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
+});
+
+test('el lector se paró durante una instalación cortada: la vuelta atrás lo vuelve a levantar, y si no puede queda incompleta',async t=>{
+ const {m,v0}=conLector(t),v1=m.aprobar(V1);await cortarInstalando(m);fs.rmSync(m.p(LECTOR));m.prog.olvidar();
+ assert.equal(m.correr({GIT_DOBLE:'falla',SYSTEMCTL_FALLA:'restart'}).rc,1);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);assert.equal(previo(m),'activo','el estado de antes sobrevive al corte');
+ m.prog.olvidar();assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.ok(corriendo(m));assert.equal(lector(m).codigo,v0);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
+});
+
+test('systemd dice que reinició el lector pero no queda ningún proceso: tampoco es una vuelta atrás completa',async t=>{
+ const {m,v0}=conLector(t),v1=m.aprobar(V1);await cortarTrasReiniciarLector(m,v1);m.prog.olvidar();
+ const r=m.correr({GIT_DOBLE:'falla',LECTOR_SIN_PROCESO:'1'});
+ assert.equal(r.rc,1);assert.equal(lector(m).pid,'0');
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
+ assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente'))&&fs.existsSync(m.p(RESPALDO,'completa')),'la copia y su pendiente quedan');
+ // A la revisión siguiente systemd ya lo levantó por su cuenta (Restart=always): corre lo repuesto, alcanza con comprobarlo.
+ fs.writeFileSync(m.p(LECTOR),`300 ${v0}\n`);m.prog.olvidar();
+ assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
+ assert.ok(!m.prog.systemctl().some(x=>/restart/.test(x)),'no lo reinicia otra vez: el proceso con el código nuevo ya no existía');assert.equal(lector(m).pid,'300');
+});
+
+test('si a la revisión siguiente el lector sigue sin proceso, se lo vuelve a levantar',async t=>{
+ const {m,v0}=conLector(t),v1=m.aprobar(V1);await cortarTrasReiniciarLector(m,v1);
+ assert.equal(m.correr({GIT_DOBLE:'falla',LECTOR_SIN_PROCESO:'1'}).rc,1);m.prog.olvidar();
+ assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.ok(corriendo(m));assert.equal(lector(m).codigo,v0);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
+});
+
+test('un lector que estaba apagado antes de instalar no se enciende al volver atrás',async t=>{
+ const {m,antes,v0}=conV0(t),v1=m.aprobar(V1);m.prog.olvidar();
+ assert.equal(m.correr({INSTALAR_RC:'1'}).rc,1);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.deepEqual(m.instalado(),antes);
+ assert.equal(fs.existsSync(m.p(LECTOR)),false);assert.ok(!m.prog.systemctl().some(x=>/^(re)?start/.test(x)),'ni se intenta');
+ // Lo mismo tras un corte.
+ await cortarInstalando(m);assert.equal(previo(m),'apagado');m.prog.olvidar();
+ assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);assert.equal(fs.existsSync(m.p(LECTOR)),false);assert.equal(m.cabeza(),v0);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
+});
+
+test('si la copia no dice cómo estaba el lector antes de instalar, la vuelta atrás no se da por completa',async t=>{
+ const {m}=conLector(t),v1=m.aprobar(V1);await cortarInstalando(m);fs.rmSync(m.p(RESPALDO,'lector'));m.prog.olvidar();
+ assert.equal(m.correr({GIT_DOBLE:'falla'}).rc,1);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
 });
