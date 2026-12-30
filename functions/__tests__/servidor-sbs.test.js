@@ -20,7 +20,7 @@ function mundo(t,{hermes=true,modo='real',falla=false}={}){
  escribir('scripts/vintage-cloud/run.mjs',`import fs from 'node:fs';const a=process.argv,d=a[a.indexOf('--dir')+1];if(process.env.LISTA_VISTA&&process.env.VINTAGE_HERMES_PUBLICADAS)fs.copyFileSync(process.env.VINTAGE_HERMES_PUBLICADAS,process.env.LISTA_VISTA);fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+(process.env.VINTAGE_RENEW_SECRET==='${CLAVE}')+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');fs.writeFileSync(d+'/connection.json','x');fs.writeFileSync(d+'/publisher.sqlite','x');${falla?'process.exitCode=1;':''}`);
  escribir('scripts/vintage-cloud/d1.mjs',`export const d1Client=()=>async()=>{if(process.env.CANDADO==='falla')throw new Error('x');return process.env.CANDADO==='ocupado'?[{dueno:'x'}]:[];};`);
  escribir('scripts/vintage-cloud/aviso.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
- escribir('scripts/vintage-cloud/servidor-estado.mjs',`import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'estado '+process.argv.slice(3,5).join(' ')+'\\n');`);
+ escribir('scripts/vintage-cloud/servidor-estado.mjs',`import fs from 'node:fs';if(process.env.ESTADO_FALLA)process.exit(1);fs.appendFileSync(process.env.ANOTAR,'estado '+process.argv.slice(3,5).join(' ')+'\\n');`);
  git(repo,'add','-A');git(repo,'commit','-q','-m','x');
  if(hermes){git(repo,'checkout','-q','-b','hermes-datos');escribir('publicadas-vintage.json','{}');git(repo,'add','-A');git(repo,'commit','-q','-m','d');git(repo,'checkout','-q','main');}
  const marca=path.join(dir,'instalada');fs.writeFileSync(marca,spawnSync('git',['rev-parse','main'],{cwd:repo,encoding:'utf8'}).stdout);
@@ -106,7 +106,7 @@ test('la prueba y las fechas no corren si otro está publicando o la base no con
 test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
  const r=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base,VINTAGE_ESPERA_CANDADO:'1'}});
- assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/espera hasta 1 segundos/);assert.match(r.stdout,/Sigue habiendo una corrida en curso/);
+ assert.equal(r.status,75,'la hora perdida no sale como una subida que corrió');assert.match(r.stdout,/espera hasta 1 segundos/);assert.match(r.stdout,/Sigue habiendo una corrida en curso/);
  const f=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT,'fechas'],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});assert.equal(f.status,0,f.stderr);assert.match(f.stdout,/Ya hay una corrida en curso/);
  const c=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT,'keepalive'],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});assert.equal(c.status,75,'una comprobación que no corrió no pasa por buena');
 });
@@ -121,6 +121,44 @@ test('la subida que encuentra el candado tomado espera su turno y publica, en ve
  const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30'});
  assert.equal(r.rc,0,r.salida);assert.match(r.salida,/espera hasta 30 segundos/);assert.match(r.salida,/arranca la subida/);
  assert.ok(r.pasos.includes('run publicar true true'),r.pasos.join('|'));
+ assert.ok(!r.pasos.some(x=>x.startsWith('estado sbs_candado')),'sin copia aprobada del código todavía no anota la espera, y corre igual');
+});
+// Otra corrida de la máquina tiene el candado durante `segundos`. Devuelve cuando ya lo tomó.
+function ocupar(t,m,segundos){
+ const lock=path.join(m.base,'corrida.lock'),listo=path.join(m.base,'tomado-'+segundos);
+ const otra=spawn('flock',[lock,'sh','-c',`touch "${listo}"; exec sleep ${segundos}`],{stdio:'ignore'});t.after(()=>otra.kill());
+ const hasta=Date.now()+5000;while(!fs.existsSync(listo)&&Date.now()<hasta)spawnSync('sleep',['0.05']);
+ assert.ok(fs.existsSync(listo),'la otra corrida no llegó a tomar el candado');
+ return otra;
+}
+test('la espera del candado queda anotada: esperando y arranco; si se agota, espera_agotada y sale con 75 sin correr ni mandar otro aviso',t=>{
+ const m=mundo(t);assert.equal(m.correr().rc,0);const antes=m.correr('keepalive').pasos.length;
+ ocupar(t,m,2);
+ const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30'});
+ assert.equal(r.rc,0,r.salida);
+ assert.deepEqual(r.pasos.slice(antes),['estado sbs_candado esperando','estado sbs_candado arranco','run publicar true true','aviso false','estado sbs_lista_hermes leida','borrar '+CLAVE]);
+ // Sin espera no se anota nada del candado: una corrida normal queda igual que antes.
+ const normal=m.correr();assert.deepEqual(normal.pasos.slice(r.pasos.length),['run publicar true true','aviso false','estado sbs_lista_hermes leida','borrar '+CLAVE]);
+ const otra=ocupar(t,m,20);
+ const a=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'1'});otra.kill();
+ assert.equal(a.rc,75,a.salida);assert.match(a.salida,/Espera agotada/);
+ assert.deepEqual(a.pasos.slice(normal.pasos.length),['estado sbs_candado esperando','estado sbs_candado espera_agotada'],'no corre, y el aviso lo manda la vigilancia');
+});
+test('si no se puede anotar la espera, la subida corre igual',t=>{
+ const m=mundo(t);assert.equal(m.correr().rc,0);
+ for(const extra of [{ESTADO_FALLA:'1'},{CLOUDFLARE_ACCOUNT_ID:''}]){
+  const antes=m.correr('keepalive').pasos.length;
+  ocupar(t,m,2);
+  const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30',...extra});
+  if(extra.ESTADO_FALLA){assert.equal(r.rc,0,r.salida);assert.deepEqual(r.pasos.slice(antes),['run publicar true true','aviso false','borrar '+CLAVE]);}
+  // Sin variables no puede publicar (como siempre), pero la espera no cambia el motivo ni rompe antes.
+  else{assert.equal(r.rc,1);assert.match(r.salida,/arranca la subida[\s\S]*Faltan variables: CLOUDFLARE_ACCOUNT_ID/);}
+ }
+ // La copia local no es la versión aprobada: no se corre código sin comprobar para anotar, y la subida sigue.
+ const antes=m.correr('keepalive').pasos.length;m.enMain('nuevo.txt','x');fs.writeFileSync(m.marca,spawnSync('git',['rev-parse','main'],{cwd:path.join(m.dir,'origen'),encoding:'utf8'}).stdout);
+ ocupar(t,m,2);
+ const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30'});assert.equal(r.rc,0,r.salida);
+ assert.deepEqual(r.pasos.slice(antes),['run publicar true true','aviso false','estado sbs_lista_hermes leida','borrar '+CLAVE]);
 });
 test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');

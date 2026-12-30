@@ -13,15 +13,29 @@ mkdir -p "$BASE/motor"
 exec 9>"$BASE/corrida.lock"
 # La subida espera su turno: de madrugada comparte el candado con las fechas (vintage-sbs-fechas, a los :07) y, si se iba
 # apenas lo encontraba tomado, perdía la hora entera (pasó el 30/12 a las 04:29, 06:29 y 07:29 de Uruguay). Pasada la espera
-# se va sin correr, que no es una falla. Una comprobación no espera: tiene que saber que no corrió (75 = ocupado).
+# se va sin correr y sale con 75 (ocupado). Una comprobación no espera: tiene que saber que no corrió (75 también).
 ESPERA_CANDADO=${VINTAGE_ESPERA_CANDADO:-2700}
 [[ "$ESPERA_CANDADO" =~ ^[0-9]+$ ]] || ESPERA_CANDADO=2700
+# La espera queda anotada en D1 (servidor_estado, clave sbs_candado: esperando, arranco, espera_agotada) para que la vigilancia
+# (scripts/vintage-cloud/vigilancia.mjs) no tome por caída una subida que espera su turno, y sepa cuándo se rindió. Se anota con
+# la copia del código sólo si ya es la versión aprobada. Si no se puede anotar (sin copia, sin variables, D1 sin contestar) la
+# subida sigue igual: la vigilancia se queda con lo que ve en las corridas, como antes.
+anotar_candado() {
+  local v
+  v=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
+  [[ "$v" =~ ^[0-9a-f]{40}$ ]] || return 0
+  [ "$(git -C "$REPO" rev-parse -q --verify HEAD 2>/dev/null || true)" = "$v" ] || return 0
+  (cd "$REPO" && timeout -k 5 "${VINTAGE_ANOTAR_ESPERA:-20}" node scripts/vintage-cloud/servidor-estado.mjs anotar sbs_candado "$1" "${v:0:7}") >/dev/null 2>&1 || true
+}
 case "$PEDIDA" in
   publicar)
     if ! flock -n 9; then
       echo "Hay otra corrida en curso: la subida espera hasta $ESPERA_CANDADO segundos."
-      flock -w "$ESPERA_CANDADO" 9 || { echo "Sigue habiendo una corrida en curso: no se lanza otra."; exit 0; }
+      anotar_candado esperando
+      # 75 = ocupado: la hora se perdió y systemd la muestra distinta de una subida que corrió. El mail lo manda la vigilancia.
+      flock -w "$ESPERA_CANDADO" 9 || { echo "Sigue habiendo una corrida en curso: no se lanza otra. Espera agotada."; anotar_candado espera_agotada; exit 75; }
       echo "La otra corrida terminó: arranca la subida."
+      anotar_candado arranco
     fi;;
   fechas) flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 0; };;
   *) flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 75; };;
