@@ -8,7 +8,7 @@
 #      buena con lo que hay en la máquina. Sin red. Si no se puede, se corta ahí: no se instala otra cosa encima.
 #   2. Recién entonces se le pregunta a GitHub si hay versión nueva.
 #   3. Instalar es: traer el código, correr instalar.sh, reiniciar el lector y anotar la versión. Si cualquiera de esos pasos
-#      falla, se vuelve atrás entero (código, guiones, unidades) y queda anotado.
+#      falla, se vuelve atrás entero (código, guiones, unidades, y el lector corriendo con eso) y queda anotado.
 set -euo pipefail
 REPO=${VINTAGE_REPO_SERVIDOR:-/opt/amadolibros-web}
 RAMA=$(cat "${VINTAGE_VERSION_ARCHIVO:-/etc/vintage/version-aprobada}" 2>/dev/null || echo servidor-aprobado)
@@ -35,12 +35,15 @@ ETC=${VINTAGE_ETC:-/etc/vintage}
 RESPALDO=$(dirname "$MARCA")/antes-de-instalar
 # Unidades de Vintage instaladas y sus enlaces de "habilitada" (en las carpetas *.wants), con la ruta desde $UNIDADES.
 unidades_puestas() { [ ! -d "$UNIDADES" ] || (cd "$UNIDADES" && find . -name 'vintage-*' ! -type d); }
+#   guardar_instalado COMMIT_AL_QUE_VOLVER
 guardar_instalado() {
   rm -rf "$RESPALDO" || return 1
   install -d -m 700 "$RESPALDO" "$RESPALDO/ejecutables" "$RESPALDO/unidades" || return 1
   if [ -d "$EJECUTABLES" ]; then (cd "$EJECUTABLES" && find . ! -type d -exec cp -a --parents -t "$RESPALDO/ejecutables" {} +) || return 1; fi
   if [ -d "$UNIDADES" ]; then (cd "$UNIDADES" && find . -name 'vintage-*' ! -type d -exec cp -a --parents -t "$RESPALDO/unidades" {} +) || return 1; fi
-  if es_version "$INSTALADA"; then echo "$INSTALADA" > "$RESPALDO/version" || return 1; fi
+  # A qué commit hay que volver. Siempre: también en la primera instalación, que no tiene versión anotada.
+  es_version "$1" || return 1
+  echo "$1" > "$RESPALDO/version" || return 1
   : > "$RESPALDO/completa"
 }
 # ¿Quedó igual a la copia? Un archivo de más, de menos o distinto, y la vuelta atrás no se da por hecha.
@@ -96,13 +99,36 @@ anotar() {
 # Borra la copia. Primero "pendiente", de un solo paso: si un corte deja el borrado a medias, lo que queda ya no cuenta como
 # copia buena (reponer desde una copia a medio borrar sacaría guiones que sí tienen que estar).
 borrar_copia() { rm -f "$RESPALDO/pendiente" && rm -rf "$RESPALDO"; }
-# Vuelve a la versión buena: su código (si se sabe cuál es) y sus guiones y unidades. Da 0 sólo si quedó todo repuesto;
-# recién ahí se borra la copia. Si algo no se pudo, la copia y su "pendiente" quedan para la próxima revisión.
-#   volver_atras VERSION_BUENA
+# El lector de librerías es el único servicio que queda corriendo de una revisión a otra, con el código que había cuando
+# arrancó. Si arrancó durante la instalación fallida (lo reinicia este guion, o lo levanta systemd por su cuenta), sigue con
+# el código nuevo aunque el disco ya tenga el anterior. Por eso, con todo repuesto: si corre, se reinicia y se comprueba que
+# sea otro proceso. Si no corre, no hay nada que hacer: arranca con lo repuesto. Si systemd no contesta, no se da por hecho.
+LECTOR=vintage-librerias.service
+lector_con_lo_repuesto() {
+  local antes despues
+  case "$(systemctl is-active "$LECTOR" 2>/dev/null || true)" in
+    inactive|failed) return 0;;
+    active|activating|reloading|deactivating) ;;
+    *) echo "No se pudo saber si el lector de librerías está corriendo."; return 1;;
+  esac
+  antes=$(systemctl show -p MainPID --value "$LECTOR" 2>/dev/null || true)
+  systemctl restart "$LECTOR" || { echo "No se pudo reiniciar el lector de librerías con el código repuesto."; return 1; }
+  despues=$(systemctl show -p MainPID --value "$LECTOR" 2>/dev/null || true)
+  if [[ ! "$despues" =~ ^[0-9]+$ ]] || { [ "$despues" != 0 ] && [ "$despues" = "$antes" ]; }; then
+    echo "No se pudo confirmar que el lector de librerías reinició con el código repuesto."; return 1
+  fi
+}
+# Vuelve a la versión buena: su código, sus guiones y unidades, y el lector corriendo con eso. Da 0 sólo si cada cosa quedó
+# comprobada; recién ahí se borra la copia. Si algo no se pudo, la copia y su "pendiente" quedan para la próxima revisión.
+#   volver_atras COMMIT_AL_QUE_VOLVER
 volver_atras() {
   local bien=si
-  if es_version "$1"; then git checkout -q --force --detach "$1" || bien=no; fi
+  # El código: tiene que saberse a qué commit volver y quedar parado exactamente ahí.
+  if ! es_version "$1"; then echo "La copia guardada no dice a qué versión corresponde."; bien=no
+  elif ! git checkout -q --force --detach "$1" 2>/dev/null || [ "$(git rev-parse HEAD 2>/dev/null)" != "$1" ]; then echo "No se pudo volver el código a ${1:0:7}."; bien=no; fi
   restaurar_instalado || bien=no
+  # El lector se reinicia sólo con código y guiones ya repuestos: reiniciarlo antes lo dejaría otra vez con lo que no va.
+  if [ "$bien" = si ]; then lector_con_lo_repuesto || bien=no; fi
   [ "$bien" = si ] || return 1
   borrar_copia
 }
@@ -133,26 +159,25 @@ fi
 git fetch -q --depth=1 origin "$RAMA"
 NUEVA=$(git rev-parse FETCH_HEAD)
 [ "$NUEVA" != "$INSTALADA" ] || exit 0
-# A dónde volver si falla: la última versión anotada como instalada, si está en la máquina; si no, el código que hay ahora.
+# A dónde volver si falla: la última versión anotada como instalada, si está en la máquina; si no (la primera instalación),
+# el código que hay ahora. Ese commit se guarda con la copia: un corte no puede dejar la vuelta atrás sin destino.
 ANTERIOR=$(git rev-parse HEAD)
 if es_version "$INSTALADA" && git cat-file -e "$INSTALADA^{commit}" 2>/dev/null; then ANTERIOR=$INSTALADA; fi
 
 # 3. Instalar. Todo lo que cambia algo va dentro de instalar_nueva: si un paso falla, se vuelve atrás.
-if ! guardar_instalado; then
+if ! guardar_instalado "$ANTERIOR"; then
   echo "No se pudo guardar la copia de lo instalado: no se instala nada; se reintenta en la próxima revisión."
   rm -rf "$RESPALDO" || true
   anotar "fallo sin_copia_previa" "$NUEVA"
   exit 1
 fi
 echo "$NUEVA" > "$RESPALDO/pendiente"
-LECTOR_REINICIADO=no
 instalar_nueva() {
   git checkout -q --force --detach FETCH_HEAD || return 1
   echo "Versión aprobada nueva: $(git rev-parse --short HEAD). Se instala."
   bash servidor/instalar.sh || return 1
   # El lector toma el código nuevo en su próximo arranque; si está corriendo, se reinicia (retoma la misma vuelta).
-  LECTOR_REINICIADO=si
-  systemctl try-restart vintage-librerias.service || return 1
+  systemctl try-restart "$LECTOR" || return 1
   # La anotación se escribe aparte y se cambia de nombre: nunca queda a medio escribir.
   install -d -m 755 "$(dirname "$MARCA")" || return 1
   echo "$NUEVA" > "$MARCA.nueva" && mv -f "$MARCA.nueva" "$MARCA" || return 1
@@ -164,11 +189,9 @@ if ! instalar_nueva; then
     anotar "fallo vuelta_atras_completa" "$NUEVA"
   else
     # No se insiste acá: la copia guardada queda, y la próxima revisión empieza por terminar la vuelta atrás.
-    echo "La instalación falló y NO se pudieron reponer los guiones y unidades de la versión anterior. Se reintenta en la próxima revisión."
+    echo "La instalación falló y NO se pudo completar la vuelta atrás a la versión anterior. Se reintenta en la próxima revisión."
     anotar "fallo vuelta_atras_incompleta" "$NUEVA"
   fi
-  # Si el lector llegó a reiniciarse con el código nuevo, se lo manda de nuevo para que tome el que quedó.
-  [ "$LECTOR_REINICIADO" = no ] || systemctl try-restart vintage-librerias.service || true
   exit 1
 fi
 borrar_copia || true

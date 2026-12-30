@@ -38,8 +38,8 @@ test('la instalación nueva copia todo y después falla: quedan los guiones y un
  const llamadas=m.prog.systemctl();
  assert.ok(llamadas.includes('enable --now vintage-nuevo.timer'),'la instalación fallida llegó a habilitarlo');
  assert.ok(llamadas.indexOf('disable --now vintage-nuevo.timer')>llamadas.indexOf('enable --now vintage-nuevo.timer'));assert.ok(llamadas.includes('disable --now vintage-nuevo.service'));
- assert.equal(llamadas.at(-1),'daemon-reload');assert.ok(!llamadas.some(x=>/disable[^\n]*vintage-sbs/.test(x)),'lo que ya estaba encendido no se apaga');
- assert.ok(!llamadas.some(x=>x.startsWith('try-restart')),'no reinicia el lector: no hay versión nueva');
+ assert.deepEqual(llamadas.slice(-2),['daemon-reload','is-active vintage-librerias.service'],'recarga systemd y, con todo repuesto, mira el lector');assert.ok(!llamadas.some(x=>/disable[^\n]*vintage-sbs/.test(x)),'lo que ya estaba encendido no se apaga');
+ assert.ok(!llamadas.some(x=>/^(try-)?restart/.test(x)),'no reinicia el lector: no está corriendo');
  // Queda anotado para verlo desde afuera, con la versión que no se pudo instalar.
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
  assert.equal(restos(m),false,'no queda nada pendiente: con todo repuesto, la copia se borra');
@@ -65,7 +65,7 @@ test('si tampoco se puede reponer, no insiste: lo anota, y la revisión siguient
  const {m,antes,v0}=conV0(t),v1=m.aprobar(V1);m.prog.olvidar();
  // La instalación falla y, además, systemd no deja recargar: la reposición no se puede dar por terminada.
  const r=m.correr({INSTALAR_RC:'1',SYSTEMCTL_FALLA:'daemon-reload'});
- assert.equal(r.rc,1);assert.match(r.salida,/NO se pudieron reponer los guiones y unidades/);
+ assert.equal(r.rc,1);assert.match(r.salida,/NO se pudo completar la vuelta atrás/);
  assert.equal(m.pasos().filter(x=>x==='instalar '+v1).length,1,'un solo intento de instalar');assert.equal(m.prog.systemctl().filter(x=>x==='daemon-reload').length,2,'y uno solo de reponer (el otro es del instalador)');
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);assert.equal(m.instalada(),v0);
  // La copia de lo anterior queda guardada. La revisión siguiente NO la reemplaza por lo que hay ahora en la máquina:

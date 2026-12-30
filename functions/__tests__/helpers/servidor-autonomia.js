@@ -53,8 +53,14 @@ for u in "$@"; do case "$u" in vintage-*)
     disable) rm -f "$VINTAGE_UNIDADES/timers.target.wants/$u"; [ "$2" != --now ] || rm -f "$A/$u";;
     is-enabled) if [ -L "$VINTAGE_UNIDADES/timers.target.wants/$u" ]; then echo enabled; else echo disabled; exit 1; fi;;
     is-active) if [ -e "$A/$u" ]; then echo active; else echo inactive; exit 3; fi;;
+    # Un servicio que corre: se anota su proceso y con qué código arrancó (el commit que había en el repositorio en ese momento).
+    restart) echo "$$ $(git -C "$VINTAGE_REPO_SERVIDOR" rev-parse HEAD)" > "$A/$u";;
+    try-restart) [ ! -e "$A/$u" ] || echo "$$ $(git -C "$VINTAGE_REPO_SERVIDOR" rev-parse HEAD)" > "$A/$u";;
+    show) if [ -s "$A/$u" ]; then cut -d' ' -f1 "$A/$u"; else echo 0; fi;;
   esac;;
 esac; done
+# Con SYSTEMCTL_CUELGA=<orden>, esa orden se cumple y después no vuelve: para cortar la corrida justo ahí.
+[ "\${SYSTEMCTL_CUELGA:-}" != "$1" ] || exec sleep 600
 `,{mode:0o755});
  const estados=path.join(bin,'estados');
  fs.writeFileSync(path.join(bin,'systemd-run'),`#!/usr/bin/env bash

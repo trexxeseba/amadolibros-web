@@ -75,8 +75,8 @@ test('caso 2: instala bien pero falla el reinicio del lector: es una instalació
  assert.equal(r.rc,1);assert.match(r.salida,/La instalación falló\. Queda la versión anterior/);
  assert.deepEqual(m.instalado(),antes);assert.deepEqual([m.instalada(),m.cabeza()],[v0,v0]);
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
- // El lector se había mandado a reiniciar con el código nuevo: se lo vuelve a mandar, ya con el anterior en el disco.
- assert.equal(m.prog.systemctl().filter(x=>x==='try-restart vintage-librerias.service').length,2);
+ // El lector no estaba corriendo: se lo mira después de reponer y no hay nada que reiniciar.
+ assert.deepEqual(m.prog.systemctl().filter(x=>/librerias/.test(x)),['try-restart vintage-librerias.service','is-active vintage-librerias.service']);
  const ok=m.correr();assert.equal(ok.rc,0,ok.salida);assert.equal(m.instalada(),v1);
 });
 
@@ -91,7 +91,7 @@ test('caso 2: la versión se anota de forma atómica: nunca queda un archivo a m
 test('caso 3: si systemd no logra apagar el horario nuevo, la vuelta atrás se informa incompleta y la copia se conserva',t=>{
  const {m,antes,v0}=conV0(t),v1=m.aprobar(V1);m.prog.olvidar();
  const r=m.correr({INSTALAR_RC:'1',SYSTEMCTL_FALLA:'disable'});
- assert.equal(r.rc,1);assert.doesNotMatch(r.salida,/con sus guiones y unidades repuestos/);assert.match(r.salida,/NO se pudieron reponer/);
+ assert.equal(r.rc,1);assert.doesNotMatch(r.salida,/con sus guiones y unidades repuestos/);assert.match(r.salida,/NO se pudo completar la vuelta atrás/);
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
  assert.ok(m.instalado().activos.includes('vintage-nuevo.timer'),'el horario nuevo sigue andando: eso es lo que se informa');
  assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente'))&&fs.existsSync(m.p(RESPALDO,'completa')),'la copia buena queda guardada');assert.equal(m.instalada(),v0);
@@ -107,4 +107,77 @@ test('caso 3: con una vuelta atrás incompleta no se instala otra versión encim
  assert.equal(m.pasos().length,antes,'no corre el instalador de la versión 2');assert.equal(m.instalada(),v0);
  assert.equal(m.prog.pedidos().length,pedidos,'ni le pide nada a GitHub en esa revisión');
  const ok=m.correr();assert.equal(ok.rc,0,ok.salida);assert.equal(m.instalada(),v2);assert.deepEqual(m.instalado().activos,['vintage-sbs.timer']);
+});
+
+// ───────────── El lector de librerías y la primera instalación ─────────────
+
+// El lector corriendo: en el doble, su archivo dice qué proceso es y con qué código arrancó.
+const LECTOR='etc-systemd-system.activas/vintage-librerias.service';
+const lector=m=>{const [pid,codigo]=fs.readFileSync(m.p(LECTOR),'utf8').trim().split(' ');return {pid,codigo};};
+function conLector(t){const x=conV0(t);fs.writeFileSync(x.m.p(LECTOR),`100 ${x.v0}\n`);return {...x,antes:x.m.instalado()};}
+// La instalación de la versión 1 cortada justo después de reiniciar el lector y antes de anotar la versión.
+async function cortarTrasReiniciarLector(m,v1){
+ const c=m.empezar({SYSTEMCTL_CUELGA:'try-restart'});await hasta(()=>lector(m).codigo===v1);
+ assert.equal((await c.cortar()).senal,'SIGKILL');
+}
+
+test('corte después de reiniciar el lector y antes de anotar la versión: la vuelta atrás, sin GitHub, deja al lector corriendo el código repuesto',async t=>{
+ const {m,antes,v0}=conLector(t),v1=m.aprobar(V1);await cortarTrasReiniciarLector(m,v1);
+ assert.deepEqual([m.instalada(),m.cabeza(),lector(m).codigo],[v0,v1,v1],'así queda tras el corte: el lector ya corre la versión 1');
+ const proceso=lector(m).pid;m.prog.olvidar();
+ assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.deepEqual([m.instalada(),m.cabeza()],[v0,v0]);assert.deepEqual(m.instalado(),antes);
+ assert.equal(lector(m).codigo,v0,'el lector corre el código repuesto');assert.notEqual(lector(m).pid,proceso,'y es un proceso nuevo');
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
+});
+
+test('si el lector no se puede reiniciar con el código repuesto, la vuelta atrás queda incompleta: copia y pendiente se conservan y se reintenta',async t=>{
+ const {m,v0}=conLector(t),v1=m.aprobar(V1);await cortarTrasReiniciarLector(m,v1);
+ m.prog.olvidar();const r=m.correr({GIT_DOBLE:'falla',SYSTEMCTL_FALLA:'restart'});
+ assert.equal(r.rc,1);assert.match(r.salida,/NO se pudo completar/);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
+ assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente'))&&fs.existsSync(m.p(RESPALDO,'completa')),'la copia y su pendiente quedan');
+ assert.equal(lector(m).codigo,v1,'el lector sigue con el código nuevo: eso es lo que se informa');assert.deepEqual(m.prog.pedidos(),[],'y no se le pide nada a GitHub');
+ // Tampoco alcanza con que systemd diga que reinició: tiene que ser otro proceso.
+ m.prog.olvidar();const mudo=m.p('mudo');fs.mkdirSync(mudo);
+ fs.writeFileSync(mudo+'/systemctl',`#!/usr/bin/env bash\n[ "$1" = restart ] && exit 0\nexec "${m.prog.bin}/systemctl" "$@"\n`,{mode:0o755});
+ assert.equal(m.correr({GIT_DOBLE:'falla',PATH:mudo+':'+m.prog.PATH}).rc,1);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
+ // La revisión siguiente lo vuelve a intentar y, cuando el lector reinicia, termina.
+ m.prog.olvidar();assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.equal(lector(m).codigo,v0);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
+});
+
+test('la instalación falla con el lector corriendo: también ahí se lo deja con el código repuesto, y si no se puede queda incompleta',t=>{
+ const {m,antes,v0}=conLector(t),v1=m.aprobar(V1);
+ // El lector pudo arrancar con el código nuevo mientras se instalaba (lo levanta systemd, no este guion).
+ fs.writeFileSync(m.p(LECTOR),`200 ${v1}\n`);m.prog.olvidar();
+ assert.equal(m.correr({INSTALAR_RC:'1',SYSTEMCTL_FALLA:'restart'}).rc,1);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente')));
+ m.prog.olvidar();fs.writeFileSync(m.p(LECTOR),`200 ${v1}\n`);
+ assert.equal(m.correr({INSTALAR_RC:'1'}).rc,1);assert.equal(lector(m).codigo,v0);assert.deepEqual(m.instalado(),antes);
+ assert.equal(m.prog.estados()[0],`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`);
+});
+
+test('primera instalación, sin versión anotada: corte tras copiar y GitHub caído: el código vuelve al commit que había antes',async t=>{
+ const m=mundoVersion(t),c0=m.cabeza(),vacio=m.instalado();assert.equal(m.instalada(),null);
+ const v0=m.aprobar(V0);assert.notEqual(v0,c0);
+ const c=m.empezar({INSTALAR_CUELGA:'1'});await hasta(()=>m.instalado().activos.includes('vintage-sbs.timer'));assert.equal((await c.cortar()).senal,'SIGKILL');
+ assert.deepEqual([m.instalada(),m.cabeza()],[null,v0],'así queda tras el corte');
+ m.prog.olvidar();assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);
+ assert.equal(m.cabeza(),c0,'el código volvió al commit anterior a la instalación cortada');assert.deepEqual(m.instalado(),vacio);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v0.slice(0,7)}`]);assert.equal(fs.existsSync(m.p(RESPALDO)),false);
+ const ok=m.correr();assert.equal(ok.rc,0,ok.salida);assert.deepEqual([m.instalada(),m.cabeza()],[v0,v0]);
+});
+
+test('si el código no queda en el commit de la versión buena, la vuelta atrás no se da por completa',async t=>{
+ const {m,v0}=conV0(t),v1=m.aprobar(V1);await cortarInstalando(m);
+ // La copia no dice a qué versión corresponde: no hay forma de comprobar a dónde volvió el código.
+ fs.rmSync(m.p(RESPALDO,'version'));m.prog.olvidar();
+ const r=m.correr({GIT_DOBLE:'falla'});assert.equal(r.rc,1);assert.match(r.salida,/NO se pudo completar/);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente')));assert.equal(m.cabeza(),v1);
+ // Lo mismo si dice una versión que no está en la máquina.
+ fs.writeFileSync(m.p(RESPALDO,'version'),'0'.repeat(40)+'\n');m.prog.olvidar();
+ assert.equal(m.correr({GIT_DOBLE:'falla'}).rc,1);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
+ fs.writeFileSync(m.p(RESPALDO,'version'),v0+'\n');m.prog.olvidar();
+ assert.notEqual(m.correr({GIT_DOBLE:'falla'}).rc,0);assert.equal(m.cabeza(),v0);assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
 });
