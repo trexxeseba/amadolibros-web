@@ -106,8 +106,15 @@ test('las unidades arrancan con lo que hay en el disco: sin pasos previos, sin e
 test('de los guiones que lanza systemd, sólo dos le piden algo a GitHub, y el publicador siempre con tiempo máximo',()=>{
  const pedidos=g=>leer(g).split('\n').map((l,i)=>[i+1,l]).filter(([,l])=>!/^\s*#/.test(l)&&/\b(git|traer) (-[^ ]+ )*(fetch|clone|ls-remote|pull|push)\b|curl[^\n]*github/.test(l));
  assert.deepEqual(pedidos('servidor/estrenar-sbs.sh'),[],'el estreno no le pide nada a GitHub');
- // seguir-version.sh: su trabajo es ése. Un solo pedido, y antes de tocar nada.
- const v=pedidos('servidor/seguir-version.sh');assert.equal(v.length,1);assert.match(v[0][1],/^git fetch -q --depth=1 origin "\$RAMA"$/);
+ // seguir-version.sh: su trabajo es ése. Pide una sola vez, la versión aprobada, antes de tocar nada y después de cerrar lo
+ // pendiente (que va sin red). Con la llave de sólo lectura el pedido tiene tres formas (con llave, sin ella si la llave falla,
+ // y sin llave), todas dentro de traer_aprobada; la prueba de la llave (ls-remote) está en servidor/lectura-repo.sh.
+ const v=pedidos('servidor/seguir-version.sh'),g=leer('servidor/seguir-version.sh'),desde=g.indexOf('\ntraer_aprobada() {'),fin=g.indexOf('\n}\n',desde);
+ assert.ok(desde>0&&fin>desde);assert.equal(v.length,3);
+ for(const [n,l] of v){assert.match(l,/git fetch -q --depth=1 origin "\$RAMA"( \|\| rc=\$\?)?(; then)?$/);const pos=g.split('\n').slice(0,n-1).join('\n').length;assert.ok(pos>desde&&pos<fin,`seguir-version.sh:${n} pide fuera de traer_aprobada`);}
+ assert.equal(g.match(/^traer_aprobada$/gm).length,1,'se trae una sola vez');assert.ok(g.indexOf('\ntraer_aprobada\n')>g.indexOf('\n# 2. ¿Hay versión nueva?'),'y después de cerrar lo pendiente');
+ assert.match(g.slice(desde,fin),/timeout -k 5 "\$\{VINTAGE_VERSION_ESPERA:-180\}" git fetch/,'con la llave, el pedido tiene tiempo máximo');
+ const ayuda=pedidos('servidor/lectura-repo.sh');assert.equal(ayuda.length,1);assert.match(ayuda[0][1],/timeout -k 5 "\$\{VINTAGE_LECTURA_ESPERA:-45\}" git ls-remote/,'y la prueba de la llave también');
  // correr-sbs.sh: todo pedido pasa por traer(), que corta a los $VINTAGE_GIT_ESPERA segundos (90 si no se dice otra cosa).
  const s=leer('servidor/correr-sbs.sh');assert.match(s,/^ESPERA_GIT=\$\{VINTAGE_GIT_ESPERA:-90\}$/m);assert.match(s,/^traer\(\) \{ elegir_una_vez; timeout -k 5 "\$ESPERA_GIT" git "\$@"; \}$/m);
  for(const [n,l] of pedidos('servidor/correr-sbs.sh'))assert.match(l,/\btraer (fetch|clone)\b/,`correr-sbs.sh:${n} le pide a GitHub sin tiempo máximo`);
