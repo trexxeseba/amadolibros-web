@@ -86,7 +86,8 @@ test('si la vuelta atrás queda incompleta no hay ningún pedido de red: ni la p
   olvidar();const antes=Date.now(),r=m.correr(extra({...red,SYSTEMCTL_FALLA:'disable'}));
   assert.equal(r.rc,1,r.salida);assert.match(r.salida,/NO se pudo completar la vuelta atrás/);
   assert.deepEqual(pedidos(),[],'ningún pedido de git ni de ssh: '+JSON.stringify(red));assert.deepEqual(m.prog.pedidos(),[]);
-  assert.ok(Date.now()-antes<10000,'y no espera a nadie');
+  // Los dobles colgados esperan 600 segundos: terminar en menos de 30 alcanza para saber que no esperó a nadie, aun con la máquina cargada.
+  const tardo=Date.now()-antes;assert.ok(tardo<30000,'y no espera a nadie: '+tardo+' ms');
   assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);
   assert.ok(fs.existsSync(m.p(RESPALDO,'pendiente'))&&fs.existsSync(m.p(RESPALDO,'completa')),'la copia y su pendiente quedan');
   assert.equal(m.instalada(),v0);assert.equal(fs.readFileSync(m.p('var/lectura'),'utf8'),'con_credencial\n','ni siquiera se toca el estado de lectura');
