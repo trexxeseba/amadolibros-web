@@ -13,6 +13,9 @@ Sólo Amado Vintage. `instalar.sh` no enciende publicadores: sólo se encienden 
 | `estrenar-sbs.sh` | Comprueba cada versión nueva y enciende o apaga según `encendidos`. |
 | `systemd/` | Servicio y horario de la subida (una por hora, o apenas termina la anterior) y de las fechas de madrugada. |
 | `recibir-claves.sh` | Pase de las claves de GitHub al servidor con un candado de un solo uso. Lo maneja `windows/4-claves-publicadores.ps1`. |
+| `respaldar-version.sh` | Respaldo de la versión aprobada instalada, fuera de GitHub: un paquete por versión en `/var/lib/vintage-respaldo`, con su suma. |
+| `restaurar-version.sh` | Restaura una versión desde un paquete, sin GitHub. Comprueba la suma antes de tocar nada. |
+| `respaldo-externo` | Bucket de R2 para la copia externa del respaldo. Vacío = apagada. |
 | `publicadores.secret.example` | Nombres de las variables. Las claves se cargan sólo en el servidor. |
 
 ## Corte de SBS
@@ -44,7 +47,32 @@ servidor. Mientras los dos estén encendidos no se pisan: cada denuncia se anota
 
 **Volver atrás:** sacar `vigia` de `encendidos` y llevarlo a `servidor-aprobado`, con el horario de `vintage-vigia.yml` puesto.
 
+## Respaldo de la versión aprobada
+
+Después de cada instalación que terminó bien, `seguir-version.sh` llama a `respaldar-version.sh`. Queda en
+`/var/lib/vintage-respaldo` un paquete por versión (`<commit>.bundle`, unos 45 MB), su suma (`<commit>.bundle.sha256`), la lista
+`versiones` y una copia de `restaurar-version.sh`. Se conservan las últimas 5. El paquete trae sólo lo que está en git en ese
+commit: las claves de `/etc/vintage` no viajan, y si el árbol trae un archivo con nombre de credencial no se arma.
+Si el respaldo falla, la instalación no cambia: queda anotado en `servidor_estado` (`respaldo_version`) y se reintenta a la hora.
+
+**Copia externa (apagada):** una línea con el nombre de un bucket de R2 en `respaldo-externo`, llevada a `servidor-aprobado`.
+Sube con la credencial de Cloudflare que el servidor ya tiene, vuelve a bajar el paquete y compara la suma. Si esa credencial
+no tiene permiso de R2 queda anotado `fallo_externo http_403` y el respaldo del disco sigue igual.
+
+**Restaurar sin GitHub** (no instala ni enciende nada; al terminar muestra los pasos que siguen):
+
+- En el servidor: `sudo bash /var/lib/vintage-respaldo/restaurar-version.sh <commit> --pisar`. Lo que había queda en
+  `/opt/amadolibros-web.anterior-<fecha>`. Sin `--pisar` no toca una carpeta con contenido.
+- En un servidor nuevo, desde R2: `restaurar-version.sh <commit completo> --externo <bucket>`, con `CLOUDFLARE_ACCOUNT_ID` y
+  `CLOUDFLARE_ADMIN_API_TOKEN` en el entorno. O bajar los dos archivos desde el panel de Cloudflare y pasar el `.bundle`.
+- La copia que usa SBS (`/var/lib/vintage/sbs/repo`) se restaura igual con `--destino`, y después
+  `chown -R vintage:vintage`. Node y los paquetes del sistema los baja `instalar.sh` (nodejs.org y Ubuntu, no GitHub).
+
+**Volver atrás:** revertir el PR y llevarlo a `servidor-aprobado`. Los paquetes ya hechos quedan en el disco; se borran con
+`rm -r /var/lib/vintage-respaldo`.
+
 ## Mirar qué pasó
 
 - Última corrida: `journalctl -u vintage-sbs -n 100`
 - Próximos horarios: `systemctl list-timers 'vintage-*'`
+- Respaldos: `cat /var/lib/vintage-respaldo/versiones` y `journalctl -u vintage-version | grep Respaldo`

@@ -14,7 +14,10 @@ MARCA=${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}
 cd "$REPO"
 git fetch -q --depth=1 origin "$RAMA"
 NUEVA=$(git rev-parse FETCH_HEAD)
-[ "$NUEVA" != "$(cat "$MARCA" 2>/dev/null || true)" ] || exit 0
+# Respaldo de la versión instalada, fuera de GitHub (servidor/respaldar-version.sh). Va después de instalar y nunca cambia
+# el resultado: si falla o tarda, la versión ya quedó instalada igual y el respaldo lo deja anotado y lo reintenta solo.
+respaldar() { [ ! -f servidor/respaldar-version.sh ] || timeout -k 10 600 nice bash servidor/respaldar-version.sh || true; }
+[ "$NUEVA" != "$(cat "$MARCA" 2>/dev/null || true)" ] || { respaldar; exit 0; }
 ANTERIOR=$(git rev-parse HEAD)
 git checkout -q --force --detach FETCH_HEAD
 echo "Versión aprobada nueva: $(git rev-parse --short HEAD). Se instala."
@@ -28,3 +31,4 @@ systemctl try-restart vintage-librerias.service
 install -d -m 755 "$(dirname "$MARCA")"
 echo "$NUEVA" > "$MARCA"
 echo "Versión instalada: $(git rev-parse --short HEAD)."
+respaldar

@@ -1,0 +1,3 @@
+# Copia externa del respaldo de la versión aprobada (servidor/respaldar-version.sh). APAGADA mientras no haya un nombre.
+# Para encenderla: una línea con el nombre de un bucket de R2 que ya exista en la cuenta de Cloudflare del servidor.
+# Vale cuando la línea llega a servidor-aprobado; sacarla la apaga. El respaldo en el disco del servidor va siempre.
