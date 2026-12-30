@@ -16,6 +16,10 @@ git fetch -q --depth=1 origin "$RAMA"
 NUEVA=$(git rev-parse FETCH_HEAD)
 [ "$NUEVA" != "$(cat "$MARCA" 2>/dev/null || true)" ] || exit 0
 ANTERIOR=$(git rev-parse HEAD)
+# Si la instalación anterior quedó cortada (un reinicio, o el tiempo máximo), el código ya es el nuevo pero sin instalar:
+# volver "al de antes" sería quedarse en ése. Se vuelve a la última versión que quedó anotada como instalada, si está acá.
+INSTALADA=$(cat "$MARCA" 2>/dev/null || true)
+if [[ "$INSTALADA" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$INSTALADA^{commit}" 2>/dev/null; then ANTERIOR=$INSTALADA; fi
 git checkout -q --force --detach FETCH_HEAD
 echo "Versión aprobada nueva: $(git rev-parse --short HEAD). Se instala."
 if ! bash servidor/instalar.sh; then
