@@ -98,6 +98,9 @@ jobs:
           # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
           VINTAGE_RITMO: resto
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
+          # Reconciliación con el registro compartido (scripts/vintage-cloud/publicados-hermes.mjs). Apagada salvo que la variable
+          # del repositorio HERMES_RECONCILIAR_D1 valga exactamente "on".
+          HERMES_RECONCILIAR_D1: ${{ vars.HERMES_RECONCILIAR_D1 || 'off' }}
           FUENTE: ${{ inputs.fuente || 'todo' }}
           CANTIDAD: ${{ inputs.cantidad }}
         run: |
