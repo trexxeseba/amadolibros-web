@@ -160,6 +160,26 @@ test('si no se puede anotar la espera, la subida corre igual',t=>{
  const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30'});assert.equal(r.rc,0,r.salida);
  assert.deepEqual(r.pasos.slice(antes),['run publicar true true','aviso false','estado sbs_lista_hermes leida','borrar '+CLAVE]);
 });
+test('con la copia local alterada (mismo commit, archivos cambiados) no se ejecuta su anotador mientras espera el candado',t=>{
+ // Revisión del 30/12/2026: comparar sólo el commit dejaba correr, con las claves en el ambiente, un archivo cambiado a mano.
+ for(const tocado of ['servidor-estado.mjs','d1.mjs']){// el anotador, o algo que el anotador de verdad importa
+  const m=mundo(t);assert.equal(m.correr().rc,0);const copia=path.join(m.base,'repo'),antes=m.correr('keepalive').pasos.length;
+  fs.appendFileSync(path.join(copia,'scripts/vintage-cloud/servidor-estado.mjs'),tocado==='d1.mjs'?"\nawait import('./d1.mjs');":"\nfs.appendFileSync(process.env.ANOTAR,'CODIGO_ALTERADO\\n');");
+  if(tocado==='d1.mjs'){git(copia,'add','-A');git(copia,'commit','-q','-m','importa');fs.writeFileSync(m.marca,spawnSync('git',['rev-parse','HEAD'],{cwd:copia,encoding:'utf8'}).stdout);
+   fs.appendFileSync(path.join(copia,'scripts/vintage-cloud/d1.mjs'),"\nimport fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'CODIGO_ALTERADO\\n');");}
+  const otra=ocupar(t,m,20);
+  const a=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'1'});otra.kill();
+  // Espera igual y se va con 75; lo único que se pierde es la anotación.
+  assert.equal(a.rc,75,a.salida);assert.match(a.salida,/espera hasta 1 segundos[\s\S]*Espera agotada/);
+  assert.deepEqual(a.pasos.slice(antes),[],tocado+': no se ejecutó nada de la copia alterada');
+ }
+ // Con el candado libre a tiempo, la subida repone la versión aprobada (como siempre) y publica; tampoco anota con la copia alterada.
+ const m=mundo(t);assert.equal(m.correr().rc,0);const copia=path.join(m.base,'repo'),antes=m.correr('keepalive').pasos.length;
+ fs.appendFileSync(path.join(copia,'scripts/vintage-cloud/servidor-estado.mjs'),"\nfs.appendFileSync(process.env.ANOTAR,'CODIGO_ALTERADO\\n');");
+ ocupar(t,m,2);
+ const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30'});assert.equal(r.rc,0,r.salida);
+ assert.deepEqual(r.pasos.slice(antes),['run publicar true true','aviso false','estado sbs_lista_hermes leida','borrar '+CLAVE]);
+});
 test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
  for(const f of fs.readdirSync(new URL('systemd/',RAIZ)).filter(f=>/^vintage-sbs.*\.service$/.test(f)))assert.match(leer('systemd/'+f),/^ConditionPathExists=\/etc\/vintage\/sbs-encendido$/m);

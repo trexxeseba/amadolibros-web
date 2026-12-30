@@ -18,13 +18,18 @@ ESPERA_CANDADO=${VINTAGE_ESPERA_CANDADO:-2700}
 [[ "$ESPERA_CANDADO" =~ ^[0-9]+$ ]] || ESPERA_CANDADO=2700
 # La espera queda anotada en D1 (servidor_estado, clave sbs_candado: esperando, arranco, espera_agotada) para que la vigilancia
 # (scripts/vintage-cloud/vigilancia.mjs) no tome por caída una subida que espera su turno, y sepa cuándo se rindió. Se anota con
-# la copia del código sólo si ya es la versión aprobada. Si no se puede anotar (sin copia, sin variables, D1 sin contestar) la
+# la copia del código sólo si ya es la versión aprobada y está intacta. Si no se puede anotar (sin copia, copia cambiada, sin variables, D1 sin contestar) la
 # subida sigue igual: la vigilancia se queda con lo que ve en las corridas, como antes.
 anotar_candado() {
   local v
   v=$(cat "${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}" 2>/dev/null || true)
   [[ "$v" =~ ^[0-9a-f]{40}$ ]] || return 0
+  # La misma comprobación que hace la subida más abajo antes de correr código de la copia: es ese commit, nadie tocó sus archivos
+  # y la copia está entera. Comparar sólo el commit dejaba correr un archivo cambiado a mano, con las claves en el ambiente.
+  # Si la otra corrida está cambiando la copia en este momento, tampoco pasa: se omite la anotación y se espera igual.
   [ "$(git -C "$REPO" rev-parse -q --verify HEAD 2>/dev/null || true)" = "$v" ] || return 0
+  git -C "$REPO" diff --quiet HEAD -- 2>/dev/null || return 0
+  git -C "$REPO" fsck --connectivity-only >/dev/null 2>&1 || return 0
   (cd "$REPO" && timeout -k 5 "${VINTAGE_ANOTAR_ESPERA:-20}" node scripts/vintage-cloud/servidor-estado.mjs anotar sbs_candado "$1" "${v:0:7}") >/dev/null 2>&1 || true
 }
 case "$PEDIDA" in
