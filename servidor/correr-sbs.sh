@@ -11,8 +11,21 @@ mkdir -p "$BASE/motor"
 
 # Una sola a la vez en esta máquina. Entre máquinas decide el candado de D1 (scripts/vintage-cloud/corridas.mjs).
 exec 9>"$BASE/corrida.lock"
-# La subida que encuentra otra en curso no es una falla; una comprobación sí tiene que saber que no corrió (75 = ocupado).
-flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; case "$PEDIDA" in keepalive|prueba) exit 75;; *) exit 0;; esac; }
+# La subida espera su turno: de madrugada comparte el candado con las fechas (vintage-sbs-fechas, a los :07) y, si se iba
+# apenas lo encontraba tomado, perdía la hora entera (pasó el 30/12 a las 04:29, 06:29 y 07:29 de Uruguay). Pasada la espera
+# se va sin correr, que no es una falla. Una comprobación no espera: tiene que saber que no corrió (75 = ocupado).
+ESPERA_CANDADO=${VINTAGE_ESPERA_CANDADO:-2700}
+[[ "$ESPERA_CANDADO" =~ ^[0-9]+$ ]] || ESPERA_CANDADO=2700
+case "$PEDIDA" in
+  publicar)
+    if ! flock -n 9; then
+      echo "Hay otra corrida en curso: la subida espera hasta $ESPERA_CANDADO segundos."
+      flock -w "$ESPERA_CANDADO" 9 || { echo "Sigue habiendo una corrida en curso: no se lanza otra."; exit 0; }
+      echo "La otra corrida terminó: arranca la subida."
+    fi;;
+  fechas) flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 0; };;
+  *) flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 75; };;
+esac
 
 faltan=()
 for v in VINTAGE_REPO_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN IP_RISK_LISTS_TOKEN SBS_EMAIL SBS_PASSWORD; do

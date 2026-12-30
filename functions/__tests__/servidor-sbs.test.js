@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 
 const RAIZ=new URL('../../servidor/',import.meta.url),SCRIPT=new URL('correr-sbs.sh',RAIZ).pathname;
 const git=(cwd,...a)=>{const r=spawnSync('git',['-c','user.name=t','-c','user.email=t@t','-c','commit.gpgsign=false',...a],{cwd,encoding:'utf8'});assert.equal(r.status,0,r.stderr);};
@@ -105,9 +105,22 @@ test('la prueba y las fechas no corren si otro está publicando o la base no con
 });
 test('si ya hay una corrida en curso no lanza otra',t=>{
  const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
- const r=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});
- assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Ya hay una corrida en curso/);
+ const r=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base,VINTAGE_ESPERA_CANDADO:'1'}});
+ assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/espera hasta 1 segundos/);assert.match(r.stdout,/Sigue habiendo una corrida en curso/);
+ const f=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT,'fechas'],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});assert.equal(f.status,0,f.stderr);assert.match(f.stdout,/Ya hay una corrida en curso/);
  const c=spawnSync('flock',[path.join(m.base,'corrida.lock'),'bash',SCRIPT,'keepalive'],{encoding:'utf8',env:{PATH:process.env.PATH,VINTAGE_BASE:m.base}});assert.equal(c.status,75,'una comprobación que no corrió no pasa por buena');
+});
+test('la subida que encuentra el candado tomado espera su turno y publica, en vez de perder la hora',t=>{
+ const m=mundo(t);fs.mkdirSync(m.base,{recursive:true});
+ const lock=path.join(m.base,'corrida.lock'),listo=path.join(m.base,'tomado');
+ // Otra corrida (las fechas de madrugada) tiene el candado y lo suelta a los 2 segundos.
+ const otra=spawn('flock',[lock,'sh','-c',`touch "${listo}"; sleep 2`],{stdio:'ignore'});
+ t.after(()=>otra.kill());
+ const hasta=Date.now()+5000;while(!fs.existsSync(listo)&&Date.now()<hasta)spawnSync('sleep',['0.05']);
+ assert.ok(fs.existsSync(listo),'la otra corrida no llegó a tomar el candado');
+ const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'30'});
+ assert.equal(r.rc,0,r.salida);assert.match(r.salida,/espera hasta 30 segundos/);assert.match(r.salida,/arranca la subida/);
+ assert.ok(r.pasos.includes('run publicar true true'),r.pasos.join('|'));
 });
 test('los servicios nacen apagados y el instalador no los enciende',()=>{
  const leer=f=>fs.readFileSync(new URL(f,RAIZ),'utf8');
