@@ -42,11 +42,10 @@ test('la instalación nueva copia todo y después falla: quedan los guiones y un
  assert.ok(!llamadas.some(x=>x.startsWith('try-restart')),'no reinicia el lector: no hay versión nueva');
  // Queda anotado para verlo desde afuera, con la versión que no se pudo instalar.
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`]);
- assert.equal(restos(m)&&fs.existsSync(m.p('var/antes-de-instalar/pendiente')),false,'no queda nada pendiente');
+ assert.equal(restos(m),false,'no queda nada pendiente: con todo repuesto, la copia se borra');
  // Las carpetas conservan sus permisos (la copia guardada es sólo de root) y cada guion sigue siendo ejecutable.
  for(const d of ['usr-local-lib-vintage','etc-systemd-system'])assert.equal(fs.statSync(m.p(d)).mode&0o777,0o755,d);
  assert.equal(fs.statSync(m.p('usr-local-lib-vintage/correr-sbs.sh')).mode&0o777,0o755);assert.equal(fs.statSync(m.p('etc-systemd-system/vintage-sbs.service')).mode&0o777,0o644);
- assert.equal(fs.statSync(m.p('var/antes-de-instalar')).mode&0o777,0o700);
 });
 
 test('la revisión siguiente reintenta la misma versión; si vuelve a fallar repone otra vez, y cuando anda queda la nueva',t=>{
@@ -70,22 +69,22 @@ test('si tampoco se puede reponer, no insiste: lo anota, y la revisión siguient
  assert.equal(m.pasos().filter(x=>x==='instalar '+v1).length,1,'un solo intento de instalar');assert.equal(m.prog.systemctl().filter(x=>x==='daemon-reload').length,2,'y uno solo de reponer (el otro es del instalador)');
  assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_incompleta ${v1.slice(0,7)}`]);assert.equal(m.instalada(),v0);
  // La copia de lo anterior queda guardada. La revisión siguiente NO la reemplaza por lo que hay ahora en la máquina:
- // vuelve a intentar la instalación, falla de nuevo, y esta vez la reposición termina bien.
- assert.ok(fs.existsSync(m.p('var/antes-de-instalar/pendiente')));
+ // primero termina la vuelta atrás con esa copia, y recién después vuelve a intentar la instalación (que falla de nuevo y se repone).
+ assert.ok(fs.existsSync(m.p('var/antes-de-instalar/pendiente')));assert.equal(fs.statSync(m.p('var/antes-de-instalar')).mode&0o777,0o700,'la copia guardada es sólo de root');
  fs.writeFileSync(m.p('usr-local-lib-vintage/correr-sbs.sh'),'a medias\n');// lo instalado queda peor entre una revisión y otra
  const r2=m.correr({INSTALAR_RC:'1'});assert.equal(r2.rc,1);assert.match(r2.salida,/con sus guiones y unidades repuestos/);
  assert.deepEqual(m.instalado(),antes);assert.equal(m.prog.estados().at(-1),`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`);
 });
 
 test('se retira la versión que no instaló: la revisión siguiente termina la vuelta atrás aunque no haya nada nuevo que instalar',t=>{
- const {m,antes,v0}=conV0(t);m.aprobar(V1);
+ const {m,antes,v0}=conV0(t),v1=m.aprobar(V1);
  assert.equal(m.correr({INSTALAR_RC:'1',SYSTEMCTL_FALLA:'daemon-reload'}).rc,1);
  // Alguien vuelve la rama aprobada a la versión anterior (lo normal ante una versión que no instala).
  fs.writeFileSync(path.join(m.origen,'.git/refs/heads/servidor-aprobado'),v0+'\n');m.prog.olvidar();
- const r=m.correr();assert.equal(r.rc,0,r.salida);assert.match(r.salida,/Quedaba una vuelta atrás sin terminar: se repusieron/);
+ const r=m.correr();assert.equal(r.rc,0,r.salida);assert.match(r.salida,/Quedaba una instalación sin terminar: se repusieron/);
  assert.deepEqual(m.instalado(),antes);assert.deepEqual([m.instalada(),m.cabeza()],[v0,v0]);assert.equal(restos(m),false);
  assert.equal(m.pasos().at(-1).startsWith('instalar '+v0),false,'no reinstala la versión que ya estaba instalada');
- assert.deepEqual(m.prog.estados(),[`version_instalacion=instalada vuelta_atras_completa ${v0.slice(0,7)}`]);
+ assert.deepEqual(m.prog.estados(),[`version_instalacion=fallo vuelta_atras_completa ${v1.slice(0,7)}`],'anotado con la versión que no instaló');
  m.prog.olvidar();assert.equal(m.correr().rc,0);assert.deepEqual(m.prog.systemctl(),[],'y después, nada más que hacer');
 });
 

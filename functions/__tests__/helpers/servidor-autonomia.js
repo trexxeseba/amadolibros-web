@@ -45,10 +45,14 @@ exec "${GIT_REAL}" "$@"
 echo "$*" >> "${systemctl}"
 [ "\${SYSTEMCTL_FALLA:-}" != "$1" ] || exit 1
 [ -n "\${VINTAGE_UNIDADES:-}" ] || exit 0
+# Lo que systemd tiene andando no está en el disco: acá se lleva en una carpeta aparte (un archivo por unidad activa).
+A="\${VINTAGE_UNIDADES}.activas"; mkdir -p "$A"
 for u in "$@"; do case "$u" in vintage-*)
   case "$1" in
-    enable) mkdir -p "$VINTAGE_UNIDADES/timers.target.wants"; ln -sf "../$u" "$VINTAGE_UNIDADES/timers.target.wants/$u";;
-    disable) rm -f "$VINTAGE_UNIDADES/timers.target.wants/$u";;
+    enable) mkdir -p "$VINTAGE_UNIDADES/timers.target.wants"; ln -sf "../$u" "$VINTAGE_UNIDADES/timers.target.wants/$u"; [ "$2" != --now ] || : > "$A/$u";;
+    disable) rm -f "$VINTAGE_UNIDADES/timers.target.wants/$u"; [ "$2" != --now ] || rm -f "$A/$u";;
+    is-enabled) if [ -L "$VINTAGE_UNIDADES/timers.target.wants/$u" ]; then echo enabled; else echo disabled; exit 1; fi;;
+    is-active) if [ -e "$A/$u" ]; then echo active; else echo inactive; exit 3; fi;;
   esac;;
 esac; done
 `,{mode:0o755});
@@ -100,7 +104,8 @@ exit "\${INSTALAR_RC:-0}"
   git(origen,'add','-A');git(origen,'commit','-q','-m','v'+n);return git(origen,'rev-parse','HEAD');};
  // Lo que hay instalado en la máquina: {ruta: contenido} de guiones y unidades, y los horarios habilitados.
  const arbol=d=>fs.existsSync(d)?Object.fromEntries(fs.readdirSync(d,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>[path.relative(d,path.join(e.parentPath,e.name)),fs.readFileSync(path.join(e.parentPath,e.name),'utf8')]).sort()):{};
- const instalado=()=>({guiones:arbol(p('usr-local-lib-vintage')),unidades:arbol(p('etc-systemd-system')),habilitados:fs.existsSync(p('etc-systemd-system/timers.target.wants'))?fs.readdirSync(p('etc-systemd-system/timers.target.wants')).sort():[]});
+ const instalado=()=>({guiones:arbol(p('usr-local-lib-vintage')),unidades:arbol(p('etc-systemd-system')),habilitados:fs.existsSync(p('etc-systemd-system/timers.target.wants'))?fs.readdirSync(p('etc-systemd-system/timers.target.wants')).sort():[],
+  activos:fs.existsSync(p('etc-systemd-system.activas'))?fs.readdirSync(p('etc-systemd-system.activas')).sort():[]});
  const env=extra=>({PATH:prog.PATH,HOME:dir,ANOTAR:anotar,VINTAGE_REPO_SERVIDOR:repo,VINTAGE_VERSION_ARCHIVO:p('no-existe'),VINTAGE_VERSION_LOCK:p('version.lock'),VINTAGE_VERSION_MARCA:marca,VINTAGE_EJECUTABLES:p('usr-local-lib-vintage'),VINTAGE_UNIDADES:p('etc-systemd-system'),VINTAGE_ETC:p('etc-vintage'),...extra});
  const SCRIPT=path.join(SERVIDOR,'seguir-version.sh');
  const correr=(extra={})=>{const r=spawnSync('bash',[SCRIPT],{encoding:'utf8',env:env(extra)});return {rc:r.status,salida:r.stdout+r.stderr};};
