@@ -31,7 +31,9 @@ case "\${SSH_MODO:-}" in
   cuelga_despues) [ "$(wc -l < "${p('ssh')}")" -le 1 ] || { sleep 20; exit 255; };;
 esac
 exec git upload-pack "${origen}"`);
-  programa(p('bin/systemctl'), `echo "systemctl $*" >> "${p('registro')}"`);
+  // systemctl de mentira: anota lo que le piden; si le preguntan por un servicio, no está corriendo. systemd-run no hace nada.
+  programa(p('bin/systemctl'), `echo "systemctl $*" >> "${p('registro')}"\n[ "$1" != is-active ] || { echo inactive; exit 3; }`);
+  programa(p('bin/systemd-run'), 'exit 0');
   programa(p('bin/chown'), `echo "$*" >> "${p('chown')}"`);
   programa(p('bin/runuser'), 'shift 3\nexec "$@"');
   if (spawnSync('bash', ['-c', 'command -v flock']).status !== 0) programa(p('bin/flock'), 'exit 0');
@@ -112,7 +114,7 @@ test('seguir-version.sh: sin llave lee como hoy; con llave sigue recibiendo vers
     const base = m.p('servidor' + (++n)), repo = base + '/repo', marca = base + '/estado/instalada';
     git(m.dir, 'clone', '-q', '--branch', 'servidor-aprobado', m.publica, repo); git(repo, 'remote', 'set-url', 'origin', direccion);
     if (llave) { fs.mkdirSync(base + '/etc/repo-lectura', {recursive: true}); fs.copyFileSync(m.p('llave'), base + '/etc/repo-lectura/llave'); }
-    const seguir = extra => m.correr([RAIZ + 'servidor/seguir-version.sh'], {VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: base + '/no-existe', VINTAGE_VERSION_LOCK: base + '/candado', VINTAGE_VERSION_MARCA: marca, VINTAGE_ETC: base + '/etc', ...extra});
+    const seguir = extra => m.correr([RAIZ + 'servidor/seguir-version.sh'], {VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: base + '/no-existe', VINTAGE_VERSION_LOCK: base + '/candado', VINTAGE_VERSION_MARCA: marca, VINTAGE_ETC: base + '/etc', VINTAGE_EJECUTABLES: base + '/guiones', VINTAGE_UNIDADES: base + '/unidades', ...extra});
     return {seguir, repo, instalada: () => m.lineas(marca)[0] ?? null, lectura: () => fs.existsSync(base + '/estado/lectura') ? fs.readFileSync(base + '/estado/lectura', 'utf8') : null};
   };
   const v1 = git(m.origen, 'rev-parse', 'servidor-aprobado');
@@ -352,7 +354,7 @@ test('seguir-version.sh con llave: la prueba pegada al pedido, lee servidor-apro
     const base = m.p('servidor' + (++n)), repo = base + '/repo', marca = base + '/estado/instalada';
     git(m.dir, 'clone', '-q', '--branch', 'servidor-aprobado', m.publica, repo); git(repo, 'remote', 'set-url', 'origin', direccion);
     if (llave) { fs.mkdirSync(base + '/etc/repo-lectura', {recursive: true}); fs.copyFileSync(m.p('llave'), base + '/etc/repo-lectura/llave'); }
-    const seguir = extra => { const antes = Date.now(), r = m.correr([RAIZ + 'servidor/seguir-version.sh'], {VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: base + '/no-existe', VINTAGE_VERSION_LOCK: base + '/candado', VINTAGE_VERSION_MARCA: marca, VINTAGE_ETC: base + '/etc', ...extra}); return {...r, tardo: Date.now() - antes}; };
+    const seguir = extra => { const antes = Date.now(), r = m.correr([RAIZ + 'servidor/seguir-version.sh'], {VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: base + '/no-existe', VINTAGE_VERSION_LOCK: base + '/candado', VINTAGE_VERSION_MARCA: marca, VINTAGE_ETC: base + '/etc', VINTAGE_EJECUTABLES: base + '/guiones', VINTAGE_UNIDADES: base + '/unidades', ...extra}); return {...r, tardo: Date.now() - antes}; };
     return {seguir, repo, base, instalada: () => m.lineas(marca)[0] ?? null, lectura: () => m.lineas(base + '/estado/lectura')[0] ?? null};
   };
   const v1 = git(m.origen, 'rev-parse', 'servidor-aprobado');
