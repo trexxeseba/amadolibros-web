@@ -1,0 +1,67 @@
+name: Publicar supervisor externo
+
+# Publica en Cloudflare worker-supervisor/ (amado-supervisor): mira en D1 si el servidor de Hetzner, la subida de SBS y
+# el vigía de denuncias de Amado Vintage dan señales. No pausa, no relanza y no toca Mercado Libre.
+# SÓLO a mano y sólo desde main: mergear código no lo publica ni lo cambia.
+#  - modo registrar (el de siempre): anota lo que hubiera avisado y no manda mails.
+#  - modo avisar: manda los mails. Para apagarlos se vuelve a correr con modo registrar.
+# Destinatario de los mails: secreto SUPERVISOR_EMAIL_TO de este repositorio (no va escrito en el código).
+on:
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'registrar = sólo anota, sin mails. avisar = manda mails.'
+        type: choice
+        options: [registrar, avisar]
+        default: registrar
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker-supervisor
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Publicar
+        env:
+          MODO: ${{ inputs.modo }}
+        run: |
+          case "$MODO" in registrar|avisar) ;; *) echo "modo inválido"; exit 1;; esac
+          npx wrangler@3.114.17 deploy --config worker-supervisor/wrangler.toml --var "SUPERVISOR_MODO:$MODO" | tee -a "$GITHUB_STEP_SUMMARY"
+      # Cloudflare sólo deja cargar secretos cuando el Worker ya está publicado. Los valores nunca se imprimen.
+      - name: Cargar secretos del mail
+        env:
+          MODO: ${{ inputs.modo }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SUPERVISOR_EMAIL_TO: ${{ secrets.SUPERVISOR_EMAIL_TO }}
+        run: |
+          falta=""
+          for nombre in RESEND_API_KEY SUPERVISOR_EMAIL_TO; do
+            valor="${!nombre}"
+            if [ -z "$valor" ]; then falta="$falta $nombre"; continue; fi
+            printf '%s' "$valor" | npx wrangler@3.114.17 secret put "$nombre" --config worker-supervisor/wrangler.toml >/dev/null
+            echo "Cargado: $nombre" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          if [ -n "$falta" ]; then
+            echo "Falta en los secretos del repositorio:$falta" | tee -a "$GITHUB_STEP_SUMMARY"
+            # En modo avisar sin secretos no saldría ningún mail: mejor fallar acá que creer que está prendido.
+            if [ "$MODO" = avisar ]; then exit 1; fi
+          fi
