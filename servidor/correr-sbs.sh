@@ -45,6 +45,9 @@ case "$PEDIDA" in
   fechas) flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 0; };;
   *) flock -n 9 || { echo "Ya hay una corrida en curso: no se lanza otra."; exit 75; };;
 esac
+# Con el candado tomado no hay otra corrida: lo que quedó de una cortada (reinicio, corte de luz) no es de nadie. Su carpeta
+# temporal se borra acá, porque la limpieza de salida de esa corrida no llegó a correr.
+rm -rf "$BASE"/tmp.??????
 
 faltan=()
 for v in VINTAGE_REPO_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN IP_RISK_LISTS_TOKEN SBS_EMAIL SBS_PASSWORD; do
@@ -82,6 +85,8 @@ elegir_una_vez() {
 traer() { elegir_una_vez; timeout -k 5 "$ESPERA_GIT" git "$@"; }
 [ -d "$REPO/.git" ] || traer clone -q --depth=1 "$VINTAGE_REPO_URL" "$REPO"
 cd "$REPO"
+# Lo mismo con un candado de git que haya quedado de un corte: git no lo saca solo y con él puesto no se puede leer la lista de Hermes.
+rm -f .git/index.lock .git/shallow.lock
 # Si la copia local ya ES la versión aprobada y nadie tocó sus archivos, no se le pide nada a GitHub: git comprueba el contenido
 # contra el identificador del commit, así que esa copia es exactamente el código aprobado. Con GitHub caído se sigue con ella.
 # Cualquier otra cosa (otra versión, archivos cambiados, copia rota) se trae de nuevo; si no se puede, se corta.
