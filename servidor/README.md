@@ -44,6 +44,24 @@ servidor. Mientras los dos estén encendidos no se pisan: cada denuncia se anota
 
 **Volver atrás:** sacar `vigia` de `encendidos` y llevarlo a `servidor-aprobado`, con el horario de `vintage-vigia.yml` puesto.
 
+## Listas del filtro: copia local (apagada)
+
+El vigía y la corrida de SBS bajan las listas del filtro de propiedad intelectual del repositorio privado en cada arranque; si
+no contesta, no arrancan. `scripts/lib/ip-risk-copia.mjs` permite seguir con la última copia buena guardada en la máquina.
+**Viene apagada**: sin `IP_RISK_COPIA_LOCAL=1` en el archivo de variables de los publicadores todo es como siempre.
+
+- Sirve para **vigilar y cuidar el token**, nunca para publicar: SBS con copia cuida el token, vigila y se corta
+  (`listas_pi_copia_local_no_publica`). Ningún otro programa la usa.
+- La descarga se intenta siempre primero. La copia entra si no hubo respuesta (sin red, tiempo de espera, 5xx, 429); una llave
+  rechazada no se tapa. Copia rota, cortada o vencida: no arranca, como hoy.
+- `IP_RISK_COPIA_LOCAL_MAX_HORAS`: antigüedad máxima (24 por defecto, tope 168). La decide Seba.
+- Carpeta: `/var/lib/vintage/listas-pi` (`IP_RISK_COPIA_LOCAL_DIR`). La escribe la corrida de SBS, cada hora; el vigía hoy la
+  puede leer y no escribir (su unidad no tiene permiso de escritura).
+- Queda a la vista en `servidor_estado`, claves `listas_pi_vigia` y `listas_pi_sbs`: `al_dia copia_guardada`,
+  `copia_local edad_h:13 max_h:24`, `sin_listas copia_vencida ...`, `sin_listas sin_copia`.
+
+**Volver atrás:** sacar la variable. La carpeta se puede borrar; no guarda ninguna llave.
+
 ## Mirar qué pasó
 
 - Última corrida: `journalctl -u vintage-sbs -n 100`
