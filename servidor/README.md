@@ -98,6 +98,29 @@ paso con `-Nuevo` crea la llave, la carga en GitHub (reemplaza la del servidor a
     powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor <dirección> -Nuevo
 
 Si GitHub cambia sus llaves públicas, hay que actualizar `github-known-hosts`. Hay tres y alcanza con que una siga vigente.
+## Listas del filtro: copia local (apagada)
+
+El vigía y la corrida de SBS bajan las listas del filtro de propiedad intelectual del repositorio privado en cada arranque; si
+no contesta, no arrancan. `scripts/lib/ip-risk-copia.mjs` permite seguir con la última copia buena guardada en la máquina.
+**Viene apagada**: sin `IP_RISK_COPIA_LOCAL=1` en el archivo de variables de los publicadores todo es como siempre.
+
+- Sirve para **vigilar y cuidar el token**, nunca para publicar: SBS con copia cuida el token, vigila y se corta
+  (`listas_pi_copia_local_no_publica`). Ningún otro programa la usa.
+- La descarga se intenta siempre primero. La copia entra si no hubo respuesta (sin red, tiempo de espera, 5xx, 429); una llave
+  rechazada no se tapa. Copia rota, cortada o vencida: no arranca, como hoy.
+- `IP_RISK_COPIA_LOCAL_MAX_HORAS`: antigüedad máxima. Las unidades `vintage-vigia.service` y `vintage-sbs.service` la traen en
+  **72**, a la vista (el programa solo usa 24; tope 168). Esa línea no enciende nada. El límite es inclusivo: a las 72 horas
+  exactas vale, un instante después no.
+- Con la copia, a Mercado Libre sólo se le puede cerrar, borrar o pausar una publicación (lo que hace el vigía ante una
+  denuncia). Reactivar, crear o cambiar se rechaza antes de salir (`soloRetirar`).
+- Carpeta: `/var/lib/vintage/listas-pi` (`IP_RISK_COPIA_LOCAL_DIR`). La crea la corrida de SBS; el vigía puede escribir sólo ahí.
+- Queda a la vista en `servidor_estado`, claves `listas_pi_vigia` y `listas_pi_sbs`: `al_dia copia_guardada`,
+  `copia_local edad_h:13 max_h:72`, `sin_listas copia_vencida ...`, `sin_listas sin_copia`.
+- Avisa el propio servidor por mail (la vigilancia corre en GitHub y puede no estar): uno al entrar en contingencia, uno al
+  quedarse sin listas y uno al recuperarse. Lo ya avisado se guarda en `aviso.json`, al lado de la copia; si no se puede
+  escribir, no se manda nada. Un mail que no sale se reintenta hasta 3 veces.
+
+**Volver atrás:** sacar la variable. La carpeta se puede borrar; no guarda ninguna llave.
 
 ## Mirar qué pasó
 

@@ -15,6 +15,7 @@
 //   publicar   pausa/reactiva según la lista (nunca toca precios: eso es de Precio Ganador) y publica
 //              una tanda con freno diario. Exige campaign.json "ejecutor": "nube" y "nube.modo": "real".
 import '../lib/ip-risk-auto.mjs';
+import {listasDeCopia} from '../lib/ip-risk-copia.mjs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL,fileURLToPath} from 'node:url';
@@ -168,6 +169,7 @@ async function subirCola(query,directory){
 async function cloudRunInner({action,directory,campaign,overrides={},env=process.env,query=null,deps={}},state){
  if(!ACTIONS.includes(action))throw problem('accion_invalida');
  const settings=cloudSettings(campaign,overrides),report={accion:action,cuenta:'Amado Vintage',seller_id:SELLER,ajustes:settings,inicio:new Date().toISOString()};
+ if(listasDeCopia())report.listas_pi=listasDeCopia();
  if(action==='publicar'&&!settings.real)throw problem('publicar_no_habilitado',{ejecutor:settings.ejecutor,modo:settings.modo});
  const secret=env.VINTAGE_RENEW_SECRET;
  const post=(deps.renewClient??makeRenewClient)(secret);
@@ -188,6 +190,9 @@ async function cloudRunInner({action,directory,campaign,overrides={},env=process
  }
  if(action==='keepalive')return {...report,estado:'token_vigente'};
  if(settings.modo==='apagado')return {...report,estado:'apagado'};
+ // Listas del filtro tomadas de la copia local (el repositorio privado no contestó): hasta acá se cuidó el token y se vigiló.
+ // De acá en adelante se prepara o se publica, y eso no se hace con una lista que puede estar vieja.
+ if(listasDeCopia())throw problem('listas_pi_copia_local_no_publica',listasDeCopia());
  const sbs=env.SBS_EMAIL&&env.SBS_PASSWORD?{email:env.SBS_EMAIL,password:env.SBS_PASSWORD}:null;
  if(!sbs)throw problem('sbs_credentials_missing');
  await fs.mkdir(directory,{recursive:true});
