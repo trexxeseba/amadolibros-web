@@ -6,11 +6,11 @@
 //
 // QUÉ DEJA DE FUNCIONAR CON GITHUB CAÍDO (cada punto está probado acá abajo):
 //  1. Versiones nuevas: no llegan (seguir-version.sh:18). No hay vuelta atrás ni se rompe lo instalado.
-//  2. Subida de SBS: no publica (correr-sbs.sh:85, lista de Hermes en la rama hermes-datos). Queda anotado como falla.
+//  2. Subida de SBS: no publica (correr-sbs.sh:98, lista de Hermes en la rama hermes-datos). Queda anotado como falla.
 //  3. Vigía de denuncias y publicador de SBS completos, si lo caído es api.github.com: los dos bajan las listas del filtro
 //     de propiedad intelectual del repositorio privado al arrancar (scripts/lib/ip-risk-auto.mjs:23) y sin ellas no
 //     arrancan. El vigía no vigila y SBS ni siquiera cuida el token. ESTO ES UN HALLAZGO, no un arreglo: ver los "todo".
-//  4. Reparaciones que necesitan traer código: versión anotada rota o copia del publicador cambiada (correr-sbs.sh:63).
+//  4. Reparaciones que necesitan traer código: versión anotada rota o copia del publicador cambiada (correr-sbs.sh:76).
 // Siguen: medidas, lector de librerías, estreno, y de SBS el cuidado del token, la prueba y las fechas (salvo el punto 3).
 import test from 'node:test';
 import assert from 'node:assert/strict';

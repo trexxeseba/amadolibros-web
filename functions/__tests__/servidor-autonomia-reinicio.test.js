@@ -170,7 +170,7 @@ test('la subida de SBS cortada a la mitad: la siguiente corre, publica y no deja
  // Lo que deja un corte: el archivo del candado (sin dueño), la carpeta temporal de esa corrida y la conexión en el disco.
  assert.ok(fs.existsSync(path.join(m.base,'corrida.lock')));assert.equal(m.sobras().length,1);assert.ok(fs.existsSync(path.join(m.base,'motor/connection.json')));
  assert.ok(!m.pasos().includes('borrar'),'la limpieza de salida no llegó a correr');
- const r=m.correr();assert.equal(r.rc,0,r.salida);assert.doesNotMatch(r.salida,/Ya hay una corrida en curso/);
+ const r=m.correr();assert.equal(r.rc,0,r.salida);assert.doesNotMatch(r.salida,/corrida en curso/);
  assert.deepEqual(r.pasos,['run publicar true','aviso false','estado sbs_lista_hermes leida','borrar']);
  assert.deepEqual(m.sobras(),[],'la carpeta temporal de la corrida cortada (lista de Hermes, reporte y, por un instante, la clave de un uso) no queda acumulándose');
  assert.deepEqual(fs.readdirSync(path.join(m.base,'motor')),['publisher.sqlite'],'la conexión que quedó del corte se borra al terminar la corrida siguiente');
@@ -181,7 +181,8 @@ test('si del corte queda vivo un proceso con el candado, la subida siguiente se 
  const m=mundoSbs(t);fs.mkdirSync(m.base,{recursive:true});
  const dueno=lanzar(['-c','exec 9>"$1"; flock -n 9; sleep 600','-',path.join(m.base,'corrida.lock')],{PATH:process.env.PATH});t.after(()=>dueno.cortar());
  await hasta(()=>spawnSync('flock',['-n',path.join(m.base,'corrida.lock'),'true']).status===1);
- const r=m.correr();assert.equal(r.rc,0);assert.match(r.salida,/Ya hay una corrida en curso/);assert.deepEqual(r.pasos,[]);
+ // La subida espera su turno (45 minutos en el servidor; acá, un segundo) y después se va sin correr, que no es una falla.
+ const r=m.correr('publicar',{VINTAGE_ESPERA_CANDADO:'1'});assert.equal(r.rc,0);assert.match(r.salida,/Sigue habiendo una corrida en curso: no se lanza otra/);assert.deepEqual(r.pasos,[]);
  await dueno.cortar();const ok=m.correr();assert.equal(ok.rc,0,ok.salida);assert.equal(ok.pasos[0],'run publicar true');
 });
 
