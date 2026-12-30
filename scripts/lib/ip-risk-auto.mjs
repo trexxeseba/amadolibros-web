@@ -13,7 +13,7 @@
 // se usa esa copia mientras sea íntegra y no esté vencida. Nunca para publicar. Sin la variable, todo lo de abajo es lo de siempre.
 import fs from 'node:fs';
 import {setIpRiskLists,ipRiskListsLoaded} from '../../worker-sync/ip-risk-lists.js';
-import {configCopia,fallaSinRespuesta,leerCopia,guardarCopia,marcarListasDeCopia,anotarEstado} from './ip-risk-copia.mjs';
+import {configCopia,fallaSinRespuesta,leerCopia,guardarCopia,marcarListasDeCopia,anotarEstado,avisarCambio} from './ip-risk-copia.mjs';
 
 export const REPO_PRIVADO='trexxeseba/amadolibros-privado',RUTA_LISTAS='filtro/listas-pi.json';
 
@@ -57,21 +57,27 @@ function cargarDeCopia(copia,error,ahora){
  return {...cargadas,origen:'copia_local',edad_horas:leida.edadHoras};
 }
 
-// Al arrancar: con la copia apagada, la carga de siempre. Encendida, además deja anotado en servidor_estado qué pasó
-// (listas al día, usando la copia y de cuántas horas, o sin listas y por qué), también cuando el proceso se detiene.
-async function cargarAlArrancar(){
- const copia=configCopia();
- if(!copia)return cargarListasPI({copia:null});
+// Un arranque con la copia encendida: carga y, pase lo que pase, deja anotado en servidor_estado qué pasó (listas al día,
+// usando la copia y de cuántas horas, o sin listas y por qué) y avisa por mail si cambió la situación. Anotar y avisar nunca
+// lanzan: si las listas se cargaron el programa sigue, y si no, se detiene con el error de la carga.
+export async function arrancar({copia,env=process.env,fetcher=fetch,ahora=Date.now(),anotar=null,enviar=null}){
+ const dejarALaVista=async()=>{await anotarEstado(copia,{anotar});await avisarCambio(copia,{enviar,ahora});};
  try{
-  const cargadas=await cargarListasPI({copia});
+  const cargadas=await cargarListasPI({env,fetcher,copia,ahora});
   if(cargadas?.origen==='copia_local')console.error(JSON.stringify({listas_pi:'copia_local',edad_horas:cargadas.edad_horas,max_horas:copia.resultado.maxHoras,uso:copia.uso}));
-  await anotarEstado(copia);
+  await dejarALaVista();
   return cargadas;
  }catch(error){
   if(copia.resultado)console.error(JSON.stringify({listas_pi:'sin_listas',copia:copia.resultado.estado,motivo:copia.resultado.motivo??null,edad_horas:copia.resultado.edadHoras??null}));
-  await anotarEstado(copia);
+  await dejarALaVista();
   throw error;
  }
+}
+
+// Al arrancar: con la copia apagada, la carga de siempre.
+async function cargarAlArrancar(){
+ const copia=configCopia();
+ return copia?arrancar({copia}):cargarListasPI({copia:null});
 }
 
 // Importar el módulo carga las listas una vez por proceso.

@@ -15,8 +15,15 @@
 // Apagado por defecto. Se enciende con IP_RISK_COPIA_LOCAL=1 en el entorno del proceso. Sin esa variable este módulo no lee
 // ni escribe nada y la carga es la de siempre.
 //   IP_RISK_COPIA_LOCAL_DIR        carpeta de la copia (por defecto /var/lib/vintage/listas-pi)
-//   IP_RISK_COPIA_LOCAL_MAX_HORAS  antigüedad máxima de la copia, en horas (por defecto 24; tope 168; 0 = guardar y no usar)
+//   IP_RISK_COPIA_LOCAL_MAX_HORAS  antigüedad máxima de la copia, en horas (por defecto 24; tope 168; 0 = guardar y no usar).
+//                                  Las unidades del vigía y de SBS del servidor la traen en 72, a la vista. El límite es
+//                                  inclusivo: a las 72 horas exactas la copia vale; un instante después, no.
 // La llave de la descarga nunca pasa por acá: sólo se guarda el contenido descargado.
+//
+// Avisos (los manda el propio servidor, porque la vigilancia corre en GitHub y puede no estar): un mail al entrar en
+// contingencia, uno al quedarse sin listas (copia vencida, rota o ausente) y uno al recuperarse. Lo ya avisado se recuerda en
+// un archivo al lado de la copia, no en la base: si no se puede escribir ese archivo, no se manda nada, así nunca hay un mail
+// por vuelta. Una falla al avisar no frena nada.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -76,25 +83,32 @@ export function leerCopia(dir,{ahora=Date.now(),maxMs=MAX_HORAS_POR_DEFECTO*HORA
  return {ok:true,...dato};
 }
 
-// Guarda una descarga YA validada por el filtro. Escribe en un archivo aparte y lo renombra: un corte a medias deja la copia
-// anterior intacta, nunca una copia a medio escribir con el nombre bueno. Nunca lanza: no poder guardar no frena la corrida.
-export function guardarCopia(dir,contenido,{grupos,version=null,ahora=Date.now()}={}){
+// Escribe en un archivo aparte y lo renombra: un corte a medias deja el archivo anterior intacto, nunca uno a medio escribir
+// con el nombre bueno. Lanza si no puede; no deja temporales propios.
+function escribirEntero(dir,nombre,texto){
  let temporal=null;
+ try{
+  fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  temporal=path.join(dir,`${nombre}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
+  const fd=fs.openSync(temporal,'wx',0o600);
+  try{fs.writeSync(fd,texto);fs.fsyncSync(fd);}
+  finally{fs.closeSync(fd);}
+  fs.renameSync(temporal,path.join(dir,nombre));temporal=null;
+ }finally{
+  if(temporal)try{fs.unlinkSync(temporal);}catch{}
+ }
+}
+
+// Guarda una descarga YA validada por el filtro. Nunca lanza: no poder guardar no frena la corrida.
+export function guardarCopia(dir,contenido,{grupos,version=null,ahora=Date.now()}={}){
  try{
   if(typeof contenido!=='string'||!contenido||!Number.isInteger(grupos)||grupos<1)return {guardada:false,motivo:'contenido'};
   const bytes=Buffer.byteLength(contenido),anterior=leerCopia(dir,{ahora,maxMs:Infinity});
   if(anterior.ok&&(bytes<anterior.bytes*PROPORCION_MINIMA||(Number.isInteger(anterior.grupos)&&grupos<anterior.grupos*PROPORCION_MINIMA)))return {guardada:false,motivo:'chica'};
-  fs.mkdirSync(dir,{recursive:true,mode:0o700});
-  temporal=path.join(dir,`${ARCHIVO}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`);
-  const fd=fs.openSync(temporal,'wx',0o600);
-  try{fs.writeSync(fd,JSON.stringify({formato:FORMATO,descargado:ahora,bytes,grupos,version,sha256:suma(ahora,contenido),contenido}));fs.fsyncSync(fd);}
-  finally{fs.closeSync(fd);}
-  fs.renameSync(temporal,path.join(dir,ARCHIVO));temporal=null;
+  escribirEntero(dir,ARCHIVO,JSON.stringify({formato:FORMATO,descargado:ahora,bytes,grupos,version,sha256:suma(ahora,contenido),contenido}));
   return {guardada:true,bytes,grupos};
  }catch(error){
   return {guardada:false,motivo:['EACCES','EPERM','EROFS'].includes(error?.code)?'sin_permiso':'error'};
- }finally{
-  if(temporal)try{fs.unlinkSync(temporal);}catch{}
  }
 }
 
@@ -102,6 +116,22 @@ export function guardarCopia(dir,contenido,{grupos,version=null,ahora=Date.now()
 let DE_COPIA=null;
 export const listasDeCopia=()=>DE_COPIA;
 export const marcarListasDeCopia=dato=>{DE_COPIA=dato?{origen:'copia_local',edad_horas:dato.edadHoras,max_horas:dato.maxHoras}:null;};
+
+// Con las listas de la copia, a Mercado Libre sólo se le puede RETIRAR: cerrar, borrar o pausar una publicación, que es lo que
+// hace el vigía ante una denuncia. Cualquier otra escritura (reactivar, crear, cambiar precio, stock o texto) se rechaza acá,
+// antes de salir. vigia-pi.mjs envuelve su cliente con esto cuando el proceso cargó las listas de la copia.
+const RETIROS_PERMITIDOS=[['status','closed'],['status','paused'],['deleted','true']];
+export function soloRetirar(ml){
+ const no=()=>{throw Object.assign(new Error('listas_pi_copia_local_solo_retira'),{code:'listas_pi_copia_local_solo_retira'});};
+ return {...ml,
+  put:async(ruta,cuerpo)=>{
+   const claves=cuerpo&&typeof cuerpo==='object'?Object.keys(cuerpo):[];
+   if(!/^\/items\/MLU\d+$/.test(String(ruta))||claves.length!==1||!RETIROS_PERMITIDOS.some(([k,v])=>claves[0]===k&&cuerpo[k]===v))no();
+   return ml.put(ruta,cuerpo);
+  },
+  post:async()=>no(),delete:async()=>no(),
+ };
+}
 
 // Lo que queda a la vista en servidor_estado (claves listas_pi_vigia y listas_pi_sbs). Sólo letras, números, _ : y espacios.
 export function valorEstado(r){
@@ -131,5 +161,61 @@ export async function anotarEstado(copia,{anotar=null,esperaMs=8000}={}){
   const tope=new Promise(r=>{reloj=setTimeout(()=>r(false),esperaMs);});
   return await Promise.race([hacer('listas_pi_'+copia.uso,valorEstado(copia.resultado),/^[0-9a-f]{64}$/.test(sha)?sha.slice(0,40):'').then(()=>true,()=>false),tope]);
  }catch{return false;}
+ finally{clearTimeout(reloj);}
+}
+
+// ───────────── Avisos por mail ─────────────
+export const MARCA_AVISO='aviso.json',INTENTOS_AVISO=3;
+const situacionDe=r=>r.estado==='al_dia'?'al_dia':r.estado==='copia_local'?'contingencia':'sin_listas';
+export function leerMarca(dir){
+ try{const m=JSON.parse(fs.readFileSync(path.join(dir,MARCA_AVISO),'utf8'));return m&&['al_dia','contingencia','sin_listas'].includes(m.situacion)?m:null;}catch{return null;}
+}
+
+// Qué avisar según lo último avisado (marca) y lo que pasó en este arranque. Pura. null = nada que hacer.
+// Un cambio de situación manda un mail; la misma situación sólo reintenta un mail que no salió, hasta INTENTOS_AVISO veces.
+export function decidirAviso(marca,r,{ahora=Date.now(),uso='vigia'}={}){
+ if(!r?.estado)return null;
+ const situacion=situacionDe(r),antes=marca?.situacion??'al_dia';
+ let nueva;
+ if(situacion!==antes)nueva={situacion,desde:ahora,intentos:1,enviado:false};
+ else if(situacion!=='al_dia'&&marca.enviado!==true&&Number(marca.intentos)<INTENTOS_AVISO)nueva={situacion,desde:Number(marca.desde)||ahora,intentos:(Number(marca.intentos)||0)+1,enviado:false};
+ else return null;
+ const quien=uso==='sbs'?'la corrida de SBS':'el vigía de denuncias',pie='\n\nLo detectó '+quien+' del servidor. Es un mail por situación, no uno por corrida.';
+ let asunto,texto;
+ if(situacion==='contingencia'){
+  const quedan=Math.max(0,r.maxHoras-r.edadHoras);
+  asunto='AVISO: el servidor vigila con la copia local de las listas del filtro';
+  texto=`El repositorio privado de las listas del filtro de propiedad intelectual no contestó. El vigía de denuncias y el cuidado del token de Vintage siguen andando en el servidor con la copia guardada en la máquina, que tiene ${r.edadHoras} horas.\n\nLa copia vale hasta las ${r.maxHoras} horas: le quedan ${quedan} horas. Si para entonces el repositorio sigue sin contestar, el vigía del servidor se detiene y llega una alarma.\n\nNo se publica ni se prepara nada con la copia: sólo se vigila (ante una denuncia se elimina la denunciada y se pausan las parecidas) y se cuida el token.\n\nNo hay que hacer nada si se arregla solo: llega otro mail cuando vuelva.`;
+ }else if(situacion==='sin_listas'){
+  const edad=r.edadHoras===undefined?'':` Tiene ${r.edadHoras} horas y el máximo es de ${r.maxHoras} horas.`;
+  const [que,detalle]=r.estado==='copia_vencida'?['la copia de las listas del filtro venció','El repositorio privado de las listas sigue sin contestar y la copia guardada en la máquina ya no se puede usar.'+edad]
+   :r.estado==='sin_copia'?['no hay copia de las listas del filtro','El repositorio privado de las listas no contestó y en la máquina no hay ninguna copia guardada.']
+   :r.estado==='copia_invalida'?['la copia de las listas del filtro está dañada',`El repositorio privado de las listas no contestó y la copia guardada en la máquina no pasó los controles (${String(r.motivo??'').replace(/[^a-z0-9_]/g,'')}).`]
+   :/^http_40[13]$/.test(r.motivo??'')?['la llave de las listas del filtro fue rechazada',`El repositorio privado rechazó la llave del servidor (${r.motivo}). No es una caída: la copia no se usa en este caso. Hay que revisar la llave.`]
+   :['no se pudieron bajar las listas del filtro',`La descarga falló (${String(r.motivo??'').replace(/[^a-z0-9_]/g,'')}) y no es una caída que la copia pueda cubrir.`];
+  asunto='ALARMA: el vigía del servidor está DETENIDO: '+que;
+  texto=detalle+'\n\nSin listas el vigía de denuncias del servidor NO vigila y la corrida de SBS no cuida el token: es el comportamiento de siempre, para no seguir sin filtro. No se publica nada.\n\nSi el vigía de GitHub está funcionando, sigue vigilando por su lado. Pasale este mail a Claude.';
+ }else{
+  asunto='AVISO: el servidor volvió a bajar las listas del filtro';
+  texto='El repositorio privado de las listas del filtro volvió a contestar. El servidor usa las listas recién bajadas'+(r.guardada?' y renovó la copia local.':'; la copia local no se pudo renovar ('+String(r.motivo??'').replace(/[^a-z0-9_]/g,'')+').')+' Todo vuelve a lo normal.';
+ }
+ return {marca:nueva,mail:{asunto,texto:texto+pie,inmediato:true}};
+}
+
+// Avisa si cambió la situación. Primero deja escrito qué va a avisar y recién después manda: si no puede escribirlo, no
+// manda (así nunca sale un mail por vuelta). Nunca lanza ni demora el arranque más de esperaMs.
+export async function avisarCambio(copia,{enviar=null,ahora=Date.now(),esperaMs=20000}={}){
+ let reloj;
+ try{
+  if(!copia?.resultado)return 'nada';
+  const decision=decidirAviso(leerMarca(copia.dir),copia.resultado,{ahora,uso:copia.uso});
+  if(!decision)return 'nada';
+  try{escribirEntero(copia.dir,MARCA_AVISO,JSON.stringify(decision.marca));}catch{return 'sin_marca';}
+  const mandar=enviar??(async mail=>(await import('../vintage-cloud/aviso.mjs')).sendMail(mail));
+  const tope=new Promise(r=>{reloj=setTimeout(()=>r('sin_respuesta'),esperaMs);});
+  const salida=await Promise.race([Promise.resolve().then(()=>mandar(decision.mail)).then(x=>x==='enviado'?'enviado':String(x??'error'),()=>'error'),tope]);
+  if(salida==='enviado')try{escribirEntero(copia.dir,MARCA_AVISO,JSON.stringify({...decision.marca,enviado:true}));}catch{}
+  return salida;
+ }catch{return 'error';}
  finally{clearTimeout(reloj);}
 }

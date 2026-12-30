@@ -343,7 +343,7 @@ test('programas reales, encendida: la descarga buena guarda la copia; con el rep
   assert.notEqual(sin.rc,42);assert.match(sin.salida,/listas_pi_sin_red/);assert.equal(sin.arranco,false);assert.deepEqual(sin.estado,[clave+'=sin_listas sin_copia']);
   // La descarga anda: arranca y deja la copia.
   const ok=m.correr(programa,'ok',ENCENDIDA);
-  assert.equal(ok.rc,42,ok.salida);assert.deepEqual(ok.estado,[clave+'=al_dia copia_guardada']);assert.deepEqual(fs.readdirSync(m.copia),[ARCHIVO]);
+  assert.equal(ok.rc,42,ok.salida);assert.deepEqual(ok.estado,[clave+'=al_dia copia_guardada']);assert.deepEqual(fs.readdirSync(m.copia).sort(),['aviso.json',ARCHIVO],'la copia y lo ya avisado; ningún temporal');
   // El repositorio deja de contestar: arranca igual, con la copia, y queda anotado.
   for(const falla of ['caido','503']){
    const r=m.correr(programa,falla,ENCENDIDA);
@@ -378,9 +378,9 @@ test('programas reales, encendida: lo que no es vigilar ni cuidar el token nunca
  }
 });
 
-test('la copia vive en ip-risk-copia.mjs: el filtro, la carga de Cloudflare y las unidades del servidor no cambian',()=>{
+test('la copia vive en ip-risk-copia.mjs: el filtro, la carga de Cloudflare y los guiones del servidor no cambian',()=>{
  const leer=f=>fs.readFileSync(path.join(RAIZ,f),'utf8');
- for(const f of ['worker-sync/ip-risk.js','worker-sync/ip-risk-lists.js','worker-sync/ip-risk-env.js','servidor/correr-sbs.sh','servidor/systemd/vintage-vigia.service','servidor/systemd/vintage-sbs.service','servidor/publicadores.secret.example','scripts/vintage-cloud/vigilancia.mjs'])
+ for(const f of ['worker-sync/ip-risk.js','worker-sync/ip-risk-lists.js','worker-sync/ip-risk-env.js','servidor/correr-sbs.sh','servidor/publicadores.secret.example','scripts/vintage-cloud/vigilancia.mjs'])
   assert.doesNotMatch(leer(f),/COPIA_LOCAL|ip-risk-copia/,f+' no enciende ni usa la copia');
  // El módulo nuevo no habla con la red y no conoce la llave.
  const codigo=leer('scripts/lib/ip-risk-copia.mjs').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n');
