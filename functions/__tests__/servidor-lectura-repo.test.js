@@ -21,23 +21,36 @@ function mundo(t) {
   const p = (...x) => [dir, ...x].join('/'), origen = p('origen');
   const escribir = (f, x) => { fs.mkdirSync(path.dirname(p('origen', f)), {recursive: true}); fs.writeFileSync(p('origen', f), x); };
   const programa = (f, x) => { fs.mkdirSync(path.dirname(f), {recursive: true}); fs.writeFileSync(f, '#!/bin/bash\n' + x + '\n', {mode: 0o755}); };
-  // SSH_MODO: rechaza (GitHub no acepta la llave), se_corta (acepta el primer pedido y después no), cuelga (no contesta).
+  // SSH_MODO: rechaza (GitHub no acepta la llave), se_corta (acepta el primer pedido y después no), cuelga (no contesta),
+  // cuelga_despues (acepta el primer pedido y después no contesta).
   programa(p('bin/ssh'), `echo "$*" >> "${p('ssh')}"
 case "\${SSH_MODO:-}" in
   rechaza) echo "Permission denied (publickey)." >&2; exit 255;;
   se_corta) [ "$(wc -l < "${p('ssh')}")" -le 1 ] || exit 255;;
   cuelga) sleep 20; exit 255;;
+  cuelga_despues) [ "$(wc -l < "${p('ssh')}")" -le 1 ] || { sleep 20; exit 255; };;
 esac
 exec git upload-pack "${origen}"`);
   programa(p('bin/systemctl'), `echo "systemctl $*" >> "${p('registro')}"`);
   programa(p('bin/chown'), `echo "$*" >> "${p('chown')}"`);
   programa(p('bin/runuser'), 'shift 3\nexec "$@"');
   if (spawnSync('bash', ['-c', 'command -v flock']).status !== 0) programa(p('bin/flock'), 'exit 0');
+  // Donde no hay ssh-keygen (en el control de GitHub y en el servidor sí hay) lo reemplaza un doble: una llave ficticia con
+  // la misma forma, parte pública que sale de la privada, y las mismas dos órdenes que usan los guiones.
+  if (spawnSync('bash', ['-c', 'command -v ssh-keygen']).status !== 0) programa(p('bin/ssh-keygen'), `f=; c=; y=
+while [ $# -gt 0 ]; do case "$1" in -f) f=$2; shift;; -C) c=$2; shift;; -t|-N) shift;; -y) y=si;; esac; shift; done
+[ -n "$f" ] || exit 1
+publica() { echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI$(sha256sum < "$f" | cut -c1-43)"; }
+if [ -n "$y" ]; then [ -s "$f" ] || exit 1; publica; exit 0; fi
+[ ! -e "$f" ] || exit 1
+{ echo "-----BEGIN OPENSSH PRIVATE KEY-----"; echo "LLAVEFICTICIADEPRUEBA$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \\n')"; echo "-----END OPENSSH PRIVATE KEY-----"; } > "$f"
+chmod 600 "$f"; echo "$(publica) $c" > "$f.pub"`);
   fs.mkdirSync(origen); git(origen, 'init', '-q', '-b', 'main');
   escribir('servidor/instalar.sh', `echo "instala" >> "${p('registro')}"\n`);
   for (const f of ['servidor/lectura-repo.sh', 'servidor/github-known-hosts']) escribir(f, leerRepo(f));
   escribir('scripts/vintage-local/campaign.json', JSON.stringify({ejecutor: 'nube', nube: {modo: 'real'}}));
   escribir('scripts/vintage-cloud/ritmo-auto.mjs', '');
+  escribir('scripts/vintage-cloud/d1.mjs', 'export const d1Client=()=>async()=>[];');
   escribir('scripts/vintage-cloud/key.mjs', `import fs from 'node:fs';if(process.argv[2]==='crear'){console.log('::add-mask::${CLAVE}');fs.appendFileSync(process.env.GITHUB_ENV,'VINTAGE_RENEW_SECRET=${CLAVE}\\n');}else fs.appendFileSync(process.env.ANOTAR,'borrar\\n');`);
   escribir('scripts/vintage-cloud/run.mjs', `import fs from 'node:fs';const a=process.argv;fs.appendFileSync(process.env.ANOTAR,'run '+a[a.indexOf('--accion')+1]+' '+fs.existsSync(process.env.VINTAGE_HERMES_PUBLICADAS??'')+'\\n');`);
   escribir('scripts/vintage-cloud/aviso.mjs', `import fs from 'node:fs';fs.appendFileSync(process.env.ANOTAR,'aviso '+process.argv.includes('--fallo')+'\\n');`);
@@ -46,9 +59,15 @@ exec git upload-pack "${origen}"`);
   fs.writeFileSync(p('llave'), SECRETO + '\n');
   const lineas = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean) : [];
   // Sólo SSH (el de mentira) y archivos locales: si algo quisiera salir a GitHub de verdad, git lo corta.
-  const env = (extra = {}) => ({...process.env, PATH: p('bin') + path.delimiter + process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'ssh:file', VINTAGE_REPO_SSH: SSH, ...extra});
+  // Tampoco hereda cambios de dirección ni credenciales de git de la máquina que corre la prueba (GIT_CONFIG_*).
+  const propio = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^GIT_CONFIG_(COUNT|KEY_\d+|VALUE_\d+)$/.test(k)));
+  // pedidos(): un git que anota cada pedido de red (y si iba con la llave) antes de hacerlo de verdad.
+  const pedidos = () => { const real = spawnSync('bash', ['-c', 'command -v git'], {encoding: 'utf8'}).stdout.trim();
+    programa(p('bin/git'), `case "$1" in fetch|clone|ls-remote) echo "$1 $([ -n "\${GIT_CONFIG_COUNT:-}" ] && echo con_llave || echo sin_llave) $*" >> "${p('pedidos')}";; esac\nexec "${real}" "$@"`);
+    return () => { const l = lineas(p('pedidos')); fs.rmSync(p('pedidos'), {force: true}); return l; }; };
+  const env = (extra = {}) => ({...propio, PATH: p('bin') + path.delimiter + process.env.PATH, HOME: dir, GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'ssh:file', VINTAGE_REPO_SSH: SSH, ...extra});
   const correr = (args, extra) => { fs.rmSync(p('ssh'), {force: true}); const r = spawnSync('bash', args, {encoding: 'utf8', env: env(extra)}); return {rc: r.status, salida: r.stdout + r.stderr, stdout: r.stdout, ssh: lineas(p('ssh'))}; };
-  return {dir, p, origen, publica: 'file://' + origen, privada: 'file://' + p('privado'), correr, lineas, programa, env};
+  return {dir, p, origen, publica: 'file://' + origen, privada: 'file://' + p('privado'), correr, lineas, programa, env, pedidos};
 }
 const sinSecreto = (...r) => { for (const x of r) { assert.ok(!x.salida.includes(SECRETO), 'la llave no aparece en la salida'); assert.doesNotMatch(x.salida, /PRIVATE KEY|SHA256:/, 'ni la parte privada ni la huella'); } };
 
@@ -259,4 +278,137 @@ test('paso 5 de Windows, estado y guía: sólo lectura, sólo la parte pública,
   for (const f of ['servidor/lectura-repo.sh', 'servidor/llave-repo.sh', 'servidor/arranque.yml', 'servidor/seguir-version.sh', 'servidor/correr-sbs.sh', 'servidor/estrenar-sbs.sh']) assert.doesNotMatch(leerRepo(f), /ssh-keygen -l|set -x|cat "?\$(LLAVE|K|llave)"?( |$)/m, f + ' no muestra la llave ni su huella');
   assert.match(guia, /5-llave-repo\.ps1 -Servidor/); assert.match(guia, /5-llave-repo\.ps1 -Servidor [^\n]* -Quitar/, 'la guía dice cómo volver atrás');
   assert.match(guia, /repo_lectura/);
+});
+
+// Lo que sigue comprueba cuándo se le pide algo a GitHub por la llave, y que un GitHub que no contesta no deja nada colgado.
+const sbsCon = (m, version) => { let n = 0;
+  return (base, accion, direccion, llave, extra = {}) => { const anotar = m.p('pasos' + (++n));
+    const antes = Date.now(), r = m.correr([RAIZ + 'servidor/correr-sbs.sh', accion], {ANOTAR: anotar, VINTAGE_BASE: base, VINTAGE_VERSION_MARCA: version, VINTAGE_REPO_URL: direccion, VINTAGE_REPO_SERVIDOR: RAIZ.replace(/\/$/, ''), VINTAGE_LLAVE_REPO: llave, CLOUDFLARE_ACCOUNT_ID: 'a', CLOUDFLARE_ADMIN_API_TOKEN: 'b', IP_RISK_LISTS_TOKEN: 'c', SBS_EMAIL: 'd', SBS_PASSWORD: 'e', ...extra});
+    return {...r, pasos: m.lineas(anotar), tardo: Date.now() - antes}; }; };
+const sinRastro = (repo, m) => { const c = fs.readFileSync(repo + '/.git/config', 'utf8'); assert.doesNotMatch(c, /sshCommand|insteadOf|git@github\.com/, 'la copia no guarda la llave ni la dirección con credencial'); assert.ok(!c.includes(m.p('llave')) && !c.includes(SECRETO)); };
+
+test('correr-sbs.sh con llave: la elige recién al primer pedido de red, una vez, y lee con ella el código y la lista de Hermes', {skip: process.platform === 'win32'}, t => {
+  const m = mundo(t), version = m.p('instalada'); fs.writeFileSync(version, git(m.origen, 'rev-parse', 'main') + '\n');
+  const pedidos = m.pedidos(), sbs = sbsCon(m, version), base = m.p('sbs'), cuales = l => l.map(x => x.split(' ').slice(0, 2).join(' '));
+  const BIEN = ['run publicar true', 'aviso false', 'borrar'];
+
+  // Máquina nueva, repositorio cerrado: prueba la llave, baja el código y la lista de Hermes, todo con la llave.
+  const primera = sbs(base, 'publicar', m.privada, m.p('llave')), p1 = pedidos();
+  assert.equal(primera.rc, 0, primera.salida); assert.deepEqual(primera.pasos, BIEN);
+  assert.deepEqual(cuales(p1), ['ls-remote sin_llave', 'clone con_llave', 'fetch con_llave']); assert.match(p1[2], / origin hermes-datos$/);
+  assert.equal(primera.salida.match(/Lectura del repositorio: con_credencial/g).length, 1, 'lo dice una vez');
+  // Con la versión aprobada ya en la máquina: los pedidos son la prueba de la llave y la lista de Hermes. Nada más.
+  const segunda = sbs(base, 'publicar', m.privada, m.p('llave')), p2 = pedidos();
+  assert.equal(segunda.rc, 0, segunda.salida); assert.deepEqual(segunda.pasos, BIEN);
+  assert.deepEqual(cuales(p2).map(x => x.split(' ')[0]), ['ls-remote', 'fetch']); assert.equal(cuales(p2)[1], 'fetch con_llave'); assert.match(p2[1], / origin hermes-datos$/);
+  assert.match(segunda.stdout, /^Versión aprobada ya instalada en esta máquina\.\nCódigo: [0-9a-f]+\nLectura del repositorio: con_credencial\n$/);
+  assert.equal(segunda.ssh.length, 2); for (const l of segunda.ssh) assert.match(l, / git@github\.com git-upload-pack /);
+
+  // Cuidar la sesión, la prueba y las fechas no necesitan la red: no prueban la llave, ni con GitHub andando ni colgado.
+  for (const SSH_MODO of ['', 'cuelga']) for (const accion of ['keepalive', 'prueba', 'fechas']) {
+    const r = sbs(base, accion, m.privada, m.p('llave'), {SSH_MODO, VINTAGE_LECTURA_ESPERA: '30', VINTAGE_GIT_ESPERA: '30'});
+    assert.equal(r.rc, 0, accion + ': ' + r.salida); assert.deepEqual(r.pasos, ['run ' + accion + ' false', 'aviso false', 'borrar']);
+    assert.deepEqual([pedidos(), r.ssh], [[], []], accion + ' no le pide nada a GitHub por la llave');
+    assert.doesNotMatch(r.salida, /Lectura del repositorio/); assert.ok(r.tardo < 10000, accion + ' no espera a GitHub: ' + r.tardo);
+    sinSecreto(r);
+  }
+
+  // Llave que GitHub rechaza, o llave que no está: lee sin credencial, como hoy.
+  const rechazada = sbs(m.p('sbs-rechazada'), 'publicar', m.publica, m.p('llave'), {SSH_MODO: 'rechaza'}), p3 = pedidos();
+  assert.equal(rechazada.rc, 0, rechazada.salida); assert.deepEqual(rechazada.pasos, BIEN);
+  assert.deepEqual(cuales(p3), ['ls-remote sin_llave', 'clone sin_llave', 'fetch sin_llave']); assert.match(rechazada.stdout, /^Lectura del repositorio: anonimo_fallo_credencial\n/);
+  const ausente = sbs(m.p('sbs-ausente'), 'publicar', m.publica, m.p('no-hay')), p4 = pedidos();
+  assert.equal(ausente.rc, 0, ausente.salida); assert.deepEqual(ausente.pasos, BIEN);
+  assert.deepEqual(cuales(p4), ['clone sin_llave', 'fetch sin_llave'], 'sin llave no hay ni prueba'); assert.doesNotMatch(ausente.salida, /Lectura del repositorio/);
+  const vacia = m.p('llave-vacia'); fs.writeFileSync(vacia, '');
+  assert.deepEqual(cuales((sbs(m.p('sbs-vacia'), 'publicar', m.publica, vacia), pedidos())), ['clone sin_llave', 'fetch sin_llave'], 'un archivo de llave vacío es como no tenerla');
+
+  sinSecreto(primera, segunda, rechazada, ausente);
+  for (const b of [base, m.p('sbs-rechazada'), m.p('sbs-ausente')]) sinRastro(b + '/repo', m);
+});
+
+test('correr-sbs.sh con llave y GitHub colgado: espera lo que dicen los tiempos de espera y no publica sin la lista', {skip: process.platform === 'win32'}, t => {
+  const m = mundo(t), version = m.p('instalada'); fs.writeFileSync(version, git(m.origen, 'rev-parse', 'main') + '\n');
+  const sbs = sbsCon(m, version), base = m.p('sbs'), esperas = {VINTAGE_LECTURA_ESPERA: '2', VINTAGE_GIT_ESPERA: '2'};
+  assert.equal(sbs(base, 'publicar', m.privada, m.p('llave')).rc, 0);
+  const SIN_LISTA = ['run keepalive false', 'aviso true', 'borrar'];
+  // GitHub no contesta la prueba de la llave: vence, se intenta sin credencial y, con el repositorio cerrado, no hay lista.
+  const cuelga = sbs(base, 'publicar', m.privada, m.p('llave'), {...esperas, SSH_MODO: 'cuelga'});
+  assert.equal(cuelga.rc, 1, cuelga.salida); assert.deepEqual(cuelga.pasos, SIN_LISTA); assert.match(cuelga.salida, /No se pudo leer lo publicado por Hermes/);
+  assert.match(cuelga.salida, /Lectura del repositorio: anonimo_fallo_credencial/); assert.ok(cuelga.tardo < 15000, 'no se queda colgada: ' + cuelga.tardo);
+  // GitHub acepta la llave y después deja de contestar: el pedido de la lista se corta al vencer su espera.
+  const despues = sbs(base, 'publicar', m.privada, m.p('llave'), {...esperas, SSH_MODO: 'cuelga_despues'});
+  assert.equal(despues.rc, 1, despues.salida); assert.deepEqual(despues.pasos, SIN_LISTA); assert.equal(despues.ssh.length, 2); assert.ok(despues.tardo < 15000, 'no se queda colgada: ' + despues.tardo);
+  // Con el repositorio todavía público, una llave que no contesta no frena la subida: se lee sin credencial.
+  const publico = sbs(m.p('sbs-publico'), 'publicar', m.publica, m.p('llave'), {...esperas, SSH_MODO: 'cuelga'});
+  assert.equal(publico.rc, 0, publico.salida); assert.deepEqual(publico.pasos, ['run publicar true', 'aviso false', 'borrar']); assert.ok(publico.tardo < 15000);
+  sinSecreto(cuelga, despues, publico);
+});
+
+test('seguir-version.sh con llave: la prueba pegada al pedido, lee servidor-aprobado con ella, y nada de la llave rompe ni cuelga la revisión', t => {
+  const m = mundo(t), pedidos = m.pedidos(), cuales = l => l.map(x => x.split(' ').slice(0, 2).join(' '));
+  let n = 0;
+  const servidor = (direccion, {llave = true} = {}) => {
+    const base = m.p('servidor' + (++n)), repo = base + '/repo', marca = base + '/estado/instalada';
+    git(m.dir, 'clone', '-q', '--branch', 'servidor-aprobado', m.publica, repo); git(repo, 'remote', 'set-url', 'origin', direccion);
+    if (llave) { fs.mkdirSync(base + '/etc/repo-lectura', {recursive: true}); fs.copyFileSync(m.p('llave'), base + '/etc/repo-lectura/llave'); }
+    const seguir = extra => { const antes = Date.now(), r = m.correr([RAIZ + 'servidor/seguir-version.sh'], {VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: base + '/no-existe', VINTAGE_VERSION_LOCK: base + '/candado', VINTAGE_VERSION_MARCA: marca, VINTAGE_ETC: base + '/etc', ...extra}); return {...r, tardo: Date.now() - antes}; };
+    return {seguir, repo, base, instalada: () => m.lineas(marca)[0] ?? null, lectura: () => m.lineas(base + '/estado/lectura')[0] ?? null};
+  };
+  const v1 = git(m.origen, 'rev-parse', 'servidor-aprobado');
+  pedidos();
+
+  // Llave válida, repositorio cerrado: los pedidos son la prueba de la llave y la bajada de servidor-aprobado con ella.
+  const privado = servidor(m.privada), a = privado.seguir(), pa = pedidos();
+  assert.equal(a.rc, 0, a.salida); assert.deepEqual([privado.instalada(), privado.lectura()], [v1, 'con_credencial']);
+  assert.deepEqual(cuales(pa), ['ls-remote sin_llave', 'fetch con_llave']); assert.match(pa[1], / origin servidor-aprobado$/); assert.equal(a.ssh.length, 2);
+  // Sin versión nueva: los mismos dos pedidos, no instala nada y no vuelve a escribir el estado.
+  const mtime = fs.statSync(privado.base + '/estado/lectura').mtimeMs, b = privado.seguir();
+  assert.deepEqual([b.rc, b.stdout, cuales(pedidos())], [0, '', ['ls-remote sin_llave', 'fetch con_llave']]); assert.equal(fs.statSync(privado.base + '/estado/lectura').mtimeMs, mtime);
+  sinRastro(privado.repo, m);
+
+  // Sin llave: ni una prueba, un solo pedido sin credencial.
+  const sin = servidor(m.publica, {llave: false}), c = sin.seguir();
+  assert.equal(c.rc, 0, c.salida); assert.deepEqual([cuales(pedidos()), sin.lectura(), c.ssh], [['fetch sin_llave'], 'anonimo', []]);
+
+  // El ayudante de la versión instalada está roto, o elegir la lectura falla: la revisión sigue, sin credencial.
+  for (const roto of ['esto no es bash ((( \n', 'elegir_lectura() { return 7; }\n', 'elegir_lectura() { LECTURA_REPO=cualquier-cosa; false; }\n']) {
+    const s = servidor(m.publica); fs.writeFileSync(s.repo + '/servidor/lectura-repo.sh', roto);
+    const r = s.seguir(); assert.equal(r.rc, 0, JSON.stringify(roto) + ': ' + r.salida); assert.deepEqual([s.instalada(), s.lectura()], [v1, 'anonimo'], roto);
+    assert.deepEqual(cuales(pedidos()), ['fetch sin_llave']);
+  }
+  // No se puede anotar cómo leyó (el lugar del estado está ocupado por otra cosa): la revisión no se corta por eso.
+  const sinEstado = servidor(m.publica, {llave: false}); fs.mkdirSync(sinEstado.base + '/estado/lectura.nueva/x', {recursive: true});
+  const d = sinEstado.seguir(); assert.equal(d.rc, 0, d.salida); assert.equal(sinEstado.instalada(), v1);
+
+  // GitHub no contesta la prueba de la llave, o la acepta y después no contesta: espera lo justo y baja sin credencial.
+  for (const SSH_MODO of ['cuelga', 'cuelga_despues']) {
+    const s = servidor(m.publica), r = s.seguir({SSH_MODO, VINTAGE_LECTURA_ESPERA: '2', VINTAGE_VERSION_ESPERA: '2'});
+    assert.equal(r.rc, 0, SSH_MODO + ': ' + r.salida); assert.deepEqual([s.instalada(), s.lectura()], [v1, 'anonimo_fallo_credencial'], SSH_MODO);
+    assert.ok(r.tardo < 15000, SSH_MODO + ' no deja la revisión colgada: ' + r.tardo); sinSecreto(r);
+  }
+  // Y con el repositorio cerrado y GitHub colgado falla en ese tiempo, sin instalar nada: como hoy cuando GitHub no está.
+  const colgado = servidor(m.privada), e = colgado.seguir({SSH_MODO: 'cuelga', VINTAGE_LECTURA_ESPERA: '2', VINTAGE_VERSION_ESPERA: '2'});
+  assert.notEqual(e.rc, 0); assert.equal(colgado.instalada(), null); assert.ok(e.tardo < 15000);
+  assert.equal(colgado.lectura(), 'anonimo_fallo_credencial', 'aunque no pudo leer, deja dicho que la llave no sirvió');
+  // La llave se revoca con el repositorio ya cerrado: la revisión falla, no instala nada, y el estado deja de decir con_credencial.
+  const f = privado.seguir({SSH_MODO: 'rechaza'});
+  assert.notEqual(f.rc, 0); assert.deepEqual([privado.instalada(), privado.lectura()], [v1, 'anonimo_fallo_credencial']); sinSecreto(f);
+  sinSecreto(a, b, c, d, e);
+
+  // La llave se elige en un solo lugar, junto al pedido a GitHub: lo que la revisión haga sin red no la espera.
+  const guion = leerRepo('servidor/seguir-version.sh'), funcion = guion.slice(guion.indexOf('\ntraer_aprobada() {'), guion.indexOf('\n}\n', guion.indexOf('\ntraer_aprobada() {')));
+  assert.equal(guion.match(/^[^#\n]*\belegir_lectura\b/gm).length, 1); assert.match(funcion, /elegir_lectura [^\n]*\|\| true\n/); assert.match(funcion, /git fetch -q --depth=1 origin "\$RAMA"/);
+  assert.equal(guion.match(/^[^#\n]*git fetch\b/gm).length, funcion.match(/^[^#\n]*git fetch\b/gm).length, 'todo pedido de versión pasa por traer_aprobada');
+});
+
+test('en el repositorio no hay ninguna llave privada, y la de las pruebas es ficticia', () => {
+  const llaves = [];
+  const mirar = d => { for (const f of fs.readdirSync(RAIZ + d, {withFileTypes: true})) { const r = d + '/' + f.name;
+    if (f.isDirectory()) mirar(r); else if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(fs.readFileSync(RAIZ + r, 'latin1'))) llaves.push(r); } };
+  for (const d of ['servidor', '.github']) mirar(d);
+  assert.deepEqual(llaves, []);
+  assert.deepEqual(leerRepo('servidor/github-known-hosts').trim().split('\n').filter(l => !/^github\.com (ssh-ed25519|ecdsa-sha2-nistp256|ssh-rsa) [A-Za-z0-9+/=]+$/.test(l)), [], 'sólo las llaves públicas de GitHub');
+  const ignorados = spawnSync('git', ['ls-files', '--', '*repo-lectura*', '*/llave', '*/llave.pub'], {cwd: RAIZ, encoding: 'utf8'});
+  if (ignorados.status === 0) assert.equal(ignorados.stdout, '', 'no hay archivos de llave en el repositorio');
 });

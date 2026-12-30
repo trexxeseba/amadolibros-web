@@ -12,26 +12,44 @@ flock -n 9 || exit 0
 # a mitad, no se anota: el código vuelve a la versión anterior y a los 5 minutos se intenta de nuevo.
 MARCA=${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}
 cd "$REPO"
-# Con la llave de sólo lectura cargada (servidor/llave-repo.sh) y aceptada por GitHub, se lee con ella: así el servidor sigue
-# recibiendo versiones si el repositorio pasa a privado. Sin llave se lee sin credencial, como siempre; y si la llave falla,
-# también, en vez de cortar. Cómo leyó queda anotado en un archivo (sólo el estado) que estrenar-sbs.sh pasa a la base.
+# Traer la versión aprobada. Con la llave de sólo lectura cargada (servidor/llave-repo.sh) y aceptada por GitHub, se lee con
+# ella: así el servidor sigue recibiendo versiones si el repositorio pasa a privado. Sin llave se lee sin credencial, como
+# siempre; y si la llave falla, también, en vez de cortar. La forma de leer se elige acá, pegada al pedido: probar la llave
+# cuesta un pedido a GitHub, y nada de lo que esta revisión hace sin red lo espera. Si elegirla falla por lo que sea (el
+# ayudante no está o está roto), no rompe la revisión: se lee sin credencial. Con la llave, el pedido tiene un máximo de
+# espera; vencido, se intenta sin credencial, igual que hoy.
+# Cómo leyó queda anotado en un archivo (sólo el estado) que estrenar-sbs.sh pasa a la base. Se anota también cuando el
+# pedido falla: si la llave deja de servir con el repositorio ya privado, afuera se ve que dejó de leer con ella.
 LECTURA_REPO=anonimo
-if [ -r servidor/lectura-repo.sh ]; then
-  # shellcheck source=servidor/lectura-repo.sh
-  . servidor/lectura-repo.sh
-  elegir_lectura "${VINTAGE_ETC:-/etc/vintage}/repo-lectura/llave" "$(git remote get-url origin)"
-fi
-git fetch -q --depth=1 origin "$RAMA" || {
-  rc=$?
-  [ "$LECTURA_REPO" = con_credencial ] || exit "$rc"
-  lectura_anonima
-  git fetch -q --depth=1 origin "$RAMA"
+anotar_lectura() {
+  local anotada
+  [ -r servidor/lectura-repo.sh ] || return 0
+  # Sólo el estado, y sólo si cambió. Si no se puede anotar, la revisión sigue.
+  [[ "${LECTURA_REPO:-}" =~ ^(anonimo|con_credencial|anonimo_fallo_credencial)$ ]] || LECTURA_REPO=anonimo
+  anotada=$(dirname "$MARCA")/lectura
+  [ "$(cat "$anotada" 2>/dev/null || true)" != "$LECTURA_REPO" ] || return 0
+  { install -d -m 755 "$(dirname "$MARCA")" && echo "$LECTURA_REPO" > "$anotada.nueva" && mv -f "$anotada.nueva" "$anotada"; } 2>/dev/null || true
 }
-if [ -r servidor/lectura-repo.sh ]; then
-  install -d -m 755 "$(dirname "$MARCA")"
-  echo "$LECTURA_REPO" > "$(dirname "$MARCA")/lectura.nueva"
-  mv -f "$(dirname "$MARCA")/lectura.nueva" "$(dirname "$MARCA")/lectura"
-fi
+traer_aprobada() {
+  local rc=0
+  if [ -r servidor/lectura-repo.sh ]; then
+    # shellcheck source=servidor/lectura-repo.sh
+    . servidor/lectura-repo.sh || true
+    elegir_lectura "${VINTAGE_ETC:-/etc/vintage}/repo-lectura/llave" "$(git remote get-url origin 2>/dev/null || true)" || true
+  fi
+  if [ "${LECTURA_REPO:-anonimo}" = con_credencial ]; then
+    if ! timeout -k 5 "${VINTAGE_VERSION_ESPERA:-180}" git fetch -q --depth=1 origin "$RAMA"; then
+      lectura_anonima || true
+      LECTURA_REPO=anonimo_fallo_credencial
+      git fetch -q --depth=1 origin "$RAMA" || rc=$?
+    fi
+  else
+    git fetch -q --depth=1 origin "$RAMA" || rc=$?
+  fi
+  anotar_lectura
+  return "$rc"
+}
+traer_aprobada
 NUEVA=$(git rev-parse FETCH_HEAD)
 [ "$NUEVA" != "$(cat "$MARCA" 2>/dev/null || true)" ] || exit 0
 ANTERIOR=$(git rev-parse HEAD)

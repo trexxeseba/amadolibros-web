@@ -74,6 +74,19 @@ No prende ni apaga nada. Se puede repetir: no crea otra llave.
 - `windows\3-estado.ps1` muestra lo mismo en la línea "Lectura del repositorio".
 - En GitHub, Settings, Deploy keys: `amado-servidor-lectura`, marcada como de sólo lectura.
 
+**Cuándo se prueba la llave:** justo antes de un pedido a GitHub, nunca antes. Cuidar la sesión, la prueba y las fechas de
+SBS no la prueban cuando la versión aprobada ya está en la máquina, y la revisión de versión la prueba pegada a su pedido. Si
+GitHub no contesta, la prueba vence a los 45 segundos y cada pedido tiene su propio máximo de espera.
+
+**Si la llave se revoca o se borra en GitHub** (las llaves de despliegue no vencen solas; se pierden si alguien las borra o
+si se quita del repositorio a quien las cargó):
+
+- Con el repositorio público no pasa nada: lee sin credencial y `repo_lectura` pasa a `anonimo_fallo_credencial`.
+- Con el repositorio privado el servidor deja de leer. Sigue corriendo la versión que ya tiene instalada, pero no recibe
+  versiones nuevas (`vintage-version.service` falla en cada revisión), y SBS no publica: sin la lista de Hermes recién leída
+  la subida baja a cuidar el token, sale como falla y avisa. `repo_lectura` pasa a `anonimo_fallo_credencial`.
+- Se arregla repitiendo el paso 5 (carga de nuevo la parte pública). No hace falta volver público el repositorio.
+
 **Volver atrás:** saca la llave del servidor y de GitHub, y el servidor vuelve a leer sin credencial. Con el repositorio
 privado no podría leer: primero hay que volverlo público.
 
