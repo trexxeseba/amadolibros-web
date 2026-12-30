@@ -73,6 +73,19 @@ test('pasa a WhatsApp con el resumen y no entra en un bucle de herramientas', as
   assert.ok((await responder({ ctx, apiKey: 'x', mensajes, fetchFn: guion({ stop_reason: 'refusal', content: [] }) })).respuesta.whatsapp);
 });
 
+test('un libro por buscar ofrece también el email; un reclamo no', async () => {
+  const { d1 } = base(), ctx = ctxDe(d1), mensajes = [{ role: 'user', content: 'libros de relojería, mandame por email' }];
+  const con = async input => {
+    const f = guion(pide('pasar_a_whatsapp', input), dice('Te lo buscamos.'));
+    const r = await responder({ ctx, apiKey: 'x', mensajes, fetchFn: f });
+    return { r: r.respuesta, aviso: f.pedidos[1].messages[2].content[0].content };
+  };
+  const libro = await con({ resumen: 'Busco libros de relojería.', busca: 'Libros sobre relojería ana@correo.com' });
+  assert.equal(libro.r.busca, 'Libros sobre relojería'); assert.ok(libro.r.whatsapp); assert.match(libro.aviso, /casillero/);
+  const reclamo = await con({ resumen: 'Mi pedido llegó dañado.', busca: '' });
+  assert.equal('busca' in reclamo.r, false); assert.ok(reclamo.r.whatsapp); assert.doesNotMatch(reclamo.aviso, /casillero/);
+});
+
 test('el tope de gasto se respeta por mes, por día y por persona', async () => {
   const { db, d1 } = base(), ahora = Date.parse('2026-12-28T15:00:00Z'), topes = { mesUsd: 1, diaUsd: 0.7, porPersonaDia: 2, reservaUsd: 0.3 };
   assert.equal(await reservar(d1, { id: 'a', quien: 'p', ahora, topes }), true);

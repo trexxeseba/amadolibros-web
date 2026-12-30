@@ -37,6 +37,7 @@
     '.ideas{display:flex;flex-wrap:wrap;gap:.45rem}.ideas button{min-height:44px;padding:.5rem .8rem;border:1px solid #cdbba6;border-radius:999px;background:#fff;color:#18120e;font:inherit;font-size:.9rem;cursor:pointer;text-align:left}' +
     '.atajos{display:flex;gap:.4rem;padding:.5rem .6rem;overflow-x:auto;border-top:1px solid #e2d6c6;background:#fff;scrollbar-width:none}.atajos button{flex:none;min-height:40px;padding:.35rem .75rem;border:1px solid #cdbba6;border-radius:999px;background:#fffcf6;color:#18120e;font:inherit;font-size:.86rem;white-space:nowrap;cursor:pointer}' +
     'form{display:flex;gap:.5rem;padding:.6rem;border-top:1px solid #e2d6c6;background:#fff}textarea{flex:1;min-width:0;min-height:46px;max-height:110px;padding:.65rem .7rem;border:1px solid #8d7f70;border-radius:.7rem;font:inherit;font-size:16px;resize:none;color:#18120e;background:#fff}form button{min-width:84px;border:0;border-radius:.7rem;background:#b4442b;color:#fff;font:inherit;font-weight:700;cursor:pointer}form button:disabled{opacity:.55}' +
+    '.correo{flex-wrap:wrap;padding:.7rem .8rem;border:1px solid #e2d6c6;border-radius:.8rem}.correo label{flex:1 0 100%;font-size:.92rem}.correo label b{display:block}.correo input{flex:1;min-width:0;min-height:46px;padding:.6rem .7rem;border:1px solid #8d7f70;border-radius:.7rem;font:inherit;font-size:16px;color:#18120e;background:#fff}.correo input:focus-visible{outline:3px solid #b4442b;outline-offset:2px}.correo p{flex:1 0 100%;margin:0;font-size:.86rem;color:#a03a24;font-weight:700}' +
     '.pie{margin:0;padding:0 .7rem .6rem;background:#fff;font-size:.76rem;color:#5d5248}.pie a{color:#8f4436}' +
     '</style>' +
     '<div class="gato"><div class="globo" hidden><button class="ir" type="button"><b></b><small>Preguntale a Tulio</small></button><button class="no" type="button" aria-label="Cerrar el mensaje">×</button></div>' +
@@ -45,7 +46,7 @@
     '<div class="lista" role="log" aria-live="polite" aria-label="Mensajes" tabindex="0"></div>' +
     '<div class="atajos" role="group" aria-label="Preguntas rápidas"></div>' +
     '<form><textarea rows="1" maxlength="600" aria-label="Escribile a Tulio" placeholder="Preguntame lo que quieras"></textarea><button type="submit">Enviar</button></form>' +
-    '<p class="pie">Los precios y plazos valen según la ficha. Tus datos personales, mejor por WhatsApp. <a href="/privacidad/">Privacidad</a></p></section>';
+    '<p class="pie">Los precios y plazos valen según la ficha. Tu email, en su casillero; otros datos personales, por WhatsApp. <a href="/privacidad/">Privacidad</a></p></section>';
   function $(s) { return raiz.querySelector(s); }
   var gato = $('.gato'), cara = $('.cara'), globo = $('.globo'), atajos = $('.atajos'), caja = $('.caja'), lista = $('.lista'), campo = $('textarea'), formulario = $('form'), enviar = $('form button');
 
@@ -81,6 +82,39 @@
       lista.appendChild(w);
     }
   }
+  // El email va directo al pedido de búsqueda (/api/book-request): no entra en la charla ni queda en el navegador.
+  function pedirCorreo(m) {
+    var f = el('form', 'correo'), rotulo = el('label', '', 'Dejame tu email y te mandamos las opciones, con precio y plazo, en menos de 48 horas.');
+    var dato = el('input'), b = el('button', '', 'Enviar'), aviso = el('p');
+    rotulo.insertBefore(el('b', '', '¿No querés esperar?'), rotulo.firstChild);
+    rotulo.htmlFor = dato.id = 'tulio-email';
+    dato.type = 'email'; dato.required = true; dato.maxLength = 254; dato.autocomplete = 'email'; dato.placeholder = 'tu@email.com';
+    b.type = 'submit'; aviso.setAttribute('role', 'alert'); aviso.hidden = true;
+    [rotulo, dato, b, aviso].forEach(function (n) { f.appendChild(n); });
+    f.onsubmit = function (e) {
+      e.preventDefault();
+      if (b.disabled) return;
+      b.disabled = true; aviso.hidden = true;
+      fetch('/api/book-request', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ request_type: 'sin-resultados', query: m.busca, reply_contact: dato.value.trim(), details: 'Pedido hecho con Tulio, con respuesta por email.', source_url: location.origin + location.pathname })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.received) throw new Error(r.error || '');
+          delete m.busca;
+          charla.push({ de: 'amadito', texto: 'Listo, tu pedido quedó anotado' + (r.request_code ? ' con el código ' + r.request_code : '') + '. En menos de 48 horas te mandamos las opciones por email' + (r.confirmation_sent ? '; recién te enviamos una copia del pedido' : '') + '. Si querés, seguimos mirando libros.' });
+          guardar(); dibujar();
+          lista.scrollTop = lista.scrollHeight;
+          enfocar();
+        })
+        .catch(function (error) {
+          b.disabled = false; aviso.hidden = false;
+          aviso.textContent = error && error.name === 'Error' && error.message || 'No pudimos enviarlo. Probá de nuevo o seguí por WhatsApp.';
+        });
+    };
+    lista.appendChild(f);
+  }
   function boton(rotulo, pregunta) {
     var b = el('button', '', rotulo);
     b.type = 'button';
@@ -101,7 +135,10 @@
       lista.appendChild(ideas);
     }
     atajos.hidden = !charla.length;
-    charla.forEach(pintar);
+    // Un solo casillero de email a la vista: el del último libro que quedó por buscar.
+    var ultimo = charla.filter(function (m) { return m.busca; }).pop();
+    charla.forEach(function (m) { pintar(m); if (m === ultimo) pedirCorreo(m); });
+    if (ocupado) lista.appendChild(el('div', 'm a e', 'Tulio está revisando los estantes…'));
     alFinal();
   }
   function guardar() {
@@ -114,14 +151,12 @@
     ocupado = true; enviar.disabled = true;
     charla.push({ de: 'persona', texto: texto });
     guardar(); dibujar();
-    lista.appendChild(el('div', 'm a e', 'Tulio está revisando los estantes…'));
-    alFinal();
     fetch('/api/amadito', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ pagina: location.pathname, mensajes: charla.slice(-16).map(function (m) { return { de: m.de, texto: m.memoria || m.texto }; }) })
     })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (r) { charla.push({ de: 'amadito', texto: r.texto, memoria: r.memoria, libros: r.libros, whatsapp: r.whatsapp }); })
+      .then(function (r) { charla.push({ de: 'amadito', texto: r.texto, memoria: r.memoria, libros: r.libros, whatsapp: r.whatsapp, busca: r.busca }); })
       .catch(function () { charla.push({ de: 'amadito', texto: 'No pude responder. Probá de nuevo en un ratito.' }); })
       .then(function () {
         ocupado = false; enviar.disabled = false;
