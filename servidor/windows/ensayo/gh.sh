@@ -4,6 +4,8 @@ set -euo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
 export PATH="$D/programas:$PATH" RUNNER_TEMP="$ENSAYO"
 dato() { local p=$1 a; shift; for a in "$@"; do case "$a" in "$p="*) printf '%s' "${a#"$p="}";; esac; done; }
+# El valor que sigue a --title.
+titulo() { while [ $# -gt 1 ]; do if [ "$1" = --title ]; then printf '%s' "$2"; return; fi; shift; done; }
 case "$*" in
   "auth status"*) echo "aviso de gh" >&2 ;;
   "workflow run"*)
@@ -17,5 +19,14 @@ case "$*" in
   "run download 77 "*) mkdir -p "${*: -1}"; cp "$ENSAYO/claves-cerradas.txt" "${*: -1}/" ;;
   *DELETE*artifacts/55) echo borrado > "$ENSAYO/borrado" ;;
   *runs/77/artifacts*) echo 55 ;;
+  # Llaves de despliegue (paso 5). Arranca con una llave ajena (7) y una vieja con el nombre del paso (8).
+  "repo deploy-key list"*) cat "$ENSAYO/llaves-github.json" 2>/dev/null || echo '[{"id":7,"key":"ssh-ed25519 AAAAajena","title":"otra-cosa","readOnly":false},{"id":8,"key":"ssh-ed25519 AAAAvieja","title":"amado-servidor-lectura","readOnly":true}]' ;;
+  "repo deploy-key add "*)
+    case " $* " in *" --allow-write "*|*" -w "*) echo "el paso 5 no puede pedir escritura" >&2; exit 1 ;; esac
+    echo "[{\"id\":7,\"key\":\"ssh-ed25519 AAAAajena\",\"title\":\"otra-cosa\",\"readOnly\":false},{\"id\":9,\"key\":\"$(tr -d '\r\n' < "$4")\",\"title\":\"$(titulo "$@")\",\"readOnly\":true}]" > "$ENSAYO/llaves-github.json"
+    echo "$PWD/$4" > "$ENSAYO/archivo-publica" ;;
+  "repo deploy-key delete 8 "*|"repo deploy-key delete 9 "*)
+    echo borrada >> "$ENSAYO/borrada-$4"
+    echo '[{"id":7,"key":"ssh-ed25519 AAAAajena","title":"otra-cosa","readOnly":false}]' > "$ENSAYO/llaves-github.json" ;;
   *) echo "pedido inesperado: $*" >&2; exit 1 ;;
 esac

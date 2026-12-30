@@ -12,7 +12,26 @@ flock -n 9 || exit 0
 # a mitad, no se anota: el código vuelve a la versión anterior y a los 5 minutos se intenta de nuevo.
 MARCA=${VINTAGE_VERSION_MARCA:-/var/lib/vintage-version/instalada}
 cd "$REPO"
-git fetch -q --depth=1 origin "$RAMA"
+# Con la llave de sólo lectura cargada (servidor/llave-repo.sh) y aceptada por GitHub, se lee con ella: así el servidor sigue
+# recibiendo versiones si el repositorio pasa a privado. Sin llave se lee sin credencial, como siempre; y si la llave falla,
+# también, en vez de cortar. Cómo leyó queda anotado en un archivo (sólo el estado) que estrenar-sbs.sh pasa a la base.
+LECTURA_REPO=anonimo
+if [ -r servidor/lectura-repo.sh ]; then
+  # shellcheck source=servidor/lectura-repo.sh
+  . servidor/lectura-repo.sh
+  elegir_lectura "${VINTAGE_ETC:-/etc/vintage}/repo-lectura/llave" "$(git remote get-url origin)"
+fi
+git fetch -q --depth=1 origin "$RAMA" || {
+  rc=$?
+  [ "$LECTURA_REPO" = con_credencial ] || exit "$rc"
+  lectura_anonima
+  git fetch -q --depth=1 origin "$RAMA"
+}
+if [ -r servidor/lectura-repo.sh ]; then
+  install -d -m 755 "$(dirname "$MARCA")"
+  echo "$LECTURA_REPO" > "$(dirname "$MARCA")/lectura.nueva"
+  mv -f "$(dirname "$MARCA")/lectura.nueva" "$(dirname "$MARCA")/lectura"
+fi
 NUEVA=$(git rev-parse FETCH_HEAD)
 [ "$NUEVA" != "$(cat "$MARCA" 2>/dev/null || true)" ] || exit 0
 ANTERIOR=$(git rev-parse HEAD)

@@ -14,6 +14,8 @@ Sólo Amado Vintage. `instalar.sh` no enciende publicadores: sólo se encienden 
 | `systemd/` | Servicio y horario de la subida (una por hora, o apenas termina la anterior) y de las fechas de madrugada. |
 | `recibir-claves.sh` | Pase de las claves de GitHub al servidor con un candado de un solo uso. Lo maneja `windows/4-claves-publicadores.ps1`. |
 | `publicadores.secret.example` | Nombres de las variables. Las claves se cargan sólo en el servidor. |
+| `lectura-repo.sh`, `github-known-hosts` | Cómo lee el servidor el repositorio: con su llave de sólo lectura si está cargada, y si no, sin credencial. Las llaves públicas de GitHub van fijas. |
+| `llave-repo.sh` | Crea, prueba y quita la llave de sólo lectura del repositorio. Lo maneja `windows/5-llave-repo.ps1`. |
 
 ## Corte de SBS
 
@@ -43,6 +45,46 @@ vuelta sale bien. Si pasa 45 minutos sin una lectura buena, avisa por mail **Vin
 servidor. Mientras los dos estén encendidos no se pisan: cada denuncia se anota una sola vez en la base.
 
 **Volver atrás:** sacar `vigia` de `encendidos` y llevarlo a `servidor-aprobado`, con el horario de `vintage-vigia.yml` puesto.
+
+## Lectura del repositorio (para cuando sea privado)
+
+El servidor baja el código de GitHub en tres momentos: al crearse (`arranque.yml`), cada 5 minutos para seguir la versión
+aprobada (`seguir-version.sh`) y en cada corrida de SBS (`correr-sbs.sh`). Hoy lo hace sin credencial, porque el repositorio es
+público. Con el repositorio privado eso deja de andar: no llegarían versiones nuevas y SBS no correría.
+
+El paso 5 le da al servidor una llave de despliegue de **sólo lectura** de este repositorio. La parte privada se crea en el
+servidor y no sale de ahí; a GitHub va la parte pública. Con esa llave no se puede escribir en el repositorio ni entrar a otro.
+
+Mientras la llave no esté cargada, todo sigue como hoy. Con la llave cargada, el servidor la prueba antes de cada bajada: si
+GitHub la acepta, baja con ella; si no, baja sin credencial, como hoy, y lo deja dicho. No corta por la llave.
+
+**Cargarla** (desde la computadora de Seba, con esta versión ya en `servidor-aprobado`):
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor <dirección>
+
+No prende ni apaga nada. Se puede repetir: no crea otra llave.
+
+**Comprobar:**
+
+- El paso 5 termina en `LISTO`: el servidor ya leyó de GitHub con la llave, como root y como el usuario de los publicadores.
+- En menos de media hora, el paso "Estado del servidor" de **Vintage latido de la campaña** muestra `repo_lectura`:
+  - `con_credencial`: lee con la llave. Recién con este estado el repositorio puede pasar a privado.
+  - `anonimo`: no hay llave cargada; lee sin credencial.
+  - `anonimo_fallo_credencial`: hay llave, pero GitHub no la aceptó o no contestó; lee sin credencial. Repetir el paso 5.
+- `windows\3-estado.ps1` muestra lo mismo en la línea "Lectura del repositorio".
+- En GitHub, Settings, Deploy keys: `amado-servidor-lectura`, marcada como de sólo lectura.
+
+**Volver atrás:** saca la llave del servidor y de GitHub, y el servidor vuelve a leer sin credencial. Con el repositorio
+privado no podría leer: primero hay que volverlo público.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor <dirección> -Quitar
+
+**Servidor nuevo con el repositorio ya privado:** el primer arranque no puede bajar el código y queda esperando. El mismo
+paso con `-Nuevo` crea la llave, la carga en GitHub (reemplaza la del servidor anterior) y termina la instalación.
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor <dirección> -Nuevo
+
+Si GitHub cambia sus llaves públicas, hay que actualizar `github-known-hosts`. Hay tres y alcanza con que una siga vigente.
 
 ## Mirar qué pasó
 

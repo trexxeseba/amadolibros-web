@@ -33,6 +33,17 @@ for v in VINTAGE_REPO_URL CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ADMIN_API_TOKEN IP_RI
 done
 [ ${#faltan[@]} = 0 ] || { echo "Faltan variables: ${faltan[*]}"; exit 1; }
 
+# Con la llave de sólo lectura cargada (servidor/llave-repo.sh) y aceptada por GitHub, todo lo que esta corrida le pida al
+# repositorio va con ella: así sigue andando si el repositorio pasa a privado. Sin llave, o si la llave falla, lee sin
+# credencial, como siempre. La copia de este usuario está en su propia carpeta: /etc/vintage lo lee sólo root.
+AYUDA_LECTURA=${VINTAGE_REPO_SERVIDOR:-/opt/amadolibros-web}/servidor/lectura-repo.sh
+if [ -r "$AYUDA_LECTURA" ]; then
+  # shellcheck source=servidor/lectura-repo.sh
+  . "$AYUDA_LECTURA"
+  elegir_lectura "${VINTAGE_LLAVE_REPO:-/var/lib/vintage/repo-lectura/llave}" "$VINTAGE_REPO_URL"
+  [ "$LECTURA_REPO" = anonimo ] || echo "Lectura del repositorio: $LECTURA_REPO"
+fi
+
 TMP=$(mktemp -d "$BASE/tmp.XXXXXX")
 al_salir() {
   if [ -n "${VINTAGE_RENEW_SECRET:-}" ]; then (cd "$REPO" && node scripts/vintage-cloud/key.mjs borrar >/dev/null 2>&1) || true; fi
