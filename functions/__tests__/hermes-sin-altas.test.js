@@ -3,6 +3,7 @@
 // simulador (helpers/hermes-sin-altas-sim.mjs): D1 es un archivo sqlite local, Mercado Libre es de mentira, los libros son
 // ficticios. Nada sale a internet: un pedido fuera del simulador queda anotado como fuga y hace fallar la prueba.
 //
+// Los procesos hijos llevan --experimental-sqlite: en Node 22.12 (el del control de GitHub) node:sqlite no existe sin esa opción.
 // Demuestra: 1) cero publicaciones reales, 2) paridad entre D1 y la lista, 3) idempotencia, 4) exclusión con SBS,
 // 5) freno si D1 falla, 6) reconciliación después de un corte (con HERMES_RECONCILIAR_D1=on; apagada, todo sigue como antes).
 import test from 'node:test';
@@ -53,7 +54,7 @@ const lista = c => JSON.parse(fs.readFileSync(c.pub, 'utf8'));
 const conPublicacion = l => Object.fromEntries(Object.entries(l).filter(([, v]) => v?.item_id).map(([k, v]) => [k.split(':').pop(), v.item_id]));
 
 function correr(c, {env = {}, max = 3} = {}) {
-  const r = spawnSync(process.execPath, ['--import', SIM, 'hermes-monitor/publicar.mjs', c.fichas, c.pub, '--fuente=arnoia', '--real', `--max=${max}`], {
+  const r = spawnSync(process.execPath, ['--experimental-sqlite', '--import', SIM, 'hermes-monitor/publicar.mjs', c.fichas, c.pub, '--fuente=arnoia', '--real', `--max=${max}`], {
     cwd: RAIZ, encoding: 'utf8', timeout: 120000,
     // Entorno armado a mano: ninguna clave real del equipo llega al proceso.
     env: {PATH: process.env.PATH, SIM_DB: c.db, IP_RISK_LISTS_FILE: c.listas, EN_RIESGO_MAILS: 'off', CLOUDFLARE_ACCOUNT_ID: 'cuenta-ficticia', CLOUDFLARE_API_TOKEN: 'clave-ficticia', GITHUB_RUN_ID: 'prueba', ...env},
@@ -74,7 +75,7 @@ test('1. cero publicaciones reales: la red no existe y un intento de salir falla
   assert.ok(b.every(x => ['d1', 'ml'].includes(x.destino)), 'todo pedido fue al simulador');
   assert.deepEqual([...new Set(b.filter(x => x.destino === 'ml' && x.metodo !== 'GET').map(x => x.tipo))].sort(), ['alta_simulada', 'validar']);
   // La trampa funciona: un proceso con el simulador que intenta escribir afuera no puede, y queda anotado.
-  const fuga = spawnSync(process.execPath, ['--import', SIM, '--input-type=module', '-e', "await fetch('https://example.invalid/items',{method:'POST',body:'{}'})"], {encoding: 'utf8', env: {PATH: process.env.PATH, SIM_DB: c.db}});
+  const fuga = spawnSync(process.execPath, ['--experimental-sqlite', '--import', SIM, '--input-type=module', '-e', "await fetch('https://example.invalid/items',{method:'POST',body:'{}'})"], {encoding: 'utf8', env: {PATH: process.env.PATH, SIM_DB: c.db}});
   assert.notEqual(fuga.status, 0);
   assert.match(fuga.stderr, /fuera del simulador/);
   assert.equal(bitacora(c).filter(x => x.destino === 'fuga').length, 1);
