@@ -1,4 +1,4 @@
-// POST /api/amadito { mensajes:[{de:'persona'|'amadito',texto}], pagina } -> { texto, memoria, libros, whatsapp? }
+// POST /api/amadito { mensajes:[{de:'persona'|'amadito',texto}], pagina } -> { texto, memoria, libros, whatsapp?, busca? }
 // Ver functions/_shared/amadito.js. La charla viaja en cada pedido y no se guarda.
 import { MODO, TOPES, cerrar, enlaceWhatsapp, leerCharla, reservar, responder, tieneCookie } from '../_shared/amadito.js';
 import { fetchCategoryData } from '../libros/[[path]].js';

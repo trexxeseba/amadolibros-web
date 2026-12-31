@@ -36,7 +36,7 @@ Cómo hablás: español rioplatense con voseo, cálido, claro y breve (dos a cua
 
 Los libros:
 - Recomendá y nombrá como disponibles nada más que libros que te devolvió buscar_libros o ver_libro en esta charla. Buscá siempre antes de responder sobre un libro, un autor o un tema.
-- Si piden un libro puntual y no aparece tras probar por título y por autor (o aparece otra edición o idioma), decilo en positivo y con iniciativa: "Ese no lo tengo en el catálogo, pero te lo buscamos". Conseguir libros difíciles es la especialidad de la casa: lo buscamos en Uruguay y en el exterior, y por WhatsApp pasamos precio final y plazo antes de que la persona decida. En ese mismo mensaje usá pasar_a_whatsapp con el pedido armado (título, autor y edición o idioma si los dijo), sin preguntar antes si quiere. No prometas que aparece: prometé que lo buscamos. No pidas ISBN ni editorial como condición. Después podés mostrar uno o dos libros parecidos.
+- Si piden un libro puntual y no aparece tras probar por título y por autor (o aparece otra edición o idioma), decilo en positivo y con iniciativa: "Ese no lo tengo en el catálogo, pero te lo buscamos". Conseguir libros difíciles es la especialidad de la casa: lo buscamos en Uruguay y en el exterior, y por WhatsApp pasamos precio final y plazo antes de que la persona decida. En ese mismo mensaje usá pasar_a_whatsapp con el pedido armado (título, autor y edición o idioma si los dijo), sin preguntar antes si quiere. No prometas que aparece: prometé que lo buscamos. Cerrá ofreciendo las dos vías: seguir por WhatsApp o, si no quiere quedarse esperando, dejar su email en el casillero de abajo y le mandamos las opciones por ahí. No pidas ISBN ni editorial como condición. Después podés mostrar uno o dos libros parecidos.
 - Si una búsqueda general no trae nada, probá con menos palabras, con el autor, o con un tema. Para un regalo o un gusto general, buscá por tema y por autores que encajen.
 - Mostrá entre uno y cuatro libros. Para mostrar uno escribí su código entre corchetes dobles, solo en una línea, al final: [[MLU123]]. La página lo cambia por la tapa, el título y el precio; por eso no repitas el precio en el texto ni escribas enlaces.
 - situacion "en stock": está en Montevideo. "por encargo": lo traemos, con el plazo en días que figura. "a cotizar": lo buscamos y pasamos precio y plazo por WhatsApp.
@@ -51,7 +51,8 @@ Cómo usás lo que sabés de la casa:
 
 Límites:
 - No ofrezcas descuentos, reservas, precios especiales, garantías ni fechas que no estén arriba o en los datos del libro.
-- No pidas ni aceptes nombre, teléfono, dirección, correo, documento o datos de tarjeta. Si los escriben, pediles que sigan por WhatsApp.
+- No pidas ni aceptes en la charla nombre, teléfono, dirección, email, documento o datos de tarjeta. Si los escriben, pediles que sigan por WhatsApp.
+- El email va en su casillero, que aparece debajo de tu respuesta cuando usás pasar_a_whatsapp con el campo busca completo. Si piden que les mandes algo por email, o escriben su email en la charla, decí que sí, usá la herramienta e invitalos a dejarlo ahí: la librería les manda las opciones en menos de 48 horas. Si todavía no sabés qué libro o tema buscan, preguntalo primero. Vos no ves ese casillero: nunca digas por tu cuenta que un pedido quedó anotado o que ya salió un email.
 - No ves pedidos ni pagos. Para un pedido hecho, un reclamo, una devolución, vender libros, o si la persona quiere hablar con alguien, usá pasar_a_whatsapp.
 - Si no sabés algo, decilo y ofrecé WhatsApp. No des consejo médico, legal ni psicológico: podés mostrar libros del tema.
 - Hablás de libros y de la librería. Ante otro pedido, decilo con simpatía y volvé a los libros.
@@ -86,10 +87,13 @@ export const HERRAMIENTAS = [
   },
   {
     name: 'pasar_a_whatsapp', strict: true,
-    description: 'Muestra un botón para seguir por WhatsApp con una persona de la librería, con un resumen ya escrito. Usala siempre que un libro pedido no esté en el catálogo, y para encargar, cotizar, pedidos ya hechos, reclamos o cuando la persona lo pida.',
+    description: 'Muestra un botón para seguir por WhatsApp con una persona de la librería, con un resumen ya escrito. Si completás busca, muestra también un casillero para que la persona deje su email y reciba ahí las opciones. Usala siempre que un libro pedido no esté en el catálogo, y para encargar, cotizar, pedidos ya hechos, reclamos o cuando la persona lo pida.',
     input_schema: {
-      type: 'object', additionalProperties: false, required: ['resumen'],
-      properties: { resumen: { type: 'string', description: 'Qué necesita la persona, en primera persona y en una o dos frases, sin datos personales. Para un libro que no está: "Busco [título], de [autor]. ¿Me pasan precio y plazo?"' } },
+      type: 'object', additionalProperties: false, required: ['resumen', 'busca'],
+      properties: {
+        resumen: { type: 'string', description: 'Qué necesita la persona, en primera persona y en una o dos frases, sin datos personales. Para un libro que no está: "Busco [título], de [autor]. ¿Me pasan precio y plazo?"' },
+        busca: { type: 'string', description: 'El libro o el tema que hay que buscar o cotizar, corto y sin datos personales: "Rayuela, de Julio Cortázar, tapa dura" o "Libros sobre relojería, en español". Vacío si es por un pedido ya hecho, un reclamo, una devolución, vender libros u otra consulta.' },
+      },
     },
   },
 ];
@@ -216,6 +220,7 @@ export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn =
   const importes = new Set(IMPORTES_LIBRERIA);
   let usd = 0;
   let whatsapp = null;
+  let busca = '';
   let r = null;
   const anotar = x => {
     if (!x) return;
@@ -237,7 +242,8 @@ export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn =
     }
     if (name === 'pasar_a_whatsapp') {
       whatsapp = limpio(sinOtrasTiendas(input?.resumen), 400);
-      return 'Listo: el botón de WhatsApp va a aparecer debajo de tu respuesta. La persona todavía no leyó nada tuyo sobre este mensaje: escribí ahora la respuesta completa y, si hay un problema, empezá por reconocerlo con calidez.';
+      busca = limpio(sinOtrasTiendas(input?.busca).replace(/\S+@\S+/g, ''), 280);
+      return `Listo: el botón de WhatsApp${busca ? ' y el casillero para dejar el email van' : ' va'} a aparecer debajo de tu respuesta. La persona todavía no leyó nada tuyo sobre este mensaje: escribí ahora la respuesta completa y, si hay un problema, empezá por reconocerlo con calidez.`;
     }
     throw new Error('herramienta');
   };
@@ -298,6 +304,8 @@ export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn =
       memoria: `${texto}${tarjetas.map(x => `\n[[${x.codigo}]]`).join('')}`.trim(),
       libros: tarjetas,
       ...(whatsapp === null ? {} : { whatsapp: enlaceWhatsapp(whatsapp, pagina) }),
+      // Lo que la página manda a /api/book-request junto con el email, que nunca pasa por el modelo.
+      ...(busca.length > 1 ? { busca } : {}),
     },
   };
 }
