@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# runuser de mentira: saltea "-u usuario --" y corre lo que sigue.
+shift 3
+exec "$@"

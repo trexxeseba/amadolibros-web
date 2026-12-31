@@ -12,6 +12,7 @@ echo "Llave de librerias: $(grep -q '^LIBRERIAS_TOKEN=[0-9a-f]\{64\}$' /etc/vint
 echo "Lector de librerias: $([ -e /etc/vintage/librerias-encendido ] && echo encendido || echo apagado), servicio $(systemctl is-active vintage-librerias.service 2>/dev/null)"
 echo "Publicador SBS: $([ -e /etc/vintage/sbs-encendido ] && echo encendido || echo apagado)"
 echo "Sigue la version aprobada: $(systemctl is-active vintage-version.timer 2>/dev/null)"
+echo "Lectura del repositorio: $(grep -xE 'anonimo|con_credencial|anonimo_fallo_credencial' /var/lib/vintage-version/lectura 2>/dev/null || echo sin_dato), llave de solo lectura $([ -s /etc/vintage/repo-lectura/llave ] && [ -s /var/lib/vintage/repo-lectura/llave ] && echo cargada || echo falta)"
 echo "Entrada con contrasena: $(sshd -T 2>/dev/null | sed -n 's/^passwordauthentication //p')"
 echo "Puertos abiertos:"; ufw status | sed -n '/ALLOW/p'
 echo "Memoria libre (MB): $(free -m | awk '/^Mem/{print $7}') de $(free -m | awk '/^Mem/{print $2}')"
