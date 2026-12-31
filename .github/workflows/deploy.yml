@@ -3,6 +3,59 @@ name: Deploy to Cloudflare Pages
 on:
   push:
     branches: [main]
+    # Sólo despliega cuando el cambio llega a la web. El 28/12/2026 hubo 33
+    # despliegues en un día y 22 publicaron exactamente lo mismo que ya estaba:
+    # eran cambios del servidor de Vintage, informes, workflows y pruebas.
+    #
+    # La regla es «todo despliega, salvo lo anotado»: gana el último patrón
+    # que coincide, así que una carpeta nueva o cualquier cosa que nadie
+    # clasificó despliega. Las pruebas y los dos builds siguen corriendo en
+    # cada PR (ci.yml) y de nuevo acá, antes de cada despliegue real.
+    #
+    # Esta lista tiene que ser idéntica a FILTRO_DEPLOY en
+    # scripts/ops/deploy-alcance.mjs. functions/__tests__/deploy-alcance.test.js
+    # lo exige, y además recorre todo lo que se publica (sitio, funciones y lo
+    # que importan, migraciones, scripts de este workflow) y falla si algo de
+    # eso quedó del lado de «no despliega». Si esa prueba te frena un PR, sumá
+    # acá y allá la carpeta que la web empezó a importar.
+    #
+    # El botón manual (workflow_dispatch) no pasa por este filtro: sirve para
+    # publicar después de cambiar un secreto, que no es un commit.
+    paths:
+      - '**'
+      # Servidor de Vintage (Hetzner): se instala solo desde main.
+      - '!servidor/**'
+      # Documentación y notas de trabajo.
+      - '!docs/**'
+      - '!*.md'
+      - '!.claude/**'
+      # Otros workflows. deploy.yml sí cuenta: cambia cómo se publica.
+      - '!.github/**'
+      - '.github/workflows/deploy.yml'
+      # Workers y agentes con despliegue propio, que la web no importa.
+      # worker-sync no está acá a propósito: de ahí salen stock y precios.
+      - '!worker-librerias/**'
+      - '!worker-vintage-vigia/**'
+      - '!agentes-ml/**'
+      - '!hermes-monitor/**'
+      - '!poda/**'
+      - '!precio-ganador/**'
+      - '!precios-amado/**'
+      - '!ficha-tecnica/**'
+      - '!vintage-promos/**'
+      # Material de trabajo que no se publica.
+      - '!artifacts/**'
+      - '!reports/**'
+      - '!zanah/**'
+      # scripts/: cuentan los archivos sueltos (los corre este workflow) y
+      # vintage-local (lo importan las funciones). El resto no se publica.
+      - '!scripts/**'
+      - 'scripts/*'
+      - 'scripts/vintage-local/**'
+      # Pruebas: al final, para ganarle a lo que se volvió a sumar arriba.
+      - '!**/__tests__/**'
+      - '!**/*.test.js'
+      - '!**/*.test.mjs'
   workflow_dispatch:
 
 permissions:

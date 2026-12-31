@@ -12,10 +12,17 @@
  * - si para estos commits todavía no se reintentó, relanza deploy.yml UNA vez;
  * - si ya se reintentó y sigue atrás, termina en rojo para que se vea.
  *
+ * Desde que deploy.yml sólo despliega cuando el cambio llega a la web, main
+ * puede ir adelante de producción sin que falte publicar nada: commits del
+ * servidor, de informes o de pruebas. Esos no cuentan como atraso. Se decide
+ * con la misma lista que usa deploy.yml (scripts/ops/deploy-alcance.mjs); si
+ * no se puede saber qué archivos cambiaron, se sigue como antes y se relanza.
+ *
  * Lo único que escribe es ese relanzamiento, y sólo sobre main.
  */
 
 import { evaluarDeployAlDia } from '../../functions/_shared/health-rules.js';
+import { archivosQueDespliegan } from './deploy-alcance.mjs';
 
 export { evaluarDeployAlDia };
 
@@ -24,8 +31,36 @@ const DEFAULT_REPO = 'trexxeseba/amadolibros-web';
 const DEPLOY_WORKFLOW = 'deploy.yml';
 const EN_CURSO = new Set(['queued', 'in_progress', 'waiting', 'pending', 'requested']);
 
+// La API de compare de GitHub devuelve como mucho 300 archivos. Con la lista
+// llena no se sabe si quedó alguno afuera.
+const LIMITE_ARCHIVOS_COMPARE = 300;
+
 function asText(value) {
   return String(value ?? '').trim();
+}
+
+/**
+ * Los archivos que cambiaron entre producción y main, según la respuesta de
+ * compare. En un renombre cuentan el nombre nuevo y el viejo. Devuelve null
+ * si la lista falta o puede estar cortada.
+ */
+export function archivosDeComparacion(comparacion) {
+  const files = comparacion?.files;
+  if (!Array.isArray(files) || files.length >= LIMITE_ARCHIVOS_COMPARE) return null;
+  return files.flatMap(file => [asText(file?.filename), asText(file?.previous_filename)]).filter(Boolean);
+}
+
+/**
+ * De los commits que producción no tiene, ¿hay algo para publicar? Si ningún
+ * archivo cambiado llega a la web, no queda nada pendiente. Sin la lista de
+ * archivos no se decide: los commits siguen contando, como antes.
+ */
+export function pendientesParaPublicar(pendientes, archivos) {
+  const llegan = archivosQueDespliegan(archivos);
+  if (!Array.isArray(pendientes) || llegan === null || llegan.length > 0) {
+    return { pendientes, fueraDeLaWeb: 0 };
+  }
+  return { pendientes: [], fueraDeLaWeb: pendientes.length };
 }
 
 /**
@@ -53,7 +88,7 @@ export function decidirAccion(veredicto, corridasDeploy, { desdeIso } = {}) {
   return { accion: 'relanzar' };
 }
 
-export function construirResumen(veredicto, decision) {
+export function construirResumen(veredicto, decision, { fueraDeLaWeb = 0 } = {}) {
   const corto = sha => (sha ? sha.slice(0, 7) : '—');
   const lineas = [
     '## ¿Producción tiene lo último de main?',
@@ -63,6 +98,9 @@ export function construirResumen(veredicto, decision) {
     `- Estado: ${veredicto.estado}`,
   ];
   if (veredicto.minutos != null) lineas.push(`- Commit pendiente más viejo: hace ${veredicto.minutos} min`);
+  if (fueraDeLaWeb > 0) {
+    lineas.push(`- main tiene ${fueraDeLaWeb} commit(s) más que producción y ninguno cambia lo que se publica: no hay nada para desplegar`);
+  }
   lineas.push('');
 
   const textos = {
@@ -126,10 +164,14 @@ export async function main() {
   const shaMain = asText(ultimoMain?.sha);
 
   let pendientes = null;
+  let fueraDeLaWeb = 0;
   if (produccion.sha && produccion.sha !== shaMain) {
     try {
       const comparacion = await github(repo, `/compare/${produccion.sha}...${shaMain}`, token);
-      pendientes = comparacion?.commits ?? null;
+      ({ pendientes, fueraDeLaWeb } = pendientesParaPublicar(
+        comparacion?.commits ?? null,
+        archivosDeComparacion(comparacion),
+      ));
     } catch (error) {
       console.log(`No se pudo comparar ${produccion.sha}...${shaMain}: ${error.message}`);
     }
@@ -147,7 +189,7 @@ export async function main() {
     decision = decidirAccion(veredicto, runs?.workflow_runs, { desdeIso: fechas[0] });
   }
 
-  await escribirResumen(construirResumen(veredicto, decision));
+  await escribirResumen(construirResumen(veredicto, decision, { fueraDeLaWeb }));
 
   if (decision.accion === 'relanzar') {
     if (!puedeRelanzar) {
