@@ -16,6 +16,15 @@
 
 export const MAX_TOTAL_DISCOUNT = 0.25;
 
+/**
+ * Tope del descuento por transferencia sobre el precio habitual (Seba,
+ * 22/12/2026): el precio público puede llegar a 35 % menos por la regla atada
+ * a Mercado Libre (precio-web-ml.js), y el 12 % por transferencia se suma
+ * mientras el total no pase ese mismo 35 %. Amaditos, premios y códigos siguen
+ * con sus topes de siempre.
+ */
+export const TRANSFER_MAX_TOTAL_DISCOUNT = 0.35;
+
 /** Piso del sistema de precio ganador: un descuento que deja el libro debajo no se aplica. */
 export const PRICE_FLOOR_UYU = 1200;
 
@@ -68,7 +77,8 @@ export function liquidationPrice(habitual) {
 
 /**
  * Descuento por transferencia, en pesos por unidad, respetando el tope:
- * el 12 % se suma solo mientras el total sobre el habitual no pase el 25 %.
+ * el 12 % se suma solo mientras el total sobre el habitual no pase el 35 %
+ * (TRANSFER_MAX_TOTAL_DISCOUNT).
  * Antes de la fecha de la regla nueva devuelve el 12 % de siempre.
  */
 export function transferUnitDiscount(price, habitual, now = new Date()) {
@@ -77,7 +87,7 @@ export function transferUnitDiscount(price, habitual, now = new Date()) {
     const full = p * TRANSFER_DISCOUNT;
     if (!discountRulesActive(now)) return full;
     const h = Number(habitual) > p ? Number(habitual) : p;
-    const room = Math.max(0, p - capFloorPrice(h));
+    const room = Math.max(0, p - Math.ceil(h * (1 - TRANSFER_MAX_TOTAL_DISCOUNT)));
     return Math.min(full, room);
 }
 

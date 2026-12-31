@@ -89,7 +89,7 @@ const shelfBooks = books.map(book => ({
             <div>
               <h3><a href={book.href}>{displayBookTitle(book)}</a></h3>
               {book.author && <p>{displayBookAuthor(book)}</p>}
-              {Number(book.price || 0) > 0 && <strong data-habitual-price={Number(book.price)}>{price.format(Number(book.price))}</strong>}
+              {Number(book.price || 0) > 0 && <strong data-habitual-price={Number(book.price)} data-book-id={book.id}>{price.format(Number(book.price))}</strong>}
             </div>
           </div>
         </li>
@@ -101,36 +101,38 @@ const shelfBooks = books.map(book => ({
 </section>
 
 <script is:inline>
-  // La home se arma en el build con el precio habitual. Si hay una promo web
-  // vigente, se muestra el mismo precio que cobra el servidor (habitual,
-  // promocional y transferencia). Sin red o sin promo queda el precio habitual.
+  // La home se arma en el build con el precio habitual. El precio del momento
+  // (precio web, liquidación o promo) sale de /api/precios, que lee el mismo
+  // catálogo que la ficha y el carrito. Sin red queda el precio habitual.
   (function () {
-    var nodes = document.querySelectorAll('[data-habitual-price]');
+    var nodes = document.querySelectorAll('[data-habitual-price][data-book-id]');
     if (!nodes.length || !window.fetch) return;
-    fetch('/api/web-promo', { credentials: 'omit' })
+    var ids = Array.prototype.map.call(nodes, function (node) { return node.getAttribute('data-book-id'); });
+    fetch('/api/precios?ids=' + encodeURIComponent(ids.join(',')), { credentials: 'omit' })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (promo) {
-        if (!promo || promo.active !== true) return;
-        var pct = Number(promo.percent);
-        if (!isFinite(pct) || pct <= 0 || pct >= 100) return;
+      .then(function (data) {
+        var items = data && data.items;
+        if (!items) return;
         var fmt = new Intl.NumberFormat('es-UY', { style: 'currency', currency: 'UYU', maximumFractionDigits: 0 });
         Array.prototype.forEach.call(nodes, function (node) {
-          var habitual = Number(node.getAttribute('data-habitual-price'));
-          if (!isFinite(habitual) || habitual <= 0) return;
-          var promoPrice = Math.max(1, Math.round(habitual * (1 - pct / 100)));
-          var transfer = Math.round(promoPrice * 0.88);
-          node.textContent = fmt.format(promoPrice);
+          var live = items[node.getAttribute('data-book-id')];
+          var price = live && Number(live.price);
+          var habitual = live && Number(live.original_price);
+          if (!(price > 0) || !(habitual > price)) return;
+          node.textContent = fmt.format(price);
           var was = document.createElement('small');
           was.style.cssText = 'display:block;font-weight:600;opacity:.85';
-          was.appendChild(document.createTextNode((promo.name ? promo.name + ': ' : '') + pct + '% menos' + (promo.end_label ? ' hasta el ' + promo.end_label : '') + '. Precio habitual: '));
+          was.appendChild(document.createTextNode((live.label ? live.label + '. ' : '') + 'Precio habitual: '));
           var s = document.createElement('s');
           s.textContent = fmt.format(habitual);
           was.appendChild(s);
-          var tr = document.createElement('small');
-          tr.style.cssText = 'display:block;font-weight:600;opacity:.85';
-          tr.textContent = 'Transferencia: ' + fmt.format(transfer);
           node.parentNode.insertBefore(was, node.nextSibling);
-          node.parentNode.insertBefore(tr, was.nextSibling);
+          if (Number(live.transfer) > 0) {
+            var tr = document.createElement('small');
+            tr.style.cssText = 'display:block;font-weight:600;opacity:.85';
+            tr.textContent = 'Transferencia: ' + fmt.format(Number(live.transfer));
+            node.parentNode.insertBefore(tr, was.nextSibling);
+          }
         });
       })
       .catch(function () {});

@@ -82,6 +82,11 @@ export function promoWasHtml(item, promo = WEB_PROMO) {
     if (item?.liquidation === true) {
         return `<span class="promo-was" style="display:block;font-size:.82rem;font-weight:700;color:#9a3412;margin-top:.1rem">Precio de liquidación. Precio habitual: <s>$${habitual} UYU</s></span>`;
     }
+    // Precio atado al descuento de Mercado Libre (precio-web-ml.js): no tiene fecha de fin.
+    const webPct = Number(item?.web_discount_pct);
+    if (webPct > 0) {
+        return `<span class="promo-was" style="display:block;font-size:.82rem;font-weight:700;color:#9a3412;margin-top:.1rem">Precio web: ${webPct}% menos. Precio habitual: <s>$${habitual} UYU</s></span>`;
+    }
     return `<span class="promo-was" style="display:block;font-size:.82rem;font-weight:700;color:#9a3412;margin-top:.1rem">${promo.name}: ${promo.percent}% menos hasta el ${promo.endLabel}. Precio habitual: <s>$${habitual} UYU</s></span>`;
 }
 

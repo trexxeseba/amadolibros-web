@@ -19,11 +19,12 @@ cpu_ms = 300000
 [triggers]
 # "30 14 * * *" y "30 0 * * *": poda de anuncios de Mercado Ads (worker-sync/poda-trigger.js).
 # "0 12 * * *" ... "0 0 * * *": Precio Ganador de Amado Libros (worker-sync/precio-ganador-trigger.js).
+# "10,40 * * * *": precio visible en Mercado Libre para el precio de la web (worker-sync/ml-visible-prices.js).
 # Desenganche de cuentas (Seba, 27/11/2026): este Worker es de Amado Libros y no dispara nada de
 # Amado Vintage. Los crons de Vintage que había acá (publicador en la nube, guardián, Arnoia/Hermes,
 # vigía de propiedad intelectual) quedaron sólo en el cron de cada workflow de GitHub. Un cron que
 # no tiene manejador cae en la sincronización completa: no volver a agregarlos sin su código.
-crons = ["15 7 * * *", "*/5 * * * *", "55 22 * * *", "58 22 * * *", "* * * * *", "0 12 * * *", "0 14 * * *", "0 16 * * *", "0 18 * * *", "0 20 * * *", "0 22 * * *", "0 0 * * *", "30 14 * * *", "30 0 * * *"]
+crons = ["15 7 * * *", "*/5 * * * *", "55 22 * * *", "58 22 * * *", "* * * * *", "0 12 * * *", "0 14 * * *", "0 16 * * *", "0 18 * * *", "0 20 * * *", "0 22 * * *", "0 0 * * *", "30 14 * * *", "30 0 * * *", "10,40 * * * *"]
 
 # ── Variables no sensibles ────────────────────────────────────────────────────
 [vars]
