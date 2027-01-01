@@ -24,8 +24,15 @@
 // cancelación y el candado van en el mismo lote atómico, así que un pedido
 // no puede quedar cancelado y con link a la vez.
 //
-// No cambia precios, totales ni reglas de envío, y no toca Mercado Libre: una
-// venta hecha en Mercado Libre se sigue viendo recién en la sincronización.
+// Ventas de Mercado Libre: el Worker las guarda en ml_sales_* cada hora
+// (worker-sync/ml-sales.js). Las posteriores a la foto del catálogo se
+// descuentan igual que una venta firme de la web.
+//
+// Publicaciones gemelas: un libro suele tener dos publicaciones, la común y la
+// de catálogo, que en Mercado Libre comparten el mismo stock. Acá también
+// (stockPools): lo vendido o reservado en una cuenta para la otra.
+//
+// No cambia precios, totales ni reglas de envío, y no escribe en Mercado Libre.
 
 export const PENDING_HOLD_HOURS = 72;
 // La sincronización tarda varios minutos en leer Mercado Libre: una venta web
@@ -47,17 +54,17 @@ const emailKey = buyer => (buyer && buyer.email) || NO_EMAIL_KEY;
 const OTHER_BUYER = "(COALESCE(o.buyer_email,'') <> ? AND COALESCE(o.buyer_phone,'') <> ?)";
 const SAME_BUYER = "(COALESCE(o.buyer_email,'') = ? OR COALESCE(o.buyer_phone,'') = ?)";
 // Todo lo comprometido de un producto: ventas firmes y pedidos abiertos de
-// cualquiera, incluida la misma persona. Parámetros: producto, pendingSince,
+// cualquiera, incluida la misma persona. Parámetros: grupo (JSON), pendingSince,
 // soldSince, nowIso.
 const COMMITTED_SQL =
   '(SELECT COALESCE(SUM(ci.quantity),0) FROM order_items ci JOIN orders o ON o.id = ci.order_id ' +
-  `WHERE ci.product_id = ? AND (${FIRM} OR ${HOLD}))`;
+  `WHERE ci.product_id IN (SELECT value FROM json_each(?)) AND (${FIRM} OR ${HOLD}))`;
 // Pedidos abiertos de la misma persona, distintos del nuevo, que llevan el
 // producto y no tienen nada en marcha (ni link de pago ni link en generación).
-// Parámetros: nowIso, pedido nuevo, correo, teléfono, producto.
+// Parámetros: nowIso, pedido nuevo, correo, teléfono, grupo (JSON).
 const OWN_OPEN_WITH_PRODUCT =
   `FROM orders o WHERE ${NOT_CANCELLED} AND ${HOLD} AND o.id <> ? AND ${SAME_BUYER} AND o.payment_preference_id IS NULL ` +
-  'AND EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = o.id AND x.product_id = ?)';
+  'AND EXISTS (SELECT 1 FROM order_items x WHERE x.order_id = o.id AND x.product_id IN (SELECT value FROM json_each(?)))';
 
 export function stockWindows({ now, catalogUpdatedAt }) {
   const nowMs = now.getTime();
@@ -70,6 +77,66 @@ export function stockWindows({ now, catalogUpdatedAt }) {
     pendingSince: new Date(nowMs - PENDING_HOLD_HOURS * 3_600_000).toISOString(),
     soldSince: new Date(soldSinceMs).toISOString(),
   };
+}
+
+/**
+ * Grupos de publicaciones que son el mismo ejemplar: Map id → ids del grupo.
+ * Se unen las activas con el mismo producto de catálogo de Mercado Libre, la
+ * misma condición y el mismo stock. El ISBN no alcanza: hay libros distintos
+ * cargados con el mismo. Con stock distinto no están sincronizadas entre sí y
+ * cada una conserva el suyo.
+ */
+export function stockPools(catalogItems, productIds) {
+  const keyOf = item => (item && typeof item.id === 'string' && item.catalog_product_id &&
+    (!item.status || item.status === 'active')
+    ? JSON.stringify([item.catalog_product_id, item.condition || '', Number(item.available_quantity)]) : null);
+  const wanted = new Set(productIds);
+  const keys = new Map();
+  for (const item of catalogItems) if (wanted.has(item?.id)) keys.set(item.id, keyOf(item));
+  const wantedKeys = new Set([...keys.values()].filter(Boolean));
+  const members = new Map();
+  if (wantedKeys.size > 0) {
+    for (const item of catalogItems) {
+      const key = keyOf(item);
+      if (key && wantedKeys.has(key)) members.set(key, [...(members.get(key) || []), item.id]);
+    }
+  }
+  return new Map([...wanted].map(id => [id, members.get(keys.get(id)) || [id]]));
+}
+
+const poolOf = (pools, id) => pools?.get(id) || [id];
+const poolIds = (pools, productIds) => [...new Set(productIds.flatMap(id => poolOf(pools, id)))];
+// Total del grupo para cada producto pedido.
+function byPool(totals, pools, productIds) {
+  const out = new Map();
+  for (const id of new Set(productIds)) {
+    const quantity = poolOf(pools, id).reduce((sum, member) => sum + (totals.get(member) || 0), 0);
+    if (quantity > 0) out.set(id, quantity);
+  }
+  return out;
+}
+
+/** Suma de varios mapas producto → unidades. */
+export function addUnits(...maps) {
+  const out = new Map();
+  for (const map of maps) for (const [id, quantity] of map) out.set(id, (out.get(id) || 0) + quantity);
+  return out;
+}
+
+/**
+ * Unidades que ya toman las líneas anteriores del mismo carrito cuando son otra
+ * publicación del mismo ejemplar: con stock 1 no entran las dos.
+ */
+export function earlierLineUnits(lines, pools) {
+  const out = new Map();
+  lines.forEach((line, index) => {
+    const pool = poolOf(pools, line.product_id);
+    const quantity = lines.slice(0, index)
+      .filter(other => other.product_id !== line.product_id && pool.includes(other.product_id))
+      .reduce((sum, other) => sum + other.quantity, 0);
+    if (quantity > 0) out.set(line.product_id, quantity);
+  });
+  return out;
 }
 
 async function sumByProduct(db, sql, productIds, binds) {
@@ -94,24 +161,47 @@ const SUM_SQL = where =>
   `WHERE oi.product_id IN (__IDS__) AND ${where} GROUP BY oi.product_id`;
 
 /** Unidades ya vendidas por la web que la foto del catálogo todavía no refleja. */
-export function loadFirmSold(db, productIds, windows) {
-  return sumByProduct(db, SUM_SQL(FIRM), productIds, [windows.pendingSince, windows.soldSince]);
+export async function loadFirmSold(db, productIds, windows, pools) {
+  const totals = await sumByProduct(db, SUM_SQL(FIRM), poolIds(pools, productIds), [windows.pendingSince, windows.soldSince]);
+  return byPool(totals, pools, productIds);
+}
+
+/**
+ * Unidades vendidas en Mercado Libre que la foto del catálogo todavía no
+ * refleja. Las canceladas no cuentan. Si la lectura falla (en Preview las
+ * tablas no existen) devuelve vacío: se sigue validando contra el catálogo.
+ */
+export async function loadMlSold(db, productIds, windows, pools) {
+  try {
+    const totals = await sumByProduct(db,
+      'SELECT i.item_id AS product_id, SUM(i.quantity) AS quantity ' +
+      'FROM ml_sales_items i JOIN ml_sales_orders o ON o.order_id = i.order_id ' +
+      "WHERE i.item_id IN (__IDS__) AND o.status NOT IN ('cancelled','invalid') AND o.date_created_ms > ? GROUP BY i.item_id",
+      poolIds(pools, productIds), [Date.parse(windows.soldSince)]);
+    return byPool(totals, pools, productIds);
+  } catch (error) {
+    console.error('[stock] No se pudieron leer las ventas de Mercado Libre', error?.name || 'Error');
+    return new Map();
+  }
 }
 
 /** Unidades reservadas por pedidos abiertos de otras personas. */
-export function loadHeldByOthers(db, productIds, windows, buyer) {
-  return sumByProduct(db, SUM_SQL(`${HOLD} AND ${OTHER_BUYER}`), productIds,
+export async function loadHeldByOthers(db, productIds, windows, buyer, pools) {
+  const totals = await sumByProduct(db, SUM_SQL(`${HOLD} AND ${OTHER_BUYER}`), poolIds(pools, productIds),
     [windows.nowIso, emailKey(buyer), buyer.phone || '']);
+  return byPool(totals, pools, productIds);
 }
 
 /**
  * Pedidos abiertos de la misma persona que llevan alguno de los productos:
  * una fila por pedido y producto, con el link de pago del pedido si lo tiene.
+ * Un pedido por la publicación gemela cuenta como del producto consultado.
  */
-export async function loadOwnOpen(db, productIds, windows, buyer) {
+export async function loadOwnOpen(db, productIds, windows, buyer, pools) {
   const rows = [];
-  for (let i = 0; i < productIds.length; i += 40) {
-    const chunk = productIds.slice(i, i + 40);
+  const ids = poolIds(pools, productIds);
+  for (let i = 0; i < ids.length; i += 40) {
+    const chunk = ids.slice(i, i + 40);
     const result = await db.prepare(
       'SELECT o.id AS order_id, o.payment_preference_id AS preference_id, oi.product_id AS product_id, SUM(oi.quantity) AS quantity ' +
       'FROM order_items oi JOIN orders o ON o.id = oi.order_id ' +
@@ -120,7 +210,9 @@ export async function loadOwnOpen(db, productIds, windows, buyer) {
     ).bind(...chunk, windows.nowIso, emailKey(buyer), buyer.phone || '').all();
     for (const row of Array.isArray(result?.results) ? result.results : []) rows.push(row);
   }
-  return rows;
+  return [...new Set(productIds)].flatMap(id => rows
+    .filter(row => poolOf(pools, id).includes(row.product_id))
+    .map(row => ({ ...row, product_id: id })));
 }
 
 /**
@@ -167,8 +259,9 @@ export function supersedeStatements(db, { orderId, at, lines, windows, buyer }) 
   const payload = JSON.stringify({ replaced_by: orderId });
   const statements = [];
   for (const line of lines) {
-    const own = [windows.nowIso, orderId, email, phone, line.product_id];
-    const committed = [line.product_id, windows.pendingSince, windows.soldSince, windows.nowIso, line.catalog_available];
+    const pool = JSON.stringify(line.pool || [line.product_id]);
+    const own = [windows.nowIso, orderId, email, phone, pool];
+    const committed = [pool, windows.pendingSince, windows.soldSince, windows.nowIso, line.catalog_available];
     statements.push(db.prepare(
       'INSERT OR IGNORE INTO order_events (id,order_id,event_type,payload_json,created_at) ' +
       `SELECT 'superseded:' || o.id, o.id, 'superseded', ?, ? ${OWN_OPEN_WITH_PRODUCT} AND ${COMMITTED_SQL} > ?`
@@ -209,11 +302,11 @@ export function stockGuardStatements(db, { orderId, createdEventId, createdAt, l
     'INSERT INTO order_events (id,order_id,event_type,payload_json,created_at) ' +
     "SELECT ?,?,'stock_guard',NULL,? WHERE (" +
       'SELECT COALESCE(SUM(oi.quantity),0) FROM order_items oi JOIN orders o ON o.id = oi.order_id ' +
-      `WHERE oi.product_id = ? AND (${FIRM} OR ${HOLD})` +
+      `WHERE oi.product_id IN (SELECT value FROM json_each(?)) AND (${FIRM} OR ${HOLD})` +
     ') > ?';
   return lines.map(line => db.prepare(sql).bind(
     createdEventId, orderId, createdAt,
-    line.product_id, windows.pendingSince, windows.soldSince, windows.nowIso,
+    JSON.stringify(line.pool || [line.product_id]), windows.pendingSince, windows.soldSince, windows.nowIso,
     line.catalog_available,
   ));
 }

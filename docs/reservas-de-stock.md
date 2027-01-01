@@ -16,6 +16,7 @@ No hay tabla nueva: se leen los pedidos que ya existen
 | Situación de otro pedido | Efecto | Qué ve el segundo comprador |
 | --- | --- | --- |
 | Pagado por la web después de la última sincronización | Venta firme: se descuenta del stock | El libro figura agotado en el carrito (mensaje de siempre) |
+| Vendido en Mercado Libre después de la última sincronización | Se descuenta (`ml_sales_*`, que el Worker actualiza cada hora) | Ídem |
 | Pago pendiente (Abitab, RedPagos), hasta 72 horas | Venta firme: se descuenta | Ídem |
 | Pedido abierto de otra persona, todavía sin vencer (una hora) | Reserva: frena el alta, no lo muestra agotado | "En este momento otra persona está completando la compra de «…». Si no la concreta, vuelve a estar disponible en unos minutos…" |
 | Pedido cancelado, devuelto o vencido sin pago | No cuenta | Compra normal |
@@ -23,6 +24,13 @@ No hay tabla nueva: se leen los pedidos que ya existen
 Dos altas en el mismo instante por el último ejemplar: el lote que inserta el
 pedido termina con un candado que cuenta todo lo comprometido, incluido ese
 pedido. Si supera el stock, la base deshace el lote completo y pasa una sola.
+
+### Dos publicaciones del mismo libro
+
+La publicación común y la de catálogo comparten el ejemplar. Lo vendido o
+reservado en una cuenta para la otra, y no entran las dos en un carrito si el
+stock no alcanza. Se unen por producto de catálogo, condición y stock iguales
+(`stockPools`); no por ISBN, porque hay libros distintos cargados con el mismo.
 
 ### La misma persona: se reutiliza el pedido en marcha
 
@@ -70,7 +78,7 @@ Mercado Libre: no baja stock ni pausa publicaciones.
 
 ## Límites conocidos
 
-- **Ventas hechas en Mercado Libre.** Se siguen viendo recién en la sincronización diaria. Un libro vendido allá a la mañana sigue ofreciéndose en la web hasta la madrugada. Esto no lo resuelve este cambio.
+- **Ventas hechas en Mercado Libre.** Se descuentan desde el 28/12/2026 en la ficha, el carrito y el alta del pedido, con hasta una hora de demora. Una baja de stock a mano en Mercado Libre, sin venta, se ve recién en la sincronización diaria. Los listados, el buscador y el feed también siguen mostrando el stock de la sincronización.
 - **Baja manual en Mercado Libre.** Tras una venta web, si nadie baja el stock en Mercado Libre antes de la sincronización siguiente, el catálogo nuevo vuelve a traer ese ejemplar y la web lo ofrece otra vez.
 - **Transferencias.** El pedido reserva una hora, igual que los demás. Si la transferencia llega después, el ejemplar ya no está reservado. Extender ese plazo es una decisión comercial que no se tomó acá.
 - **Pago pendiente, 72 horas.** Es el plazo elegido para no ofrecer un libro que alguien está pagando en un local de cobranza. Si el cupón vence antes, el ejemplar queda tomado de más hasta completar las 72 horas.

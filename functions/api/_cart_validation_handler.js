@@ -3,7 +3,7 @@ import {
   validateCartAgainstCatalog,
   validateCartBody,
 } from './_orders_logic.js';
-import { loadFirmSold, reduceAvailability, stockWindows } from '../_shared/stock-reservations.js';
+import { addUnits, earlierLineUnits, loadFirmSold, loadMlSold, reduceAvailability, stockPools, stockWindows } from '../_shared/stock-reservations.js';
 
 function json(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -65,20 +65,24 @@ export function createCartValidationHandler({ fetchCatalog, getNow = () => new D
     // (pagadas después de la sincronización, o con pago pendiente). Los
     // pedidos abiertos sin pagar no se descuentan acá: pueden no concretarse,
     // y quien vuelve a su carrito no tiene que ver agotado su propio libro.
-    let catalogItems = catalog.items;
+    // Las publicaciones gemelas del mismo libro comparten el ejemplar.
+    const lines = body.items.map(item => ({ product_id: item.product_id.trim(), quantity: item.quantity }));
+    const productIds = lines.map(line => line.product_id);
+    const pools = stockPools(catalog.items, productIds);
+    let taken = earlierLineUnits(lines, pools);
     const db = context.env?.ORDERS_DB;
     if (db) {
       try {
         const windows = stockWindows({ now: getNow(), catalogUpdatedAt: catalog.updated_at });
-        const firm = await loadFirmSold(db, body.items.map(item => item.product_id.trim()), windows);
-        catalogItems = reduceAvailability(catalog.items, firm);
+        taken = addUnits(taken, await loadMlSold(db, productIds, windows, pools));
+        taken = addUnits(taken, await loadFirmSold(db, productIds, windows, pools));
       } catch {
         // Sin esta lectura el carrito valida contra el catálogo, como antes.
         // El alta del pedido vuelve a comprobarlo.
       }
     }
 
-    const items = validateCartAgainstCatalog(body.items, catalogItems);
+    const items = validateCartAgainstCatalog(body.items, reduceAvailability(catalog.items, taken));
     const blockingStatuses = new Set(['sin_stock', 'no_existe', 'moneda_no_admitida']);
     return json({
       items,
