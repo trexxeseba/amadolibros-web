@@ -1,5 +1,5 @@
-// Página para que nos ofrezcan libros: la foto del estante es la entrada, la
-// comparación con el remate es pareja y no se ofrece un servicio de remate.
+// Página para que nos ofrezcan libros: la foto del estante es la entrada, se
+// avisa qué queda afuera y las promesas son pocas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { guideById, guidePlainText } from '../_shared/seo-guides.js';
@@ -17,29 +17,35 @@ test('la foto del estante y el botón de WhatsApp están arriba de todo', () => 
   assert.doesNotMatch(main.slice(0, firstSection), /\/pedir-libro\/|\/catalogo/, 'arriba no manda a comprar a quien viene a vender');
 });
 
-test('el mensaje de WhatsApp dice que quiere vender y pide zona y cantidad', () => {
+test('el mensaje de WhatsApp dice que quiere vender y pide zona, cantidad y temas', () => {
   const message = guideWhatsAppMessage(guide);
   assert.match(message, /Quiero vender libros/);
-  assert.match(message, /barrio o ciudad.*cantidad/);
+  assert.match(message, /cantidad.*barrio o ciudad.*temas/);
 });
 
-test('compara con el remate de los dos lados y no ofrece llevar libros a remate', () => {
-  assert.match(main, /<table class="guide-compare">/);
-  assert.match(main, /puede subir mucho o quedar en la base/);
-  assert.match(main, /es menor que el precio de venta al público/);
-  assert.doesNotMatch(guidePlainText(guide), /nos ocupamos de toda|coordinamos el traslado|rematamos/i);
+test('la frase de búsqueda va en el título y no en el texto a la vista', () => {
+  assert.match(html, /<title>Dónde vender libros usados y antiguos en Uruguay/);
+  assert.match(main, /<h1>Compramos libros, revistas viejas y cómics<\/h1>/);
+  assert.doesNotMatch(main, /dónde vender/i);
+  assert.doesNotMatch(main, /display:\s*none|visibility:\s*hidden|<[a-z]+[^>]* hidden/i, 'nada de texto escondido');
 });
 
-test('empieza por el momento de la persona y cuida lo que es de la familia', () => {
-  assert.match(guide.answer, /^¿Te mudás, heredaste una biblioteca o necesitás lugar\?/);
-  assert.match(main, /<li><strong>Apartá los que querés guardar:<\/strong>/);
-  assert.match(main, /te avisamos y te lo devolvemos/);
+test('avisa qué queda afuera y qué hacer con el resto', () => {
+  assert.match(main, /<h2>Qué dejamos afuera por ahora<\/h2>/);
+  assert.match(main, /enciclopedias/);
+  assert.match(main, /textos escolares y liceales/);
+  assert.match(main, /donarlos a una biblioteca o a una escuela/);
+});
+
+test('las promesas son pocas: sin plazo y sin tasar', () => {
+  assert.match(main, /nos los traés o vamos a domicilio, y te pagamos al recibirlos/);
   assert.match(main, /oferta de compra, no una tasación/);
-  assert.doesNotMatch(guidePlainText(guide), /US\$|€|\d+ pesos/, 'los precios del estudio son de uso interno');
+  assert.doesNotMatch(main, /días hábiles|cómo lo pensamos|90 días|te lo devolvemos/);
+  assert.doesNotMatch(guidePlainText(guide), /US\$|€|\d+ pesos|nos ocupamos de toda|rematamos/, 'sin precios');
 });
 
 test('los rótulos salen en negrita y el texto escapado', () => {
-  assert.match(main, /<li><strong>Sacá la foto:<\/strong> /);
+  assert.match(main, /<li><strong>Elegimos:<\/strong> /);
   assert.doesNotMatch(main, /undefined|\[object/);
 });
 
@@ -49,6 +55,13 @@ test('las demás guías conservan sus enlaces de compra', () => {
   assert.doesNotMatch(other, /shelf-photo/);
 });
 
-test('no publica qué temas interesan ni por qué vale un libro', () => {
-  assert.doesNotMatch(html, /Qué libros buscamos|señales|hallazgo|primera edición|Torres García|Onetti|masoner|charrúa|gaucho|1924|pergamino/i);
+test('la página tiene los apartados acordados y ninguno más', () => {
+  assert.deepEqual(guide.sections.map(section => section.title), [
+    'Cómo funciona',
+    'Qué compramos',
+    'Qué dejamos afuera por ahora',
+    '¿Y los libros que no elegimos?',
+    '¿Por qué vendernos a nosotros?',
+  ]);
+  assert.equal(guide.sections[1].items.length, 4, 'pocos temas y generales');
 });
