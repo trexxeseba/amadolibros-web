@@ -319,6 +319,19 @@ test('el precio principal del catálogo tiene más fuerza visual que transferenc
   assert.match(html, /\.rc-transfer\{font-size:\.78rem[^}]*font-weight:600\}/);
 });
 
+test('la primera tapa del catálogo se pide con prioridad alta y sin carga diferida', async () => {
+  const response = await catalogRequest(
+    context('https://www.amadolibros.com/catalogo?q=Alpha+disponible', {}, 'production')
+  );
+  const html = await response.text();
+  const cards = html.match(/<article class="rc-card[\s\S]*?<\/article>/g) || [];
+
+  assert.ok(cards.length >= 1);
+  assert.match(cards[0], /<img [^>]*loading="eager" fetchpriority="high"/);
+  // Sólo las dos primeras: una prioridad alta repartida entre todas no ordena nada.
+  for (const card of cards.slice(2)) assert.doesNotMatch(card, /fetchpriority/);
+});
+
 test('una búsqueda sin coincidencias reales termina en cero resultados', async () => {
   const response = await catalogRequest(
     context('https://preview.example/catalogo?q=zzzinexistente999')

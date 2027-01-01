@@ -986,12 +986,15 @@ async function renderCatalogo(ctx) {
         const installment = Math.round(price / 12).toLocaleString('es-UY');
         const hasFreeShipping = price >= FREE_SHIPPING_THRESHOLD_UYU;
         const loading  = idx < 4 ? 'eager' : 'lazy';
+        // Las dos primeras tapas son lo más grande que se ve al abrir en el
+        // celular (dos columnas): se piden antes que tipografías y scripts.
+        const priority = idx < 2 ? ' fetchpriority="high"' : '';
         const orderWaHref = whatsappHref(buildOrderWaMessage(b, rawHref));
         const responsiveAttrs = image.srcset
             ? ` srcset="${escapeHtml(image.srcset)}" sizes="${escapeHtml(image.sizes)}"`
             : '';
         const imgTag = img
-            ? `<img src="${img}"${responsiveAttrs} alt="${title}" loading="${loading}" decoding="async" width="280" height="373">`
+            ? `<img src="${img}"${responsiveAttrs} alt="${title}" loading="${loading}"${priority} decoding="async" width="280" height="373">`
             : `<div class="rc-no-img" aria-hidden="true"></div>`;
 
         const badge = available
