@@ -28,6 +28,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
 import {esquema as esquemaPublicados, reservar, confirmar, soltar} from '../scripts/vintage-cloud/publicados.mjs';
+import {reconciliarEncendido, reservarConReconciliacion, ponerAlDia} from '../scripts/vintage-cloud/publicados-hermes.mjs';
 import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA, SKU, conSku} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -92,6 +93,11 @@ await exigirVintage(ml);
 // Registro compartido con SBS (26/12/2026): cada libro se reserva en D1 antes de crearlo. Sin registro no se publica.
 const DUENO = `hermes-${process.env.GITHUB_RUN_ID ?? 'local'}-${Date.now()}`;
 if (real) await esquemaPublicados(query).catch(e => { console.log('No se pudo abrir el registro compartido de publicados: no se publica nada.', e.code ?? e.message); process.exit(1); });
+// Reconciliación con el registro compartido (scripts/vintage-cloud/publicados-hermes.mjs). Apagada por defecto: sin
+// HERMES_RECONCILIAR_D1=on nada de esto corre y el publicador se comporta igual que antes.
+const RECONCILIAR = real && reconciliarEncendido();
+const fuenteDeLaTanda = jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : librerias ? 'librerias' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes';
+if (RECONCILIAR) console.log('registro compartido al día', JSON.stringify(await ponerAlDia({query, publicadas, dueno: DUENO}).catch(e => { console.log('No se pudo poner al día el registro compartido: no se publica nada.', e.code ?? e.message); process.exit(1); })));
 
 // Cierre con relectura (12/12/2026): un PUT sin error no alcanza, se vuelve a leer el ítem y tiene que figurar cerrado.
 const cerrarVerificado = id => closeAndVerify({itemId: id, put: (i, b) => ml.put(`/items/${i}`, b), get: i => ml.get(`/items/${i}`), wait: pausa});
@@ -372,6 +378,20 @@ for (const f of fichas) {
     ultimoFreno = Date.now();
     const f = await brakeOn(query).catch(() => ({motivo: 'freno_no_legible'}));
     if (f) { console.log('FRENO DEL VIGIA ACTIVO a mitad de tanda: se corta.', JSON.stringify(f).slice(0, 200)); break; }
+  }
+  // Sólo con la reconciliación prendida (HERMES_RECONCILIAR_D1=on): si el libro tiene una reserva vencida de Hermes, se le pregunta a
+  // Mercado Libre si la publicación existe antes de reintentar. Si existe, o si D1 ya la tenía y la lista no, se anota y no se crea otra.
+  if (RECONCILIAR) {
+    let previa;
+    try { previa = await reservarConReconciliacion({query, ml, isbn, dueno: DUENO, skus: [payload.seller_custom_field, ...(arnoia ? [`${SKU.arnoia}-${isbn}`, `${SKU.librerias}-${isbn}`, `ARNOIA-${isbn}`] : [])]}); }
+    catch (e) { console.log(`${ctx.etiqueta}\tCORTE: no se pudo reconciliar con el registro compartido (${e.code ?? 'error'}); se frena la tanda`); process.exitCode = 1; break; }
+    if (previa.publicada && ctx.clave && !publicadas[ctx.clave]?.item_id) {
+      publicadas[ctx.clave] = {item_id: previa.publicada.itemId, precio, ...ctx.registro, fuente: fuenteDeLaTanda, fecha: new Date(previa.publicada.ts).toISOString().slice(0, 10), ts: previa.publicada.ts, cuenta: CUENTA_HERMES, reconciliada: true};
+      await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+      filas.push({n: ctx.etiqueta, resultado: 'reconciliada'}); console.log(`${ctx.etiqueta}\tRECONCILIADA ${previa.publicada.itemId}: ya estaba publicada, se anotó y no se crea otra`);
+      continue;
+    }
+    if (previa.retomada) console.log(`${ctx.etiqueta}\treserva vencida retomada: Mercado Libre confirmó que no había publicación`);
   }
   // Reserva del libro en el registro compartido: si SBS u otra corrida lo tiene, se salta. Si no se puede reservar, no se publica.
   let reserva;
