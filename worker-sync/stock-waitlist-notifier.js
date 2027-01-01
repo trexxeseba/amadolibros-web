@@ -3,6 +3,44 @@ const EMAIL_TIMEOUT_MS = 7000;
 const MAX_SEND_ATTEMPTS = 3;
 const CLAIM_STALE_MS = 30 * 60 * 1000;
 const QUERY_LIMIT = 500;
+// AVISO-AGOTADOS-BAJA: apagado salvo que AVISO_AGOTADOS_BAJA valga "1" en este
+// Worker. Encendido, cada aviso lleva su enlace de baja (y la cabecera
+// List-Unsubscribe) y no sale ningún aviso sin él. Necesita aplicado
+// docs/aviso-agotados/0031_stock_waitlist_baja.sql.
+const BAJA_PATH = '/api/stock-waitlist-baja';
+const BAJA_TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+
+function bajaEnabled(env) {
+  return cleanString(env?.AVISO_AGOTADOS_BAJA) === '1';
+}
+
+// Tope de avisos por corrida (AVISO_AGOTADOS_TOPE). Sin valor no hay tope
+// propio: rige el de la consulta, como hasta ahora.
+function runCap(env) {
+  const cap = Number.parseInt(cleanString(env?.AVISO_AGOTADOS_TOPE), 10);
+  return Number.isInteger(cap) && cap > 0 ? cap : Infinity;
+}
+
+function newUnsubscribeToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+/**
+ * Qué avisos corresponden: de las filas en espera, las de libros que hoy están
+ * activos, con stock y con precio, en el orden recibido (las más antiguas
+ * primero) y hasta el tope de la corrida. No lee ni escribe nada.
+ */
+export function selectDueNotifications(rows, catalogItems, { cap = Infinity } = {}) {
+  const available = new Map((Array.isArray(catalogItems) ? catalogItems : [])
+    .filter(item => item?.status === 'active' && Number(item.available_quantity) > 0 && Number(item.price) > 0)
+    .map(item => [item.id, item]));
+  const matched = (Array.isArray(rows) ? rows : []).filter(row => available.has(row?.product_id));
+  const due = Number.isFinite(cap) ? matched.slice(0, Math.max(0, cap)) : matched;
+  return { due, matched: matched.length, deferred: matched.length - due.length, available };
+}
 
 function cleanString(value) {
   return typeof value === 'string' ? value.trim() : '';
@@ -45,7 +83,7 @@ function productUrl(config, row, product) {
   }
 }
 
-export function buildRestockEmail({ row, product, url }) {
+export function buildRestockEmail({ row, product, url, unsubscribeUrl = '' }) {
   const stock = Number(product.available_quantity);
   const price = Math.round(Number(product.price));
   const transferPrice = Math.round(price * 0.88);
@@ -66,6 +104,7 @@ export function buildRestockEmail({ row, product, url }) {
     `Comprar ahora: ${url}`,
     '',
     'La disponibilidad se confirma al momento de completar el pedido.',
+    ...(unsubscribeUrl ? ['', `Te escribimos porque pediste este aviso en la ficha del libro. Para darte de baja y borrar tu correo: ${unsubscribeUrl}`] : []),
   ].join('\n');
   const html = `<!doctype html><html lang="es"><body style="font-family:Arial,sans-serif;color:#222;line-height:1.5">
     <h1 style="font-size:22px">Volvió “${escapeHtml(product.title)}”</h1>
@@ -75,22 +114,45 @@ export function buildRestockEmail({ row, product, url }) {
        <strong>Por transferencia: ${escapeHtml(formatMoney(transferPrice))} (12% menos)</strong><br>
        También podés pagar con tarjeta o Mercado Pago.</p>
     <p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 18px;background:#a94e3d;color:#fff;text-decoration:none;border-radius:6px;font-weight:bold">Comprar ahora</a></p>
-    <p style="font-size:13px;color:#666">La disponibilidad se confirma al momento de completar el pedido.</p>
+    <p style="font-size:13px;color:#666">La disponibilidad se confirma al momento de completar el pedido.</p>${unsubscribeUrl ? `
+    <p style="font-size:13px;color:#666">Te escribimos porque pediste este aviso en la ficha del libro. <a href="${escapeHtml(unsubscribeUrl)}">Darme de baja y borrar mi correo</a>.</p>` : ''}
   </body></html>`;
-  return { subject, text, html };
+  if (!unsubscribeUrl) return { subject, text, html };
+  return {
+    subject,
+    text,
+    html,
+    headers: {
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+  };
 }
 
-async function claimRow(db, row, now) {
+async function claimRow(db, row, now, { withToken = false } = {}) {
   const staleBefore = new Date(now.getTime() - CLAIM_STALE_MS).toISOString();
+  // Con la baja encendida, el mismo UPDATE que reserva la fila le pone token
+  // si todavía no tenía (filas anteriores a la bandera).
   const result = await db.prepare(
     "UPDATE stock_waitlist SET customer_notification_status='sending', " +
     'customer_notification_attempts=customer_notification_attempts+1, ' +
+    (withToken ? 'unsubscribe_token=COALESCE(unsubscribe_token,?), ' : '') +
     'last_notification_attempt_at=?, restocked_at=COALESCE(restocked_at,?), updated_at=? ' +
     "WHERE id=? AND status='waiting' AND (" +
     "customer_notification_status IN ('pending','failed') OR " +
     "(customer_notification_status='sending' AND (last_notification_attempt_at IS NULL OR last_notification_attempt_at<?)))"
-  ).bind(now.toISOString(), now.toISOString(), now.toISOString(), row.id, staleBefore).run();
+  ).bind(
+    ...(withToken ? [newUnsubscribeToken()] : []),
+    now.toISOString(), now.toISOString(), now.toISOString(), row.id, staleBefore
+  ).run();
   return Number(result?.meta?.changes) > 0;
+}
+
+async function unsubscribeUrlFor(db, config, row) {
+  const stored = await db.prepare('SELECT unsubscribe_token FROM stock_waitlist WHERE id=?').bind(row.id).first();
+  const token = cleanString(stored?.unsubscribe_token);
+  if (!BAJA_TOKEN_RE.test(token)) throw new Error('UNSUBSCRIBE_TOKEN_MISSING');
+  return `${config.canonicalOrigin}${BAJA_PATH}?t=${token}`;
 }
 
 async function sendEmail({ config, row, email, fetchFn, timeoutMs }) {
@@ -154,10 +216,7 @@ export function createStockWaitlistProcessor({
     const db = env?.ORDERS_DB;
     if (!db) return { status: 'skipped', reason: 'orders_db_missing', examined: 0, matched: 0, sent: 0, failed: 0 };
 
-    const items = Array.isArray(catalog?.items) ? catalog.items : [];
-    const available = new Map(items
-      .filter(item => item?.status === 'active' && Number(item.available_quantity) > 0 && Number(item.price) > 0)
-      .map(item => [item.id, item]));
+    const withBaja = bajaEnabled(env);
 
     const queryNow = getNow();
     if (!(queryNow instanceof Date) || Number.isNaN(queryNow.getTime())) {
@@ -172,20 +231,23 @@ export function createStockWaitlistProcessor({
       'ORDER BY created_at LIMIT ?'
     ).bind(staleBefore, QUERY_LIMIT).all();
     const rows = Array.isArray(result?.results) ? result.results : [];
-    const matched = rows.filter(row => available.has(row.product_id));
+    const { due, matched, deferred, available } = selectDueNotifications(rows, catalog?.items, { cap: runCap(env) });
     let sent = 0;
     let failed = 0;
 
-    for (const row of matched) {
+    for (const row of due) {
       let claimed = false;
       try {
         const now = getNow();
         if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new Error('INVALID_CLOCK');
-        claimed = await claimRow(db, row, now);
+        claimed = await claimRow(db, row, now, { withToken: withBaja });
         if (!claimed) continue;
         const product = available.get(row.product_id);
         const url = productUrl(config, row, product);
-        const email = buildRestockEmail({ row, product, url });
+        // Sin enlace de baja no sale el aviso: si el token no se puede leer la
+        // fila queda como fallida y se reintenta en la próxima corrida.
+        const unsubscribeUrl = withBaja ? await unsubscribeUrlFor(db, config, row) : '';
+        const email = buildRestockEmail({ row, product, url, unsubscribeUrl });
         let sendResult;
         for (let attempt = 1; attempt <= MAX_SEND_ATTEMPTS; attempt++) {
           sendResult = await sendEmail({ config, row, email, fetchFn, timeoutMs });
@@ -207,7 +269,8 @@ export function createStockWaitlistProcessor({
     return {
       status: failed > 0 ? 'partial' : 'ok',
       examined: rows.length,
-      matched: matched.length,
+      matched,
+      ...(deferred > 0 ? { deferred } : {}),
       sent,
       failed,
       truncated: rows.length === QUERY_LIMIT,
