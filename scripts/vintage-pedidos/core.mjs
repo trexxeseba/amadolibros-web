@@ -69,11 +69,12 @@ export function selectNote(notes,f,orderId) {
  if(owned[0] && !f[F.noteText] && owned[0].note!==buildSummary(f,orderId))throw fail('nota_sin_recibo_revisar');
  return owned[0]||null;
 }
+const shippingText = s => s?clean([s.status,s.substatus].filter(Boolean).join(' / ')):'sin envío informado';
 export function importedFields(o,shipment) {
  const f={
   [F.id]:id(o.id),[F.pack]:o.pack_id?id(o.pack_id):'',
   [F.buyer]:clean([o.buyer?.first_name,o.buyer?.last_name,o.buyer?.nickname].filter(Boolean).join(' | ')),
-  [F.sale]:o.status,[F.shipping]:shipment?clean([shipment.status,shipment.substatus].filter(Boolean).join(' / ')):'sin envío informado'
+  [F.sale]:o.status,[F.shipping]:shippingText(shipment)
  };
  return f;
 }
@@ -160,11 +161,39 @@ export const needsRepair = (f,o) => !filled(f[F.title])||f[F.title].includes('[t
 // Si ya está comprado (o en otro estado del equipo) no se toca: ese libro hay que resolverlo.
 export const CANCELLED = 'CANCELADO';
 export const shouldCancel = (f,o) => o.status==='cancelled' && f[F.state]==='pago_total' && !filled(f['Pedido en']) && !filled(f['Fecha compra']);
+// Mercado Libre pidió parar (429), o hay una pausa compartida: no se insiste. Lo que falta queda para la corrida siguiente.
+export const esPausa = e => /(^|_)http_429$/.test(e?.code || '');
+export const TIEMPO_MS = 8*60000, HORA_MS = 3600000;
+const SANA = 'Solo lectura ML', CERRADO = /^(delivered|cancelled|not_delivered)\b/;
+// Qué se consulta en esta corrida. La búsqueda ya trae el estado de todas las ventas; sólo se pide de a una lo que hace falta:
+//  0 ventas nuevas · 1 filas con un cambio, un error o algo por completar · 2 envíos en curso: se mira sólo el envío, y entera
+//  cada 6 horas · 3 ventas cerradas: por turno, las que hace más que no se miran, para pasar por todas en menos de un día.
+// Sin resumen de la búsqueda (ventas viejas, respuesta incompleta) no se saltea nada que no se sepa cerrado.
+export function plan({byId,found,ahora}) {
+ const hoy=[],cerradas=[];let salteadas=0;
+ for(const s of found.values()){
+  if(byId.has(s.id))continue;
+  if(s.status&&s.status!=='paid'){salteadas++;continue;}
+  // Pagada y sin fila: nueva, o de stock. Las de stock no dejan rastro en la planilla: pasados 3 días se miran una vez por día.
+  const vieja=ahora-Date.parse(s.date)>72*HORA_MS;
+  if(vieja&&Number(s.id.slice(-6))%24!==new Date(ahora).getUTCHours()){salteadas++;continue;}
+  hoy.push({id:s.id,orden:0});
+ }
+ for(const [key,row] of byId){
+  const f=row.fields,s=found.get(key),hace=ahora-Date.parse(f[F.synced]||'');
+  const completa=[F.title,F.date,F.state,F.price].every(k=>filled(f[k]))&&!f[F.title].includes('[título truncado en email]');
+  if(f[F.sync]!==SANA||!completa||!Number.isFinite(hace)||s&&s.status!==f[F.sale])hoy.push({id:key,orden:1});
+  else if(f[F.sale]==='cancelled'||CERRADO.test(f[F.shipping]||''))cerradas.push({id:key,orden:3,hace});
+  else if(s?.shipping&&hace<6*HORA_MS)hoy.push({id:key,orden:2,envio:s.shipping});
+  else hoy.push({id:key,orden:2});
+ }
+ cerradas.sort((a,b)=>b.hace-a.hace);const turno=cerradas.slice(0,Math.ceil(cerradas.length/20));
+ return {lista:[...hoy.sort((a,b)=>a.orden-b.orden),...turno],salteadas:salteadas+cerradas.length-turno.length};
+}
 const changed = (before,after) => Object.fromEntries(Object.entries(after).filter(([k,v])=>(before[k]??'')!==v));
-export async function syncSales({ml,at,real=false,start=START,now=()=>new Date().toISOString(),wait=ms=>new Promise(r=>setTimeout(r,ms))}) {
- const stats={read:0,created:0,updated:0,notesWritten:0,unchanged:0,aliases:0,skippedStock:0,skippedNotBook:0,repaired:0,cancelled:0,withIsbn:0,withSku:0,errors:0};
- const me=await ml.get('/users/me');
- if(String(me.id)!==SELLER||me.site_id!=='MLU')throw fail('token_no_es_vintage');
+export async function syncSales({ml,at,real=false,start=START,now=()=>new Date().toISOString(),wait=ms=>new Promise(r=>setTimeout(r,ms)),reloj=Date.now,tiempoMs=TIEMPO_MS}) {
+ const empezo=reloj();
+ const stats={read:0,created:0,updated:0,notesWritten:0,unchanged:0,aliases:0,skippedStock:0,skippedNotBook:0,repaired:0,cancelled:0,withIsbn:0,withSku:0,errors:0,salteadas:0,postergadas:0,pausa:false,ultima:null};
  const readItem=itemReader(ml);
  const count=(o,items)=>{const c=o.order_items.map(l=>lineCodes(l,items.get(String(l.item?.id||''))));if(c.every(x=>x.isbn))stats.withIsbn++;if(c.every(x=>x.sku))stats.withSku++;};
  const rows=await at.list();
@@ -174,17 +203,28 @@ export async function syncSales({ml,at,real=false,start=START,now=()=>new Date()
   if(byId.has(key))throw fail('airtable_venta_duplicada');
   byId.set(key,r);
  }
- const discovered=await ml.search(start);
- const orderCache=new Map(), packOrders=new Map();
- for(const orderId of discovered.map(id)){
-  const o=validateOrder(await ml.get('/orders/'+orderId),orderId);
-  orderCache.set(orderId,o);
-  if(o.pack_id){const p=id(o.pack_id);packOrders.set(p,[...(packOrders.get(p)||[]),orderId]);}
+ stats.ultima=rows.map(r=>r.fields[F.synced]).filter(x=>Number.isFinite(Date.parse(x||''))).sort().at(-1)||null;
+ const found=new Map(), orderCache=new Map(), packOrders=new Map();
+ try{
+  const me=await ml.get('/users/me');
+  if(String(me.id)!==SELLER||me.site_id!=='MLU')throw fail('token_no_es_vintage');
+  for(const x of await ml.search(start)){const s=typeof x==='object'?x:{id:x};found.set(id(s.id),{...s,id:id(s.id)});}
+  for(const [orderId,s] of found){
+   // El paquete viene en la búsqueda. Si no vino, se pide la venta.
+   if(s.pack===undefined){
+    const o=validateOrder(await ml.get('/orders/'+orderId),orderId);
+    orderCache.set(orderId,o);s.pack=o.pack_id||null;
+   }
+   if(s.pack){const p=id(s.pack);packOrders.set(p,[...(packOrders.get(p)||[]),orderId]);}
+  }
+ }catch(e){
+  if(!esPausa(e))throw e;
+  stats.pausa=true;return stats;
  }
  // Email sale links can carry a pack ID. Resolve only an exact, unambiguous
  // API relationship, before importing anything; never match by title/buyer.
  for(const [key,row] of [...byId]){
-  if(orderCache.has(key)||!packOrders.has(key))continue;
+  if(found.has(key)||!packOrders.has(key))continue;
   const matches=packOrders.get(key);
   if(matches.length!==1)throw fail('pack_email_con_varias_ordenes_revisar');
   const canonical=matches[0];
@@ -194,10 +234,16 @@ export async function syncSales({ml,at,real=false,start=START,now=()=>new Date()
   row.fields={...row.fields,...fields};
   byId.delete(key);byId.set(canonical,row);stats.aliases++;
  }
- const ids=[...new Set([...byId.keys(),...discovered.map(id)])];
- for(const orderId of ids){
+ const {lista,salteadas}=plan({byId,found,ahora:Date.parse(now())});stats.salteadas=salteadas;
+ for(const [n,{id:orderId,envio}] of lista.entries()){
+  // Con pausas largas la corrida no se queda esperando hasta que la corten: cierra bien y sigue en la próxima.
+  if(reloj()-empezo>tiempoMs){stats.postergadas=lista.length-n;break;}
   let row=byId.get(orderId);
   try {
+   if(envio){
+    const s=await ml.get('/shipments/'+id(envio));
+    if(shippingText(s)===row.fields[F.shipping]){stats.unchanged++;continue;}
+   }
    const o=orderCache.get(orderId)||validateOrder(await ml.get('/orders/'+orderId),orderId);
    stats.read++;
    if(!row && (o.status!=='paid'||Date.parse(o.date_created)<Date.parse(start)))continue;
@@ -243,11 +289,11 @@ export async function syncSales({ml,at,real=false,start=START,now=()=>new Date()
        const block = path+' #'+entry.id+'\n'+entry.note;
        if (!snapshot.split('\n\n---\n\n').includes(block)) snapshot += (snapshot?'\n\n---\n\n':'')+block;
       }
-     } catch { unavailable = true; }
+     } catch(e) { if(esPausa(e))throw e; unavailable = true; if(ml.reportError)ml.reportError('notas_'+safeError(e)); }
     }
     if (real) await at.patch(row.id,{
      ...(snapshot!==previous ? {[archive]:snapshot} : {}),
-     [F.sync]:unavailable?'Solo lectura ML: lectura parcial':'Solo lectura ML',
+     [F.sync]:unavailable?SANA+': lectura parcial':SANA,
      [F.synced]:now()
     });
     if (unavailable) stats.errors++;
@@ -280,6 +326,7 @@ export async function syncSales({ml,at,real=false,start=START,now=()=>new Date()
     [F.synced]:now()
    });
   }catch(e){
+   if(esPausa(e)){stats.pausa=true;stats.postergadas=lista.length-n;break;}
    stats.errors++;
    if(real&&row)await at.patch(row.id,{[F.sync]:'Error: '+safeError(e)}).catch(()=>{});
    // Only fixed error codes, never response bodies, IDs, names or notes.

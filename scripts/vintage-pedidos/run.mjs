@@ -1,7 +1,7 @@
 import {pathToFileURL} from 'node:url';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
-import {BASE,TABLE,SELLER,F,START,fail,safeError,syncSales,id,validateOrder,unpackNotes,noteTarget} from './core.mjs';
+import {BASE,TABLE,SELLER,F,START,HORA_MS,fail,safeError,syncSales,id,validateOrder,unpackNotes,noteTarget} from './core.mjs';
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export function clients({env=process.env,fetcher=fetch,tokenSource}={}) {
@@ -87,7 +87,11 @@ export function clients({env=process.env,fetcher=fetch,tokenSource}={}) {
     const q=new URLSearchParams({seller:SELLER,'order.date_created.from':start,'order.date_created.to':to,sort:'date_desc',limit:'50',offset:String(offset)});
     const d=await ml.get('/orders/search?'+q);
     if(!Array.isArray(d.results)||!Number.isInteger(d.paging?.total))throw fail('ventas_respuesta_invalida');
-    for(const o of d.results)found.push(id(o.id));
+    for(const o of d.results){
+     if(String(o.seller?.id)!==SELLER)throw fail('venta_cuenta_incorrecta');
+     // Lo que la búsqueda ya contesta de cada venta. Lo que no venga queda sin definir y se pide aparte.
+     found.push({id:id(o.id),status:o.status,date:o.date_created,pack:o.pack_id,shipping:o.shipping?.id});
+    }
     if(offset+d.results.length>=d.paging.total)return found;
     if(!d.results.length)throw fail('ventas_paginacion_incompleta');
    }
@@ -102,11 +106,13 @@ export async function probeML(){
  if(String(me.id)!==SELLER||me.site_id!=='MLU')throw fail('token_no_es_vintage');
  const ids=await ml.search(START);let notesReadable=0;
  for(const orderId of ids.slice(0,3)){
-  const o=validateOrder(await ml.get('/orders/'+orderId),orderId);
+  const o=validateOrder(await ml.get('/orders/'+orderId.id),orderId.id);
   unpackNotes(await ml.get(noteTarget(o)));notesReadable++;
  }
- console.log(JSON.stringify({probe:'ml',identity:'vintage_ok',orders:ids.length,notesReadable}));
+ console.log(JSON.stringify({probe:'ml',identity:'vintage_ok',orders:ids.length,conPaquete:ids.filter(x=>x.pack!==undefined).length,conEnvio:ids.filter(x=>x.shipping).length,notesReadable}));
 }
+// Posponer una corrida no es una falla. Sí lo es llevar horas sin poder leer ninguna venta.
+export const atrasada=(s,ahora=Date.now())=>(s.pausa||s.postergadas>0)&&!(ahora-Date.parse(s.ultima||'')<6*HORA_MS);
 export async function main(){
  if(process.argv.includes('--probe-ml'))return probeML();
  const real=process.argv.includes('--real');
@@ -114,7 +120,8 @@ export async function main(){
  const {ml,at}=clients();
  const stats=await syncSales({ml,at,real});
  console.log(JSON.stringify({mode:real?'real':'prueba',...stats}));
- if(stats.errors)process.exitCode=1;
+ if(stats.pausa||stats.postergadas)console.log('Mercado Libre pidió bajar el ritmo o no alcanzó el tiempo: lo que falta sigue en la próxima corrida.');
+ if(stats.errors||atrasada(stats))process.exitCode=1;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  main().catch(e=>{console.error('Sincronización detenida: '+safeError(e));process.exitCode=1;});

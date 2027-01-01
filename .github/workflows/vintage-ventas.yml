@@ -50,9 +50,10 @@ jobs:
         shell: bash
         run: |
           if [ "$PAUSA" = "true" ]; then echo "Sincronización pausada"; exit 0; fi
-          node scripts/vintage-pedidos/run.mjs --probe-ml
+          # La corrida real ya verifica la cuenta: la comprobación aparte va sólo en las de prueba, para no pedir de más.
           if [ "$REAL" = "true" ]; then
             node scripts/vintage-pedidos/run.mjs --real
           else
+            node scripts/vintage-pedidos/run.mjs --probe-ml
             node scripts/vintage-pedidos/run.mjs
           fi

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {F,SELLER,buildSummary,selectNote,syncSales,noteTarget,unpackNotes,validateOrder,saleTitle,CHANNEL,shouldCancel,CANCELLED} from './core.mjs';
+import {F,SELLER,buildSummary,selectNote,syncSales,noteTarget,unpackNotes,validateOrder,saleTitle,CHANNEL,shouldCancel,CANCELLED,HORA_MS} from './core.mjs';
+import {atrasada,clients} from './run.mjs';
 const oid='2000000000000001';
 const order=()=>({id:oid,seller:{id:SELLER},currency_id:'UYU',status:'paid',date_created:'2026-11-22T16:00:00Z',total_amount:2400,buyer:{first_name:'Test'},order_items:[{item:{id:'MLU0000001',title:'Libro de prueba'},quantity:2,unit_price:1200}],shipping:{id:'1234'},pack_id:'9876'});
 function fixture({rows=[],orders=[order()],searchIds=orders.map(o=>o.id),notes=[],postTimeout=false}={}){
@@ -184,4 +185,80 @@ test('la cancelación llega a la planilla en la corrida real',async()=>{
  const get=t.ml.get;t.ml.get=async p=>{const r=await get(p);return /^\/orders\/\d+$/.test(p)?{...r,status:'cancelled'}:r;};
  const s=await syncSales({...t,real:true});
  assert.equal(s.cancelled,1);assert.equal(t.records[0].fields[F.state],CANCELLED);
+});
+
+// ───── Pedir poco a Mercado Libre ─────
+const AHORA=Date.parse('2026-12-31T13:22:00Z'),iso=h=>new Date(AHORA-h*HORA_MS).toISOString();
+const fila=(n,extra={})=>({id:'rec'+n,fields:{[F.id]:String(3000+n),[F.title]:'T',[F.date]:iso(500),[F.state]:'comprado',[F.price]:10,[F.sale]:'paid',[F.shipping]:'delivered',[F.sync]:'Solo lectura ML',[F.synced]:iso(n/10+1),...extra}});
+const resumen=(n,extra={})=>({id:String(3000+n),status:'paid',date:iso(500),pack:null,shipping:String(7000+n),...extra});
+// Cuenta cada pedido. envio(id) contesta el estado del envío; corte=n: a partir del pedido n, Mercado Libre contesta 429.
+function cuenta({rows,ventas,envio=()=>({status:'delivered'}),corte=Infinity,notas}){
+ const pedidos=[],base=fixture({rows,orders:ventas.map(v=>({...order(),id:v.id,status:v.status,date_created:v.date,pack_id:null,shipping:{id:v.shipping}}))});
+ const get=base.ml.get;delete base.ml.write;
+ const pedir=(p,f)=>{pedidos.push(p);if(pedidos.length>corte)throw Object.assign(new Error(),{code:'ml_http_429'});return f();};
+ base.ml.get=async p=>pedir(p,()=>p.startsWith('/shipments/')?envio(p.split('/').pop()):p.endsWith('/notes')&&notas?notas(p):get(p));
+ base.ml.search=async()=>pedir('/orders/search',()=>structuredClone(ventas));
+ return {...base,pedidos,correr:(extra={})=>syncSales({...base,real:true,now:()=>new Date(AHORA).toISOString(),...extra})};
+}
+test('con todo al día casi no pide: 60 ventas cerradas y 10 en camino',async()=>{
+ const rows=[...Array(70).keys()].map(n=>fila(n,n<10?{[F.shipping]:'shipped',[F.synced]:iso(1)}:{}));
+ const t=cuenta({rows,ventas:rows.map((_,n)=>resumen(n)),envio:x=>({status:Number(x)<7010?'shipped':'delivered'})});
+ const s=await t.correr();assert.equal(s.errors,0);assert.equal(s.unchanged,10);assert.equal(s.salteadas,57);
+ assert.ok(t.pedidos.length<=25,String(t.pedidos.length));// antes: más de 200
+});
+test('todas las cerradas se vuelven a mirar en menos de un día',async()=>{
+ const rows=[...Array(63).keys()].map(n=>fila(n)),t=cuenta({rows,ventas:rows.map((_,n)=>resumen(n))});
+ for(let h=1;h<=21;h++)await t.correr({now:()=>new Date(AHORA+h*HORA_MS).toISOString()});
+ assert.ok(t.records.every(r=>Date.parse(r.fields[F.synced])>AHORA));
+});
+test('una venta nueva entra en la misma corrida y va primero',async()=>{
+ const rows=[fila(1,{[F.sync]:'Error: x'})],t=cuenta({rows,ventas:[resumen(1),resumen(2,{date:iso(1)})]});
+ const s=await t.correr();assert.equal(s.created,1);assert.equal(t.pedidos.filter(p=>/^.orders.\d+$/.test(p))[0],'/orders/3002');
+});
+test('un cambio se nota en la misma corrida: cancelación, envío o error anterior',async()=>{
+ const cancelada=cuenta({rows:[fila(1,{[F.state]:'pago_total'})],ventas:[resumen(1,{status:'cancelled'})]});
+ assert.equal((await cancelada.correr()).cancelled,1);assert.equal(cancelada.records[0].fields[F.state],CANCELLED);
+ const entregada=cuenta({rows:[fila(1,{[F.shipping]:'shipped'})],ventas:[resumen(1)]});
+ await entregada.correr();assert.equal(entregada.records[0].fields[F.shipping],'delivered');
+ const error=cuenta({rows:[...Array(30).keys()].map(n=>fila(n,n===1?{[F.sync]:'Solo lectura ML: lectura parcial'}:{})),ventas:[...Array(30).keys()].map(n=>resumen(n))});
+ await error.correr();assert.equal(error.records[1].fields[F.sync],'Solo lectura ML');
+});
+test('las de stock viejas se miran una vez por día, y todas',async()=>{
+ const ventas=[...Array(48).keys()].map(n=>resumen(n)),vistas=new Set();
+ for(let h=0;h<24;h++){
+  const t=cuenta({rows:[],ventas}),get=t.ml.get;t.ml.get=async p=>p.startsWith('/items/')?{id:'MLU0000001',seller_id:SELLER,domain_id:'MLU-BOOKS'}:get(p);
+  const s=await t.correr({now:()=>new Date(AHORA+h*HORA_MS).toISOString()});assert.equal(s.skippedStock,2);
+  for(const p of t.pedidos)if(/^.orders.\d+$/.test(p))vistas.add(p);
+ }
+ assert.equal(vistas.size,48);
+});
+test('si Mercado Libre pide parar, no insiste ni una vez más, no marca errores y la próxima corrida retoma',async()=>{
+ const rows=[...Array(8).keys()].map(n=>fila(n,{[F.sync]:'Error: x'})),ventas=rows.map((_,n)=>resumen(n));
+ for(const corte of [0,1,4,9]){
+  const t=cuenta({rows,ventas,corte}),s=await t.correr();
+  assert.equal(t.pedidos.length,corte+1,'el rechazado es el último');assert.equal(s.pausa,true);assert.equal(s.errors,0);
+  assert.ok(!t.writes.some(([,f])=>/429/.test(f[F.sync]||'')));
+ }
+ const t=cuenta({rows,ventas,corte:9});await t.correr();
+ const d=cuenta({rows:t.records,ventas}),s=await d.correr();assert.equal(s.pausa,false);assert.ok(d.records.every(r=>r.fields[F.sync]==='Solo lectura ML'));
+});
+test('también frena si el rechazo llega leyendo notas; otra falla de notas dice su código',async()=>{
+ const falla=code=>()=>{throw Object.assign(new Error(),{code});},rows=[fila(1,{[F.sync]:'Error: x'})],ventas=[resumen(1)];
+ const p=cuenta({rows,ventas,notas:falla('ml_http_429')}),s=await p.correr();assert.deepEqual([s.pausa,s.errors],[true,0]);
+ const dicho=[],o=cuenta({rows,ventas,notas:falla('ml_http_500')});o.ml.reportError=c=>dicho.push(c);
+ assert.equal((await o.correr()).errors,1);assert.deepEqual(dicho,['notas_ml_http_500']);
+});
+test('pasado el tiempo cierra bien y deja el resto para la próxima',async()=>{
+ const rows=[...Array(5).keys()].map(n=>fila(n,{[F.sync]:'Error: x'})),t=cuenta({rows,ventas:rows.map((_,n)=>resumen(n))});
+ let r=0;const s=await t.correr({reloj:()=>r+=60000,tiempoMs:150000});assert.equal(s.errors,0);assert.equal(s.postergadas,3);
+});
+test('posponer no es falla; seis horas sin leer ninguna venta, sí',()=>{
+ const a=(x)=>atrasada({pausa:false,postergadas:0,ultima:iso(2),...x},AHORA);
+ assert.equal(a({pausa:true}),false);assert.equal(a({postergadas:3}),false);assert.equal(a({ultima:iso(50)}),false);
+ assert.equal(a({pausa:true,ultima:iso(7)}),true);assert.equal(a({postergadas:1,ultima:null}),true);
+});
+test('la búsqueda usa lo que ya contestó Mercado Libre y rechaza otra cuenta',async()=>{
+ const con=seller=>clients({env:{AIRTABLE_TOKEN:'x'},tokenSource:{getToken:async()=>'x'},fetcher:async()=>new Response(JSON.stringify({results:[{id:1,status:'paid',date_created:'d',pack_id:null,shipping:{id:9},seller:{id:seller}},{id:2,status:'paid',date_created:'d',seller:{id:seller}}],paging:{total:2}}))}).ml.search('2026-11-09T03:00:00.000Z');
+ assert.deepEqual(await con(Number(SELLER)),[{id:'1',status:'paid',date:'d',pack:null,shipping:9},{id:'2',status:'paid',date:'d',pack:undefined,shipping:undefined}]);
+ await assert.rejects(con(1),/venta_cuenta_incorrecta/);
 });
