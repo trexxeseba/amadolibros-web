@@ -1,4 +1,5 @@
 // POST /api/amadito { mensajes:[{de:'persona'|'amadito',texto}], pagina } -> { texto, memoria, libros, whatsapp?, busca? }
+// Con pasos:true responde en líneas JSON: los pasos a medida que pasan y al final { fin: la respuesta }.
 // Ver functions/_shared/amadito.js. La charla viaja en cada pedido y no se guarda.
 import { MODO, TOPES, cerrar, enlaceWhatsapp, leerCharla, reservar, responder, tieneCookie } from '../_shared/amadito.js';
 import { fetchCategoryData } from '../libros/[[path]].js';
@@ -48,8 +49,8 @@ export function createAmadito({ now = Date.now, fetchFn = (...a) => fetch(...a),
 
     // Si el cierre falla queda la reserva entera: el gasto anotado nunca es menor que el real.
     const cierre = datos => cerrar(db, { id, ...datos }).catch(() => {});
-    try {
-      const r = await responder({ ctx, apiKey, mensajes, pagina, fetchFn, temas, signal: AbortSignal.timeout(50000) });
+    const contestar = async alPaso => { try {
+      const r = await responder({ ctx, apiKey, mensajes, pagina, fetchFn, temas, alPaso, signal: AbortSignal.timeout(50000) });
       await cierre({ usd: r.usd, libros: r.respuesta.libros.length, aWhatsapp: r.respuesta.whatsapp ? 1 : 0, estado: r.ajustes ? `${r.estado}:precio_quitado` : r.estado });
       const salida = json(r.respuesta);
       if (modo === 'prueba') salida.headers.set('X-Amadito-Usd', r.usd.toFixed(5)); // para medir el costo durante la prueba
@@ -59,7 +60,19 @@ export function createAmadito({ now = Date.now, fetchFn = (...a) => fetch(...a),
       console.error(JSON.stringify({ event: 'amadito_falla', motivo }));
       await cierre({ usd: /^api \d/.test(motivo) ? error.usd || 0 : TOPES.reservaUsd, estado: `falla:${motivo}` });
       return aPersona('Se me enredó el ovillo y no pude responder. Probá de nuevo en un ratito o seguí por WhatsApp.');
-    }
+    } };
+    if (body.pasos !== true) return contestar();
+
+    const { readable, writable } = new TransformStream();
+    const salida = writable.getWriter(), enc = new TextEncoder();
+    // Si la persona cierra la página, la escritura falla y el gasto se anota igual.
+    const linea = x => salida.write(enc.encode(`${JSON.stringify(x)}\n`)).catch(() => {});
+    ctx.waitUntil((async () => {
+      const r = await contestar(linea);
+      await linea({ fin: await r.json() });
+      await salida.close().catch(() => {});
+    })());
+    return new Response(readable, { headers: { 'Content-Type': 'application/x-ndjson;charset=UTF-8', 'Cache-Control': 'no-store, no-transform', 'X-Robots-Tag': 'noindex' } });
   };
 }
 
