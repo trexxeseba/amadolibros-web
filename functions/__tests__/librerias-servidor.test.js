@@ -376,26 +376,29 @@ test('seguir la versión aprobada: si la instalación falla, no se da por instal
   git(origen, 'init', '-q', '-b', 'servidor-aprobado');
   const v1 = publicar('v1');
   git(dir, 'clone', '-q', '--branch', 'servidor-aprobado', 'file://' + origen, repo);
-  fs.writeFileSync(path.join(bin, 'systemctl'), `#!/bin/bash\necho "systemctl $*" >> "${registro}"\n`, {mode: 0o755});
-  const correr = () => spawnSync('bash', [new URL('../../servidor/seguir-version.sh', import.meta.url).pathname], {encoding: 'utf8', env: {...process.env, PATH: bin + ':' + process.env.PATH, VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: path.join(dir, 'no-existe'), VINTAGE_VERSION_LOCK: path.join(dir, 'candado'), VINTAGE_VERSION_MARCA: marca}});
+  fs.writeFileSync(path.join(bin, 'systemctl'), `#!/bin/bash\necho "systemctl $*" >> "${registro}"\n[ "$1" != is-active ] || { echo inactive; exit 3; }\n`, {mode: 0o755});
+  const correr = () => spawnSync('bash', [new URL('../../servidor/seguir-version.sh', import.meta.url).pathname], {encoding: 'utf8', env: {...process.env, PATH: bin + ':' + process.env.PATH, VINTAGE_REPO_SERVIDOR: repo, VINTAGE_VERSION_ARCHIVO: path.join(dir, 'no-existe'), VINTAGE_VERSION_LOCK: path.join(dir, 'candado'), VINTAGE_VERSION_MARCA: marca, VINTAGE_EJECUTABLES: path.join(dir, 'guiones'), VINTAGE_UNIDADES: path.join(dir, 'unidades'), VINTAGE_ETC: path.join(dir, 'etc')}});
   const leido = () => fs.existsSync(registro) ? fs.readFileSync(registro, 'utf8').trim().split('\n') : [];
   const instalada = () => fs.existsSync(marca) ? fs.readFileSync(marca, 'utf8').trim() : null;
   // Primera vez: instala y anota. Segunda, sin cambios: no hace nada.
   assert.equal(correr().status, 0); assert.equal(instalada(), v1);
-  assert.deepEqual(leido(), ['instala v1', 'systemctl try-restart vintage-librerias.service']);
-  assert.equal(correr().status, 0); assert.equal(leido().length, 2, 'sin versión nueva no reinstala');
+  // Antes de instalar mira si el lector corre, para dejarlo igual si hay que volver atrás.
+  assert.deepEqual(leido(), ['systemctl is-active vintage-librerias.service', 'instala v1', 'systemctl try-restart vintage-librerias.service']);
+  assert.equal(correr().status, 0); assert.equal(leido().length, 3, 'sin versión nueva no reinstala');
   // Versión nueva cuya instalación falla: no se anota, el código vuelve a v1 y no se reinicia el lector.
   const v2 = publicar('v2'); fs.writeFileSync(path.join(dir, 'romper'), '');
   const falla = correr();
   assert.equal(falla.status, 1); assert.match(falla.stdout, /La instalación falló/);
   assert.equal(instalada(), v1); assert.equal(git(repo, 'rev-parse', 'HEAD'), v1);
-  assert.deepEqual(leido().slice(2), ['instala v2']);
+  // Además repone los guiones y unidades de antes, recarga systemd y mira si el lector quedó corriendo con el código nuevo
+  // (acá no corre: no hay nada que reiniciar). Ver functions/__tests__/servidor-vuelta-atras*.test.js.
+  assert.deepEqual(leido().slice(3), ['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service']);
   // A la hora siguiente se intenta de nuevo (antes veía "ya estoy en esa versión" y salía sin reparar).
-  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(2), ['instala v2', 'instala v2']);
+  assert.equal(correr().status, 1); assert.deepEqual(leido().slice(3), [...['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service'], ...['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl daemon-reload', 'systemctl is-active vintage-librerias.service']]);
   fs.rmSync(path.join(dir, 'romper'));
   assert.equal(correr().status, 0);
   assert.equal(instalada(), v2); assert.equal(git(repo, 'rev-parse', 'HEAD'), v2);
-  assert.deepEqual(leido().slice(4), ['instala v2', 'systemctl try-restart vintage-librerias.service']);
+  assert.deepEqual(leido().slice(11), ['systemctl is-active vintage-librerias.service', 'instala v2', 'systemctl try-restart vintage-librerias.service']);
 });
 
 test('aviso automático: manda bien o falla según la señal de vida, y sin dirección cargada no manda nada', async t => {
