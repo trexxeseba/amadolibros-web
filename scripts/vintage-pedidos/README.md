@@ -16,9 +16,12 @@ se confundían con las consultas de Amado Libros.
 
 Importa ventas pagadas de AMADO_VINTAGE desde el 09/11/2026 (hora de Uruguay)
 en PEDIDOS AMADO LIBROS. La ampliación al 09/11 fue solicitada por Seba el 22/11 para cubrir los últimos 14 días calendario.
-Solo se crean órdenes de libros (domain_id MLU-BOOKS) con MANUFACTURING_TIME positivo. Las filas ya vinculadas siguen actualizándose. Las ventas entregadas se crean como entregado; los artículos de stock y otras categorías se cuentan y excluyen. Las siguientes corridas releen todas las ventas desde
-ese inicio y todas las filas ya vinculadas, incluidas las antiguas, para recuperar
-interrupciones y actualizar cancelaciones/envíos. Si se alcanza un límite de
+Solo se crean órdenes de libros (domain_id MLU-BOOKS) con MANUFACTURING_TIME positivo. Las filas ya vinculadas siguen actualizándose. Las ventas entregadas se crean como entregado; los artículos de stock y otras categorías se cuentan y excluyen. Cada corrida busca todas las ventas desde
+ese inicio (dos pedidos) y consulta de a una sólo lo que hace falta: las nuevas, las que cambiaron y las que tienen un error;
+de las que están en camino, el envío (enteras cada 6 horas); y de las cerradas, un turno por hora, para pasar por todas en menos de un día.
+Las de stock, pasados 3 días, se miran una vez por día.
+Si Mercado Libre pide bajar el ritmo (429), no insiste: termina bien y sigue en la próxima. Falla sólo si pasaron 6 horas sin
+poder leer ninguna venta. "Última sincronización ML" es la última lectura entera de la venta. Si se alcanza un límite de
 paginación, la corrida falla explícitamente en lugar de omitir ventas.
 
 ## Uso del equipo
