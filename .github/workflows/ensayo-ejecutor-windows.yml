@@ -1,0 +1,63 @@
+name: Ensayo del paso 6 de Windows (ejecutor)
+
+# Corre servidor/windows/6-ejecutor-github.ps1 en Windows PowerShell 5.1 real, con ssh y GitHub de mentira
+# (servidor/windows/ensayo-ejecutor). No usa secretos, no toca el servidor y no registra ningún ejecutor.
+on:
+  pull_request:
+    paths: ['servidor/windows/6-ejecutor-github.ps1', 'servidor/windows/ensayo-ejecutor/**', '.github/workflows/ensayo-ejecutor-windows.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  ensayo:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        consola: ['65001', '850']
+    steps:
+      - run: git config --global core.autocrlf false
+        shell: cmd
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Encender, con la consola en ${{ matrix.consola }}
+        shell: cmd
+        run: |
+          chcp ${{ matrix.consola }}
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "PATH=%CD%\servidor\windows\ensayo-ejecutor;%PATH%"
+          mkdir "%ENSAYO%" "%USERPROFILE%\.ssh"
+          type nul > "%USERPROFILE%\.ssh\amado_servidor"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\6-ejecutor-github.ps1 -Servidor 203.0.113.9
+      - name: El código llegó entero, sin marca inicial ni letras de más
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ensayo"
+          test "$(tr -d '\r\n' < codigo-recibido | od -An -c | tr -d ' \n')" = "FICTICIO0123456789ABCDEFGHIJK"
+          test ! -e ejecutor-borrado
+      - name: Con el repositorio público no registra nada
+        shell: cmd
+        run: |
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "ENSAYO_PRIVADO=false"
+          set "PATH=%CD%\servidor\windows\ensayo-ejecutor;%PATH%"
+          del "%ENSAYO%\codigo-recibido"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\6-ejecutor-github.ps1 -Servidor 203.0.113.9
+          if not errorlevel 1 exit /b 1
+          if exist "%ENSAYO%\codigo-recibido" exit /b 1
+          exit /b 0
+      - name: Quitar lo para en el servidor y lo borra de GitHub
+        shell: cmd
+        run: |
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "PATH=%CD%\servidor\windows\ensayo-ejecutor;%PATH%"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\6-ejecutor-github.ps1 -Servidor 203.0.113.9 -Quitar
+      - name: Se pararon y borraron las instancias nuestras, y ninguna ajena
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ensayo"
+          test -f ejecutor-apagado
+          test "$(tr -d '\r' < ejecutor-borrado | sed 's#.*/##' | sort -n | tr '\n' ' ')" = "9 10 "

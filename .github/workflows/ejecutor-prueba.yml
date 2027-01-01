@@ -1,0 +1,47 @@
+name: Ejecutor del servidor — medida de prueba
+
+# Tarea propia de la prueba del ejecutor (servidor/ejecutor.sh). No usa ninguna clave, no escribe en ningún lado y
+# no toca Mercado Libre, la base, pedidos ni precios: baja el repositorio, prepara Node, corre un test liviano y anota
+# cuánto tardó y cuánto lugar tenía la máquina. Sirve para medir segundos reales y espera en cola.
+# Mientras la variable EJECUTOR_PRUEBA no exista, el horario no hace nada (no gasta minutos). A mano corre siempre,
+# en GitHub si la variable no está. Para desactivarla: borrar la variable.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ejecutor-prueba
+  cancel-in-progress: false
+
+jobs:
+  medir:
+    name: Medir una corrida
+    if: github.event_name == 'workflow_dispatch' || vars.EJECUTOR_PRUEBA != ''
+    runs-on: ${{ vars.EJECUTOR_PRUEBA || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - name: Anotar el arranque
+        run: echo "MEDIDA_INICIO=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - name: Un test liviano del repositorio
+        run: node --test functions/__tests__/deploy-freshness-check.test.js
+      - name: Resumen de la medida
+        run: |
+          {
+            echo "### Medida del ejecutor"
+            echo "- Máquina: $RUNNER_NAME ($RUNNER_ENVIRONMENT)"
+            echo "- Segundos de trabajo: $(( $(date +%s) - MEDIDA_INICIO ))"
+            echo "- Núcleos a la vista: $(nproc)"
+            echo "- Memoria libre (MB): $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)"
+            echo "- Carga de la máquina: $(cut -d' ' -f1-3 /proc/loadavg)"
+            echo "- Lugar libre en disco: $(df -h --output=avail . | tail -1 | tr -d ' ')"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
