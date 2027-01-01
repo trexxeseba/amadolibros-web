@@ -1,10 +1,10 @@
 name: Ensayo de los pasos de Windows
 
-# Corre los pasos 2 y 4 de servidor/windows en Windows PowerShell 5.1 real, con ssh, GitHub y Cloudflare de mentira
+# Corre los pasos 2, 4 y 5 de servidor/windows en Windows PowerShell 5.1 real, con ssh, GitHub y Cloudflare de mentira
 # (servidor/windows/ensayo). No usa secretos ni toca el servidor.
 on:
   pull_request:
-    paths: ['servidor/windows/**', 'servidor/cargar-llave.sh', 'servidor/recibir-claves.sh', '.github/workflows/pasar-claves-servidor.yml', '.github/workflows/ensayo-windows.yml']
+    paths: ['servidor/windows/**', 'servidor/cargar-llave.sh', 'servidor/recibir-claves.sh', 'servidor/llave-repo.sh', 'servidor/lectura-repo.sh', '.github/workflows/pasar-claves-servidor.yml', '.github/workflows/ensayo-windows.yml']
 
 permissions:
   contents: read
@@ -49,3 +49,36 @@ jobs:
           grep -Fqx "RESEND_API_KEY='ficticio-mail'" etc/publicadores.*
           test -f borrado
           test ! -e etc/.pase-claves
+      - name: Paso 5 con la consola en ${{ matrix.consola }}
+        shell: cmd
+        run: |
+          chcp ${{ matrix.consola }}
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "PATH=%CD%\servidor\windows\ensayo;%PATH%"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor 203.0.113.9
+      - name: La llave de lectura quedó en el servidor, sólo su parte pública fue a GitHub y no se tocó la llave ajena
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ensayo"
+          test -s etc/repo-lectura/llave && test -s copia/llave
+          grep -Fq "\"id\":9,\"key\":\"$(cut -d' ' -f1,2 etc/repo-lectura/llave.pub)\",\"title\":\"amado-servidor-lectura\",\"readOnly\":true" llaves-github.json
+          if grep -q PRIVATE llaves-github.json; then exit 1; fi
+          test -f borrada-8 && test ! -e borrada-7
+          test ! -e "$(tr -d '\r' < archivo-publica)"
+      - name: Paso 5 otra vez (no carga la llave dos veces) y vuelta atrás
+        shell: cmd
+        run: |
+          chcp ${{ matrix.consola }}
+          set "ENSAYO=%RUNNER_TEMP%\ensayo"
+          set "PATH=%CD%\servidor\windows\ensayo;%PATH%"
+          del "%ENSAYO%\archivo-publica"
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor 203.0.113.9 || exit /b 1
+          if exist "%ENSAYO%\archivo-publica" exit /b 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File servidor\windows\5-llave-repo.ps1 -Servidor 203.0.113.9 -Quitar || exit /b 1
+      - name: Al quitarla no queda en el servidor ni en GitHub
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ensayo"
+          test ! -e etc/repo-lectura && test ! -e copia
+          test -f borrada-9 && test ! -e borrada-7
+          if grep -q amado-servidor-lectura llaves-github.json; then exit 1; fi
