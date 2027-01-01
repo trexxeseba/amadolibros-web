@@ -86,6 +86,30 @@ test('un libro por buscar ofrece también el email; un reclamo no', async () => 
   assert.equal('busca' in reclamo.r, false); assert.ok(reclamo.r.whatsapp); assert.doesNotMatch(reclamo.aviso, /casillero/);
 });
 
+test('con pasos:true cuenta lo que hace mientras busca y cierra con la misma respuesta', async () => {
+  const { db, d1 } = base(), mensajes = [{ de: 'persona', texto: 'historia de Roma' }], tareas = [];
+  const pedir = async (pasos, f) => {
+    const ctx = { ...ctxDe(d1, { body: { pagina: '/', mensajes, ...(pasos ? { pasos } : {}) } }), waitUntil: p => tareas.push(p) };
+    return createAmadito({ fetchFn: f, temas: async () => null })(ctx);
+  };
+  const turnos = () => guion(pide('buscar_libros', busca('zzzz en Amazon')), pide('buscar_libros', busca('historia')), pide('ver_libro', { codigo: 'LIB9788400000001' }), dice('Este.\n[[LIB9788400000001]]'));
+  const r = await pedir(true, turnos());
+  assert.match(r.headers.get('content-type'), /ndjson/); assert.match(r.headers.get('cache-control'), /no-store, no-transform/);
+  const lineas = (await r.text()).trim().split('\n').map(l => JSON.parse(l));
+  assert.deepEqual(lineas.map(l => l.paso || 'fin'), ['busca', 'nada', 'busca', 'encontro', 'lee', 'fin']);
+  assert.doesNotMatch(lineas[0].que, /Amazon/); assert.equal(lineas[0].libro, true);
+  assert.deepEqual(lineas[3].libros.map(x => x.codigo), ['MLU111', 'LIB9788400000001']);
+  const comun = await pedir(false, turnos());
+  assert.match(comun.headers.get('content-type'), /application\/json/);
+  assert.deepEqual(lineas.at(-1).fin, await comun.json());
+  // Si la persona se va a mitad de camino, el gasto queda cerrado igual.
+  const ida = await pedir(true, turnos());
+  await ida.body.cancel(); await Promise.all(tareas);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM amadito_uso WHERE estado='ok'").get().n, 3);
+  const falla = await pedir(true, async () => new Response('', { status: 500 }));
+  assert.match(JSON.parse((await falla.text()).trim()).fin.texto, /ovillo/);
+});
+
 test('el tope de gasto se respeta por mes, por día y por persona', async () => {
   const { db, d1 } = base(), ahora = Date.parse('2026-12-28T15:00:00Z'), topes = { mesUsd: 1, diaUsd: 0.7, porPersonaDia: 2, reservaUsd: 0.3 };
   assert.equal(await reservar(d1, { id: 'a', quien: 'p', ahora, topes }), true);

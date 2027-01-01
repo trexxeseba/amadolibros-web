@@ -214,7 +214,12 @@ export const enlaceWhatsapp = (resumen, pagina = '/') => whatsappHref(buildWhats
   closing: limpio(resumen, 400) || 'Quisiera hacerles una consulta. ¿Me ayudan?',
 }));
 
-export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn = fetch, signal, temas, azar }) {
+const tarjeta = ({ codigo, titulo, autor, precio, situacion, plazo_dias }) => ({
+  codigo, titulo, autor, precio, situacion, plazo_dias, url: `/libro/${codigo}/${slugify(titulo)}`, tapa: `/book-cover/${codigo}/cover.jpg`,
+});
+
+export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn = fetch, signal, temas, azar, alPaso = () => {} }) {
+  // alPaso cuenta lo que Tulio está haciendo de verdad, para que la espera se vea (amadito.js de la página).
   const messages = mensajes.map(m => ({ ...m }));
   const libros = new Map();
   const importes = new Set(IMPORTES_LIBRERIA);
@@ -231,13 +236,17 @@ export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn =
 
   const usar = async ({ name, input }) => {
     if (name === 'buscar_libros') {
+      const que = limpio(sinOtrasTiendas(input?.consulta), 80), tema = limpio(input?.tema, 60).replaceAll('-', ' ');
+      alPaso({ paso: 'busca', que: que || tema, libro: Boolean(que) });
       const lista = await buscarLibros(ctx, input, { temas, azar });
       lista.forEach(anotar);
+      alPaso({ paso: lista.length ? 'encontro' : 'nada', que: que || tema, ...(lista.length ? { libros: lista.slice(0, 3).map(tarjeta) } : {}) });
       return lista.length ? JSON.stringify(lista) : 'Sin resultados. Si era un libro puntual y ya probaste por título y por autor: ofrecé buscarlo y usá pasar_a_whatsapp con el pedido armado.';
     }
     if (name === 'ver_libro') {
       const libro = await verLibro(ctx, input?.codigo);
       anotar(libro);
+      if (libro) alPaso({ paso: 'lee', que: libro.titulo });
       return libro ? JSON.stringify(libro) : 'Ese código no existe.';
     }
     if (name === 'pasar_a_whatsapp') {
@@ -291,8 +300,7 @@ export async function responder({ ctx, apiKey, mensajes, pagina = '/', fetchFn =
     if (!libros.has(id)) anotar(await verLibro(ctx, id)); // un libro mostrado antes en la charla
     const x = libros.get(id);
     if (!x) continue;
-    const { codigo, titulo, autor, precio, situacion, plazo_dias } = x;
-    tarjetas.push({ codigo, titulo, autor, precio, situacion, plazo_dias, url: `/libro/${codigo}/${slugify(titulo)}`, tapa: `/book-cover/${codigo}/cover.jpg` });
+    tarjetas.push(tarjeta(x));
   }
   const { texto, ajustes } = revisarTexto(bruto, importes);
   const hay = Boolean(texto || tarjetas.length);
