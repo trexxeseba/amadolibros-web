@@ -28,6 +28,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {exigirVintage, exigirItemDeVintage} from './guardia.mjs';
 import {esquema as esquemaPublicados, reservar, confirmar, soltar} from '../scripts/vintage-cloud/publicados.mjs';
+import {reconciliarEncendido, reservarConReconciliacion, ponerAlDia} from '../scripts/vintage-cloud/publicados-hermes.mjs';
+import {modoLista, traer as traerLista, guardarFilas, altasSinAnotar, escribirEntero} from '../scripts/vintage-cloud/hermes-lista.mjs';
+import {tomar as tomarTurno, ejecutorPropio, duenoPropio, RENOVAR_MS, MARGEN_MS} from '../scripts/vintage-cloud/hermes-turno.mjs';
 import {isbnsDeSbs, precioMio, precioDesdeLista, GLIC_SELLER_ID, NEIMOD_SELLER_ID, PRECIO_MINIMO, paqueteDeVendedor, armarPayload, armarPayloadTradicional, CUENTA_HERMES, TOPE_DIARIO_COMPARTIDO, cupoParaOtros, inicioDiaUy, PILOTO_NOVEDADES, pilotoNovedadesVigente, TOPES_FUERA_DE_CATALOGO, TOPE_LIBRERIAS, TOPE_ARNOIA, SKU, conSku} from './lib.mjs';
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
@@ -79,12 +82,30 @@ const PLAZO_HERMES_DIAS = 18;
 // 22/11/2026 (Seba): todas las fuentes a 18 días, también Arnoia y Celesa (su archivo dice 20 y ya no se usa).
 const PLAZO_DIAS = PLAZO_HERMES_DIAS;
 const descartadas = new Set(JSON.parse(await fs.readFile(new URL('./descartadas.json', import.meta.url), 'utf8').catch(() => '{"descartadas":[]}')).descartadas.map(d => d.producto));
-const publicadas = (() => { try { return JSON.parse(require_text) ?? {}; } catch { return {}; } })();
+let publicadas = (() => { try { return JSON.parse(require_text) ?? {}; } catch { return {}; } })();
+// Dónde vive la lista de lo publicado (scripts/vintage-cloud/hermes-lista.mjs). Apagado: sólo en el archivo, como siempre.
+const LISTA = real ? modoLista() : 'off';
+// Con una lista que está pero no se puede leer no se publica: tomarla por vacía repetía libros y dejaba el tope del día en cero.
+if (real && LISTA !== 'd1' && require_text.trim() && (() => { try { const d = JSON.parse(require_text); return !d || typeof d !== 'object' || Array.isArray(d); } catch { return true; } })()) { console.log('La lista de lo publicado está dañada: no se publica nada.'); process.exit(1); }
 const cuenta = CUENTAS[CUENTA_HERMES];
 const fuente = fuenteTokenD1(cuenta);
 const ml = crearCliente(fuente, {concurrencia: 1});
 const seller = cuenta.sellerId;
 const query = d1Client();
+
+// Turno de Hermes en D1 (scripts/vintage-cloud/hermes-turno.mjs): una sola máquina y una sola corrida. Mientras no esté preparado,
+// en GitHub todo sigue como siempre y en el servidor no se publica.
+const turno = {ejecutor: ejecutorPropio(), dueno: duenoPropio()};
+let turnoHasta = Infinity, turnoVisto = Date.now();
+const pedirTurno = async () => {
+  const t = await tomarTurno(query, turno).catch(e => ({puede: false, motivo: 'd1_no_contesta', error: e.code}));
+  if (t.puede) { turnoHasta = t.vence; turnoVisto = Date.now(); }
+  return t;
+};
+if (real) {
+  const t = await pedirTurno();
+  if (!t.puede) { console.log(`Sin el turno de Hermes (${t.motivo}): no se publica nada.`); process.exit(['d1_no_contesta', 'turno_sin_preparar'].includes(t.motivo) ? 1 : 0); }
+}
 
 // Candado de cuenta: el token tiene que ser el de Vintage, verificado con Mercado Libre, antes de cualquier cosa.
 await exigirVintage(ml);
@@ -92,6 +113,33 @@ await exigirVintage(ml);
 // Registro compartido con SBS (26/12/2026): cada libro se reserva en D1 antes de crearlo. Sin registro no se publica.
 const DUENO = `hermes-${process.env.GITHUB_RUN_ID ?? 'local'}-${Date.now()}`;
 if (real) await esquemaPublicados(query).catch(e => { console.log('No se pudo abrir el registro compartido de publicados: no se publica nada.', e.code ?? e.message); process.exit(1); });
+// Reconciliación con el registro compartido (scripts/vintage-cloud/publicados-hermes.mjs). Apagada por defecto: sin
+// HERMES_RECONCILIAR_D1=on nada de esto corre y el publicador se comporta igual que antes.
+const RECONCILIAR = real && reconciliarEncendido();
+const fuenteDeLaTanda = jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : librerias ? 'librerias' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes';
+if (RECONCILIAR) console.log('registro compartido al día', JSON.stringify(await ponerAlDia({query, publicadas, dueno: DUENO}).catch(e => { console.log('No se pudo poner al día el registro compartido: no se publica nada.', e.code ?? e.message); process.exit(1); })));
+
+// Con la lista en D1 se publica sólo si la de allá es confiable. El archivo que haya en la máquina sirve para no perder altas.
+if (LISTA === 'd1') {
+  const contra = (() => { try { return JSON.parse(require_text); } catch { return null; } })();
+  const r = await traerLista({query, contra}).catch(e => { console.log(`La lista de lo publicado en D1 no es confiable (${e.code ?? 'error'}): no se publica nada.`, JSON.stringify(e.detalle ?? {})); process.exit(1); });
+  publicadas = r.lista;
+  await escribirEntero(pubPath, JSON.stringify(publicadas, null, 1));
+  console.log(`lista de D1: ${Object.keys(publicadas).length} entradas${r.agregadas ? `, ${r.agregadas} altas recuperadas` : ''}`);
+}
+// Guarda la lista después de cada cambio: siempre en el archivo, entero; y en D1 la entrada que cambió, según la etapa.
+// Con GitHub al mando, una falla de D1 se avisa y se reintenta con la entrada siguiente. Con D1 al mando, corta la tanda.
+let pendientesD1 = [], cortarPorLista = false;
+const guardarLista = async clave => {
+  await escribirEntero(pubPath, JSON.stringify(publicadas, null, 1));
+  if (LISTA === 'off') return;
+  pendientesD1 = [...new Set([...pendientesD1, clave])];
+  try { await guardarFilas(query, pendientesD1.map(c => [c, publicadas[c]])); pendientesD1 = []; }
+  catch (e) {
+    console.log(`La lista no se pudo guardar en D1 (${e.code ?? 'error'}): ${LISTA === 'd1' ? 'se corta la tanda' : 'sigue mandando la de GitHub'}.`);
+    if (LISTA === 'd1') { cortarPorLista = true; process.exitCode = 1; }
+  }
+};
 
 // Cierre con relectura (12/12/2026): un PUT sin error no alcanza, se vuelve a leer el ítem y tiene que figurar cerrado.
 const cerrarVerificado = id => closeAndVerify({itemId: id, put: (i, b) => ml.put(`/items/${i}`, b), get: i => ml.get(`/items/${i}`), wait: pausa});
@@ -107,7 +155,7 @@ if (real) {
       process.exit(1);
     }
     publicadas[clave] = {...reg, cerrada: reg.sin_cerrar, sin_cerrar: undefined};
-    await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+    await guardarLista(clave);
     console.log(`${reg.sin_cerrar}\tCERRADA en el reintento (relectura confirmada)`);
   }
 }
@@ -122,7 +170,9 @@ const catalogosBloqueados = await blockedCatalogIds(query);
 // Si no se pueden leer, no se publica: sin esta lista no hay forma de evitar el duplicado.
 const yaEnSbs = await isbnsDeSbs(query, seller).catch(e => { console.log('No se pudo leer lo publicado por SBS: no se publica nada.', e.message); process.exit(1); });
 const inicio = inicioDiaUy();
-const hoyHermes = Object.values(publicadas).filter(p => p.item_id && Number(p.ts) >= inicio).length;
+// Con la lista en D1, las altas de hoy que quedaron en duda (cortadas o sin respuesta) también ocupan lugar en los topes.
+const enDudaHoy = LISTA === 'd1' ? await altasSinAnotar({query, lista: publicadas, inicio}).catch(e => { console.log('No se pudieron contar las altas en duda: no se publica nada.', e.code ?? 'error'); process.exit(1); }) : 0;
+const hoyHermes = Object.values(publicadas).filter(p => p.item_id && Number(p.ts) >= inicio).length + enDudaHoy;
 const hoySbs = Number((await query("SELECT COUNT(*) n FROM ml_vintage_pub_receipts WHERE seller_id=? AND state='published' AND created_at>=?", [seller, inicio]))[0]?.n ?? 0);
 let cupo = cupoParaOtros(hoySbs, hoyHermes);
 console.log(`hoy: SBS ${hoySbs}, distribuidores y librerías ${hoyHermes}, tope compartido ${TOPE_DIARIO_COMPARTIDO}, cupo ${cupo}`);
@@ -132,7 +182,7 @@ max = real ? Math.min(maxPedido, cupo) : maxPedido;
 const fuenteConTope = fueraDeCatalogo ?? (librerias ? 'librerias' : arnoia ? 'arnoia' : null);
 if (fuenteConTope) {
   const tope = fueraDeCatalogo ? TOPES_FUERA_DE_CATALOGO[fueraDeCatalogo] : librerias ? TOPE_LIBRERIAS : TOPE_ARNOIA;
-  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio && (!librerias || Boolean(p.tradicional) === ambos)).length;
+  const hoyFuente = Object.values(publicadas).filter(p => p.item_id && p.fuente === fuenteConTope && Number(p.ts) >= inicio && (!librerias || Boolean(p.tradicional) === ambos)).length + enDudaHoy + (LISTA === 'd1' ? Object.values(publicadas).filter(p => p.recuperada && Number(p.ts) >= inicio).length : 0);
   const cupoFuente = Math.max(0, tope - hoyFuente);
   console.log(`${fuenteConTope}: hoy ${hoyFuente} de ${tope}`);
   if (real && cupoFuente === 0) { console.log(`${fuenteConTope}: ya están las del día.`); process.exit(0); }
@@ -293,7 +343,7 @@ const resolverArnoia = async f => {
 };
 
 for (const f of fichas) {
-  if (hechas >= max || erroresSeguidos >= 5) break;
+  if (hechas >= max || erroresSeguidos >= 5 || cortarPorLista) break;
   if (examinadas >= MAX_EXAMINADAS) { console.log(`Tope de libros revisados (${MAX_EXAMINADAS}): se corta la tanda.`); break; }
   if (Date.now() - INICIO > MAX_MS) { console.log(`Tope de tiempo (${MAX_MS / 60e3} minutos): se corta la tanda.`); break; }
   const ctx = await (arnoia ? resolverArnoia(f) : resolverHermes(f));
@@ -302,7 +352,7 @@ for (const f of fichas) {
   if (ctx.saltar) {
     filas.push({n: ctx.etiqueta, resultado: ctx.saltar});
     console.log(`${ctx.etiqueta}\tsalteada: ${ctx.saltar}`);
-    if (ctx.marcar && real && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), ...ctx.marcar, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    if (ctx.marcar && real && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), ...ctx.marcar, fecha: new Date().toISOString().slice(0, 10)}; await guardarLista(ctx.clave); }
     continue;
   }
   const {prod} = ctx;
@@ -314,7 +364,7 @@ for (const f of fichas) {
   catch { filas.push({n: ctx.etiqueta, resultado: 'isbn_ausente_o_invalido'}); continue; }
   if (isbn && yaEnSbs.has(String(isbn))) {
     filas.push({n: ctx.etiqueta, resultado: 'ya_publicado_por_sbs'}); console.log(`${ctx.etiqueta}\tsalteada: SBS ya lo tiene publicado`);
-    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'ya_publicado_por_sbs', fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'ya_publicado_por_sbs', fecha: new Date().toISOString().slice(0, 10)}; await guardarLista(ctx.clave); }
     continue;
   }
   if (bloqueados.has(String(isbn)) || bloqueados.has(String(original))) { filas.push({n: ctx.etiqueta, resultado: 'isbn_bloqueado_por_denuncia'}); console.log(`${ctx.etiqueta}\tsalteada: ISBN bloqueado por denuncia`); continue; }
@@ -325,7 +375,7 @@ for (const f of fichas) {
   if (riesgo && !(ctx.aprobado && riesgo === 'copia')) {
     filas.push({n: ctx.etiqueta, resultado: 'riesgo_pi_' + riesgo}); console.log(`${ctx.etiqueta}\tsalteada: riesgo de propiedad intelectual (${riesgo})`);
     if (real) await registrarEnRiesgo(query, {isbn, title: ctx.titulo ?? prod.name, publisher: editorial || ctx.editorial, motivo: riesgo, origen: 'Hermes'});
-    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_' + riesgo, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_' + riesgo, fecha: new Date().toISOString().slice(0, 10)}; await guardarLista(ctx.clave); }
     continue;
   }
   // Control de la ficha (03/12/2026): formato, texto escolar, atributos de texto e ISBN. Toda asociación a catálogo pasa por acá.
@@ -333,7 +383,7 @@ for (const f of fichas) {
   if (motivoFicha) {
     filas.push({n: ctx.etiqueta, resultado: motivoFicha}); console.log(`${ctx.etiqueta}\tsalteada: control de ficha (${motivoFicha})`);
     if (real) await registrarEnRiesgo(query, {isbn: ctx.isbnPropio ?? isbn, title: ctx.titulo ?? prod.name, publisher: editorial || ctx.editorial, motivo: motivoFicha, origen: 'Hermes (ficha)', catalogId: prod?.id ?? null});
-    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: motivoFicha, fecha: new Date().toISOString().slice(0, 10)}; await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1)); }
+    if (real && ctx.clave && !publicadas[ctx.clave]?.item_id) { publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: motivoFicha, fecha: new Date().toISOString().slice(0, 10)}; await guardarLista(ctx.clave); }
     continue;
   }
   const precio = ctx.precio;
@@ -360,7 +410,7 @@ for (const f of fichas) {
     const especifico = (ultimo?.causas ?? []).some(c => c.type === 'error' && /missing_required|requiresPictures|package\.dimensions|invalid/.test(String(c.code)));
     if (especifico && real && ctx.clave) {
       publicadas[ctx.clave] = {no_valida: true, causa: String((ultimo.causas.find(c => c.type === 'error') ?? {}).code ?? ''), fecha: new Date().toISOString().slice(0, 10)};
-      await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+      await guardarLista(ctx.clave);
     } else erroresSeguidos++;
     filas.push({n: ctx.etiqueta, resultado: 'no_valida', causas: ultimo?.causas}); console.log(`${ctx.etiqueta}\tNO VALIDA ${JSON.stringify(ultimo?.causas)}`); continue;
   }
@@ -372,6 +422,23 @@ for (const f of fichas) {
     ultimoFreno = Date.now();
     const f = await brakeOn(query).catch(() => ({motivo: 'freno_no_legible'}));
     if (f) { console.log('FRENO DEL VIGIA ACTIVO a mitad de tanda: se corta.', JSON.stringify(f).slice(0, 200)); break; }
+  }
+  // El turno se renueva mientras se trabaja. Si lo tiene otro, o no se pudo confirmar y está por vencer, no se crea nada más.
+  if (Date.now() - turnoVisto > RENOVAR_MS) await pedirTurno();
+  if (turnoHasta - Date.now() < MARGEN_MS) { console.log('CORTE: se perdió el turno de Hermes; se frena la tanda'); process.exitCode = 1; break; }
+  // Sólo con la reconciliación prendida (HERMES_RECONCILIAR_D1=on): si el libro tiene una reserva vencida de Hermes, se le pregunta a
+  // Mercado Libre si la publicación existe antes de reintentar. Si existe, o si D1 ya la tenía y la lista no, se anota y no se crea otra.
+  if (RECONCILIAR) {
+    let previa;
+    try { previa = await reservarConReconciliacion({query, ml, isbn, dueno: DUENO, skus: [payload.seller_custom_field, ...(arnoia ? [`${SKU.arnoia}-${isbn}`, `${SKU.librerias}-${isbn}`, `ARNOIA-${isbn}`] : [])]}); }
+    catch (e) { console.log(`${ctx.etiqueta}\tCORTE: no se pudo reconciliar con el registro compartido (${e.code ?? 'error'}); se frena la tanda`); process.exitCode = 1; break; }
+    if (previa.publicada && ctx.clave && !publicadas[ctx.clave]?.item_id) {
+      publicadas[ctx.clave] = {item_id: previa.publicada.itemId, precio, ...ctx.registro, fuente: fuenteDeLaTanda, fecha: new Date(previa.publicada.ts).toISOString().slice(0, 10), ts: previa.publicada.ts, cuenta: CUENTA_HERMES, reconciliada: true};
+      await guardarLista(ctx.clave);
+      filas.push({n: ctx.etiqueta, resultado: 'reconciliada'}); console.log(`${ctx.etiqueta}\tRECONCILIADA ${previa.publicada.itemId}: ya estaba publicada, se anotó y no se crea otra`);
+      continue;
+    }
+    if (previa.retomada) console.log(`${ctx.etiqueta}\treserva vencida retomada: Mercado Libre confirmó que no había publicación`);
   }
   // Reserva del libro en el registro compartido: si SBS u otra corrida lo tiene, se salta. Si no se puede reservar, no se publica.
   let reserva;
@@ -403,20 +470,20 @@ for (const f of fichas) {
       if (!control.cerrada) {
         // Cierre no comprobado: queda el MLU en publicadas (se reintenta en la próxima corrida) y en D1, se frena la tanda y se avisó.
         publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), ean: isbn, omitido: 'riesgo_pi_publicada_' + control.riesgo, sin_cerrar: r.id, fecha: hoyIso};
-        await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+        await guardarLista(ctx.clave);
         filas.push({n: ctx.etiqueta, resultado: 'cierre_no_comprobado_' + control.riesgo});
         console.log(`${ctx.etiqueta}\tCORTE: ${r.id} no pasa el filtro (${control.riesgo}) y NO se pudo comprobar que esté cerrada (estado ${cierreFallo?.estado ?? 'sin dato'}); se frena la tanda`);
         process.exitCode = 1;
         break;
       }
       publicadas[ctx.clave] = {...(publicadas[ctx.clave] ?? {}), omitido: 'riesgo_pi_publicada_' + control.riesgo, cerrada: r.id, fecha: hoyIso};
-      await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+      await guardarLista(ctx.clave);
       filas.push({n: ctx.etiqueta, resultado: 'cerrada_doble_control_' + control.riesgo}); console.log(`${ctx.etiqueta}\tCERRADA ${r.id} (relectura confirmada): lo publicado no pasa el filtro (${control.riesgo})`);
       continue;
     }
     if (ctx.descripcion && r?.id) await ml.post(`/items/${r.id}/description`, {plain_text: ctx.descripcion}).catch(e => console.log(`${ctx.etiqueta}\tdescripción no cargada (${e.code})`));
     publicadas[ctx.clave] = {item_id: r?.id, precio, ...ctx.registro, fuente: jerez ? 'jerez' : celesa ? 'celesa' : novedades ? 'novedades' : librerias ? 'librerias' : arnoia ? 'arnoia' : neimod ? 'neimod' : glic ? 'glic' : 'hermes', fecha: new Date().toISOString().slice(0, 10), ts: Date.now(), cuenta: CUENTA_HERMES};
-    await fs.writeFile(pubPath, JSON.stringify(publicadas, null, 1));
+    await guardarLista(ctx.clave);
     erroresSeguidos = 0; hechas++;
     console.log(`${ctx.etiqueta}\tPUBLICADA ${r?.id} precio ${precio}`);
   } catch (e) { erroresSeguidos++; console.log(`${ctx.etiqueta}\tERROR al publicar ${e.code} ${JSON.stringify(e.detalle)}`); }
