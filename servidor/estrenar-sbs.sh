@@ -130,6 +130,17 @@ else
 fi
 
 [ "$PEDIDO" = si ] || olvidar prueba
+
+# Cómo está leyendo el servidor el repositorio (lo deja seguir-version.sh): con su llave de sólo lectura o sin credencial.
+# Se anota cuando cambia, para verlo desde afuera. Es sólo el estado: nunca la llave.
+LECTURA=$(cat "$(dirname "$MARCA")/lectura" 2>/dev/null || true)
+if [[ "$LECTURA" =~ ^(anonimo|con_credencial|anonimo_fallo_credencial)$ ]] && [ "$LECTURA" != "$(cat "$ESTADO/lectura" 2>/dev/null || true)" ]; then
+  echo "repo_lectura: $LECTURA"
+  if como_vintage 60 /usr/local/bin/node "$REPO/scripts/vintage-cloud/servidor-estado.mjs" anotar repo_lectura "$LECTURA" "${VERSION:0:7}"; then
+    echo "$LECTURA" > "$ESTADO/lectura"
+  fi
+fi
+
 if [ "$PEDIDO" = no ] && [ -e "$ETC/sbs-encendido" ]; then
   systemctl disable --now "${RELOJES[@]}"
   rm -f "$ETC/sbs-encendido"

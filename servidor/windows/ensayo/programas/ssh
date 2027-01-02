@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# El ssh que usa git para hablar con "GitHub": acá GitHub es este mismo repositorio. Sólo acepta la llave de prueba si existe.
+llave=; while [ $# -gt 0 ]; do if [ "$1" = -i ]; then llave=$2; fi; shift; done
+[ -s "$llave" ] || exit 255
+exec git upload-pack "$(cd "$(dirname "$0")/../../../.." && pwd)"

@@ -10,6 +10,9 @@ Type=oneshot
 User=vintage
 Group=vintage
 EnvironmentFile=/etc/vintage/publicadores.secret
+# Copia local de las listas del filtro (scripts/lib/ip-risk-copia.mjs): antigüedad máxima, en horas. Esta línea NO la enciende:
+# falta la variable de encendido en el archivo de variables, y sin ella no se usa. Con la copia sólo se vigila y se cuida el token.
+Environment=IP_RISK_COPIA_LOCAL_MAX_HORAS=72
 # Ritmo compartido de pedidos a Mercado Libre: el vigía tiene su lugar reservado.
 Environment=VINTAGE_RITMO=seguridad
 # Su propia señal de vida: la vigilancia mira ésta, no la que también actualizan GitHub y SBS.
@@ -30,3 +33,6 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
+# Lo único que puede escribir: la carpeta de la copia de las listas (la copia y lo ya avisado). Con guion: si todavía no
+# existe (la crea la corrida de SBS), el vigía arranca igual y no escribe.
+ReadWritePaths=-/var/lib/vintage/listas-pi

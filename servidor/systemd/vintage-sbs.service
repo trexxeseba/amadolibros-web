@@ -10,6 +10,9 @@ Type=oneshot
 User=vintage
 Group=vintage
 EnvironmentFile=/etc/vintage/publicadores.secret
+# Copia local de las listas del filtro (scripts/lib/ip-risk-copia.mjs): antigüedad máxima, en horas. Esta línea NO la enciende:
+# falta la variable de encendido en el archivo de variables, y sin ella no se usa. Con la copia sólo se vigila y se cuida el token.
+Environment=IP_RISK_COPIA_LOCAL_MAX_HORAS=72
 ExecStart=/usr/local/lib/vintage/correr-sbs.sh publicar
 TimeoutStartSec=170min
 MemoryMax=80%
