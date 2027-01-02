@@ -10,6 +10,7 @@
 // Sólo lee de Mercado Libre; escribe sólo en sus tablas de D1.
 import {isbnDeSku,isbnFinal} from '../vintage-local/sku.mjs';
 import '../lib/ip-risk-auto.mjs';
+import {listasDeCopia,soloRetirar} from '../lib/ip-risk-copia.mjs';
 import {CUENTAS} from '../../precio-ganador/src/config.mjs';
 import {fuenteTokenD1} from '../../precio-ganador/src/token.mjs';
 import {crearCliente} from '../../precio-ganador/src/ml.mjs';
@@ -385,7 +386,9 @@ export const ESPERA_PERMISO_MS=2*60*1000;
 export function mlReaders(query,{cliente=null}={}){
  // Espera el permiso de Mercado Libre 2 minutos y no los 8 de siempre: la tarea se corta a los 8 y moría antes de anotar la falla.
  // Del 19 al 21/12/2026 se cancelaron 254 corridas seguidas así, sin mail ni freno.
- const ml=cliente??crearCliente(fuenteTokenD1(CUENTAS.vintage,{esperaMaxMs:ESPERA_PERMISO_MS}),{concurrencia:1});
+ const base=cliente??crearCliente(fuenteTokenD1(CUENTAS.vintage,{esperaMaxMs:ESPERA_PERMISO_MS}),{concurrencia:1});
+ // Con las listas de la copia local (el repositorio privado no contestó) sólo se puede cerrar, borrar o pausar: nada se reactiva ni se crea.
+ const ml=listasDeCopia()?soloRetirar(base):base;
  return {
   react:query?makeReact(ml,query):null,
   getInfractions:async offset=>{const r=await ml.get(`/moderations/infractions/${SELLER}?offset=${offset}&limit=10`);if(!Array.isArray(r?.infractions))throw problem('respuesta_invalida');return r.infractions;},
