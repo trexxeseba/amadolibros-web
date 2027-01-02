@@ -174,6 +174,21 @@ export async function directosDelAutor(ctx, item, limite, { now = Date.now() } =
     } catch { return []; }
 }
 
+/** Los de una lista de ISBN que hoy tienen precio vigente, para las mesas (encargo-mesas.js). De a 90 por consulta. */
+export async function directosPorIsbn(ctx, isbns, { now = Date.now() } = {}) {
+    const db = dbDe(ctx), ids = [...new Set((isbns || []).map(x => `LIB${String(x).replace(/\D/g, '')}`))].filter(id => ID_DIRECTO.test(id));
+    if (!db || !ids.length) return [];
+    try {
+        const { donde, p } = filtro({ ahora: now }), out = [];
+        for (let i = 0; i < ids.length; i += 90) {
+            const lote = ids.slice(i, i + 90);
+            const r = await db.prepare(`SELECT ${LIVIANO} FROM ${TABLA_DIRECTOS} WHERE ${donde} AND id IN (${lote.map(() => '?').join(',')})`).bind(...p, ...lote).all();
+            out.push(...(r?.results || []).map(f => filaAItem(f)).filter(Boolean));
+        }
+        return out;
+    } catch { return []; }
+}
+
 /** Los que se ofrecen a Google: solo los que tienen algo propio que decir. */
 export async function directosParaGoogle(ctx, { now = Date.now(), limite = 40000 } = {}) {
     const db = dbDe(ctx);

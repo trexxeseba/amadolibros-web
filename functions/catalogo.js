@@ -38,6 +38,7 @@
 
 import { buscarDirectos, conTemasDirectos, cuantosDirectos, paginaConDirectos, resumenDirectos } from './_shared/libros-directos.js';
 import { conTemasDeVintage, esEncargoConPrecio, fetchVintageIndex, sinRepetir } from './_shared/vintage-web.js';
+import { fraseLlegada } from './_shared/encargo-llegada.js';
 import { isLikelyBot, recordSearchMiss } from './_shared/search-misses.js';
 import { isbnInfo, nearMatches, topicSuggestions } from './_shared/search-rescue.js';
 import { tituloEnEspanol } from './_shared/titulos-ingles.js';
@@ -1013,7 +1014,7 @@ async function renderCatalogo(ctx) {
                 ? `<div class="rc-order-info">
       ${esEncargoConPrecio(b)
           ? `<strong>$${escapeHtml(priceStr)} UYU</strong>
-      <span>${b.plazo_dias ? `Lo recibimos en unos ${b.plazo_dias} días.` : 'Te confirmamos la fecha de entrega.'}</span>`
+      <span>${b.plazo_dias ? `${fraseLlegada(b.plazo_dias)}.` : 'Te confirmamos la fecha de entrega.'}</span>`
           : `<strong>Disponible por encargo</strong>
       <span>Precio y disponibilidad a confirmar.</span>`}
     </div>

@@ -21,6 +21,7 @@ import { findPreviewCover } from '../_shared/preview-cover.js';
  */
 
 import { slugify } from '../_shared/slug.js';
+import { fraseLlegada } from '../_shared/encargo-llegada.js';
 import { buscarReemplazo, fichaRetiradaResponse, librosParecidos } from '../_shared/ficha-retirada.js';
 import { siteHeaderHtml, SITE_HEADER_STYLES, SITE_FONTS_HEAD } from '../_shared/site-header.js';
 // FICHAS-QUALITY-GUARD-1: fuente única sobre autoría genérica/ausente.
@@ -779,7 +780,7 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
         <span class="price-main-label">Precio por encargo:</span>
         <strong>$${priceUY} UYU</strong>
       </div>
-      <div class="price-installment">${plazoEncargo ? `Lo recibimos en unos ${plazoEncargo} días y coordinamos la entrega con vos.` : 'Te confirmamos la fecha de entrega.'}</div>
+      <div class="price-installment">${plazoEncargo ? `${fraseLlegada(plazoEncargo)} y coordinamos la entrega con vos.` : 'Te confirmamos la fecha de entrega.'}</div>
     </div>`
         : `<div class="order-box">
       <strong>¿Buscás este libro?</strong>
@@ -863,9 +864,9 @@ export function renderPage(item, slug, isPreview, waitlistSiteKey, previewCoverS
     // Por encargo con precio: respuesta corta y verificable a «¿cómo consigo este libro en Uruguay?», con la reputación de la librería.
     const encargoHtml = encargo ? `<section class="encargo-como" aria-labelledby="encargo-como">
       <h2 id="encargo-como">Cómo conseguir este libro en Uruguay</h2>
-      <p>En Amado Libros traemos «${safeVisibleTitle}» a Uruguay por encargo. Cuesta $${priceUY}${plazoEncargo ? ` y lo recibimos en unos ${plazoEncargo} días` : ''}. Nos escribís por WhatsApp, te confirmamos la disponibilidad y la fecha antes de reservar, y coordinamos la entrega en Montevideo o el envío a todo el país.</p>
+      <p>En Amado Libros traemos «${safeVisibleTitle}» a Uruguay por encargo. Cuesta $${priceUY}.${plazoEncargo ? ` ${fraseLlegada(plazoEncargo)}.` : ''} Nos escribís por WhatsApp, te confirmamos la disponibilidad y la fecha antes de reservar, y coordinamos la entrega en Montevideo o el envío a todo el país.</p>
       ${googleRatingHtml()}
-      <p><a href="${temaEncargo ? temaEncargoPath(temaEncargo) : '/libros-por-encargo'}">${temaEncargo ? `Más libros de ${escapeHtml(temaFrase(temaEncargo))} por encargo` : 'Más libros por encargo'}</a></p>
+      <p><a href="${temaEncargo ? temaEncargoPath(temaEncargo) : '/libros-por-encargo'}">${temaEncargo ? `Más libros de ${escapeHtml(temaFrase(temaEncargo))} por encargo` : 'Más libros por encargo'}</a>${temaEncargo ? ` · <a href="${temaEncargoPath(temaEncargo)}#lista-title">Recibir novedades de ${escapeHtml(temaFrase(temaEncargo))} por WhatsApp</a>` : ''}</p>
     </section>` : '';
 
     const schemaBreadcrumb = {
