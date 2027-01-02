@@ -27,6 +27,10 @@
 
 const fs = require('fs');
 
+// El tope sale de la lista aprobada: así una tanda nueva no deja en rojo todas las publicaciones (pasó el 2/1/2027).
+const contar = (archivo, patron) => (fs.readFileSync(`${__dirname}/../functions/_shared/${archivo}`, 'utf8').match(patron) || []).length;
+const MAX_PAUSADAS = contar('paused-seo-cohort.js', /^  Object\.freeze\(\{"id":"MLU\d+"/gm) + contar('seo-products.js', /^    indexWhenPaused: true,/gm);
+
 const BASE_URL       = process.env.SMOKE_BASE_URL       || 'https://www.amadolibros.com';
 const MAX_ATTEMPTS   = parseInt(process.env.SMOKE_MAX_ATTEMPTS   || '6',     10);
 const RETRY_DELAY_MS = parseInt(process.env.SMOKE_RETRY_DELAY_MS || '10000', 10);
@@ -318,8 +322,8 @@ function analyzeSitemapBody(body, kind) {
   }
 
   if (kind === 'sitemap-books-paused') {
-    if (locs.length === 0 || locs.length > 3000) {
-      return { ok: false, reason: 'paused books sitemap must contain between 1 and 3000 URLs' };
+    if (locs.length === 0 || locs.length > MAX_PAUSADAS) {
+      return { ok: false, reason: `paused books sitemap must contain between 1 and ${MAX_PAUSADAS} URLs` };
     }
     if (!locs.every(value => value.startsWith(BASE_URL + '/libro/'))) {
       return { ok: false, reason: 'paused books sitemap contains non-product URL' };
