@@ -39,6 +39,8 @@ on:
 
 permissions:
   contents: read
+  # Leer cómo terminó el deploy de un commit (check-runs). Con el repositorio público no hace falta; en privado, sí.
+  checks: read
 
 jobs:
   verificar:
