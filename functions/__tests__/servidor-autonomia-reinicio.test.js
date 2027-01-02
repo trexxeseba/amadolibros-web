@@ -206,7 +206,7 @@ function mundoEstreno(t){
  programa(p('bin/systemd-run'),`while [[ "$1" == -* ]]; do if [ "$1" = -p ]; then shift 2; else shift; fi; done\nif [[ "$1" == */node ]]; then echo "$4=$5" >> "${p('estados')}"; elif [[ "$1" == */env ]]; then echo vigia >> "${p('pasos')}"; [ "\${CORTE:-}" != vigia ] || sleep 600; else "$@"; fi`);
  programa(p('correr'),`echo "$1" >> "${p('pasos')}"\n[ "\${CORTE:-}" != "$1" ] || sleep 600\necho '{"estado":"'$([ "$1" = keepalive ] && echo token_vigente || echo prueba_lista)'","error":null}'`);
  const version=(v,lista)=>{fs.writeFileSync(p('head'),v+'\n');fs.writeFileSync(p('instalada'),v+'\n');fs.writeFileSync(p('repo/servidor/encendidos'),lista+'\n');};
- const env=extra=>({PATH:p('bin')+':'+process.env.PATH,VINTAGE_REPO_SERVIDOR:p('repo'),VINTAGE_VERSION_MARCA:p('instalada'),VINTAGE_ETC:p('etc'),VINTAGE_ESTRENO:p('estreno'),VINTAGE_CORRER:p('correr'),...extra});
+ const env=extra=>({PATH:p('bin')+':'+process.env.PATH,VINTAGE_REPO_SERVIDOR:p('repo'),VINTAGE_VERSION_MARCA:p('instalada'),VINTAGE_ETC:p('etc'),VINTAGE_ESTRENO:p('estreno'),VINTAGE_CORRER:p('correr'),VINTAGE_VERSION_LOCK:p('version.lock'),...extra});
  const SCRIPT=path.join(SERVIDOR,'estrenar-sbs.sh');
  const correr=()=>{for(const f of ['pasos','systemctl','estados'])fs.rmSync(p(f),{force:true});const r=spawnSync('bash',[SCRIPT],{encoding:'utf8',env:env()});assert.equal(r.status,0,r.stderr);return {pasos:lineas(p('pasos')),systemctl:lineas(p('systemctl'))};};
  const cortarEn=async paso=>{fs.rmSync(p('pasos'),{force:true});const c=lanzar([SCRIPT],env({CORTE:paso}));await hasta(()=>lineas(p('pasos')).includes(paso));await c.cortar();};
