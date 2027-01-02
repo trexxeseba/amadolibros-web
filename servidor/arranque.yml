@@ -9,6 +9,51 @@ packages: [git]
 # correr cualquier comando. Acá queda sin contraseña utilizable y sin vencimiento: se entra con la llave y nada más.
 chpasswd:
   expire: false
+# Sólo hace falta si el repositorio es privado: ahí el primer arranque no puede bajarlo sin credencial y queda esperando
+# este paso, que maneja servidor/windows/5-llave-repo.ps1 -Nuevo. Con el repositorio público no se usa.
+write_files:
+  - path: /usr/local/sbin/amado-primer-arranque
+    owner: root:root
+    permissions: '0700'
+    content: |
+      #!/usr/bin/env bash
+      #   llave     crea la llave de sólo lectura de este servidor, si no existe, y muestra sólo su parte pública
+      #   instalar  baja el repositorio con esa llave, instala y deja el servidor siguiendo la versión aprobada
+      set -euo pipefail
+      umask 077
+      R=${AMADO_RAIZ:-}
+      D=$R/opt/amadolibros-web
+      K=$R/etc/vintage/repo-lectura/llave
+      H=$R/etc/vintage/repo-lectura/github-known-hosts
+      case "${1:-}" in
+        llave)
+          mkdir -p "$R/etc/vintage/repo-lectura"
+          chmod 700 "$R/etc/vintage" "$R/etc/vintage/repo-lectura"
+          [ -s "$K" ] || { rm -f "$K" "$K.pub"; ssh-keygen -q -t ed25519 -N '' -C amado-servidor-lectura -f "$K" >/dev/null; }
+          [ -s "$K.pub" ] || ssh-keygen -y -f "$K" > "$K.pub"
+          cut -d' ' -f1,2 "$K.pub"
+          ;;
+        instalar)
+          [ -s "$K" ] || { echo "sin_llave"; exit 1; }
+          if [ ! -d "$D/.git" ]; then
+            # Las llaves públicas de GitHub, las mismas de servidor/github-known-hosts.
+            printf '%s\n' \
+              'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' \
+              'github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=' \
+              'github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=' \
+              > "$H"
+            rm -rf "$D"
+            GIT_SSH_COMMAND="ssh -F /dev/null -i '$K' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$H' -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=20" \
+              git clone -q --depth=1 --branch servidor-aprobado git@github.com:trexxeseba/amadolibros-web.git "$D" 2>/dev/null || { rm -rf "$D"; echo "no_baja"; exit 1; }
+            # La dirección queda sin credencial, como en cualquier servidor: la llave la pone servidor/lectura-repo.sh en cada pedido.
+            git -C "$D" remote set-url origin https://github.com/trexxeseba/amadolibros-web.git
+          fi
+          bash "$D/servidor/instalar.sh" > "$R/var/log/vintage-instalar.log" 2>&1 || { echo "no_instala"; exit 1; }
+          systemctl enable --now vintage-version.timer >/dev/null 2>&1 || { echo "no_sigue_la_version"; exit 1; }
+          echo "instalado"
+          ;;
+        *) echo "Uso: amado-primer-arranque llave|instalar"; exit 2 ;;
+      esac
 runcmd:
   - [bash, -c, "usermod -p '*' root; chage -d \"$(date +%F)\" -m 0 -M 99999 -I -1 -E -1 root"]
   - [bash, -c, "git clone -q --depth=1 --branch servidor-aprobado https://github.com/trexxeseba/amadolibros-web.git /opt/amadolibros-web"]
