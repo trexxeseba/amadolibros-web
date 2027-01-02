@@ -16,6 +16,7 @@ import {guardarCola,restaurarCola,resumenCola} from '../../scripts/vintage-cloud
 import {esquema,tomarCandado,soltarCandado,CANDADO_MS,quienSoy} from '../../scripts/vintage-cloud/corridas.mjs';
 import {esPasajero} from '../../scripts/vintage-cloud/pasajeros.mjs';
 import {evaluar,vigilar} from '../../scripts/vintage-cloud/vigilancia.mjs';
+import {motivoParaSoltar as motivoParaSoltarPG} from '../../precio-ganador/src/turno.mjs';
 import {motivosDelDia,diasSeguidos,leerSubida,lineasSubida} from '../../scripts/partes/vintage-subida.mjs';
 import {BULK_RUN} from '../_shared/meli-vintage-bulk.js';
 import {policyHash} from '../../worker-sync/publication-policy.js';
@@ -250,6 +251,93 @@ test('vigilancia con la subida en el servidor: frena a Precio Ganador y avisa, s
  await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-4*H,ahora-3.5*H]);
  const r=await vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora,enviar:async m=>{mails.push(m);return 'enviado';}});
  assert.ok(r.hecho.includes('precio_ganador_en_pausa'));assert.ok(!r.hecho.some(h=>/relanz/.test(h)));assert.match(mails[0].texto,/servidor de Hetzner/);
+});
+
+test('vigilancia: la subida que espera el candado del servidor no es atraso; si se rindió o quedó colgada, sí, con nombre propio',async t=>{
+ const ahora=Date.parse('2026-12-24T20:00:00Z'),MIN=60000,vieja=[{inicio:ahora-4*H,fin:ahora-3.5*H}];
+ const ver=x=>{const r=evaluar({tope:800,altasHoy:100,ultimaAlta:ahora-H,ahora,corridas:vieja,...x});return [r.estado,...r.problemas.map(p=>p.id)];};
+ assert.deepEqual(ver({}),['con_problemas','no_arranco'],'sin anotación: igual que siempre');
+ assert.deepEqual(ver({candado:{valor:'arranco',cuando:ahora-5*MIN}}),['con_problemas','no_arranco'],'consiguió el candado y no arrancó: atraso común');
+ assert.deepEqual(ver({candado:{valor:'esperando',cuando:ahora-20*MIN}}),['esperando_candado']);
+ assert.deepEqual(ver({candado:{valor:'esperando',cuando:ahora-50*MIN}}),['esperando_candado'],'45 minutos de espera más 5 de margen');
+ assert.deepEqual(ver({candado:{valor:'esperando',cuando:ahora-51*MIN}}),['con_problemas','candado_espera_colgada']);
+ assert.deepEqual(ver({candado:{valor:'espera_agotada',cuando:ahora-MIN}}),['con_problemas','candado_espera_agotada']);
+ // Una anotación anterior a la última subida ya no cuenta: ni tapa un atraso ni queda sonando.
+ assert.deepEqual(ver({candado:{valor:'esperando',cuando:ahora-4*H-MIN}}),['con_problemas','no_arranco']);
+ const sana=[{inicio:ahora-H,fin:ahora-H/2,estado:'time_slice_done'}];
+ assert.deepEqual(ver({corridas:sana,candado:{valor:'espera_agotada',cuando:ahora-2*H}}),['bien']);
+ // Los demás avisos no cambian mientras espera: sin altas sigue avisando, y una subida en curso se mide como siempre.
+ assert.deepEqual(ver({candado:{valor:'esperando',cuando:ahora-20*MIN},ultimaAlta:ahora-5*H}),['con_problemas','sin_altas']);
+ assert.deepEqual(ver({corridas:[{inicio:ahora-2.5*H,fin:null}],candado:{valor:'esperando',cuando:ahora-10*MIN}}),['con_problemas','no_termino']);
+
+ const {query}=d1(t),mails=[];
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,ahora-H]);
+ await esquema(query);await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('a',?,?,'time_slice_done')",[ahora-2*H,ahora-1.6*H]);
+ let lanzadas=0;
+ const ir=(cuando,extra={})=>vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},ahora:cuando,enviar:async m=>{mails.push(m);return 'enviado';},...extra});
+ // 31 minutos de atraso, pero el servidor anotó hace 20 que espera el candado: no frena, no relanza, no manda mail.
+ await anotar(query,'sbs_candado','esperando','abc1234',ahora-20*MIN);
+ let r=await ir(ahora,{relanzar:async()=>{lanzadas++;return 'lanzada';}});
+ assert.equal(r.estado,'esperando_candado');assert.deepEqual(r.problemas,[]);assert.deepEqual(r.hecho,[]);assert.match(r.nota,/espera su turno hace 20 minutos/);assert.equal(lanzadas,0);assert.equal(mails.length,0);
+ assert.equal(await motivoParaSoltarPG(query,ahora+1),null,'Precio Ganador sigue');
+ // Se agotó la espera: problema con id propio, pausa y un solo mail (el servidor no manda otro).
+ await anotar(query,'sbs_candado','espera_agotada','abc1234',ahora+25*MIN);
+ r=await ir(ahora+30*MIN);
+ assert.deepEqual(r.problemas,['candado_espera_agotada']);assert.deepEqual(r.hecho,['precio_ganador_en_pausa','candado_espera_agotada:enviado']);
+ assert.match(mails[0].texto,/esperó su turno 45 minutos.*se fue sin publicar.*servidor de Hetzner.*Precio Ganador quedó en pausa/s);
+ assert.equal(await motivoParaSoltarPG(query,ahora+31*MIN),'pausado');
+ r=await ir(ahora+45*MIN);assert.deepEqual(r.problemas,['candado_espera_agotada']);assert.equal(mails.length,1,'no repite el mail');
+ // La subida siguiente arranca: la anotación vieja deja de contar.
+ await query("INSERT INTO vintage_corridas(id,inicio) VALUES('b',?)",[ahora+50*MIN]);await query("INSERT INTO vintage_candado(id,dueno,hasta) VALUES(1,'b',?)",[ahora+2*H]);
+ r=await ir(ahora+60*MIN);assert.deepEqual(r.problemas,[]);assert.equal(r.estado,'bien');
+});
+
+test('vigilancia: al conseguir el candado SBS puede preparar la corrida sin pausar Precio Ganador',async t=>{
+ const ahora=Date.parse('2026-12-31T08:03:00Z'),MIN=60000,{query}=d1(t),mails=[];
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await esquema(query);
+ await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('anterior',?,?,'time_slice_done')",[ahora-95*MIN,ahora-60*MIN]);
+ let lanzadas=0;
+ const ir=ms=>vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},
+  ahora:ahora+ms,enviar:async m=>{mails.push(m);return 'enviado';},relanzar:async()=>{lanzadas++;return 'lanzada';}});
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,ahora-H]);
+ await anotar(query,'sbs_candado','arranco','abc1234',ahora);
+ for(const ms of [0,1000,5*MIN-1]){
+  const r=await ir(ms);
+  assert.deepEqual(r.problemas,[]);assert.deepEqual(r.hecho,[]);assert.equal(r.estado,'iniciando_subida');
+  assert.equal(await motivoParaSoltarPG(query,ahora+ms),null);
+ }
+ assert.equal(mails.length,0);assert.equal(lanzadas,0);
+ const caso={ahora,corridas:[{inicio:ahora-95*MIN,fin:ahora-H}],candado:{valor:'arranco',cuando:ahora-1000}};
+ const ids=x=>evaluar({...caso,...x}).problemas.map(p=>p.id);
+ assert.deepEqual(ids({ahora:ahora+5*MIN-1000}),['no_arranco'],'sin inicio registrado se vence a los 5 minutos');
+ assert.deepEqual(ids({tope:400,ultimaAlta:ahora-5*H}),['sin_altas']);
+ assert.deepEqual(ids({corridas:[{inicio:ahora-3*H,fin:null}]}),['no_termino']);
+ assert.deepEqual(ids({candado:{valor:'arranco',cuando:ahora-2*H}}),['no_arranco']);
+ assert.deepEqual(ids({candado:{valor:'arranco',cuando:ahora+H}}),['no_arranco']);
+ await query("INSERT INTO vintage_corridas(id,inicio) VALUES('nueva',?)",[ahora+5*MIN-1]);
+ await query("INSERT INTO vintage_candado(id,dueno,hasta) VALUES(1,'nueva',?)",[ahora+H]);
+ assert.equal((await ir(5*MIN-1)).estado,'bien');
+ assert.equal((await ir(5*MIN)).estado,'bien');
+});
+
+test('vigilancia: si SBS no registra el inicio, al vencer el margen vuelve el aviso de atraso sin duplicarlo',async t=>{
+ const {query}=d1(t),mails=[],toma=Date.parse('2026-12-31T08:03:00Z'),MIN=60000;
+ await esquema(query);
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,toma-H]);
+ await query("INSERT INTO vintage_corridas(id,inicio,fin) VALUES('anterior',?,?)",[toma-2*H,toma-H]);
+ await anotar(query,'sbs_candado','arranco','abc1234',toma);
+ const ir=ms=>vigilar({query,ahora:toma+ms,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},
+  enviar:async m=>{mails.push(m);return 'enviado';}});
+ assert.deepEqual((await ir(5*MIN-1)).hecho,[]);
+ const atraso=await ir(5*MIN);
+ assert.deepEqual(atraso.problemas,['no_arranco']);
+ assert.deepEqual(atraso.hecho,['precio_ganador_en_pausa','no_arranco:enviado']);
+ assert.equal(await motivoParaSoltarPG(query,toma+5*MIN),'pausado');
+ assert.deepEqual((await ir(20*MIN)).problemas,['no_arranco']);
+ assert.equal(mails.length,1);
 });
 
 test('vigilancia: avisa si el vigía dejó de dar señales; encendido en el servidor cuenta sólo su señal, aunque GitHub siga leyendo',async t=>{
