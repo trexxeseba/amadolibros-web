@@ -64,7 +64,7 @@ test('resuelve la página exacta del hub sin cargar el índice pausado', () => {
   assert.equal(orderHubPageForProductId(PAUSED_SEO_COHORT[0].id), 1);
   assert.equal(orderHubPageForProductId(PAUSED_SEO_COHORT[47].id), 1);
   assert.equal(orderHubPageForProductId(PAUSED_SEO_COHORT[48].id), 2);
-  assert.equal(orderHubPageForProductId(PAUSED_SEO_COHORT.at(-1).id), 63);
+  assert.equal(orderHubPageForProductId(PAUSED_SEO_COHORT.at(-1).id), 84);
   assert.equal(orderHubPageForProductId('MLU999999999999'), null);
 });
 

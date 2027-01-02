@@ -196,12 +196,12 @@ test('el sitemap dinámico sólo agrega páginas 2+ y usa el mismo tamaño de p�
   ]);
 });
 
-test('la cohorte completa queda cubierta una sola vez en un máximo de 63 páginas', () => {
+test('la cohorte completa queda cubierta una sola vez en un máximo de 84 páginas', () => {
   const books = orderHubBooks(pausedIndex(PAUSED_SEO_COHORT.length));
   const seen = new Set();
 
   assert.equal(books.length, PAUSED_SEO_COHORT.length);
-  assert.equal(orderHubPageCount(books), 63);
+  assert.equal(orderHubPageCount(books), 84);
   for (let page = 1; page <= orderHubPageCount(books); page += 1) {
     for (const book of books.slice((page - 1) * ORDER_HUB_PAGE_SIZE, page * ORDER_HUB_PAGE_SIZE)) {
       assert.equal(seen.has(book.id), false, `duplicado ${book.id}`);

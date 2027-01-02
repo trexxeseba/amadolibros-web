@@ -147,9 +147,44 @@ function compareSelection(a, b) {
     a.item.id.localeCompare(b.item.id);
 }
 
-export function selectPausedSeoCohort({ catalogItems = [], gscRows = [], limit = DEFAULT_LIMIT } = {}) {
-  if (!Number.isInteger(limit) || limit < 1) throw new Error('limit debe ser un entero positivo.');
+// Una tanda nueva suma fichas a las ya abiertas, nunca las cambia: esas URL ya tienen historia en Google.
+const NO_ES_LIBRO = /\b(agendas?|calendarios?|almanaques?|dados|pendulos?|mazos?|cartas|naipes|barajas?|posters?|figuritas|stickers?|lupas?|juguetes?|cds?|dvds?|vinilos?)\b/;
+const PALABRA_COMUN = new Set('libro libros editorial tapa blanda dura para como edicion espanol castellano nuevo'.split(' '));
 
+/** Fichas del sitemap de encargos con precio: abrir la misma obra sin precio competiría con ellas. */
+export function encargosConPrecio(xml) {
+  const isbns = new Set(), slugs = [], porPalabra = new Map();
+  for (const [, id, slug] of String(xml || '').matchAll(/\/libro\/((?:MLU|LIB)\d+)\/([^<]+)</g)) {
+    if (id.startsWith('LIB')) isbns.add(id.slice(3));
+    const palabras = new Set(slug.split('-'));
+    for (const palabra of palabras) porPalabra.set(palabra, [...(porPalabra.get(palabra) || []), slugs.length]);
+    slugs.push(palabras);
+  }
+  return candidate => {
+    if (isbns.has(candidate.isbn)) return true;
+    const autor = normalizeText(candidate.item.author).split(' ').filter(p => p.length > 3);
+    const titulo = normalizeText(candidate.item.title).split(' ')
+      .filter(p => p.length > 3 && !PALABRA_COMUN.has(p) && !autor.includes(p)).slice(0, 5);
+    if (!titulo.length) return false;
+    return (porPalabra.get(titulo[0]) || []).some(i => titulo.every(p => slugs[i].has(p)) &&
+      (titulo.length >= 3 || autor.some(p => slugs[i].has(p))));
+  };
+}
+
+export function selectNextBatch({ catalogItems = [], opened = [], openedByHand = [], encargoSitemap = '', limit = 1000 } = {}) {
+  const { candidates } = eligibleRepresentatives({ catalogItems });
+  const isbnById = new Map(catalogItems.map(item => [item.id, isbn13(item)]));
+  const isbns = new Set([...opened.map(entry => entry.isbn), ...openedByHand.map(id => isbnById.get(id))].filter(Boolean));
+  const repetido = encargosConPrecio(encargoSitemap);
+  const descripcion = candidate => String(candidate.item.description || '').trim().length > 200;
+  const libres = candidates.filter(candidate => !isbns.has(candidate.isbn));
+  const buenos = libres.filter(candidate => !NO_ES_LIBRO.test(normalizeText(candidate.item.title)) && !repetido(candidate));
+  buenos.sort((a, b) => Number(b.qualityFillEligible) - Number(a.qualityFillEligible) ||
+    Number(descripcion(b)) - Number(descripcion(a)) || compareSelection(a, b));
+  return { selected: buenos.slice(0, limit), stats: { sin_abrir: libres.length, aptas: buenos.length, quedan: Math.max(0, buenos.length - limit) } };
+}
+
+function eligibleRepresentatives({ catalogItems, gscRows = [] }) {
   const active = catalogItems.filter(item => item?.status === 'active' && Number(item.available_quantity) > 0);
   const activeIsbns = new Set(active.map(isbn13).filter(Boolean));
   const activeCatalogProductIds = new Set(
@@ -214,6 +249,13 @@ export function selectPausedSeoCohort({ catalogItems = [], gscRows = [], limit =
   }
   const representatives = [...representativesByIsbn.values()]
     .map(group => group.sort(compareRepresentative)[0]);
+  return { candidates: representatives, active, eligible, rejectionCounts };
+}
+
+export function selectPausedSeoCohort({ catalogItems = [], gscRows = [], limit = DEFAULT_LIMIT } = {}) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error('limit debe ser un entero positivo.');
+
+  const { candidates: representatives, active, eligible, rejectionCounts } = eligibleRepresentatives({ catalogItems, gscRows });
   const historical = representatives
     .filter(candidate => candidate.demand.impressions > 0)
     .sort(compareSelection);
@@ -277,6 +319,39 @@ export function cohortModuleSource({ selected, metadata }) {
     `}\n`;
 }
 
+/** Agrega la tanda al final de la lista publicada, sin tocar lo anterior. */
+export function appendBatch(source, { selected, tanda, metadata }) {
+  const filas = selected.map(candidate => `  Object.freeze(${JSON.stringify({
+    id: candidate.item.id, isbn: candidate.isbn, source: 'catalog-quality', impressions: 0, clicks: 0, quality_score: candidate.qualityScore, tanda,
+  })}),`).join('\n');
+  const cierre = '\n]);\n\nconst PAUSED_SEO_COHORT_ID_SET';
+  const nota = '\n\nexport const PAUSED_SEO_COHORT = ';
+  if (source.split(cierre).length !== 2 || source.split(nota).length !== 2) throw new Error('El archivo de la cohorte cambió de forma.');
+  return source
+    .replace(cierre, () => `\n${filas}${cierre}`)
+    .replace(nota, () => `\n\n// Tanda ${tanda}: ${JSON.stringify(metadata)}${nota}`);
+}
+
+async function agregarTanda(argv) {
+  const [catalogo, sitemap, limite] = argv;
+  if (!sitemap) throw new Error('Uso: --agregar catalogo.json sitemap-books-encargo.xml [1000]');
+  const archivo = new URL('../../functions/_shared/paused-seo-cohort.js', import.meta.url);
+  const [{ PAUSED_SEO_COHORT }, { PRODUCT_SEO_OVERRIDES }] = await Promise.all([
+    import(archivo), import('../../functions/_shared/seo-products.js'),
+  ]);
+  const { selected, stats } = selectNextBatch({
+    catalogItems: JSON.parse(await readFile(catalogo, 'utf8')).items,
+    opened: PAUSED_SEO_COHORT,
+    openedByHand: Object.keys(PRODUCT_SEO_OVERRIDES).filter(id => PRODUCT_SEO_OVERRIDES[id].indexWhenPaused),
+    encargoSitemap: await readFile(sitemap, 'utf8'),
+    limit: Number(limite) || 1000,
+  });
+  const tanda = Math.max(1, ...PAUSED_SEO_COHORT.map(entry => entry.tanda || 1)) + 1;
+  const metadata = { fecha: new Date().toISOString().slice(0, 10), fichas: selected.length, ...stats };
+  await writeFile(archivo, appendBatch(await readFile(archivo, 'utf8'), { selected, tanda, metadata }));
+  console.log(JSON.stringify(metadata));
+}
+
 function cliOptions(argv) {
   const result = { limit: DEFAULT_LIMIT };
   for (let index = 0; index < argv.length; index += 2) {
@@ -320,5 +395,6 @@ async function main() {
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  await main();
+  if (process.argv[2] === '--agregar') await agregarTanda(process.argv.slice(3));
+  else await main();
 }
