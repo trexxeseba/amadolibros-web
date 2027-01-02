@@ -49,6 +49,9 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_ADMIN_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_API_TOKEN }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Dónde vive la lista de lo publicado (scripts/vintage-cloud/hermes-lista.mjs): off (sólo GitHub, como siempre), doble
+      # (en los dos lados, manda GitHub) o d1 (manda D1). Apagada salvo que la variable del repositorio diga otra cosa.
+      HERMES_LISTA_D1: ${{ vars.HERMES_LISTA_D1 || 'off' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -81,6 +84,17 @@ jobs:
           [ -s "$RUNNER_TEMP/datos/historial.json" ] || echo '[]' > "$RUNNER_TEMP/datos/historial.json"
           [ -s "$RUNNER_TEMP/datos/publicadas-vintage.json" ] || echo '{}' > "$RUNNER_TEMP/datos/publicadas-vintage.json"
           [ -s "$RUNNER_TEMP/datos/publicadas-libros-error.json" ] || echo '{}' > "$RUNNER_TEMP/datos/publicadas-libros-error.json"
+      # Con la lista en los dos lados: primero se compara lo que quedó guardado en GitHub con lo de D1 (sólo lectura, suma una línea al
+      # historial) y recién después se pone D1 al día. En ese orden, la comparación dice si la corrida anterior escribió igual en los
+      # dos. Nada de esto frena la publicación: en esta etapa manda GitHub. Con la variable en off no corre.
+      - name: Comparar y poner al día la lista en D1
+        if: (inputs.modo || 'publicar') == 'publicar' && env.HERMES_LISTA_D1 == 'doble'
+        run: |
+          cd "$RUNNER_TEMP/datos"
+          git -C "$GITHUB_WORKSPACE" show FETCH_HEAD:comparaciones-d1.json > comparaciones-d1.json 2>/dev/null || echo '[]' > comparaciones-d1.json
+          node "$GITHUB_WORKSPACE/scripts/vintage-cloud/hermes-lista.mjs" comparar publicadas-vintage.json comparaciones-d1.json || echo "::warning::La lista de Hermes no coincide en GitHub y en D1 (ver los conteos de arriba)."
+          node "$GITHUB_WORKSPACE/scripts/vintage-cloud/hermes-lista.mjs" subir publicadas-vintage.json || echo "::warning::No se pudo poner al día la lista de Hermes en D1. Sigue mandando la de GitHub."
+          node "$GITHUB_WORKSPACE/scripts/vintage-cloud/hermes-lista.mjs" racha comparaciones-d1.json || true
       - name: Leer el Excel
         run: |
           pip install -q openpyxl
@@ -98,6 +112,9 @@ jobs:
           # Ritmo compartido de pedidos a Mercado Libre (scripts/vintage-cloud/ritmo.mjs).
           VINTAGE_RITMO: resto
           NODE_OPTIONS: --import=${{ github.workspace }}/scripts/vintage-cloud/ritmo-auto.mjs
+          # Reconciliación con el registro compartido (scripts/vintage-cloud/publicados-hermes.mjs). Apagada salvo que la variable
+          # del repositorio HERMES_RECONCILIAR_D1 valga exactamente "on".
+          HERMES_RECONCILIAR_D1: ${{ vars.HERMES_RECONCILIAR_D1 || 'off' }}
           FUENTE: ${{ inputs.fuente || 'todo' }}
           CANTIDAD: ${{ inputs.cantidad }}
         run: |
@@ -149,6 +166,7 @@ jobs:
           cd "$RUNNER_TEMP/datos"
           git init -q && git checkout -q -b hermes-datos
           git config user.name "hermes-monitor" && git config user.email "hermes-monitor@users.noreply.github.com"
+          [ ! -f comparaciones-d1.json ] || git add comparaciones-d1.json
           git add historial.json publicadas-vintage.json publicadas-libros-error.json && git commit -q -m "Vintage - Publicaciones de distribuidores y librerías $(date -u +%F)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" hermes-datos
           # Copia en el repositorio privado (24/12/2026): primer paso para sacar el registro del repositorio público.
@@ -156,3 +174,7 @@ jobs:
           if [ -n "$ESTADO_TOKEN" ]; then
             git push -q -f "https://x-access-token:${ESTADO_TOKEN}@github.com/trexxeseba/amadolibros-privado.git" hermes-datos:estado/hermes-datos || echo "::warning::No se pudo copiar el registro al repositorio privado."
           else echo "::warning::Sin ESTADO_TOKEN: el registro no se copió al repositorio privado."; fi
+      # Devuelve el turno de Hermes en D1 (scripts/vintage-cloud/hermes-turno.mjs). Si no se puede, vence solo a los 15 minutos.
+      - name: Devolver el turno
+        if: always() && (inputs.modo || 'publicar') == 'publicar'
+        run: node scripts/vintage-cloud/hermes-turno.mjs soltar || true
