@@ -24,7 +24,7 @@ function mundo(t){
  const version=(v,lista='sbs')=>{fs.writeFileSync(p('head'),v+'\n');fs.writeFileSync(p('instalada'),v+'\n');fs.writeFileSync(p('repo/servidor/encendidos'),'# nota sbs\n'+lista+'\n');};
  fs.writeFileSync(p('rc-vigia'),'0');sale('keepalive','token_vigente');sale('prueba','prueba_lista');version('a'.repeat(40));
  const correr=()=>{for(const f of ['pasos','estados','systemctl'])fs.rmSync(p(f),{force:true});
-  const r=spawnSync('bash',[SCRIPT],{encoding:'utf8',env:{PATH:p('bin')+':'+process.env.PATH,VINTAGE_REPO_SERVIDOR:p('repo'),VINTAGE_VERSION_MARCA:p('instalada'),VINTAGE_ETC:p('etc'),VINTAGE_ESTRENO:p('estreno'),VINTAGE_CORRER:p('correr')}});
+  const r=spawnSync('bash',[SCRIPT],{encoding:'utf8',env:{PATH:p('bin')+':'+process.env.PATH,VINTAGE_REPO_SERVIDOR:p('repo'),VINTAGE_VERSION_MARCA:p('instalada'),VINTAGE_VERSION_LOCK:p('version.lock'),VINTAGE_ETC:p('etc'),VINTAGE_ESTRENO:p('estreno'),VINTAGE_CORRER:p('correr')}});
   assert.equal(r.status,0,r.stderr);return {pasos:leerSi(p('pasos')),estados:leerSi(p('estados')),systemctl:leerSi(p('systemctl')),encendido:fs.existsSync(p('etc/sbs-encendido'))};};
  return {p,sale,version,correr};
 }
