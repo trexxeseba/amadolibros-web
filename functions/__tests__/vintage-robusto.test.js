@@ -293,6 +293,53 @@ test('vigilancia: la subida que espera el candado del servidor no es atraso; si 
  r=await ir(ahora+60*MIN);assert.deepEqual(r.problemas,[]);assert.equal(r.estado,'bien');
 });
 
+test('vigilancia: al conseguir el candado SBS puede preparar la corrida sin pausar Precio Ganador',async t=>{
+ const ahora=Date.parse('2026-12-31T08:03:00Z'),MIN=60000,{query}=d1(t),mails=[];
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await esquema(query);
+ await query("INSERT INTO vintage_corridas(id,inicio,fin,estado) VALUES('anterior',?,?,'time_slice_done')",[ahora-95*MIN,ahora-60*MIN]);
+ let lanzadas=0;
+ const ir=ms=>vigilar({query,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},
+  ahora:ahora+ms,enviar:async m=>{mails.push(m);return 'enviado';},relanzar:async()=>{lanzadas++;return 'lanzada';}});
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,ahora-H]);
+ await anotar(query,'sbs_candado','arranco','abc1234',ahora);
+ for(const ms of [0,1000,5*MIN-1]){
+  const r=await ir(ms);
+  assert.deepEqual(r.problemas,[]);assert.deepEqual(r.hecho,[]);assert.equal(r.estado,'iniciando_subida');
+  assert.equal(await motivoParaSoltarPG(query,ahora+ms),null);
+ }
+ assert.equal(mails.length,0);assert.equal(lanzadas,0);
+ const caso={ahora,corridas:[{inicio:ahora-95*MIN,fin:ahora-H}],candado:{valor:'arranco',cuando:ahora-1000}};
+ const ids=x=>evaluar({...caso,...x}).problemas.map(p=>p.id);
+ assert.deepEqual(ids({ahora:ahora+5*MIN-1000}),['no_arranco'],'sin inicio registrado se vence a los 5 minutos');
+ assert.deepEqual(ids({tope:400,ultimaAlta:ahora-5*H}),['sin_altas']);
+ assert.deepEqual(ids({corridas:[{inicio:ahora-3*H,fin:null}]}),['no_termino']);
+ assert.deepEqual(ids({candado:{valor:'arranco',cuando:ahora-2*H}}),['no_arranco']);
+ assert.deepEqual(ids({candado:{valor:'arranco',cuando:ahora+H}}),['no_arranco']);
+ await query("INSERT INTO vintage_corridas(id,inicio) VALUES('nueva',?)",[ahora+5*MIN-1]);
+ await query("INSERT INTO vintage_candado(id,dueno,hasta) VALUES(1,'nueva',?)",[ahora+H]);
+ assert.equal((await ir(5*MIN-1)).estado,'bien');
+ assert.equal((await ir(5*MIN)).estado,'bien');
+});
+
+test('vigilancia: si SBS no registra el inicio, al vencer el margen vuelve el aviso de atraso sin duplicarlo',async t=>{
+ const {query}=d1(t),mails=[],toma=Date.parse('2026-12-31T08:03:00Z'),MIN=60000;
+ await esquema(query);
+ await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');
+ await query('INSERT INTO ml_vintage_pub_receipts VALUES(?,?,?,?,?,?,?)',[SELLER,'1','published','MLU1','r',0,toma-H]);
+ await query("INSERT INTO vintage_corridas(id,inicio,fin) VALUES('anterior',?,?)",[toma-2*H,toma-H]);
+ await anotar(query,'sbs_candado','arranco','abc1234',toma);
+ const ir=ms=>vigilar({query,ahora:toma+ms,campaign:{ejecutor:'nube',nube:{modo:'real',robusto:true,tope_diario:800}},
+  enviar:async m=>{mails.push(m);return 'enviado';}});
+ assert.deepEqual((await ir(5*MIN-1)).hecho,[]);
+ const atraso=await ir(5*MIN);
+ assert.deepEqual(atraso.problemas,['no_arranco']);
+ assert.deepEqual(atraso.hecho,['precio_ganador_en_pausa','no_arranco:enviado']);
+ assert.equal(await motivoParaSoltarPG(query,toma+5*MIN),'pausado');
+ assert.deepEqual((await ir(20*MIN)).problemas,['no_arranco']);
+ assert.equal(mails.length,1);
+});
+
 test('vigilancia: avisa si el vigía dejó de dar señales; encendido en el servidor cuenta sólo su señal, aunque GitHub siga leyendo',async t=>{
  const {query}=d1(t),mails=[];let ahora=Date.parse('2026-12-24T20:00:00Z');const t0=ahora;
  await query('CREATE TABLE ml_vintage_pub_receipts (seller_id TEXT,isbn TEXT,state TEXT,item_id TEXT,run_id TEXT,created_at INTEGER,updated_at INTEGER)');

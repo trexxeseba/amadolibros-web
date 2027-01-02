@@ -36,10 +36,14 @@ export function evaluar({corridas=[],ultimaAlta=0,altasHoy=0,tope=0,freno=null,p
  // 30/12/2026: la subida que espera su turno (otra corrida del servidor tiene el candado) no está caída: hasta que venza la espera
  // no se frena nada. Si se rindió, o quedó esperando más de lo que dura la espera, es un problema con nombre propio.
  const espera=!enCurso&&candado&&Number(candado.cuando)>(u?.inicio??0)?candado:null,hace=espera?ahora-Number(espera.cuando):0;
+ // «arranco» se anota al tomar el candado local. Todavía faltan la lista de Hermes,
+ // la clave y el inicio de la corrida en D1. El margen no se renueva en cada consulta.
+ const iniciando=espera?.valor==='arranco'&&hace>=0&&hace<MARGEN_CANDADO_MS;
  let nota=null;
  if(espera?.valor==='espera_agotada')problemas.push({id:'candado_espera_agotada',relanzar:true,texto:`La subida esperó su turno ${duracion(ESPERA_CANDADO_MS)} porque otra corrida del servidor tenía el candado, y se fue sin publicar hace ${duracion(hace)}.`});
  else if(espera?.valor==='esperando'&&hace>ESPERA_CANDADO_MS+MARGEN_CANDADO_MS)problemas.push({id:'candado_espera_colgada',relanzar:true,texto:`La subida quedó esperando el candado del servidor hace ${duracion(hace)} y no arrancó ni avisó que dejaba de esperar.`});
  else if(espera?.valor==='esperando')nota=`La subida espera su turno hace ${duracion(hace)}: otra corrida del servidor tiene el candado.`;
+ else if(iniciando)nota='SBS consiguió el candado y prepara la subida. Todavía no se registró el inicio en D1.';
  // La próxima sale una hora después de la anterior, o cuando ésta termine si duró más.
  else if(u&&!enCurso&&ahora-Math.max(u.inicio+CADA_MS,Number(u.fin)||0)>ATRASO_MS)problemas.push({id:'no_arranco',relanzar:true,texto:`La subida lleva más de 30 minutos de atraso: la última arrancó hace ${duracion(ahora-u.inicio)}.`});
  else if(enCurso&&ahora-u.inicio>SIN_TERMINAR_MS)problemas.push({id:'no_termino',relanzar:true,texto:`La última subida empezó hace ${horas(ahora-u.inicio)} y no terminó.`});
@@ -52,10 +56,10 @@ export function evaluar({corridas=[],ultimaAlta=0,altasHoy=0,tope=0,freno=null,p
   const desde=Math.max(Number(ultimaAlta)||0,uyDayStart(uyDate(ahora))),lista=u?.estado==='lista_vieja';
   if(ahora-desde>(lista?SIN_ALTAS_LISTA_MS:SIN_ALTAS_MS))problemas.push({id:'sin_altas',relanzar:false,texto:`Hace ${horas(ahora-desde)} que no sube ningún libro y queda cupo (${altasHoy} de ${tope} hoy).${u?.estado?` Última corrida: ${u.estado}${u.motivo?` (${u.motivo})`:''}.`:''}${lista?' SBS no publica una lista nueva.':''}`});
  }
- return {estado:problemas.length?'con_problemas':nota?'esperando_candado':'bien',problemas,...(nota?{nota}:{})};
+ return {estado:problemas.length?'con_problemas':iniciando?'iniciando_subida':nota?'esperando_candado':'bien',problemas,...(nota?{nota}:{})};
 }
 
-export async function vigilar({query,campaign,relanzar=null,enviar=sendMail,runUrl=null,ahora=Date.now()}){
+export async function vigilar({query,campaign,relanzar=null,enviar=sendMail,runUrl=null,ahora}){
  const s=cloudSettings(campaign);
  await esquema(query);
  await query('CREATE TABLE IF NOT EXISTS ml_vintage_cloud_alerts (key TEXT PRIMARY KEY,at INTEGER NOT NULL)');
@@ -64,6 +68,8 @@ export async function vigilar({query,campaign,relanzar=null,enviar=sendMail,runU
  const [candado]=await query(`SELECT hasta FROM ${CANDADO} WHERE id=1`);
  // Lo que anotó el servidor (servidor-estado.mjs). Si no se puede leer, se sigue sin eso: decide lo que digan las corridas.
  const servidor=await estadoServidor(query).catch(()=>[]),sc=servidor.find(e=>e.clave==='sbs_candado');
+ // Una marca puede haber llegado durante las consultas. Tomar la hora después de leerla.
+ ahora??=Date.now();
  const r=evaluar({corridas,candado:sc?{valor:sc.valor,cuando:Date.parse(sc.cuando)}:null,viva:Number(candado?.hasta)>ahora,ultimaAlta:alta?.at,altasHoy:await altasDesde(query,uyDayStart(uyDate(ahora))),tope:s.tope_diario,freno:await brakeOn(query,{now:ahora}),publica:s.real&&s.robusto,ahora});
  const cuando=async key=>Number((await query('SELECT at FROM ml_vintage_cloud_alerts WHERE key=?',[key]))[0]?.at??0);
  const anotar=key=>query('INSERT INTO ml_vintage_cloud_alerts(key,at) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET at=excluded.at',[key,ahora]);
