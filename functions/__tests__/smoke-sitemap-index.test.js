@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PAUSED_SEO_COHORT } from '../_shared/paused-seo-cohort.js';
+import { PRODUCT_SEO_OVERRIDES } from '../_shared/seo-products.js';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -70,17 +72,17 @@ test('el mapa de categorías acepta categorías y temas por encargo, y nada más
     assert.equal(mapa('/libros/literatura', ajena).ok, false, ajena);
 });
 
-test('el sitemap pausado rechaza más de 3.000 URLs', () => {
-  const urls = Array.from(
-    { length: 3001 },
-    (_, index) => `<url>${loc(`${BASE}/libro/MLU${index + 1}/libro-${index + 1}`)}</url>`,
-  ).join('');
-  const result = analyzeSitemapBody(
-    xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}</urlset>`),
+test('el sitemap pausado acepta la lista aprobada completa y rechaza una URL de más', () => {
+  const tope = new Set([...PAUSED_SEO_COHORT.map(e => e.id), ...Object.keys(PRODUCT_SEO_OVERRIDES).filter(id => PRODUCT_SEO_OVERRIDES[id].indexWhenPaused)]).size;
+  const conUrls = length => analyzeSitemapBody(
+    xml(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Array.from({ length }, (_, i) => `<url>${loc(`${BASE}/libro/MLU${i + 1}/libro-${i + 1}`)}</url>`).join('')}</urlset>`),
     'sitemap-books-paused',
   );
-  assert.equal(result.ok, false);
-  assert.match(result.reason, /3000/);
+  assert.deepEqual(conUrls(tope), { ok: true });
+  // Murdoku está en las dos listas: el tope del control queda una ficha por encima.
+  const pasado = conUrls(tope + 2);
+  assert.equal(pasado.ok, false);
+  assert.match(pasado.reason, /between 1 and 4\d{3} URLs/);
 });
 
 test('rechaza priority y changefreq ficticios reintroducidos en sitemaps', () => {
