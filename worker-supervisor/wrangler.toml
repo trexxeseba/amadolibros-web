@@ -1,0 +1,37 @@
+# worker-supervisor/wrangler.toml
+# Supervisor externo de Amado Vintage: mira en D1 si el servidor de Hetzner, la subida de SBS y el vigía de denuncias
+# dan señales, y avisa por mail. No pausa, no relanza, no llama a Mercado Libre ni a GitHub.
+#
+# NO se publica solo: ningún workflow lo despliega al mergear. Se publica a mano con
+# .github/workflows/deploy-worker-supervisor.yml, que es el que elige el modo y carga los secretos.
+#
+# Secretos (se cargan en Cloudflare, nunca acá): RESEND_API_KEY y SUPERVISOR_EMAIL_TO.
+# Sin ellos el Worker corre igual y anota "sin_credenciales" en vez de mandar el mail.
+
+name = "amado-supervisor"
+main = "index.js"
+compatibility_date = "2025-10-01"
+# nodejs_compat: scripts/vintage-cloud/aviso.mjs importa node:fs/promises (no lo usa dentro del Worker).
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[triggers]
+# Cada 15 minutos, corrido 7 minutos respecto del latido de GitHub (*/15) para que no miren en el mismo instante.
+crons = ["7,22,37,52 * * * *"]
+
+[observability]
+enabled = true
+
+[vars]
+# "registrar": anota lo que hubiera avisado y no manda mails. "avisar": manda los mails.
+# El valor de acá es el de reposo; para prenderlo se publica con modo "avisar" desde el workflow (no se edita este archivo).
+SUPERVISOR_MODO = "registrar"
+# "no": deja de esperar la subida de SBS (por ejemplo, con la campaña apagada a propósito).
+SUPERVISOR_SUBIDA = "si"
+
+# La misma base de scripts/vintage-cloud/d1.mjs.
+[[d1_databases]]
+binding = "DB"
+database_name = "amadolibros-orders-production"
+database_id = "6dc8dc3a-2d4f-4045-b428-14323c7b0bcd"
